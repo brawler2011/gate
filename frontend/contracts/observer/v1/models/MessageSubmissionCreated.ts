@@ -2,4 +2,10 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
-export type MessageSubmissionCreated = Record<string, any>;
+import type { SubmissionEventMeta } from './SubmissionEventMeta';
+export type MessageSubmissionCreated = (SubmissionEventMeta & {
+    id: string;
+    state: number;
+    source: string;
+});
+
