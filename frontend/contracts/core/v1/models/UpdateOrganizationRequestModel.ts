@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export type UpdateOrganizationRequestModel = {
+    login?: string;
     name?: string;
     description?: string;
 };
