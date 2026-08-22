@@ -5,6 +5,6 @@
 import type { UserModel } from './UserModel';
 export type AuthResponseModel = {
     user: UserModel;
-    session_id: string;
+    session_id?: string;
 };
 
