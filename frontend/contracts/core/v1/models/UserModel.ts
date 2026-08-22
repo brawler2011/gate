@@ -10,5 +10,8 @@ export type UserModel = {
     role: string;
     email?: string;
     imgId?: string;
+    expires_at?: string;
+    claimed_by_user_id?: string;
+    claimed_at?: string;
 };
 
