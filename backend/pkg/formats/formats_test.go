@@ -447,9 +447,23 @@ func TestClassicPCMS2(t *testing.T) {
 	require.Equal(t, []spec.Test{{Input: "tests/01", Answer: "tests/01.a", Sample: true, Ordinal: 1}, {Input: "tests/02", Ordinal: 2}}, tests(p))
 	require.Equal(t, "en", p.Statements[0].Language)
 
+	// Old statements are windows-1251.
+	write(t, dir, "sum.tex", "\\begin{problem}{\xd1\xf3\xec\xec\xe0}{sum.in}{}{}\n")
+	p, err = Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, [2]string{"Сумма", "ru"}, [2]string{p.Title, p.Statements[0].Language})
+
 	require.NoError(t, os.Remove(filepath.Join(dir, "tests", "02")))
 	_, err = Read(dir)
 	require.ErrorContains(t, err, "test 2 input tests/02 is missing")
+
+	write(t, dir, "tests/02", "2\n")
+	xml, err := os.ReadFile(filepath.Join(dir, "problem.xml"))
+	require.NoError(t, err)
+	write(t, dir, "problem.xml", strings.Replace(string(xml), "</verifier>", `</verifier><interactor type = "%simple"><binary file = "Interact.jar"/></interactor>`, 1))
+	write(t, dir, "Interact.java", "class Interact {}\n")
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "interactor type %simple is not supported")
 
 	// A Polygon export keeps its full descriptor beside the classic one.
 	polygonDir := t.TempDir()

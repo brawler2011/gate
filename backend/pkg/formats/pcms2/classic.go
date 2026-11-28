@@ -47,6 +47,10 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 		return nil, err
 	}
 	if script.Interactor != nil {
+		// %simple interactors leave the verdict to the checker through their own exit codes.
+		if script.Interactor.Type != "%testlib" {
+			return nil, spec.Fail(pkg.ErrUnsupported, "problem.xml", script.Interactor.Type, "interactor type %s is not supported: Gate runs testlib interactors", script.Interactor.Type)
+		}
 		// The file names belong to the interactor; the solution talks over standard streams.
 		p.Type, p.InputFile, p.OutputFile = "interactive", "", ""
 		if p.Interactor, err = findProgram(fsys, script.Interactor.Binary.File); err != nil {
@@ -69,10 +73,8 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 		}
 	}
 	tex := short + ".tex"
-	var text string
-	if data, err := spec.ReadFile(fsys, tex); err == nil {
-		text = string(data)
-	} else {
+	text, err := statementText(fsys, tex)
+	if err != nil {
 		tex = ""
 	}
 	examples := samples(fsys)
@@ -103,11 +105,11 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 	p.Statements = statements(fsys, p, list)
 	// The English title, else any, names the problem.
 	for _, s := range p.Statements {
-		data, err := spec.ReadFile(fsys, s.TeX)
+		text, err := statementText(fsys, s.TeX)
 		if s.TeX == "" || err != nil {
 			continue
 		}
-		if m := problemTitle.FindStringSubmatch(string(data)); m != nil && strings.TrimSpace(m[1]) != "" {
+		if m := problemTitle.FindStringSubmatch(text); m != nil && strings.TrimSpace(m[1]) != "" {
 			title := strings.TrimSpace(m[1])
 			p.SetStatementTitle(s.Language, title)
 			if s.Language == "en" || p.Title == short {
@@ -115,7 +117,18 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 			}
 		}
 	}
+	p.SetExamples(fsys, spec.ExampleDir(fsys, "statements"), func(t spec.Test) (string, string) { return t.Input, t.Answer })
 	return p, nil
+}
+
+// statementText decodes like the importer, so old windows-1251 statements give readable titles.
+func statementText(fsys fs.FS, name string) (string, error) {
+	data, err := spec.ReadFile(fsys, name)
+	if err != nil {
+		return "", err //nolint:wrapcheck // spec errors describe the file
+	}
+	text, _, err := spec.DecodeText(data, "")
+	return text, err //nolint:wrapcheck // spec errors describe the file
 }
 
 // "*" names the standard stream.
