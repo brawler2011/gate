@@ -99,7 +99,28 @@
 
       go = pkgs.${catalog.go.package};
 
-      javacJar = pkgs.writeShellScriptBin "javac-jar" (builtins.readFile ./javac-jar.sh);
+      javacJar = pkgs.writeShellScriptBin "javac-jar" ''
+        export TESTLIB4J=${testlib4j}/testlib4j.jar
+        ${builtins.readFile ./javac-jar.sh}
+      '';
+
+      # Polygon puts ITMO's checker library, ru.ifmo.testlib, on the classpath of Java programs.
+      testlib4j =
+        pkgs.runCommand "testlib4j"
+          {
+            src = pkgs.fetchFromGitHub {
+              owner = "mbuzdalov";
+              repo = "testlib4j";
+              rev = "b4dafbcb220c4238f9a9d9dc16f1b53208567663";
+              hash = "sha256-rnYRAet5rE37ECoeqVHu+oJWR4sCSl4rgsIsiEGe1ZI=";
+            };
+            nativeBuildInputs = [ jre ];
+          }
+          ''
+            javac -nowarn -d classes $(find $src/src -name '*.java')
+            mkdir $out
+            jar --create --date=1980-01-01T00:00:02Z --file $out/testlib4j.jar -C classes .
+          '';
 
       # Copy content only: checkout file modes must not affect image identity.
       source = name: pkgs.writeText name (builtins.readFile (./. + "/${name}"));
