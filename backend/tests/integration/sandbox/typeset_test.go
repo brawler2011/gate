@@ -118,6 +118,12 @@ func TestTypesetStatements(t *testing.T) {
 		require.Contains(t, e.Message, "Undefined control sequence")
 	})
 
+	t.Run("PDF reads Kattis links and plasTeX switches", func(t *testing.T) {
+		doc := statement.NewDocument(problem("Read \\href{https://example.com}{this}.\n\\ifplastex HTML\\else PDF\\fi"))
+		_, err := ts.PDF(ctx, doc.Source, statement.Files("ru"))
+		require.NoError(t, doc.Explain(err))
+	})
+
 	t.Run("PDF names a missing image", func(t *testing.T) {
 		doc := statement.NewDocument(problem("Text.\n\\includegraphics{nope}"))
 		_, err := ts.PDF(ctx, doc.Source, statement.Files("ru"))

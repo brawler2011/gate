@@ -45,6 +45,8 @@ var prelude = "\\renewcommand{\\t}[1]{\\texttt{#1}}\n" +
 	"\\newenvironment{shortitems}{\\begin{itemize}}{\\end{itemize}}\n" +
 	"\\newenvironment{shortnums}{\\begin{enumerate}}{\\end{enumerate}}\n" +
 	"\\newcommand{\\texttrademark}{™}\n" +
+	// Kattis statements switch on plasTeX; Gate takes the LaTeX branch, as in the PDF.
+	"\\newif\\ifplastex\n" +
 	layoutMacros
 
 // layoutMacros drop commands that only change layout. \quad stays out: pandoc expands macros in math too.
@@ -70,6 +72,21 @@ var layout = func() *regexp.Regexp {
 	return regexp.MustCompile(`^\\(?:quad|qquad|bgroup|egroup|[vh]space\*?\{[^{}]*\}|(?:parindent|parskip|itemsep|vskip|hskip)\s*=?\s*` + glue + `)\s*$`)
 }()
 
+// pandoc keeps the items of a description without [labels] but skips the environment around them.
+var keptEnvironment = regexp.MustCompile(`^\\(?:begin|end)\{description\}$`)
+
+// templateInput reads another file, such as BOI's ../templates/words-en.tex, which packages do not ship.
+var templateInput = regexp.MustCompile(`\\(?:input|include)\s*\{([^{}]*)\}`)
+
+var templateCommand = regexp.MustCompile(`^\\[a-zA-Z]+`)
+
+// templateMacros explain commands of other contest templates that pandoc skips.
+var templateMacros = map[string]string{
+	"\\ifx":           "%s tests a macro of the contest's own template, which Gate does not have; keep only the text the statement needs",
+	"\\ifdefined":     "%s tests a macro of the contest's own template, which Gate does not have; keep only the text the statement needs",
+	"\\displaysample": "%s prints a sample from a file of the contest's template; Gate shows the samples of the tests",
+}
+
 // HTML converts sections, given in Order, in one pandoc run. Content pandoc skips fails, so the site never misses what the PDF shows.
 // Each image's src becomes the asset name graphicx would pick; an image with no asset fails.
 func HTML(ctx context.Context, c Converter, sections []Section, exists func(name string) bool) (map[string]string, error) {
@@ -85,6 +102,10 @@ func HTML(ctx context.Context, c Converter, sections []Section, exists func(name
 		if strings.TrimSpace(s.Text) == "" {
 			continue
 		}
+		if m := templateInput.FindStringSubmatchIndex(s.Text); m != nil {
+			name := s.Text[m[2]:m[3]]
+			return nil, &Error{Section: s.Name, Line: 1 + strings.Count(s.Text[:m[0]], "\n"), Message: fmt.Sprintf("the statement reads %s, which Gate does not have: a statement cannot include files, such as those of a contest template", name)}
+		}
 		fmt.Fprintf(&src, "\\section*{%s%s}\n%s\n\n", marker, s.Name, s.Text)
 		spans = append(spans, span{s.Name, line + 1})
 		line += 3 + strings.Count(s.Text, "\n")
@@ -97,10 +118,14 @@ func HTML(ctx context.Context, c Converter, sections []Section, exists func(name
 		return nil, err
 	}
 	for _, m := range log {
-		if m.Type != "SkippedContent" || layout.MatchString(string(m.Contents)) {
+		if m.Type != "SkippedContent" || layout.MatchString(string(m.Contents)) || keptEnvironment.MatchString(string(m.Contents)) {
 			continue
 		}
-		e := &Error{Section: spans[0].name, Message: fmt.Sprintf("%s is not supported on the site", m.Contents)}
+		format := "%s is not supported on the site"
+		if command := templateCommand.FindString(string(m.Contents)); templateMacros[command] != "" {
+			format = templateMacros[command]
+		}
+		e := &Error{Section: spans[0].name, Message: fmt.Sprintf(format, m.Contents)}
 		for _, s := range spans {
 			if m.Line >= s.start {
 				e.Section, e.Line = s.name, m.Line-s.start+1
