@@ -222,6 +222,26 @@ public class Main {
 		}
 	})
 
+	// Polygon packages rely on ru.ifmo.testlib being there for Java checkers.
+	t.Run("java testlib4j checker", func(t *testing.T) {
+		source := "import ru.ifmo.testlib.*;\npublic class Check implements Checker { public Outcome test(InStream inf, InStream ouf, InStream ans) { return ouf.nextInt() == ans.nextInt() ? new Outcome(Outcome.Type.OK, \"\") : new Outcome(Outcome.Type.WA, \"differs\"); } public static void main(String[] args) { CheckerFramework.main(args); } }"
+		executable, err := sb.CompileWithLimits(ctx, []byte(source), "java", nil, limits.Compile)
+		if err != nil {
+			t.Fatalf("failed to compile: %v", err)
+		}
+		checker := sandbox.Jury{Executable: executable, Language: "java", Protocol: sandbox.ProtocolTestlib}
+		input, answer := r.upload(t, []byte("1\n")), r.upload(t, []byte("3\n"))
+		for output, want := range map[string]sandbox.Status{"3\n": sandbox.StatusOK, "2\n": sandbox.StatusWA} {
+			res, err := sb.CheckFiles(ctx, checker, input, r.upload(t, []byte(output)), answer, solutionLimits(limits, 5000, 256))
+			if err != nil {
+				t.Fatalf("check: %v", err)
+			}
+			if res.Status != want {
+				t.Fatalf("output %q: got %s (%q), want %s", output, res.Status, res.Message, want)
+			}
+		}
+	})
+
 	// Every catalog configuration compiles and runs a program in the image.
 	t.Run("catalog configurations", func(t *testing.T) {
 		sources := map[string]string{
