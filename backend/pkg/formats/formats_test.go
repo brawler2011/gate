@@ -295,10 +295,14 @@ func TestICPCCustomScore(t *testing.T) {
 	for _, test := range tests(p) {
 		got = append(got, test.Points)
 	}
-	require.Equal(t, []points.Value{0, 40 * points.Unit, 40 * points.Unit, 60 * points.Unit}, got, "ignore_sample still zeroes the sample")
+	require.Equal(t, []points.Value{0, 0, 40 * points.Unit, 40 * points.Unit, 60 * points.Unit}, got, "ignore_sample still zeroes the samples")
+	require.False(t, p.Testset.Groups[1].Groups[0].StopOnFailure, "a partial score must not stop a min group")
+	write(t, dir, "data/secret/group1/testdata.yaml", "on_reject: break\nrange: 0 40\ngrader_flags: max\n")
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "on_reject: break over several parts")
 	write(t, dir, "data/secret/group1/testdata.yaml", "range: 0 40\n")
 	_, err = Read(dir)
-	require.ErrorContains(t, err, "cannot be summed over several tests")
+	require.ErrorContains(t, err, "cannot be summed over several parts")
 	write(t, dir, "data/secret/group1/testdata.yaml", "range: 0 inf\ngrader_flags: min\n")
 	_, err = Read(dir)
 	require.ErrorContains(t, err, "needs a finite range")

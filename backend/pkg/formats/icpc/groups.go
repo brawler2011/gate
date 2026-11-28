@@ -161,17 +161,31 @@ func (t *testdata) group(dir string, parent settings, isRoot bool) (spec.Group, 
 		group.Tests = append(group.Tests, test)
 		found = true
 	}
-	if t.customScore && len(group.Tests) > 0 {
-		if err := t.customMax(dir, s.scoreRange, &group); err != nil {
+	if t.customScore {
+		if err := t.custom(dir, s.scoreRange, &group); err != nil {
 			return group, false, err
 		}
 	}
 	return group, found, nil
 }
 
-// customMax bounds each test by the top of its group's range, as score.txt has no bound of its own.
-// A group summing several parts has no per-test bound.
-func (t *testdata) customMax(dir, scoreRange string, g *spec.Group) error {
+// custom fits a group to scores from score.txt, which Gate counts as failed tests unless they are full.
+func (t *testdata) custom(dir, scoreRange string, g *spec.Group) error {
+	unsupported := func(value, format string, args ...any) error {
+		return spec.Fail(pkg.ErrUnsupported, dir, value, "%s: "+format, append([]any{dir}, args...)...)
+	}
+	parts := len(g.Tests) + len(g.Groups)
+	if g.StopOnFailure && parts > 1 {
+		// A rejected test earns 0, so stopping a min over tests changes nothing but would cut it at a partial score.
+		if g.Aggregate != "min" || len(g.Groups) > 0 {
+			return unsupported("break", "on_reject: break over several parts is not supported with scores from the output validator")
+		}
+		g.StopOnFailure = false
+	}
+	if len(g.Tests) == 0 || t.ignoreSample && !slices.ContainsFunc(g.Tests, func(test spec.Test) bool { return !test.Sample }) {
+		return nil
+	}
+	// score.txt has no bound of its own, so each test gets the top of the group's range.
 	fields := strings.Fields(scoreRange)
 	var limit points.Value
 	var err error
@@ -180,9 +194,9 @@ func (t *testdata) customMax(dir, scoreRange string, g *spec.Group) error {
 	}
 	switch {
 	case len(fields) != 2 || err != nil:
-		return spec.Fail(pkg.ErrUnsupported, dir, scoreRange, "%s: an output validator that scores needs a finite range for the group, got %q", dir, scoreRange)
-	case limit > 0 && g.Aggregate == "sum" && len(g.Tests)+len(g.Groups) > 1:
-		return spec.Fail(pkg.ErrUnsupported, dir, "sum", "%s: scores from the output validator cannot be summed over several tests", dir)
+		return unsupported(scoreRange, "an output validator that scores needs a finite range for the group, got %q", scoreRange)
+	case limit > 0 && g.Aggregate == "sum" && parts > 1:
+		return unsupported("sum", "scores from the output validator cannot be summed over several parts")
 	}
 	for i := range g.Tests {
 		if !t.ignoreSample || !g.Tests[i].Sample {
