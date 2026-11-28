@@ -58,6 +58,12 @@ func TestTypesetStatements(t *testing.T) {
 		require.Contains(t, e.Message, "\\exmp")
 	})
 
+	t.Run("HTML names an included template file but not a skipped one", func(t *testing.T) {
+		text := "% \\input{old.tex}\n\\ifplastex\\input{web.tex}\\else Text.\\fi\n\\ifx\\boi\\undefined\\input{../templates/words-en.tex}\\fi"
+		_, err := statement.HTML(ctx, ts, []statement.Section{{Name: "legend", Text: text}}, nil)
+		require.Equal(t, &statement.Error{Section: "legend", Line: 3, Message: "the statement reads ../templates/words-en.tex, which Gate does not have: a statement cannot include files, such as those of a contest template"}, err)
+	})
+
 	problem := func(legend string) statement.Contest {
 		return statement.Contest{Title: "Contest", Language: "ru", Problems: []statement.Problem{{Title: "Сумма", TimeLimitMs: new(1000), MemoryLimitMb: 256, Assets: "assets",
 			Sections: []statement.Section{{Name: "legend", Text: legend}, {Name: "input", Text: "Два числа."}}, Samples: []statement.Sample{{Input: "1 2", Output: "3"}}}}}
