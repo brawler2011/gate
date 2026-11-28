@@ -93,6 +93,8 @@ func TestReadTestdataPackages(t *testing.T) {
 			Groups: []string{"/sum/0.00/0.00/0.00", "secret/sum/10.00/0.00/0.00"}},
 		"pcms2/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/12.00/3.00/0.00"}},
+		"pcms2/classic-a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
+			Groups: []string{"/sum/4.00/1.00/0.00"}},
 		"pcms2/interactive-guess": {Type: "interactive/pass-fail", Checker: "check.cpp", Interactor: "interactor.cpp", Library: testlib, Statements: []string{"en"},
 			Groups: []string{"/sum/2.00/1.00/0.00"}},
 		"pcms2/max-subarray": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
@@ -406,6 +408,74 @@ func TestReadExplainsUnsupportedPackages(t *testing.T) {
 			require.ErrorContains(t, err, want)
 		})
 	}
+}
+
+// Classic PCMS2 judges through a %icpc script and keeps jury files in the root.
+func TestClassicPCMS2(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "problem.xml", `<problem
+    id      = "neerc.2017.main.sum"
+    version = "1.0"
+>
+    <judging>
+        <script type = "%icpc">
+            <testset test-count = "2" input-href = "tests/##" answer-href = "tests/##.a"
+                input-name = "sum.in" output-name = "*" time-limit = "2.5s" memory-limit = "268435456"/>
+            <verifier type = "%testlib"><binary executable-id = "java.check" file = "Check.jar"/></verifier>
+        </script>
+        <script type = "%ioi"><testset name = "main" input-href = "tests/##" answer-href = "tests/##.a"/></script>
+    </judging>
+</problem>`)
+	write(t, dir, "Check.java", "class Check {}\n")
+	write(t, dir, "Tests.java", "class Tests {}\n")
+	write(t, dir, "sum_ok.c++", "int main() {}\n")
+	write(t, dir, "sum_wa.dpr", "begin end.\n")
+	write(t, dir, "sum.tex", "\\begin{problem}{Sum}{sum.in}{standard output}{2.5 seconds}\n\\exmp{1}{1}\n")
+	write(t, dir, "tests/01", "1\n")
+	write(t, dir, "tests/01.a", "1\n")
+	write(t, dir, "tests/02", "2\n")
+	p, err := Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, "Sum", p.Title)
+	require.Equal(t, [4]any{2500, 256, "sum.in", ""}, [4]any{p.TimeLimitMs, p.MemoryLimitMb, p.InputFile, p.OutputFile})
+	require.Equal(t, "Check.java", p.Checker.Path)
+	var solutions []string
+	for _, s := range p.Solutions {
+		solutions = append(solutions, s.Path)
+	}
+	require.Equal(t, []string{"sum_ok.c++", "sum_wa.dpr"}, solutions)
+	require.Equal(t, []spec.Test{{Input: "tests/01", Answer: "tests/01.a", Sample: true, Ordinal: 1}, {Input: "tests/02", Ordinal: 2}}, tests(p))
+	require.Equal(t, "en", p.Statements[0].Language)
+
+	// Old statements are windows-1251.
+	write(t, dir, "sum.tex", "\\begin{problem}{\xd1\xf3\xec\xec\xe0}{sum.in}{}{}\n")
+	p, err = Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, [2]string{"Сумма", "ru"}, [2]string{p.Title, p.Statements[0].Language})
+
+	require.NoError(t, os.Remove(filepath.Join(dir, "tests", "02")))
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "test 2 input tests/02 is missing")
+
+	write(t, dir, "tests/02", "2\n")
+	xml, err := os.ReadFile(filepath.Join(dir, "problem.xml"))
+	require.NoError(t, err)
+	write(t, dir, "problem.xml", strings.Replace(string(xml), "</verifier>", `</verifier><interactor type = "%simple"><binary file = "Interact.jar"/></interactor>`, 1))
+	write(t, dir, "Interact.java", "class Interact {}\n")
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "interactor type %simple is not supported")
+
+	// A Polygon export keeps its full descriptor beside the classic one.
+	polygonDir := t.TempDir()
+	require.NoError(t, os.CopyFS(polygonDir, os.DirFS("../testdata/polygon/a-plus-b")))
+	require.NoError(t, os.Rename(filepath.Join(polygonDir, "problem.xml"), filepath.Join(polygonDir, "problem.xml.polygon")))
+	write(t, polygonDir, "problem.xml", "<problem id=\"x\"><judging><script type=\"%icpc\"/></judging></problem>")
+	p, err = Read(polygonDir)
+	require.NoError(t, err)
+	want, err := Read("../testdata/polygon/a-plus-b")
+	require.NoError(t, err)
+	require.Equal(t, want.Title, p.Title)
+	require.Len(t, p.Solutions, len(want.Solutions))
 }
 
 func TestPCMS2ProgramHeaders(t *testing.T) {
