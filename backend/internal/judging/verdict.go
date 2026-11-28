@@ -69,6 +69,9 @@ func (r *TestResult) Award(max points.Value, grading string) {
 	default:
 		earned, ok := points.FromFloat(*r.Score)
 		switch {
+		// A test worth nothing, such as an ICPC sample, passes with any points, as ICPC ignores scores there.
+		case max == 0 && ok && earned >= 0:
+			r.Verdict = "OK"
 		case !ok || *r.Score > max.Float64() || earned > max:
 			r.Verdict, r.Message = "FAIL", fmt.Sprintf("the jury gave %g points, the test has %s", *r.Score, max)
 		case earned == max:

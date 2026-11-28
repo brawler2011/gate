@@ -1767,7 +1767,7 @@ export interface components {
             source: string;
         };
         /**
-         * @description How a checker, interactor or validator is called and reports. testlib uses testlib's arguments and exit codes; icpc follows the ICPC problem package format (exit 42 accepts, 43 rejects; a checker reads the output on standard input and gets input, answer and a feedback directory).
+         * @description How a checker, interactor or validator is called and reports. testlib uses testlib's arguments and exit codes; icpc follows the ICPC problem package format (exit 42 accepts, 43 rejects; a checker reads the output on standard input and gets input, answer and a feedback directory, where an accepting checker or interactor may write its points to score.txt).
          * @enum {string}
          */
         ProblemDraftProtocol: "testlib" | "icpc";

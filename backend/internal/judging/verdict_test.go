@@ -291,6 +291,9 @@ func TestAwardTakesJuryPointsAsPolygon(t *testing.T) {
 			assert.Equal(t, c.points, r.Points)
 		})
 	}
+	r := TestResult{Verdict: "POINTS", Score: score(3)}
+	r.Award(0, "points")
+	assert.Equal(t, "OK", r.Verdict, "a test worth nothing passes with any points")
 }
 
 // Jury points count in groups like any score; a test short of its points has failed for requirements and stops.
