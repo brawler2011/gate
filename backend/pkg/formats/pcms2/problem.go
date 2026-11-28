@@ -27,6 +27,25 @@ type Judging struct {
 	OutputFile string    `xml:"output-file"`
 	Run        Run       `xml:"run"`
 	Testsets   []Testset `xml:"testset"`
+	// Scripts describe judging in classic packages instead of Run and Testsets.
+	Scripts []Script `xml:"script"`
+}
+
+type Script struct {
+	Type       string        `xml:"type,attr"`
+	Testset    ScriptTestset `xml:"testset"`
+	Verifier   Verifier      `xml:"verifier"`
+	Interactor *Interactor   `xml:"interactor"`
+}
+
+type ScriptTestset struct {
+	TestCount   int    `xml:"test-count,attr"`
+	InputHref   string `xml:"input-href,attr"`
+	AnswerHref  string `xml:"answer-href,attr"`
+	InputName   string `xml:"input-name,attr"`
+	OutputName  string `xml:"output-name,attr"`
+	TimeLimit   string `xml:"time-limit,attr"`
+	MemoryLimit int64  `xml:"memory-limit,attr"`
 }
 
 type Run struct {
@@ -41,6 +60,7 @@ type Interactor struct {
 
 type InteractorBinary struct {
 	Executable string `xml:"executable,attr"`
+	File       string `xml:"file,attr"`
 }
 
 type Verifier struct {
@@ -50,6 +70,7 @@ type Verifier struct {
 
 type VerifierBinary struct {
 	Executable string `xml:"executable,attr"`
+	File       string `xml:"file,attr"`
 }
 
 type Testset struct {

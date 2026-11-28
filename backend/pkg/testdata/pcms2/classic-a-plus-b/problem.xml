@@ -1,0 +1,22 @@
+<!-- A NEERC-style classic PCMS2 package: judging lives in a %icpc script, jury files in the root. -->
+<problem
+    id      = "classic.2026.a-plus-b"
+    version = "1.0"
+>
+    <judging>
+        <script type = "%icpc">
+            <testset
+                test-count   = "4"
+                input-href   = "tests/##"
+                answer-href  = "tests/##.a"
+                input-name   = "*"
+                output-name  = "*"
+                time-limit   = "1.0s"
+                memory-limit = "268435456"
+            />
+            <verifier type = "%testlib">
+                <binary executable-id = "x86.exe.win32" file = "check.exe"/>
+            </verifier>
+        </script>
+    </judging>
+</problem>

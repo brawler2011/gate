@@ -27,6 +27,9 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	if err := spec.UnmarshalXML(data, &prob); err != nil {
 		return nil, spec.Syntax("problem.xml", err)
 	}
+	if len(prob.Judging.Scripts) > 0 {
+		return readClassic(fsys, prob)
+	}
 	testset, err := mainTestset(prob.Judging.Testsets)
 	if err != nil {
 		return nil, err
@@ -106,7 +109,7 @@ func findProgram(fsys fs.FS, executable string) (*spec.Program, error) {
 			continue
 		}
 		for _, e := range entries {
-			if e.Type().IsRegular() && spec.Stem(e.Name()) == stem && spec.IsSourceFile(e.Name()) {
+			if e.Type().IsRegular() && strings.EqualFold(spec.Stem(e.Name()), stem) && spec.IsSourceFile(e.Name()) {
 				return program(folder, e.Name(), entries), nil
 			}
 		}
@@ -176,13 +179,13 @@ func samples(fsys fs.FS) int {
 	named := 0
 	for _, language := range languages {
 		if text, err := spec.ReadFile(fsys, path.Join("statements", language.Name(), "problem.tex")); err == nil {
-			named = max(named, examples(string(text)))
+			named = max(named, examplesIn(string(text)))
 		}
 	}
 	return named
 }
 
-func examples(text string) int {
+func examplesIn(text string) int {
 	return strings.Count(text, "\\exmp{") + strings.Count(text, "\\exmpfile{")
 }
 
