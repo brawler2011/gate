@@ -60,9 +60,10 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if scoring {
 		p.Grading = spec.GradingPoints
 	}
+	customScore := slices.Contains(validation, "score")
 	switch {
-	case slices.Contains(validation, "score"):
-		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "score", "output validators that score are not supported")
+	case customScore && !scoring:
+		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "score", "output validators that score need a scoring problem")
 	case slices.Contains(types, "submit-answer") && interactive:
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "submit-answer", "submit-answer problems cannot be interactive")
 	case slices.Contains(types, "submit-answer"):
@@ -128,7 +129,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if p.Solutions, p.MainSolution, err = submissions(fsys, collect, scoring); err != nil {
 		return nil, err
 	}
-	tree := testdata{fsys: fsys, scoring: scoring, legacy: prob.Grading}
+	tree := testdata{fsys: fsys, scoring: scoring, customScore: customScore, legacy: prob.Grading}
 	if p.Testset, err = tree.read(); err != nil {
 		return nil, err
 	}
@@ -327,6 +328,10 @@ func submissions(fsys fs.FS, collect func(string) ([]spec.Program, error), scori
 				if score, ok := exactScore(r.Score); ok && scoring {
 					list[i].Points = &score
 				}
+			}
+			// An accepted test with a score is POINTS, which the expected score then checks.
+			if list[i].Points != nil && slices.Contains(list[i].Verdicts, "OK") {
+				list[i].Verdicts = append(list[i].Verdicts, "POINTS")
 			}
 		}
 		if dir.Name() == "accepted" && len(list) > 0 {

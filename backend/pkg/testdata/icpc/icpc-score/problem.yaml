@@ -1,0 +1,6 @@
+name: "Count up"
+type: scoring
+limits:
+  time: 1.0
+  memory: 256
+validation: custom score

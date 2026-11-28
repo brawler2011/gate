@@ -24,6 +24,7 @@ type Grading struct {
 	OutputFlags any      `yaml:"output_validator_flags"`
 	AcceptScore *float64 `yaml:"accept_score"`
 	RejectScore *float64 `yaml:"reject_score"`
+	Range       *string  `yaml:"range"`
 }
 
 // settings are the inherited values of a test data group.
@@ -31,6 +32,7 @@ type settings struct {
 	onReject, grading, graderFlags string
 	inputFlags, outputFlags        any
 	accept, reject                 float64
+	scoreRange                     string
 }
 
 var defaults = settings{onReject: "break", grading: "default", accept: 1}
@@ -57,6 +59,9 @@ func (s settings) with(g Grading) settings {
 	if g.RejectScore != nil {
 		s.reject = *g.RejectScore
 	}
+	if g.Range != nil {
+		s.scoreRange = *g.Range
+	}
 	return s
 }
 
@@ -64,6 +69,8 @@ func (s settings) with(g Grading) settings {
 type testdata struct {
 	fsys    fs.FS
 	scoring bool
+	// customScore takes test scores from the output validator's score.txt.
+	customScore bool
 	// legacy is problem.yaml grading, which overrides every group.
 	legacy Grading
 	// tests numbers the tests in the order ICPC uses them.
@@ -154,7 +161,49 @@ func (t *testdata) group(dir string, parent settings, isRoot bool) (spec.Group, 
 		group.Tests = append(group.Tests, test)
 		found = true
 	}
+	if t.customScore {
+		if err := t.custom(dir, s.scoreRange, &group); err != nil {
+			return group, false, err
+		}
+	}
 	return group, found, nil
+}
+
+// custom fits a group to scores from score.txt, which Gate counts as failed tests unless they are full.
+func (t *testdata) custom(dir, scoreRange string, g *spec.Group) error {
+	unsupported := func(value, format string, args ...any) error {
+		return spec.Fail(pkg.ErrUnsupported, dir, value, "%s: "+format, append([]any{dir}, args...)...)
+	}
+	parts := len(g.Tests) + len(g.Groups)
+	if g.StopOnFailure && parts > 1 {
+		// A rejected test earns 0, so stopping a min over tests changes nothing but would cut it at a partial score.
+		if g.Aggregate != "min" || len(g.Groups) > 0 {
+			return unsupported("break", "on_reject: break over several parts is not supported with scores from the output validator")
+		}
+		g.StopOnFailure = false
+	}
+	if len(g.Tests) == 0 || t.ignoreSample && !slices.ContainsFunc(g.Tests, func(test spec.Test) bool { return !test.Sample }) {
+		return nil
+	}
+	// score.txt has no bound of its own, so each test gets the top of the group's range.
+	fields := strings.Fields(scoreRange)
+	var limit points.Value
+	var err error
+	if len(fields) == 2 {
+		limit, err = points.Parse(fields[1])
+	}
+	switch {
+	case len(fields) != 2 || err != nil:
+		return unsupported(scoreRange, "an output validator that scores needs a finite range for the group, got %q", scoreRange)
+	case limit > 0 && g.Aggregate == "sum" && parts > 1:
+		return unsupported("sum", "scores from the output validator cannot be summed over several parts")
+	}
+	for i := range g.Tests {
+		if !t.ignoreSample || !g.Tests[i].Sample {
+			g.Tests[i].Points = limit
+		}
+	}
+	return nil
 }
 
 // grade maps the default grader settings of a group of a scoring problem to its accept score.

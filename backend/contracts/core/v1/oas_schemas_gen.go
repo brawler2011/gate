@@ -11028,7 +11028,8 @@ func (s *ProblemDraftNamedProgram) SetSource(val string) {
 
 // How a checker, interactor or validator is called and reports. testlib uses testlib's arguments and
 // exit codes; icpc follows the ICPC problem package format (exit 42 accepts, 43 rejects; a checker
-// reads the output on standard input and gets input, answer and a feedback directory).
+// reads the output on standard input and gets input, answer and a feedback directory, where an
+// accepting checker or interactor may write its points to score.txt).
 // Ref: #/components/schemas/ProblemDraftProtocol
 type ProblemDraftProtocol string
 
