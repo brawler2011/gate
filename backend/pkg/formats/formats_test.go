@@ -285,6 +285,25 @@ func TestICPCLegacyMetadata(t *testing.T) {
 	require.Equal(t, "Multations", p.Title)
 }
 
+// A legacy validator's score.txt is bounded by the top of the group's range.
+func TestICPCCustomScore(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "icpc-score")
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "icpc-score"))))
+	p, err := Read(dir)
+	require.NoError(t, err)
+	var got []points.Value
+	for _, test := range tests(p) {
+		got = append(got, test.Points)
+	}
+	require.Equal(t, []points.Value{0, 40 * points.Unit, 40 * points.Unit, 60 * points.Unit}, got, "ignore_sample still zeroes the sample")
+	write(t, dir, "data/secret/group1/testdata.yaml", "range: 0 40\n")
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "cannot be summed over several tests")
+	write(t, dir, "data/secret/group1/testdata.yaml", "range: 0 inf\ngrader_flags: min\n")
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "needs a finite range")
+}
+
 // 2025-09 scores map onto the group tree: all-or-nothing and min groups give each test the group's score, sum groups average it.
 func TestICPCCurrentScoring(t *testing.T) {
 	dir := unpack(t, "icpc-current-scoring")
@@ -311,7 +330,7 @@ func TestICPCCurrentScoring(t *testing.T) {
 		solutions = append(solutions, s.Path+" "+strings.Join(s.Verdicts, ","))
 	}
 	require.Equal(t, []string{"submissions/accepted/first.cpp OK", "submissions/accepted/ok.cpp OK", "submissions/partial/half.py WA,PE,OLE",
-		"submissions/scored/third.cpp OK,WA,PE,OLE,TLE,RE,MLE"}, solutions, "a rule with only a score runs the submission too")
+		"submissions/scored/third.cpp OK,WA,PE,OLE,TLE,RE,MLE,POINTS"}, solutions, "a rule with only a score runs the submission too")
 	require.Equal(t, &half, p.Solutions[2].Points)
 	require.Equal(t, "submissions/accepted/first.cpp", p.MainSolution)
 	require.Equal(t, "Scoring", p.Title)

@@ -24,6 +24,7 @@ type Grading struct {
 	OutputFlags any      `yaml:"output_validator_flags"`
 	AcceptScore *float64 `yaml:"accept_score"`
 	RejectScore *float64 `yaml:"reject_score"`
+	Range       *string  `yaml:"range"`
 }
 
 // settings are the inherited values of a test data group.
@@ -31,6 +32,7 @@ type settings struct {
 	onReject, grading, graderFlags string
 	inputFlags, outputFlags        any
 	accept, reject                 float64
+	scoreRange                     string
 }
 
 var defaults = settings{onReject: "break", grading: "default", accept: 1}
@@ -57,6 +59,9 @@ func (s settings) with(g Grading) settings {
 	if g.RejectScore != nil {
 		s.reject = *g.RejectScore
 	}
+	if g.Range != nil {
+		s.scoreRange = *g.Range
+	}
 	return s
 }
 
@@ -64,6 +69,8 @@ func (s settings) with(g Grading) settings {
 type testdata struct {
 	fsys    fs.FS
 	scoring bool
+	// customScore takes test scores from the output validator's score.txt.
+	customScore bool
 	// legacy is problem.yaml grading, which overrides every group.
 	legacy Grading
 	// tests numbers the tests in the order ICPC uses them.
@@ -154,7 +161,35 @@ func (t *testdata) group(dir string, parent settings, isRoot bool) (spec.Group, 
 		group.Tests = append(group.Tests, test)
 		found = true
 	}
+	if t.customScore && len(group.Tests) > 0 {
+		if err := t.customMax(dir, s.scoreRange, &group); err != nil {
+			return group, false, err
+		}
+	}
 	return group, found, nil
+}
+
+// customMax bounds each test by the top of its group's range, as score.txt has no bound of its own.
+// A group summing several parts has no per-test bound.
+func (t *testdata) customMax(dir, scoreRange string, g *spec.Group) error {
+	fields := strings.Fields(scoreRange)
+	var limit points.Value
+	var err error
+	if len(fields) == 2 {
+		limit, err = points.Parse(fields[1])
+	}
+	switch {
+	case len(fields) != 2 || err != nil:
+		return spec.Fail(pkg.ErrUnsupported, dir, scoreRange, "%s: an output validator that scores needs a finite range for the group, got %q", dir, scoreRange)
+	case limit > 0 && g.Aggregate == "sum" && len(g.Tests)+len(g.Groups) > 1:
+		return spec.Fail(pkg.ErrUnsupported, dir, "sum", "%s: scores from the output validator cannot be summed over several tests", dir)
+	}
+	for i := range g.Tests {
+		if !t.ignoreSample || !g.Tests[i].Sample {
+			g.Tests[i].Points = limit
+		}
+	}
+	return nil
 }
 
 // grade maps the default grader settings of a group of a scoring problem to its accept score.

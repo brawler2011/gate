@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 )
 
 // Protocol is how a checker, interactor or validator is called and reports its verdict.
@@ -20,6 +22,7 @@ const (
 	icpcReject   = 43
 	feedbackDir  = "feedback/"
 	judgeMessage = feedbackDir + "judgemessage.txt"
+	scoreFile    = feedbackDir + "score.txt"
 )
 
 // Jury is a compiled checker, interactor or validator; Args follow the arguments of its protocol.
@@ -39,7 +42,7 @@ func (j Jury) With(args []string) Jury {
 // icpcFeedback lets an ICPC checker or interactor write the feedback directory it gets after input and answer.
 func icpcFeedback(c *cmd) {
 	c.CopyIn[feedbackDir+".keep"] = *memoryFile("")
-	c.CopyOut = append(c.CopyOut, judgeMessage+"?")
+	c.CopyOut = append(c.CopyOut, judgeMessage+"?", scoreFile+"?")
 }
 
 // verdict reads a checker or interactor result; a program that did not exit on its own failed.
@@ -57,7 +60,16 @@ func (j Jury) verdict(r result, stdout string) (Status, *float64, string) {
 	}
 	switch r.ExitStatus {
 	case icpcAccept:
-		return StatusOK, nil, message
+		text, scored := r.Files[scoreFile]
+		if !scored {
+			return StatusOK, nil, message
+		}
+		score, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+		if err != nil {
+			return StatusFail, nil, fmt.Sprintf("score.txt holds %q, not a number", text)
+		}
+		return StatusPoints, &score, message
+	// Legacy validators often write a zero score.txt when they reject, which Kattis ignored.
 	case icpcReject:
 		return StatusWA, nil, message
 	default:
