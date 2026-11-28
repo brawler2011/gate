@@ -25,6 +25,9 @@ const gradersArg = "${graders}"
 // solutionArg in a [graders] setting stands for the problem's solution name.
 const solutionArg = "${solution}"
 
+// entryArg in a [graders] compile command stands for the entry grader's name without extension, such as a Java main class.
+const entryArg = "${entry}"
+
 // Graders are linked or run with every solution of a problem; Solution names the contestant's module or class for graders that import it.
 type Graders struct {
 	Files    map[string][]byte
@@ -44,7 +47,7 @@ func ValidSolutionName(name string) bool { return solutionName.MatchString(name)
 type LanguageGraders struct {
 	CodeFile string `toml:"code_file" json:"code_file"`
 	Compile  string `toml:"compile" json:"compile"`
-	// Entry is the grader that starts the program; an interpreter runs it in place of the solution.
+	// Entry is a pattern that exactly one grader, the one that starts the program, must match; an interpreter runs it in place of the solution.
 	Entry string `toml:"entry" json:"entry"`
 }
 
@@ -158,6 +161,11 @@ func ParseConfig(data []byte, variant string) (*Config, error) {
 		if g := lang.Graders; g != nil && (g.CodeFile == "" || g.Entry == "" && !slices.Contains(strings.Fields(g.Compile), gradersArg)) {
 			return nil, fmt.Errorf("language %q graders need code_file and an entry or ${graders} in compile", id)
 		}
+		if g := lang.Graders; g != nil {
+			if _, err := path.Match(g.Entry, ""); err != nil {
+				return nil, fmt.Errorf("language %q has invalid graders entry %q", id, g.Entry)
+			}
+		}
 		if lang.Variant == VariantFull && variant != VariantFull {
 			cfg.Missing[id] = lang
 			cfg.missingOrder = append(cfg.missingOrder, id)
@@ -174,7 +182,7 @@ type graded struct {
 	codeFile, compile, entry string
 }
 
-func (l Language) graded(solution string) (graded, bool) {
+func (l Language) graded(graders []string, solution string) (graded, bool) {
 	g := l.Graders
 	if g == nil {
 		return graded{codeFile: l.CodeFile, compile: l.Compile}, slices.Contains(strings.Fields(l.Compile), gradersArg)
@@ -183,13 +191,24 @@ func (l Language) graded(solution string) (graded, bool) {
 	if uses && !ValidSolutionName(solution) {
 		return graded{}, false
 	}
-	r := strings.NewReplacer(solutionArg, solution)
-	return graded{codeFile: r.Replace(g.CodeFile), compile: r.Replace(cmp.Or(g.Compile, l.Compile)), entry: g.Entry}, true
+	entry := ""
+	if g.Entry != "" {
+		matches := slices.DeleteFunc(slices.Clone(graders), func(name string) bool {
+			ok, _ := path.Match(g.Entry, name)
+			return !ok
+		})
+		if len(matches) != 1 {
+			return graded{}, false
+		}
+		entry = matches[0]
+	}
+	r := strings.NewReplacer(solutionArg, solution, entryArg, strings.TrimSuffix(entry, path.Ext(entry)))
+	return graded{codeFile: r.Replace(g.CodeFile), compile: r.Replace(cmp.Or(g.Compile, l.Compile)), entry: entry}, true
 }
 
 // Graded reports whether the language builds a solution with these grader files: they must hold its entry or a source it links, and none may replace the solution's own files.
 func (l Language) Graded(graders []string, solution string) bool {
-	g, ok := l.graded(solution)
+	g, ok := l.graded(graders, solution)
 	if !ok {
 		return false
 	}
@@ -201,7 +220,7 @@ func (l Language) Graded(graders []string, solution string) bool {
 		return false
 	}
 	linked := slices.Contains(strings.Fields(g.compile), gradersArg)
-	return (g.entry == "" || slices.Contains(graders, g.entry)) && (!linked || slices.ContainsFunc(graders, l.compiles)) && !slices.ContainsFunc(graders, clash)
+	return (!linked || slices.ContainsFunc(graders, l.compiles)) && !slices.ContainsFunc(graders, clash)
 }
 
 func (l Language) compiles(file string) bool {

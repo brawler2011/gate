@@ -83,6 +83,12 @@ type Files struct {
 type Resource struct {
 	Path string `xml:"path,attr"`
 	Type string `xml:"type,attr"`
+	// Assets name "solution" for files compiled with every solution, that is graders.
+	Assets []ResourceAsset `xml:"assets>asset"`
+}
+
+type ResourceAsset struct {
+	Name string `xml:"name,attr"`
 }
 
 type Executable struct {

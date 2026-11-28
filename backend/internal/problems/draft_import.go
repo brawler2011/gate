@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path"
@@ -221,9 +222,19 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		generators[g.Path] = name
 	}
 	solutions := map[string]string{}
+	graders := make([]string, len(p.Graders))
+	for i, g := range p.Graders {
+		graders[i] = g.Name
+	}
 	for _, s := range p.Solutions {
 		if s.Text == "" && s.Path != p.MainSolution && c.skip(s.Path) {
 			continue
+		}
+		if len(graders) > 0 && s.Path != p.MainSolution {
+			if lang, err := c.uc.Languages.Lookup(cmp.Or(s.Language, c.uc.Languages.ForPath(s.Name))); err == nil && !lang.Graded(graders, p.SolutionName) {
+				slog.WarnContext(ctx, "import skips a solution in a language without graders", "path", s.Path)
+				continue
+			}
 		}
 		programs := c.draft.SolutionPrograms()
 		name, err := c.named(&programs, s)
@@ -269,6 +280,17 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		draft *[]model.DraftFile
 	}{{p.Graders, &c.draft.Graders}, {p.Attachments, &c.draft.Attachments}} {
 		for _, f := range list.files {
+			// Draft attachments are text, so archives that some packages give participants stay out.
+			if list.draft == &c.draft.Attachments {
+				binary, err := c.binary(f.Path)
+				if err != nil {
+					return err
+				}
+				if binary {
+					slog.WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
+					continue
+				}
+			}
 			text, err := c.readText(f.Path, "")
 			if err != nil {
 				return err

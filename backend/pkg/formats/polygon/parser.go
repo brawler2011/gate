@@ -99,11 +99,16 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 			generators[spec.Stem(source)] = source
 		}
 		for _, r := range prob.Files.Resources {
-			switch path.Ext(r.Path) {
-			case ".sty", ".tex", ".ftl":
+			switch {
+			case slices.ContainsFunc(r.Assets, func(a ResourceAsset) bool { return a.Name == "solution" }):
+				p.Graders = append(p.Graders, spec.File{Name: path.Base(r.Path), Path: r.Path})
+			case path.Ext(r.Path) == ".sty" || path.Ext(r.Path) == ".tex" || path.Ext(r.Path) == ".ftl":
 			default:
 				p.Library = append(p.Library, spec.File{Name: path.Base(r.Path), Path: r.Path})
 			}
+		}
+		if err := includedHeaders(fsys, p); err != nil {
+			return nil, err
 		}
 	}
 	if p.Testset, err = groups(fsys, testset, generators); err != nil {
@@ -450,6 +455,26 @@ func markPretests(fsys fs.FS, main Testset, testsets []Testset, root *spec.Group
 			return spec.Fail(pkg.ErrUnknown, "problem.xml", strconv.Itoa(number), "pretest %d is not one of the tests", number)
 		}
 		tests[match].Pretest = true
+	}
+	return nil
+}
+
+var quotedInclude = regexp.MustCompile(`(?m)^\s*#\s*include\s*"([^"]+)"`)
+
+// includedHeaders adds the library headers that graders include, since Polygon compiles solutions with every resource at hand.
+func includedHeaders(fsys fs.FS, p *spec.Problem) error {
+	for i := 0; i < len(p.Graders); i++ {
+		data, err := spec.ReadFile(fsys, p.Graders[i].Path)
+		if err != nil {
+			return err
+		}
+		for _, m := range quotedInclude.FindAllSubmatch(data, -1) {
+			name := string(m[1])
+			j := slices.IndexFunc(p.Library, func(f spec.File) bool { return f.Name == name })
+			if j >= 0 && !slices.ContainsFunc(p.Graders, func(f spec.File) bool { return f.Name == name }) {
+				p.Graders = append(p.Graders, p.Library[j])
+			}
+		}
 	}
 	return nil
 }

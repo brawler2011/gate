@@ -43,12 +43,12 @@ var testCatalog = &sandbox.Config{
 	Missing: map[string]sandbox.Language{"kotlin": {Name: "Kotlin", Extensions: []string{"kt"}}},
 	Langs: map[string]sandbox.Language{
 		"c":        {Extensions: []string{"c"}},
-		"cpp17":    {Extensions: []string{"cpp", "cc", "cxx"}},
-		"cpp20":    {Extensions: []string{"cpp", "cc", "cxx"}},
-		"python3":  {Extensions: []string{"py"}},
+		"cpp17":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"cpp20":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"python3":  {Extensions: []string{"py"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.py", Entry: "grader.py"}},
 		"go":       {Extensions: []string{"go"}},
-		"java":     {Extensions: []string{"java"}},
-		"rust2021": {Extensions: []string{"rs"}},
+		"java":     {Extensions: []string{"java"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.java", Compile: "javac ${graders}", Entry: "*.java"}},
+		"rust2021": {Extensions: []string{"rs"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.rs", Entry: "main.rs"}},
 		"node":     {Extensions: []string{"js"}},
 	},
 }

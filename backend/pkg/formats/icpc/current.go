@@ -114,17 +114,14 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if prob.Limits.Memory > 0 {
 		p.MemoryLimitMb = prob.Limits.Memory
 	}
-	for dir, feature := range map[string]string{"include": "included files", "static_validator": "static validators"} {
-		if nonEmpty(fsys, dir) {
-			return nil, unsupported(dir, "", "%s are not supported", feature)
-		}
-	}
-	collect := func(folder string) ([]spec.Program, error) {
-		programs, headers, err := programs(fsys, folder)
-		p.Library = append(p.Library, headers...)
-		return programs, err
+	if nonEmpty(fsys, "static_validator") {
+		return nil, unsupported("static_validator", "", "static validators are not supported")
 	}
 	var err error
+	if p.Graders, p.SolutionName, err = graders(fsys); err != nil {
+		return nil, err
+	}
+	collect := collector(fsys, p, nil)
 	if p.Validators, err = collect("input_validators"); err != nil {
 		return nil, err
 	}
@@ -150,7 +147,7 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 		}
 	}
 	scoring := p.Grading == spec.GradingPoints
-	if p.Solutions, p.MainSolution, err = submissions(fsys, collect, scoring); err != nil {
+	if p.Solutions, p.MainSolution, err = submissions(fsys, collector(fsys, p, withoutGraders(p.Graders)), scoring); err != nil {
 		return nil, err
 	}
 	tree := currentData{fsys: fsys, scoring: scoring}
@@ -193,7 +190,7 @@ func outputValidator(fsys fs.FS, p *spec.Problem) (*spec.Program, error) {
 	if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == "build" || e.Name() == "run" }) {
 		return nil, spec.Fail(pkg.ErrUnsupported, dir, "", "%s: build and run scripts are not supported", dir)
 	}
-	sources, headers := split(dir, entries)
+	sources, headers := split(dir, entries, nil)
 	if len(sources) != 1 {
 		return nil, spec.Fail(pkg.ErrPackageLayout, dir, "", "%s must hold one source file, found %d", dir, len(sources))
 	}
