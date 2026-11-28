@@ -504,7 +504,7 @@ func isPlain(r rune) bool {
 
 func IsSourceFile(path string) bool {
 	switch strings.ToLower(extension(path)) {
-	case ".cpp", ".cc", ".cxx", ".c", ".py", ".go", ".java", ".kt", ".pas", ".dpr", ".rs", ".cs", ".js":
+	case ".cpp", ".cc", ".cxx", ".c++", ".c", ".py", ".go", ".java", ".kt", ".pas", ".dpr", ".rs", ".cs", ".js", ".d", ".hs", ".ml", ".rb", ".php", ".pl", ".scala":
 		return true
 	}
 	return false

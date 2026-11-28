@@ -14,7 +14,7 @@ execute = "${dir}/${name}"
 
 [cpp23]
 name = "C++23 (GCC 15)"
-extensions = ["cpp", "cc", "cxx"]
+extensions = ["cpp", "cc", "cxx", "c++"]
 syntax = "cpp"
 package = "gcc15"
 type = "compiler"
@@ -25,7 +25,7 @@ execute = "${dir}/${name}"
 
 [cpp20]
 name = "C++20 (GCC 15)"
-extensions = ["cpp", "cc", "cxx"]
+extensions = ["cpp", "cc", "cxx", "c++"]
 syntax = "cpp"
 package = "gcc15"
 type = "compiler"
@@ -36,7 +36,7 @@ execute = "${dir}/${name}"
 
 [cpp17]
 name = "C++17 (GCC 15)"
-extensions = ["cpp", "cc", "cxx"]
+extensions = ["cpp", "cc", "cxx", "c++"]
 syntax = "cpp"
 package = "gcc15"
 type = "compiler"

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
@@ -24,6 +25,9 @@ func DetectFormat(dir string) (string, error) {
 	return detect(root.FS())
 }
 
+// Classic PCMS2 packages judge through <script type="%icpc">.
+var classicScript = regexp.MustCompile(`<script\s+type\s*=\s*"%`)
+
 func detect(fsys fs.FS) (string, error) {
 	if _, err := fs.Stat(fsys, "problem.xml"); err == nil {
 		data, err := spec.ReadFile(fsys, "problem.xml")
@@ -31,7 +35,7 @@ func detect(fsys fs.FS) (string, error) {
 			return "", err
 		}
 		content := string(data)
-		if strings.Contains(content, "pcms2.ru") || strings.Contains(content, "-//PCMS2//") || strings.Contains(content, "<problem id=") {
+		if strings.Contains(content, "pcms2.ru") || strings.Contains(content, "-//PCMS2//") || strings.Contains(content, "<problem id=") || classicScript.MatchString(content) {
 			return "pcms2", nil
 		}
 		return "polygon", nil
@@ -77,8 +81,25 @@ func Read(dir string) (*spec.Problem, error) {
 	case "polygon":
 		return polygon.Read(fsys)
 	case "pcms2":
+		// Polygon exports for PCMS2 keep the full Polygon descriptor beside the classic one.
+		if _, err := fs.Stat(fsys, "problem.xml.polygon"); err == nil {
+			return polygon.Read(renamed{fsys, "problem.xml.polygon", "problem.xml"})
+		}
 		return pcms2.Read(fsys)
 	default:
 		return icpc.Read(fsys)
 	}
+}
+
+// renamed serves a file under another name.
+type renamed struct {
+	fs.FS
+	from, to string
+}
+
+func (r renamed) Open(name string) (fs.File, error) {
+	if name == r.to {
+		name = r.from
+	}
+	return r.FS.Open(name) //nolint:wrapcheck // errors pass through like the wrapped file system's
 }
