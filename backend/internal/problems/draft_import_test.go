@@ -399,6 +399,22 @@ func unpack(t *testing.T, name string) string {
 	return dir
 }
 
+// Solutions in languages the graders leave out are skipped, and the main solution moves to an accepted one that links.
+func TestImportSkipsSolutionsWithoutGraders(t *testing.T) {
+	plan, err := importDir(t, "../../pkg/testdata/icpc/grader-sum", map[string]string{"submissions/accepted/0.go": "package main\n", "attachments/kit.zip": "PK\x03\x04\x00"})
+	require.NoError(t, err)
+	defer plan.Close()
+	languages := map[string]string{}
+	for _, s := range plan.draft.Solutions {
+		languages[s.Name] = s.Language
+	}
+	require.NotContains(t, languages, "0")
+	require.NotContains(t, languages, "adder.go")
+	require.Equal(t, "cpp17", languages[*plan.draft.MainSolution])
+	require.Empty(t, plan.draft.Attachments)
+	require.NoError(t, plan.draft.ValidateBuild(importQuotas, newImportUseCase(t).BuildOptions.Languages))
+}
+
 func importDir(t *testing.T, source string, extra map[string]string) (*draftImport, error) {
 	return newImportUseCase(t).parseImport(context.Background(), packageArchive(t, source, extra), uuid.New(), 1)
 }
