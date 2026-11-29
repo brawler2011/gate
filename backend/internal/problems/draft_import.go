@@ -668,8 +668,16 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 	return nil
 }
 
-// addPictures stores the SVG of each PostScript or MetaPost picture that converts; the rest stay missing images for the build to report.
+// addPictures stores the SVG of each PostScript, MetaPost or TikZ picture that converts; the rest stay missing images for the build to report.
 func (c *importConverter) addPictures(ctx context.Context, pictures []spec.File) error {
+	asset := func(name string) bool {
+		return slices.ContainsFunc(c.draft.Assets, func(a model.DraftAsset) bool { return a.Name == name })
+	}
+	// A TikZ figure usually ships beside the image compiled from it.
+	pictures = slices.DeleteFunc(slices.Clone(pictures), func(f spec.File) bool {
+		_, compiled := statement.ImageFile(strings.TrimSuffix(f.Name, ".tex"), asset)
+		return path.Ext(f.Name) == ".tex" && compiled
+	})
 	if len(pictures) == 0 {
 		return nil
 	}
@@ -691,14 +699,11 @@ func (c *importConverter) addPictures(ctx context.Context, pictures []spec.File)
 	if err != nil {
 		return fmt.Errorf("create pictures dir: %w", err)
 	}
-	asset := func(name string) bool {
-		return slices.ContainsFunc(c.draft.Assets, func(a model.DraftAsset) bool { return a.Name == name })
-	}
 	c.pictures = map[string]string{}
 	for _, ps := range slices.Sorted(maps.Keys(svgs)) {
 		base := strings.TrimSuffix(ps, path.Ext(ps))
 		name := ps + ".svg"
-		if ext := strings.ToLower(path.Ext(ps)); (ext == ".eps" || ext == ".ps" || ext == ".mps") && !asset(base+".svg") {
+		if ext := strings.ToLower(path.Ext(ps)); (ext == ".eps" || ext == ".ps" || ext == ".mps" || ext == ".tex") && !asset(base+".svg") {
 			name = base + ".svg"
 		}
 		if asset(name) || !model.ValidFileName(name) {
@@ -719,6 +724,10 @@ func (c *importConverter) addPictures(ctx context.Context, pictures []spec.File)
 		c.result.objects = append(c.result.objects, object)
 		c.draft.Assets = append(c.draft.Assets, model.DraftAsset{Name: name, ObjectID: oid})
 		c.pictures[ps] = name
+		if path.Ext(ps) == ".tex" {
+			// Statements show the PDF that LaTeX compiles from a figure.
+			c.pictures[base+".pdf"] = name
+		}
 		// graphicx tries other extensions before PostScript, so an extensionless reference means the picture only without them.
 		if _, other := statement.ImageFile(base, asset); base != ps && !other {
 			c.pictures[base] = name
@@ -737,7 +746,7 @@ func (c *importConverter) checkImages() error {
 		for _, section := range s.SiteSections() {
 			for _, ref := range statement.ImageRefs(section.Text) {
 				if _, ok := statement.ImageFile(ref, c.draft.HasAsset); !ok {
-					return spec.Fail(pkg.ErrPackageLayout, "", ref, "the %s section of the %s statement shows %s, which no package file or MetaPost figure provides", section.Name, s.Language, ref)
+					return spec.Fail(pkg.ErrPackageLayout, "", ref, "the %s section of the %s statement shows %s, which no package file or converted figure provides", section.Name, s.Language, ref)
 				}
 			}
 		}

@@ -602,12 +602,30 @@ func TestImportConvertsPostScriptPictures(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{"photo.png", "photo.svg", "pic-1.svg", "pic-2.svg", "map.svg", "map.eps.svg"}, names)
 
+	figure := "\\documentclass{standalone}\\usepackage{tikz}\\begin{document}\\begin{tikzpicture}\\draw (0,0)--(1,1);\\end{tikzpicture}\\end{document}"
+	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
+		"statement-sections/english/legend.tex":  "\\includegraphics{fig.pdf} \\includegraphics{shown.pdf}",
+		"statement-sections/english/fig.tex":     figure,
+		"statement-sections/english/shown.tex":   figure,
+		"statement-sections/english/shown.pdf":   "%PDF",
+		"statement-sections/english/section.tex": "\\begin{tikzpicture}\\end{tikzpicture}",
+	})
+	plan, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	require.NoError(t, err)
+	defer plan.Close()
+	require.Equal(t, "\\includegraphics{fig.svg} \\includegraphics{shown.pdf}", plan.draft.Statement("en").Legend)
+	names = nil
+	for _, a := range plan.draft.Assets {
+		names = append(names, a.Name)
+	}
+	require.ElementsMatch(t, []string{"fig.svg", "shown.pdf"}, names, "a figure compiled in the package and a fragment stay as they are")
+
 	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
 		"statement-sections/english/legend.tex": "% \\includegraphics{old}\n\\includegraphics{pic-1} \\newcommand{\\img}[1]{\\includegraphics{#1}}\n\\includegraphics{pic-3}",
 		"statement-sections/english/pic.mp":     "beginfig(1); endfig; end",
 	})
 	_, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
-	require.ErrorContains(t, err, "the legend section of the en statement shows pic-3, which no package file or MetaPost figure provides")
+	require.ErrorContains(t, err, "the legend section of the en statement shows pic-3, which no package file or converted figure provides")
 }
 
 // Polygon tests may pipe generators and take a file that one run writes.
