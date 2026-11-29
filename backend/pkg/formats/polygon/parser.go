@@ -391,11 +391,11 @@ func statements(fsys fs.FS, p *spec.Problem, list, tutorials []Statement) []spec
 			}
 		}
 		images(fsys, p, dir)
+		// Sections may show pictures that only problem.tex's folder has, such as compiled MetaPost figures.
+		images(fsys, p, path.Dir(s.Path))
 		// A folder with only the tutorial leaves the statement to problem.tex.
 		if slices.ContainsFunc(statement.Order, func(name string) bool { return st.Sections[name] != "" }) {
 			st.TeX = ""
-		} else {
-			images(fsys, p, path.Dir(s.Path))
 		}
 		result = append(result, st)
 	}
@@ -488,7 +488,7 @@ func images(fsys fs.FS, p *spec.Problem, dir string) {
 	entries, _ := fs.ReadDir(fsys, dir)
 	for _, e := range entries {
 		if e.Type().IsRegular() {
-			p.AddStatementFile(e.Name(), path.Join(dir, e.Name()))
+			p.AddStatementFile(fsys, e.Name(), path.Join(dir, e.Name()))
 		}
 	}
 }
