@@ -2,6 +2,7 @@
 package spec
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -67,7 +68,7 @@ type Problem struct {
 	Attachments  []File
 	Statements   []Statement
 	Assets       []File
-	// Pictures are PostScript images and MetaPost sources that the import converts to SVG assets.
+	// Pictures are PostScript images, MetaPost sources and standalone TikZ figures that the import converts to SVG assets.
 	Pictures []File
 	// Testset is the root group of every test.
 	Testset Group
@@ -170,11 +171,13 @@ func (p *Problem) AddAsset(name, rel string) {
 	addFirst(&p.Assets, name, rel)
 }
 
-// AddStatementFile keeps an image as an asset and a PostScript or MetaPost picture for conversion; it ignores other files.
+// AddStatementFile keeps an image as an asset and a PostScript, MetaPost or TikZ picture for conversion; it ignores other files.
 // MetaPost names its outputs pic.1, pic.2, and so on, like Polygon's example.01, so only PostScript content tells them apart.
 func (p *Problem) AddStatementFile(fsys fs.FS, name, rel string) {
 	switch ext := strings.ToLower(path.Ext(name)); {
 	case ext == ".eps" || ext == ".ps" || ext == ".mp" || ext == ".mps" || metapostOutput.MatchString(ext) && postScript(fsys, rel):
+		addFirst(&p.Pictures, name, rel)
+	case ext == ".tex" && tikzFigure(fsys, rel):
 		addFirst(&p.Pictures, name, rel)
 	default:
 		if IsImage(name) {
@@ -194,6 +197,12 @@ func postScript(fsys fs.FS, name string) bool {
 	head := make([]byte, 2)
 	n, _ := io.ReadFull(f, head)
 	return string(head[:n]) == "%!"
+}
+
+// tikzFigure reports a whole LaTeX document that draws with TikZ, as figure sources beside a statement are.
+func tikzFigure(fsys fs.FS, name string) bool {
+	data, err := fs.ReadFile(fsys, name)
+	return err == nil && bytes.Contains(data, []byte("\\documentclass")) && bytes.Contains(data, []byte("\\begin{tikzpicture}"))
 }
 
 func addFirst(files *[]File, name, rel string) {

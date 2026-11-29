@@ -125,18 +125,27 @@ for f in **/*.svg; do rsvg-convert -f pdf -o "$f.pdf" "$f" && mv "$f.pdf" "$f" |
 	return pdf.Bytes(), nil
 }
 
-// pictureScript builds MetaPost sources into PostScript, then prints "name<TAB>base64 SVG" for every PostScript file; pictures that fail are left out.
-// dvisvgm runs Ghostscript without SAFER, so it reads only the EPS that SAFER Ghostscript rewrote.
+// pictureScript builds MetaPost sources into PostScript and TikZ figures into PDF, then prints "name<TAB>base64 SVG" for every PostScript
+// file and figure; pictures that fail are left out. dvisvgm runs Ghostscript without SAFER, so it reads only the EPS that SAFER
+// Ghostscript rewrote.
 const pictureScript = `shopt -s nullglob
+svg() {
+  gs -q -dSAFER -dBATCH -dNOPAUSE -dLastPage=1 -sDEVICE=eps2write -dEPSCrop -o /tmp/safe.eps "$2" </dev/null >/dev/null 2>&1 || return
+  dvisvgm --eps --no-fonts --output=/tmp/out.svg /tmp/safe.eps >/dev/null 2>&1 && [ -s /tmp/out.svg ] || return
+  printf '%s\t' "$1" >> svg; base64 -w0 /tmp/out.svg >> svg; echo >> svg; rm /tmp/out.svg
+}
 for f in *.mp; do mpost -interaction=batchmode -s prologues=3 "./$f" </dev/null >/dev/null 2>&1; done
 for f in *; do
-  [ -f "$f" ] && [ "$(head -c 2 -- "$f")" = '%!' ] || continue
-  gs -q -dSAFER -dBATCH -dNOPAUSE -sDEVICE=eps2write -dEPSCrop -o /tmp/safe.eps "./$f" </dev/null >/dev/null 2>&1 || continue
-  dvisvgm --eps --no-fonts --output=/tmp/out.svg /tmp/safe.eps >/dev/null 2>&1 && [ -s /tmp/out.svg ] || continue
-  printf '%s\t' "$f" >> svg; base64 -w0 /tmp/out.svg >> svg; echo >> svg; rm /tmp/out.svg
-done`
+  [ -f "$f" ] && [ "$(head -c 2 -- "$f")" = '%!' ] && svg "$f" "./$f"
+done
+tex=(*.tex)
+[ ${#tex[@]} -gt 0 ] && . /usr/bin/typeset-env && mkdir -p /tmp/tikz
+for f in "${tex[@]}"; do
+  lualatex -no-shell-escape -interaction=batchmode -halt-on-error -output-directory=/tmp/tikz "./$f" </dev/null >/dev/null 2>&1 && svg "$f" "/tmp/tikz/${f%.tex}.pdf"
+done
+true`
 
-// Pictures converts MetaPost sources and EPS or PS files to SVG, keyed by the name of the PostScript file it comes from.
+// Pictures converts MetaPost sources, EPS or PS files and TikZ figures to SVG, keyed by the name of the PostScript file or figure it comes from.
 func (t *Typesetter) Pictures(ctx context.Context, files map[string][]byte) (map[string][]byte, error) {
 	copyIn, release, err := t.copyIn(ctx, files)
 	if err != nil {
