@@ -445,7 +445,7 @@ func statements(fsys fs.FS, p *spec.Problem) []spec.Statement {
 				pdfs[language] = name
 				p.AddAsset(name, path.Join(dir, name))
 			default:
-				p.AddStatementFile(name, path.Join(dir, name))
+				p.AddStatementFile(fsys, name, path.Join(dir, name))
 			}
 		}
 	}
