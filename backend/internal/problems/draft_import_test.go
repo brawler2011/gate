@@ -602,12 +602,38 @@ func TestImportConvertsPostScriptPictures(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{"photo.png", "photo.svg", "pic-1.svg", "pic-2.svg", "map.svg", "map.eps.svg"}, names)
 
+	figure := "\\documentclass{standalone}\\usepackage{tikz}\\begin{document}\\begin{tikzpicture}\\draw (0,0)--(1,1);\\end{tikzpicture}\\end{document}"
+	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
+		"statement-sections/english/legend.tex": "\\includegraphics{fig.pdf} \\includegraphics{fig} \\includegraphics{photo}",
+		"statement-sections/english/fig.tex":    figure,
+		"statement-sections/english/fig.pdf":    "%PDF",
+		"statement-sections/english/photo.tex":  figure,
+		"statement-sections/english/photo.png":  "png",
+		"statement-sections/english/part.tex":   "\\begin{tikzpicture}\\end{tikzpicture}",
+	})
+	plan, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	require.NoError(t, err)
+	defer plan.Close()
+	require.Equal(t, "\\includegraphics{fig.svg} \\includegraphics{fig.svg} \\includegraphics{photo}", plan.draft.Statement("en").Legend,
+		"the site shows a PDF only as a link, so the figure replaces it, but photo.png stays")
+	names = nil
+	for _, a := range plan.draft.Assets {
+		names = append(names, a.Name)
+	}
+	require.ElementsMatch(t, []string{"fig.pdf", "fig.svg", "photo.png"}, names)
+
+	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
+		"statement-sections/english/legend.tex": "\\begin{tikzpicture}\\draw (0,0)--(1,1);\\end{tikzpicture}",
+	})
+	_, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	require.ErrorContains(t, err, "the legend section of the en statement draws with TikZ")
+
 	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
 		"statement-sections/english/legend.tex": "% \\includegraphics{old}\n\\includegraphics{pic-1} \\newcommand{\\img}[1]{\\includegraphics{#1}}\n\\includegraphics{pic-3}",
 		"statement-sections/english/pic.mp":     "beginfig(1); endfig; end",
 	})
 	_, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
-	require.ErrorContains(t, err, "the legend section of the en statement shows pic-3, which no package file or MetaPost figure provides")
+	require.ErrorContains(t, err, "the legend section of the en statement shows pic-3, which no package file or converted figure provides")
 }
 
 // Polygon tests may pipe generators and take a file that one run writes.

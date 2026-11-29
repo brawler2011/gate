@@ -23,6 +23,7 @@
           babel
           cm-unicode
           dvisvgm
+          epstopdf-pkg
           fontspec
           graphics
           hyphen-afrikaans
@@ -37,11 +38,20 @@
           hyphen-russian
           hyphen-swedish
           hyphen-ukrainian
+          infwarerr
+          ltxcmds
           luaotfload
           luatex
+          luatex85
           metafont
           metapost
+          pdftexcmds
+          pgf
+          pgfplots
+          standalone
           wrapfig
+          xcolor
+          xkeyval
         ]
       );
 
