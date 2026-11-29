@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,23 +36,9 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 	if limits.CPU <= 0 || limits.Wall <= 0 || limits.Memory == 0 || limits.Processes == 0 || limits.Output <= 0 || limits.Diagnostic <= 0 || limits.Diagnostic > 64*1024 {
 		return nil, fmt.Errorf("invalid sandbox file execution limits")
 	}
-	lang, err := s.config.Lookup(language)
+	argv, copyIn, err := s.program(executable, language, ".")
 	if err != nil {
 		return nil, err
-	}
-	name := lang.CodeFile
-	if lang.Type == "compiler" {
-		name = lang.CompileFile
-	}
-	if !fs.ValidPath(name) || !validFileID(executable.PrimaryFileID) {
-		return nil, fmt.Errorf("invalid executable")
-	}
-	copyIn := map[string]cmdFile{name: *cachedFile(executable.PrimaryFileID)}
-	for path, id := range executable.Dependencies {
-		if !fs.ValidPath(path) || path == name || !validFileID(id) {
-			return nil, fmt.Errorf("invalid executable dependency")
-		}
-		copyIn[path] = *cachedFile(id)
 	}
 	stdin := memoryFile("")
 	if input != (File{}) {
@@ -69,7 +56,6 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 		}
 		files = append(files, r)
 	}
-	argv := strings.Fields(strings.NewReplacer("${name}", name, "${dir}", ".").Replace(lang.Execute))
 	argv = append(argv, args...)
 	return &cmd{
 		Args: argv, Env: []string{"PATH=/usr/bin:/bin"}, Files: files, CopyIn: copyIn,
@@ -77,6 +63,29 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 		CPULimit:      uint64(limits.CPU), ClockLimit: uint64(limits.Wall), MemoryLimit: limits.Memory.Uint64(), ProcLimit: limits.Processes,
 		CopyOutMax: uint64(limits.Output),
 	}, nil
+}
+
+// program lays out an executable under dir and returns its command line.
+func (s *Sandbox) program(executable Executable, language, dir string) ([]string, map[string]cmdFile, error) {
+	lang, err := s.config.Lookup(language)
+	if err != nil {
+		return nil, nil, err
+	}
+	name := lang.CodeFile
+	if lang.Type == "compiler" {
+		name = lang.CompileFile
+	}
+	if !fs.ValidPath(name) || !validFileID(executable.PrimaryFileID) {
+		return nil, nil, fmt.Errorf("invalid executable")
+	}
+	copyIn := map[string]cmdFile{path.Join(dir, name): *cachedFile(executable.PrimaryFileID)}
+	for file, id := range executable.Dependencies {
+		if !fs.ValidPath(file) || file == name || !validFileID(id) {
+			return nil, nil, fmt.Errorf("invalid executable dependency")
+		}
+		copyIn[path.Join(dir, file)] = *cachedFile(id)
+	}
+	return strings.Fields(strings.NewReplacer("${name}", name, "${dir}", dir).Replace(lang.Execute)), copyIn, nil
 }
 
 // RunFiles exposes extra files as /dev/fd/3 onward without copying them into tmpfs.
@@ -228,21 +237,13 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, output string) (*FileRunR
 	}, nil
 }
 
-// CheckFiles gives an ICPC checker the output on standard input.
 func (s *Sandbox) CheckFiles(ctx context.Context, checker Jury, input, output, answer File, limits FileRunLimits) (*CheckerResult, error) {
 	limits.Output = limits.Diagnostic
-	stdin, args, extras := File{}, []string{"/dev/fd/3", "/dev/fd/4", "/dev/fd/5"}, []File{input, output, answer}
-	if checker.Protocol == ProtocolICPC {
-		stdin, args, extras = output, []string{"/dev/fd/3", "/dev/fd/4", feedbackDir}, []File{input, answer}
-	}
-	c, err := s.fileCommand(checker.Executable, checker.Language, stdin, append(args, checker.Args...), extras, limits)
+	c, err := s.juryCommand(checker, File{}, []string{"/dev/fd/3", "/dev/fd/4", "/dev/fd/5"}, []File{input, output, answer}, limits)
 	if err != nil {
 		return nil, err
 	}
 	c.CopyOutCached = nil
-	if checker.Protocol == ProtocolICPC {
-		icpcFeedback(c)
-	}
 	results, err := s.client.run(ctx, request{Cmd: []cmd{*c}})
 	if err != nil {
 		return nil, fmt.Errorf("checker file execution: %w", err)
@@ -276,18 +277,9 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 	if answer != (File{}) {
 		args, extra = append(args, "/dev/fd/4"), append(extra, answer)
 	}
-	if interactor.Protocol == ProtocolICPC {
-		args = []string{"/dev/fd/3", "/dev/null", feedbackDir}
-		if answer != (File{}) {
-			args[1] = "/dev/fd/4"
-		}
-	}
-	intr, err := s.fileCommand(interactor.Executable, interactor.Language, File{}, append(args, interactor.Args...), extra, interactorLimits)
+	intr, err := s.juryCommand(interactor, File{}, args, extra, interactorLimits)
 	if err != nil {
 		return nil, err
-	}
-	if interactor.Protocol == ProtocolICPC {
-		icpcFeedback(intr)
 	}
 	m := len(cmds)
 	var pipes []pipeMap

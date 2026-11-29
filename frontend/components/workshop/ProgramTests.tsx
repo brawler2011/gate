@@ -207,7 +207,7 @@ export const CheckerTests = ({draft, problemId}: Props): ReactNode => {
                 <Table.Th w={50}>№</Table.Th>
                 <Table.Th>Файлы</Table.Th>
                 <Table.Th>Ожидаемый вердикт</Table.Th>
-                <Table.Th>Ожидаемые баллы</Table.Th>
+                <Table.Th>Ожидаемая доля баллов</Table.Th>
                 <Table.Th>Результат</Table.Th>
                 <Table.Th />
               </Table.Tr>
@@ -252,6 +252,7 @@ export const CheckerTests = ({draft, problemId}: Props): ReactNode => {
                         placeholder="любые"
                         defaultValue={test.points ?? ""}
                         min={0}
+                        max={1}
                         decimalScale={2}
                         hideControls
                         onBlur={(e) => {

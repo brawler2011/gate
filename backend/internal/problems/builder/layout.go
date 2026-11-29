@@ -3,7 +3,9 @@ package builder
 import (
 	"github.com/brawler2011/gate/backend/internal/problems/archive"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
+	"github.com/brawler2011/gate/backend/pkg/syslib"
 )
 
 type placedProgram struct {
@@ -25,6 +27,12 @@ func programs(d model.Draft, languages *sandbox.Config) []placedProgram {
 	}
 	if d.Interactor != nil {
 		place("interactor", "interactor", "interactor", d.Interactor.DraftProgram)
+	}
+	for _, name := range d.Adapters() {
+		if adapter, ok := syslib.LookupAdapter(name); ok {
+			path := gfmt.AdapterPath(name)
+			result = append(result, placedProgram{key: programKey("adapter", name), role: "adapter", path: path, program: model.DraftProgram{Language: languages.ForPath(path), Source: adapter.Content}})
+		}
 	}
 	for _, list := range []struct {
 		role     string

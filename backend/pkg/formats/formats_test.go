@@ -225,31 +225,38 @@ func TestICPCGroups(t *testing.T) {
 	require.Empty(t, tests(p)[2].Answer)
 }
 
-func TestICPCProtocols(t *testing.T) {
-	protocols := func(p *spec.Problem) []string {
-		result := []string{p.Checker.Protocol}
+// Programs that include testlib.h speak it; others run behind the ICPC adapter for their role, which takes the flags per group.
+func TestICPCAdapters(t *testing.T) {
+	adapters := func(p *spec.Problem) []string {
+		result := []string{p.Checker.Adapter}
 		for _, v := range p.Validators {
-			result = append(result, v.Protocol)
+			result = append(result, v.Adapter)
 		}
 		return result
 	}
 	p, err := Read(filepath.Join("..", "testdata", "icpc", "a-plus-b"))
 	require.NoError(t, err)
-	require.Equal(t, []string{"testlib", "testlib"}, protocols(p))
+	require.Equal(t, []string{"", ""}, adapters(p))
 	p, err = Read(filepath.Join("..", "testdata", "icpc", "icpc-protocol"))
 	require.NoError(t, err)
-	require.Equal(t, []string{"icpc", "icpc"}, protocols(p))
+	require.Equal(t, []string{"icpc-checker", "icpc-validator"}, adapters(p))
 
 	dir := filepath.Join(t.TempDir(), "float-default")
 	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "float-default"))))
 	p, err = Read(dir)
 	require.NoError(t, err)
 	require.Equal(t, "default_validator.cpp", p.Checker.Name)
-	require.Equal(t, []string{"icpc", "float_tolerance", "1e-6"}, append(protocols(p), p.Checker.Args...))
+	require.Equal(t, []string{"icpc-checker"}, adapters(p))
+	require.Empty(t, p.Checker.Args)
+	for g := range p.Testset.All() {
+		if len(g.Tests) > 0 {
+			require.Equal(t, []string{"0.00", "float_tolerance", "1e-6"}, g.CheckerArgs, g.Name)
+		}
+	}
 	write(t, dir, "data/secret/testdata.yaml", "output_validator_flags: float_tolerance 1e-3\n")
 	p, err = Read(dir)
 	require.NoError(t, err)
-	require.Equal(t, []string{"float_tolerance", "1e-3"}, p.Testset.Groups[1].CheckerArgs, "group flags follow validator_flags")
+	require.Equal(t, []string{"0.00", "float_tolerance", "1e-6", "float_tolerance", "1e-3"}, p.Testset.Groups[1].CheckerArgs, "group flags follow validator_flags")
 	write(t, dir, "data/secret/testdata.yaml", "output_validator_flags: {name: v, flags: x}\n")
 	_, err = Read(dir)
 	require.ErrorContains(t, err, "output_validator_flags per validator is not supported")
@@ -355,9 +362,9 @@ func TestICPCCurrentScoring(t *testing.T) {
 	require.Equal(t, spec.Group{Aggregate: "sum", Groups: []spec.Group{
 		{Name: "sample", Aggregate: "sum", Tests: []spec.Test{sample}},
 		{Name: "secret", Aggregate: "sum", CheckerArgs: []string{"case_sensitive"}, Groups: []spec.Group{
-			{Name: "secret/1-easy", Aggregate: "min", StopOnFailure: true, Requires: []string{"sample"}, CheckerArgs: []string{"case_sensitive"},
+			{Name: "secret/1-easy", Aggregate: "min", StopOnFailure: true, Requires: []string{"sample"}, CheckerArgs: []string{"0.00", "case_sensitive"},
 				Tests: []spec.Test{test("secret/1-easy/a", 2, 30), test("secret/1-easy/nested/b", 3, 30)}},
-			{Name: "secret/2-sum", Aggregate: "avg", Requires: []string{"secret/1-easy"}, CheckerArgs: []string{"float_tolerance", "1e-6"},
+			{Name: "secret/2-sum", Aggregate: "avg", Requires: []string{"secret/1-easy"}, CheckerArgs: []string{"0.00", "float_tolerance", "1e-6"},
 				Tests: []spec.Test{test("secret/2-sum/c", 4, 70), test("secret/2-sum/d", 5, 70)}},
 		}},
 	}}, p.Testset)
@@ -390,8 +397,9 @@ func TestICPCCurrentScoring(t *testing.T) {
 		args[g.Name] = [2][]string{g.ValidatorArgs, g.CheckerArgs}
 	}
 	root := []string{"float_tolerance", "1E-6"}
-	require.Equal(t, map[string][2][]string{"": {}, "sample": {{"--n", "5"}, root}, "secret": {{"--n", "5"}, root},
-		"secret/1-easy": {{"--n", "5"}, root}, "secret/2-sum": {{"--n", "5"}, {"float_tolerance", "1e-6"}}}, args, "data/test_group.yaml applies to every group that sets nothing else")
+	withWorth := append([]string{"0.00"}, root...)
+	require.Equal(t, map[string][2][]string{"": {}, "sample": {{"--n", "5"}, withWorth}, "secret": {{"--n", "5"}, root},
+		"secret/1-easy": {{"--n", "5"}, withWorth}, "secret/2-sum": {{"--n", "5"}, {"0.00", "float_tolerance", "1e-6"}}}, args, "data/test_group.yaml applies to every group that sets nothing else")
 	write(t, dir, "data/test_group.yaml", "")
 
 	for file, change := range map[string][2]string{

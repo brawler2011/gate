@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-//go:embed testlib
+//go:embed testlib adapters
 var vendored embed.FS
 
 type File struct {
@@ -19,9 +19,9 @@ type File struct {
 	// Extensions select which programs can include the file.
 	Extensions []string
 	Version    string
-	Commit   string
-	Content  string
-	upstream map[string]bool
+	Commit     string
+	Content    string
+	upstream   map[string]bool
 }
 
 var catalog = []File{
@@ -49,7 +49,7 @@ func load(dir, name string, extensions []string, version string) File {
 type Checker struct {
 	Name        string
 	Description string
-	Content string
+	Content     string
 }
 
 var checkerDescriptions = map[string]string{
@@ -116,6 +116,54 @@ func LookupChecker(name string) (*Checker, bool) {
 func (c *Checker) Standalone() string {
 	testlib, _ := Lookup("testlib.h")
 	return strings.Replace(c.Content, testlibInclude, testlib.Content+"\n", 1)
+}
+
+// Adapter runs a program of another format as a testlib checker, interactor or validator, its Role.
+type Adapter struct {
+	Name    string
+	Role    string
+	Content string
+}
+
+const adapterInclude = "#include \"adapter.h\"\n"
+
+var adapters = loadAdapters()
+
+func loadAdapters() []Adapter {
+	shared, err := vendored.ReadFile("adapters/adapter.h")
+	if err != nil {
+		panic(err)
+	}
+	entries, err := vendored.ReadDir("adapters")
+	if err != nil {
+		panic(err)
+	}
+	var list []Adapter
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".cpp")
+		if !ok {
+			continue
+		}
+		data, err := vendored.ReadFile("adapters/" + e.Name())
+		if err != nil {
+			panic(err)
+		}
+		_, role, _ := strings.Cut(name, "-")
+		if !strings.Contains(string(data), adapterInclude) {
+			panic("syslib: adapter " + name + " does not include adapter.h")
+		}
+		list = append(list, Adapter{Name: name, Role: role, Content: strings.Replace(string(data), adapterInclude, string(shared), 1)})
+	}
+	return list
+}
+
+func LookupAdapter(name string) (*Adapter, bool) {
+	for i := range adapters {
+		if adapters[i].Name == name {
+			return &adapters[i], true
+		}
+	}
+	return nil, false
 }
 
 func Files() []File { return catalog }
