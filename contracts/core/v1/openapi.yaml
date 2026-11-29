@@ -3427,7 +3427,7 @@ components:
           items:
             type: string
     ProblemDraftAnswer:
-      description: An interactive test's answer is the interactor's output on the main solution, or provided for ICPC interactors, which read it.
+      description: An interactive test's answer is the interactor's output on the main solution, or provided for interactors behind an adapter, which read it.
       type: object
       required:
       - mode
@@ -3460,18 +3460,15 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
-    ProblemDraftProtocol:
+    ProblemDraftAdapter:
       type: string
-      description: How a checker, interactor or validator is called and reports. testlib uses testlib's arguments and exit codes; icpc follows the ICPC problem package format (exit 42 accepts, 43 rejects; a checker reads the output on standard input and gets input, answer and a feedback directory, where an accepting checker or interactor may write its points to score.txt).
-      enum:
-      - testlib
-      - icpc
+      description: Name of the system adapter that runs this program of another format, such as ICPC or CMS, as a testlib checker, interactor or validator; empty for a testlib program. Adapters are named after their format and role, such as icpc-checker, icpc-interactor, icpc-validator and cms-checker.
     ProblemDraftInteractor:
       type: object
       required:
       - language
       - source
-      - protocol
+      - adapter
       - args
       properties:
         language:
@@ -3479,20 +3476,20 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
-        protocol:
-          $ref: '#/components/schemas/ProblemDraftProtocol'
+        adapter:
+          $ref: '#/components/schemas/ProblemDraftAdapter'
         args:
           type: array
-          description: Arguments after those of the protocol; only ICPC programs take them.
+          description: Arguments after testlib's own; only programs behind an adapter take them.
           items:
             type: string
     ProblemDraftChecker:
-      description: The checker. A standard checker (standard is set) has an empty source and the testlib protocol; every build takes its current version from GET /lib with the system testlib.h, compiled in the C++ configuration language.
+      description: The checker. A standard checker (standard is set) has an empty source and no adapter; every build takes its current version from GET /lib with the system testlib.h, compiled in the C++ configuration language.
       type: object
       required:
       - language
       - source
-      - protocol
+      - adapter
       - args
       - standard
       - tests
@@ -3505,11 +3502,11 @@ components:
         standard:
           type: string
           description: Name of a standard checker from GET /lib, such as wcmp, or empty for the author's own source.
-        protocol:
-          $ref: '#/components/schemas/ProblemDraftProtocol'
+        adapter:
+          $ref: '#/components/schemas/ProblemDraftAdapter'
         args:
           type: array
-          description: Arguments after those of the protocol; only ICPC programs take them.
+          description: Arguments after testlib's own; only programs behind an adapter take them.
           items:
             type: string
         tests:
@@ -3553,7 +3550,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: Points the checker must give with the POINTS verdict; null accepts any.
+          description: The share of the test's points, from 0 to 1, the checker must give with the POINTS verdict; null accepts any.
     ProblemDraftValidatorTest:
       type: object
       required:
@@ -3693,7 +3690,7 @@ components:
       - name
       - language
       - source
-      - protocol
+      - adapter
       - args
       - groups
       - tests
@@ -3706,11 +3703,11 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
-        protocol:
-          $ref: '#/components/schemas/ProblemDraftProtocol'
+        adapter:
+          $ref: '#/components/schemas/ProblemDraftAdapter'
         args:
           type: array
-          description: Arguments after those of the protocol; only ICPC programs take them.
+          description: Arguments after testlib's own; only programs behind an adapter take them.
           items:
             type: string
         groups:
@@ -3844,12 +3841,12 @@ components:
           - points
           - none
         checker_args:
-          description: Passed after the ICPC checker's or interactor's own arguments on the group's own tests.
+          description: Passed after the checker's or interactor's own arguments on the group's own tests; only programs behind an adapter take them. The ICPC adapters take the test's points first, which score.txt counts against.
           type: array
           items:
             type: string
         validator_args:
-          description: Passed after the ICPC validators' own arguments on the group's own tests.
+          description: Passed after the validators' own arguments on the group's own tests; only programs behind an adapter take them.
           type: array
           items:
             type: string

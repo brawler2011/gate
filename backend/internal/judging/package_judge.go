@@ -82,7 +82,6 @@ func (j *PackageJudge) program(ctx context.Context, pkg *LoadedPackage, path, la
 	return j.Files.UploadCompiled(ctx, compiled.Dir(), int64(limits.Output)) //nolint:wrapcheck // already describes the upload
 }
 
-
 func (j *PackageJudge) roleProgram(ctx context.Context, pkg *LoadedPackage, role string) (*sandbox.Jury, error) {
 	path, source, ok := pkg.Format.Problem.Program(role)
 	if !ok {
@@ -92,15 +91,24 @@ func (j *PackageJudge) roleProgram(ctx context.Context, pkg *LoadedPackage, role
 	if err != nil {
 		return nil, err
 	}
-	protocol := sandbox.Protocol(source.Protocol)
-	if protocol == "" {
-		protocol = sandbox.ProtocolTestlib
+	if source.Adapter == "" {
+		return &sandbox.Jury{Executable: executable, Language: source.Language, Args: source.Args}, nil
 	}
-	return &sandbox.Jury{Executable: executable, Language: source.Language, Protocol: protocol, Args: source.Args}, nil
+	adapterPath := gfmt.AdapterPath(source.Adapter)
+	language := pkg.Format.Problem.Sources[adapterPath].Language
+	adapter, err := j.program(ctx, pkg, adapterPath, language)
+	if err != nil {
+		j.releaseExecutable(executable)
+		return nil, err
+	}
+	return &sandbox.Jury{Executable: adapter, Language: language, Args: source.Args, Wraps: &sandbox.Wrapped{Executable: executable, Language: source.Language}}, nil
 }
 func (j *PackageJudge) releaseRoleProgram(p *sandbox.Jury) {
 	if p != nil {
 		j.releaseExecutable(p.Executable)
+		if p.Wraps != nil {
+			j.releaseExecutable(p.Wraps.Executable)
+		}
 	}
 }
 
@@ -259,6 +267,7 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 	}
 	return result, nil
 }
+
 // JudgeOutputs checks the outputs an output-only submission gave, files named by test ordinal in dir; a missing one is WA.
 func (j *PackageJudge) JudgeOutputs(ctx context.Context, pkg *LoadedPackage, submissionID uuid.UUID, dir string, pretests bool, progress Progress) (*FinalVerdict, error) {
 	p := pkg.Format.Problem

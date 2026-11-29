@@ -75,8 +75,8 @@ const GroupsSection = ({draft, problemId}: PanelProps): ReactNode => {
   const [parent, setParent] = useState<string | null>(null);
   const rows = groupRows(draft);
   const maxPoints = groupMaxPoints(draft);
-  const icpcChecker = [draft.checker, draft.interactor].some((p) => p?.protocol === "icpc");
-  const icpcValidators = draft.validators.some((v) => v.protocol === "icpc");
+  const adaptedChecker = [draft.checker, draft.interactor].some((p) => p?.adapter);
+  const adaptedValidators = draft.validators.some((v) => v.adapter);
 
   const update = (id: string, patch: Parameters<typeof updateGroup>[2]) =>
     save((current) => updateGroup(current, id, patch));
@@ -98,7 +98,7 @@ const GroupsSection = ({draft, problemId}: PanelProps): ReactNode => {
               <Table.Th>До первой ошибки</Table.Th>
               <Table.Th>Видно на контесте</Table.Th>
               <Table.Th>Требует</Table.Th>
-              {(icpcChecker || icpcValidators) && <Table.Th>Аргументы</Table.Th>}
+              {(adaptedChecker || adaptedValidators) && <Table.Th>Аргументы</Table.Th>}
               <Table.Th>Баллы</Table.Th>
               <Table.Th />
             </Table.Tr>
@@ -159,11 +159,11 @@ const GroupsSection = ({draft, problemId}: PanelProps): ReactNode => {
                     />
                   )}
                 </Table.Td>
-                {(icpcChecker || icpcValidators) && (
+                {(adaptedChecker || adaptedValidators) && (
                   <Table.Td>
                     <Stack gap={4}>
-                      {icpcChecker && <ArgsInput label="чекеру" value={group.checker_args} onSave={(args) => void update(group.id, {checker_args: args})} />}
-                      {icpcValidators && (
+                      {adaptedChecker && <ArgsInput label="чекеру" value={group.checker_args} onSave={(args) => void update(group.id, {checker_args: args})} />}
+                      {adaptedValidators && (
                         <ArgsInput label="валидаторам" value={group.validator_args} onSave={(args) => void update(group.id, {validator_args: args})} />
                       )}
                     </Stack>

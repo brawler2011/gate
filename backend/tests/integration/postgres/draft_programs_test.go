@@ -4,10 +4,9 @@ package postgres_test
 
 import (
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/brawler2011/gate/backend/pkg/sandbox"
 )
 
-var testlib = model.DraftJury{Protocol: sandbox.ProtocolTestlib}
+var testlib = model.DraftJury{}
 
 func program(language, source string) *model.DraftProgram {
 	return &model.DraftProgram{Language: language, Source: source}

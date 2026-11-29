@@ -17797,6 +17797,46 @@ func (s *ProblemDraft) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ProblemDraftAdapter as json.
+func (s ProblemDraftAdapter) Encode(e *jx.Encoder) {
+	unwrapped := string(s)
+
+	e.Str(unwrapped)
+}
+
+// Decode decodes ProblemDraftAdapter from json.
+func (s *ProblemDraftAdapter) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProblemDraftAdapter to nil")
+	}
+	var unwrapped string
+	if err := func() error {
+		v, err := d.Str()
+		unwrapped = string(v)
+		if err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ProblemDraftAdapter(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProblemDraftAdapter) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProblemDraftAdapter) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *ProblemDraftAnswer) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -18098,8 +18138,8 @@ func (s *ProblemDraftChecker) encodeFields(e *jx.Encoder) {
 		e.Str(s.Standard)
 	}
 	{
-		e.FieldStart("protocol")
-		s.Protocol.Encode(e)
+		e.FieldStart("adapter")
+		s.Adapter.Encode(e)
 	}
 	{
 		e.FieldStart("args")
@@ -18123,7 +18163,7 @@ var jsonFieldsNameOfProblemDraftChecker = [6]string{
 	0: "language",
 	1: "source",
 	2: "standard",
-	3: "protocol",
+	3: "adapter",
 	4: "args",
 	5: "tests",
 }
@@ -18173,15 +18213,15 @@ func (s *ProblemDraftChecker) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"standard\"")
 			}
-		case "protocol":
+		case "adapter":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Protocol.Decode(d); err != nil {
+				if err := s.Adapter.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"protocol\"")
+				return errors.Wrap(err, "decode field \"adapter\"")
 			}
 		case "args":
 			requiredBitSet[0] |= 1 << 4
@@ -19187,8 +19227,8 @@ func (s *ProblemDraftInteractor) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
-		e.FieldStart("protocol")
-		s.Protocol.Encode(e)
+		e.FieldStart("adapter")
+		s.Adapter.Encode(e)
 	}
 	{
 		e.FieldStart("args")
@@ -19203,7 +19243,7 @@ func (s *ProblemDraftInteractor) encodeFields(e *jx.Encoder) {
 var jsonFieldsNameOfProblemDraftInteractor = [4]string{
 	0: "language",
 	1: "source",
-	2: "protocol",
+	2: "adapter",
 	3: "args",
 }
 
@@ -19240,15 +19280,15 @@ func (s *ProblemDraftInteractor) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
-		case "protocol":
+		case "adapter":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				if err := s.Protocol.Decode(d); err != nil {
+				if err := s.Adapter.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"protocol\"")
+				return errors.Wrap(err, "decode field \"adapter\"")
 			}
 		case "args":
 			requiredBitSet[0] |= 1 << 3
@@ -19597,46 +19637,6 @@ func (s *ProblemDraftNamedProgram) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProblemDraftNamedProgram) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ProblemDraftProtocol as json.
-func (s ProblemDraftProtocol) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ProblemDraftProtocol from json.
-func (s *ProblemDraftProtocol) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ProblemDraftProtocol to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ProblemDraftProtocol(v) {
-	case ProblemDraftProtocolTestlib:
-		*s = ProblemDraftProtocolTestlib
-	case ProblemDraftProtocolIcpc:
-		*s = ProblemDraftProtocolIcpc
-	default:
-		*s = ProblemDraftProtocol(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ProblemDraftProtocol) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ProblemDraftProtocol) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -20435,8 +20435,8 @@ func (s *ProblemDraftValidator) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
-		e.FieldStart("protocol")
-		s.Protocol.Encode(e)
+		e.FieldStart("adapter")
+		s.Adapter.Encode(e)
 	}
 	{
 		e.FieldStart("args")
@@ -20468,7 +20468,7 @@ var jsonFieldsNameOfProblemDraftValidator = [7]string{
 	0: "name",
 	1: "language",
 	2: "source",
-	3: "protocol",
+	3: "adapter",
 	4: "args",
 	5: "groups",
 	6: "tests",
@@ -20519,15 +20519,15 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
-		case "protocol":
+		case "adapter":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Protocol.Decode(d); err != nil {
+				if err := s.Adapter.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"protocol\"")
+				return errors.Wrap(err, "decode field \"adapter\"")
 			}
 		case "args":
 			requiredBitSet[0] |= 1 << 4

@@ -453,6 +453,9 @@ func (e *execution) compile(ctx context.Context) error {
 	s := e.build.Snapshot
 	d := s.Draft
 	required := map[string]bool{"checker": true, "interactor": true}
+	for _, name := range d.Adapters() {
+		required[programKey("adapter", name)] = true
+	}
 	for _, v := range d.Validators {
 		required[programKey("validator", v.Name)] = true
 	}
@@ -522,6 +525,17 @@ func (e *execution) compile(ctx context.Context) error {
 		return nil
 	})
 }
+
+// jury runs the program compiled under key, behind its adapter when it has one.
+func (e *execution) jury(key string, j model.DraftJury) sandbox.Jury {
+	c := e.compiled[key]
+	if j.Adapter == "" {
+		return sandbox.Jury{Executable: c.executable, Language: c.language, Args: j.Args}
+	}
+	a := e.compiled[programKey("adapter", j.Adapter)]
+	return sandbox.Jury{Executable: a.executable, Language: a.language, Args: j.Args, Wraps: &sandbox.Wrapped{Executable: c.executable, Language: c.language}}
+}
+
 func command(in model.DraftInput) string {
 	steps := make([][]string, len(in.Steps))
 	for i, step := range in.Steps {
@@ -842,8 +856,7 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		if !s.Draft.Validates(validator, test.GroupID) {
 			continue
 		}
-		v := e.compiled[programKey("validator", validator.Name)]
-		result, err := e.sandbox.ValidateFiles(ctx, validator.Jury(v.executable, v.language).With(group.ValidatorArgs), sandbox.FileID(inputID), group.Name, aux)
+		result, err := e.sandbox.ValidateFiles(ctx, e.jury(programKey("validator", validator.Name), validator.DraftJury).With(group.ValidatorArgs), sandbox.FileID(inputID), group.Name, aux)
 		if err != nil {
 			return tr, fail("validate", test.Ordinal, "infrastructure", fmt.Errorf("validator %s: %w", validator.Name, err))
 		}
@@ -866,8 +879,7 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 			ids = append(ids, id)
 		}
 		sol := e.compiled[programKey("solution", *s.Draft.MainSolution)]
-		intr := e.compiled["interactor"]
-		result, err := e.sandbox.InteractFiles(ctx, sol.executable, sol.language, s.Draft.Interactor.Jury(intr.executable, intr.language).With(group.CheckerArgs), s.Draft.Processes, sandbox.FileID(inputID), answer, e.solutionLimits(limit), aux)
+		result, err := e.sandbox.InteractFiles(ctx, sol.executable, sol.language, e.jury("interactor", s.Draft.Interactor.DraftJury).With(group.CheckerArgs), s.Draft.Processes, sandbox.FileID(inputID), answer, e.solutionLimits(limit), aux)
 		if err != nil {
 			return tr, fail("interact", test.Ordinal, "infrastructure", err)
 		}
@@ -917,8 +929,7 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		}
 	}
 	if s.Draft.Checker != nil {
-		checker := e.compiled["checker"]
-		result, err := e.sandbox.CheckFiles(ctx, s.Draft.Checker.Jury(checker.executable, checker.language).With(group.CheckerArgs), sandbox.FileID(inputID), sandbox.FileID(outputID), sandbox.FileID(answerID), aux)
+		result, err := e.sandbox.CheckFiles(ctx, e.jury("checker", s.Draft.Checker.DraftJury).With(group.CheckerArgs), sandbox.FileID(inputID), sandbox.FileID(outputID), sandbox.FileID(answerID), aux)
 		if err != nil {
 			return tr, fail("check", test.Ordinal, "infrastructure", err)
 		}
@@ -996,8 +1007,7 @@ func (e *execution) judgeOnce(ctx context.Context, name string, test model.Draft
 	result := judging.TestResult{TestNumber: test.Ordinal}
 	var outputID string
 	if spec.Interactive(s.Draft.Type) {
-		intr := e.compiled["interactor"]
-		r, err := e.sandbox.InteractFiles(ctx, sol.executable, sol.language, s.Draft.Interactor.Jury(intr.executable, intr.language).With(args), s.Draft.Processes, sandbox.FileID(inputID), sandbox.FileID(answerID), e.solutionLimits(limit), aux)
+		r, err := e.sandbox.InteractFiles(ctx, sol.executable, sol.language, e.jury("interactor", s.Draft.Interactor.DraftJury).With(args), s.Draft.Processes, sandbox.FileID(inputID), sandbox.FileID(answerID), e.solutionLimits(limit), aux)
 		if err != nil {
 			return result, err
 		}
@@ -1013,8 +1023,7 @@ func (e *execution) judgeOnce(ctx context.Context, name string, test model.Draft
 		outputID, result.Verdict, result.Time = r.OutputID, string(r.Status), e.pipeline.Calibration().Normalize(r.Time).Nanoseconds()
 	}
 	if s.Draft.Checker != nil && result.Verdict == string(sandbox.StatusOK) {
-		checker := e.compiled["checker"]
-		r, err := e.sandbox.CheckFiles(ctx, s.Draft.Checker.Jury(checker.executable, checker.language).With(args), sandbox.FileID(inputID), sandbox.FileID(outputID), sandbox.FileID(answerID), aux)
+		r, err := e.sandbox.CheckFiles(ctx, e.jury("checker", s.Draft.Checker.DraftJury).With(args), sandbox.FileID(inputID), sandbox.FileID(outputID), sandbox.FileID(answerID), aux)
 		if err != nil {
 			return result, err
 		}
@@ -1098,7 +1107,6 @@ func (e *execution) checkPrograms(ctx context.Context) error {
 	results := []model.ProgramTestResult{}
 	mismatches := []string{}
 	if d.Checker != nil {
-		checker := e.compiled["checker"]
 		for i := range d.Checker.Tests {
 			t := &d.Checker.Tests[i]
 			var files [3]sandbox.File
@@ -1109,7 +1117,7 @@ func (e *execution) checkPrograms(ctx context.Context) error {
 				}
 				files[j] = f
 			}
-			r, err := e.sandbox.CheckFiles(ctx, d.Checker.Jury(checker.executable, checker.language), files[0], files[1], files[2], aux)
+			r, err := e.sandbox.CheckFiles(ctx, e.jury("checker", d.Checker.DraftJury), files[0], files[1], files[2], aux)
 			if err != nil {
 				return fail("program-tests", 0, "infrastructure", fmt.Errorf("checker test %d: %w", i+1, err))
 			}
@@ -1121,14 +1129,13 @@ func (e *execution) checkPrograms(ctx context.Context) error {
 		}
 	}
 	for _, v := range d.Validators {
-		validator := e.compiled[programKey("validator", v.Name)]
 		for i := range v.Tests {
 			t := &v.Tests[i]
 			input, err := file(t.Input)
 			if err != nil {
 				return fail("program-tests", 0, "infrastructure", fmt.Errorf("validator %s test %d: %w", v.Name, i+1, err))
 			}
-			r, err := e.sandbox.ValidateFiles(ctx, v.Jury(validator.executable, validator.language), input, t.Group, aux)
+			r, err := e.sandbox.ValidateFiles(ctx, e.jury(programKey("validator", v.Name), v.DraftJury), input, t.Group, aux)
 			if err != nil {
 				return fail("program-tests", 0, "infrastructure", fmt.Errorf("validator %s test %d: %w", v.Name, i+1, err))
 			}

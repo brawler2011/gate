@@ -89,6 +89,10 @@ const ProgramEditor = (props: ProgramEditorProps): ReactNode => {
   );
 };
 
+// Imported programs of another format, such as ICPC validators, run behind a system adapter that speaks testlib to Gate.
+const AdapterNote = ({adapter}: {adapter?: string}): ReactNode =>
+  adapter ? <Text size="xs" c="dimmed">Запускается через системный переходник {adapter}</Text> : null;
+
 const NewProgramForm = ({withName, saving, onCreate}: {
   withName: boolean;
   saving: boolean;
@@ -328,7 +332,7 @@ const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNod
               return save((current) =>
                 role === "checker"
                   ? setSingleProgram(current, "checker", customChecker(language, source))
-                  : setSingleProgram(current, "interactor", {language, source, protocol: "testlib", args: []}),
+                  : setSingleProgram(current, "interactor", {language, source, adapter: "", args: []}),
               );
             }}
           />
@@ -361,7 +365,9 @@ const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNod
           void save((current) => setSingleProgram(current, role, {...(current[role] ?? program), ...patch}))
         }
         onDelete={() => void save((current) => setSingleProgram(current, role, null))}
-      />
+      >
+        <AdapterNote adapter={draft[role]?.adapter} />
+      </ProgramEditor>
       {checker && <CheckerTests draft={draft} problemId={problemId} />}
     </Stack>
   );
@@ -487,6 +493,7 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
                 saving={isSaving}
                 onRename={(name) => void rename(selected.name, name)}
               />
+              {role === "validator" && <AdapterNote adapter={draft.validators.find((v) => v.name === selected.name)?.adapter} />}
               {role === "validator" && (
                 <MultiSelect
                   label="Группы"

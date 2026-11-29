@@ -136,13 +136,17 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	case output == nil:
 		output = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: defaultValidator}
 	}
+	role := "checker"
 	if interactive {
-		p.Interactor = output
+		role, p.Interactor = "interactor", output
 	} else {
 		p.Checker = output
 	}
-	for _, program := range append([]*spec.Program{output}, pointers(p.Validators)...) {
-		if program.Protocol, err = protocol(fsys, *program); err != nil {
+	if output.Adapter, err = adapter(fsys, *output, role); err != nil {
+		return nil, err
+	}
+	for i := range p.Validators {
+		if p.Validators[i].Adapter, err = adapter(fsys, p.Validators[i], "validator"); err != nil {
 			return nil, err
 		}
 	}
@@ -157,18 +161,11 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if err := hasTests(fsys, &p.Testset); err != nil {
 		return nil, err
 	}
+	adapterArgs(output, &p.Testset, false)
 	p.Statements = statements(fsys, p)
 	prob.Name.title(p)
 	p.Attachments, err = attachments(fsys)
 	return p, err
-}
-
-func pointers(programs []spec.Program) []*spec.Program {
-	var result []*spec.Program
-	for i := range programs {
-		result = append(result, &programs[i])
-	}
-	return result
 }
 
 // nonEmpty ignores dotfiles such as .gitkeep.

@@ -2,6 +2,7 @@
 package icpc
 
 import (
+	"cmp"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -107,20 +108,22 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if p.Validators, err = collect("input_validators"); err != nil {
 		return nil, err
 	}
-	for _, programs := range [][]spec.Program{output, p.Validators} {
-		for i := range programs {
-			if programs[i].Protocol, err = protocol(fsys, programs[i]); err != nil {
-				return nil, err
-			}
+	for i := range p.Validators {
+		if p.Validators[i].Adapter, err = adapter(fsys, p.Validators[i], "validator"); err != nil {
+			return nil, err
 		}
 	}
 	if len(output) == 1 {
 		output[0].Args = strings.Fields(prob.ValidatorFlags)
 		// The output validator of an interactive problem is its interactor.
+		role := "checker"
 		if interactive {
-			p.Interactor = &output[0]
+			role, p.Interactor = "interactor", &output[0]
 		} else {
 			p.Checker = &output[0]
+		}
+		if output[0].Adapter, err = adapter(fsys, output[0], role); err != nil {
+			return nil, err
 		}
 	}
 	if p.Generators, err = collect("generators"); err != nil {
@@ -133,6 +136,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if p.Testset, err = tree.read(); err != nil {
 		return nil, err
 	}
+	adapterArgs(cmp.Or(p.Checker, p.Interactor), &p.Testset, customScore)
 	if err := hasTests(fsys, &p.Testset); err != nil {
 		return nil, err
 	}
@@ -173,8 +177,8 @@ var defaultValidator string
 
 var testlibInclude = regexp.MustCompile(`(?m)^\s*#\s*include\s*["<]testlib\.h[">]`)
 
-// Programs including testlib.h are taken to speak its protocol, as Gate's own fixtures do.
-func protocol(fsys fs.FS, p spec.Program) (string, error) {
+// adapter runs a program in role behind the ICPC adapter, unless it includes testlib.h, as Gate's own fixtures do.
+func adapter(fsys fs.FS, p spec.Program, role string) (string, error) {
 	text := p.Text
 	if text == "" {
 		data, err := spec.ReadFile(fsys, p.Path)
@@ -184,9 +188,31 @@ func protocol(fsys fs.FS, p spec.Program) (string, error) {
 		text = string(data)
 	}
 	if testlibInclude.MatchString(text) {
-		return "testlib", nil
+		return "", nil
 	}
-	return "icpc", nil
+	return "icpc-" + role, nil
+}
+
+// adapterArgs moves the flags of an output validator behind the ICPC adapter into the checker arguments of each group with tests,
+// after the test's worth, which the adapter takes first: score.txt counts only against a positive worth.
+func adapterArgs(program *spec.Program, root *spec.Group, customScore bool) {
+	if program == nil || program.Adapter == "" {
+		return
+	}
+	flags := program.Args
+	program.Args = nil
+	for g := range root.All() {
+		var worth points.Value
+		for _, t := range g.Tests {
+			if customScore {
+				worth = max(worth, t.Points)
+			}
+		}
+		if len(g.Tests) == 0 || worth == 0 && len(flags)+len(g.CheckerArgs) == 0 {
+			continue
+		}
+		g.CheckerArgs = append(append([]string{worth.String()}, flags...), g.CheckerArgs...)
+	}
 }
 
 // A program is one source file with its adjacent headers, optionally in its own directory.

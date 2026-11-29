@@ -38,7 +38,7 @@ type TestResult struct {
 	Public     bool
 	Group      string
 	Verdict    string
-	// Score is the number a checker or interactor gave with POINTS; Award turns it into Points.
+	// Score is the share of the test's points a checker or interactor gave with POINTS; Award turns it into Points.
 	Score         *float64
 	Points        points.Value
 	Time          int64 // nanoseconds
@@ -54,8 +54,8 @@ type TestResult struct {
 
 func isOK(verdict string) bool { return verdict == "OK" || verdict == "AC" || verdict == "Accepted" }
 
-// Award settles what the test earned: OK earns its points, and POINTS the jury's own number as in Polygon,
-// which passes the test only when it is all of them. Points on a pass-fail problem or out of range are a jury failure.
+// Award settles what the test earned: OK earns its points, and POINTS the jury's share of them, which passes the test only
+// when it is all of them. Points on a pass-fail problem or a share outside 0 to 1 are a jury failure.
 func (r *TestResult) Award(max points.Value, grading string) {
 	r.Points = 0
 	switch {
@@ -67,13 +67,14 @@ func (r *TestResult) Award(max points.Value, grading string) {
 	case r.Score == nil:
 		r.Verdict, r.Message = "FAIL", "the jury gave no points with the POINTS verdict"
 	default:
-		earned, ok := points.FromFloat(*r.Score)
+		share := *r.Score
+		earned, ok := points.FromFloat(share * max.Float64())
 		switch {
-		// A test worth nothing, such as an ICPC sample, passes with any points, as ICPC ignores scores there.
-		case max == 0 && ok && earned >= 0:
+		case !ok || share < 0 || share > 1:
+			r.Verdict, r.Message = "FAIL", fmt.Sprintf("the jury gave a share of %g, not from 0 to 1", share)
+		// A test worth nothing passes with any share.
+		case max == 0:
 			r.Verdict = "OK"
-		case !ok || *r.Score > max.Float64() || earned > max:
-			r.Verdict, r.Message = "FAIL", fmt.Sprintf("the jury gave %g points, the test has %s", *r.Score, max)
 		case earned == max:
 			r.Verdict, r.Points = "OK", earned
 		default:

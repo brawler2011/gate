@@ -71,14 +71,11 @@ type DraftProgram struct {
 	Source   string `json:"source"`
 }
 
-// DraftJury is how a checker, interactor or validator is called; Args follow the protocol's own arguments.
+// DraftJury is how a checker, interactor or validator runs. With Adapter set, a system adapter for its role runs the program,
+// which is of another format; Args follow testlib's own arguments and only adapters take them.
 type DraftJury struct {
-	Protocol sandbox.Protocol `json:"protocol"`
-	Args     []string         `json:"args"`
-}
-
-func (j DraftJury) Jury(executable sandbox.Executable, language string) sandbox.Jury {
-	return sandbox.Jury{Executable: executable, Language: language, Protocol: j.Protocol, Args: j.Args}
+	Adapter string   `json:"adapter"`
+	Args    []string `json:"args"`
 }
 
 type DraftInteractor struct {
@@ -443,10 +440,6 @@ func (d *Draft) Normalize() {
 		d.Checker.Tests = []DraftCheckerTest{}
 	}
 	for _, j := range d.juries() {
-		// Drafts saved before protocols existed are testlib.
-		if j.Protocol == "" {
-			j.Protocol = sandbox.ProtocolTestlib
-		}
 		if j.Args == nil {
 			j.Args = []string{}
 		}
@@ -807,16 +800,17 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 		program("/interactor", d.Interactor.DraftProgram)
 	}
 	for at, j := range d.juries() {
+		adapter, ok := syslib.LookupAdapter(j.Adapter)
 		switch {
-		case j.Protocol != sandbox.ProtocolTestlib && j.Protocol != sandbox.ProtocolICPC:
-			v.fail(at+"/protocol", pkg.ErrUnknown, value(string(j.Protocol)), "invalid protocol %q", j.Protocol)
-		case j.Protocol == sandbox.ProtocolTestlib && len(j.Args) > 0:
+		case j.Adapter != "" && (!ok || adapter.Role != juryRole(at)):
+			v.fail(at+"/adapter", pkg.ErrUnknown, value(j.Adapter), "unknown %s adapter %q", juryRole(at), j.Adapter)
+		case j.Adapter == "" && len(j.Args) > 0:
 			// testlib reads arguments after its own files as a result file and flags.
-			v.fail(at+"/args", pkg.ErrInconsistent, with(at+"/protocol"), "only ICPC programs take arguments")
+			v.fail(at+"/args", pkg.ErrInconsistent, with(at+"/adapter"), "only programs behind an adapter take arguments")
 		}
 	}
-	if d.Checker != nil && d.Checker.Standard != "" && d.Checker.Protocol != sandbox.ProtocolTestlib {
-		v.fail("/checker/protocol", pkg.ErrInconsistent, with("/checker/standard"), "a standard checker uses testlib")
+	if d.Checker != nil && d.Checker.Standard != "" && d.Checker.Adapter != "" {
+		v.fail("/checker/adapter", pkg.ErrInconsistent, with("/checker/standard"), "a standard checker has no adapter")
 	}
 	for _, list := range []struct {
 		role     string
@@ -1014,7 +1008,7 @@ func (d *Draft) validateGroups(v *validation, q DraftQuotas) {
 	}
 }
 
-// validateGroupArgs allows arguments only where the programs that take them speak the ICPC protocol.
+// validateGroupArgs allows arguments only where the programs that take them run behind an adapter.
 func (d *Draft) validateGroupArgs(v *validation, g *DraftGroup, at string) {
 	for name, args := range map[string][]string{"checker_args": g.CheckerArgs, "validator_args": g.ValidatorArgs} {
 		for j, arg := range args {
@@ -1025,15 +1019,15 @@ func (d *Draft) validateGroupArgs(v *validation, g *DraftGroup, at string) {
 	}
 	if len(g.CheckerArgs) > 0 {
 		for pointer, j := range d.juries() {
-			if (pointer == "/checker" || pointer == "/interactor") && j.Protocol != sandbox.ProtocolICPC {
-				v.fail(at+"/checker_args", pkg.ErrInconsistent, with(pointer+"/protocol"), "only ICPC programs take arguments")
+			if (pointer == "/checker" || pointer == "/interactor") && j.Adapter == "" {
+				v.fail(at+"/checker_args", pkg.ErrInconsistent, with(pointer+"/adapter"), "only programs behind an adapter take arguments")
 			}
 		}
 	}
 	if len(g.ValidatorArgs) > 0 {
 		for i := range d.Validators {
-			if d.Validators[i].Protocol != sandbox.ProtocolICPC && d.Validates(&d.Validators[i], g.ID) {
-				v.fail(at+"/validator_args", pkg.ErrInconsistent, with(fmt.Sprintf("/validators/%d/protocol", i)), "only ICPC programs take arguments")
+			if d.Validators[i].Adapter == "" && d.Validates(&d.Validators[i], g.ID) {
+				v.fail(at+"/validator_args", pkg.ErrInconsistent, with(fmt.Sprintf("/validators/%d/adapter", i)), "only programs behind an adapter take arguments")
 			}
 		}
 	}
@@ -1122,6 +1116,24 @@ func (d *Draft) validateTests(v *validation) {
 			v.fail(at+"/answer/mode", pkg.ErrUnknown, value(a.Mode), "invalid answer mode %q", a.Mode)
 		}
 	}
+}
+
+// Adapters names the system adapters the draft's jury programs run behind.
+func (d *Draft) Adapters() []string {
+	var names []string
+	for _, j := range d.juries() {
+		if j.Adapter != "" && !slices.Contains(names, j.Adapter) {
+			names = append(names, j.Adapter)
+		}
+	}
+	return names
+}
+
+func juryRole(pointer string) string {
+	if strings.HasPrefix(pointer, "/validators/") {
+		return "validator"
+	}
+	return strings.TrimPrefix(pointer, "/")
 }
 
 // juries yields the JSON pointers of the checker, interactor and validators with how they are called.

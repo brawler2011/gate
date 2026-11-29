@@ -16,7 +16,7 @@ func validDraft() Draft {
 	gen, sol, sub := "gen", "main", uuid.New()
 	return Draft{ProblemID: uuid.New(), Revision: 1, Title: "A", ShortName: "a", Type: "standard", Grading: "pass-fail", TimeLimitMs: new(1000), MemoryLimitMb: 256,
 		DraftContent: DraftContent{
-			Checker:      &DraftChecker{DraftProgram: DraftProgram{Language: "cpp"}, DraftJury: DraftJury{Protocol: sandbox.ProtocolTestlib}},
+			Checker:      &DraftChecker{DraftProgram: DraftProgram{Language: "cpp"}, DraftJury: DraftJury{}},
 			Generators:   []DraftNamedProgram{{Name: gen, DraftProgram: DraftProgram{Language: "python"}}},
 			Solutions:    []DraftSolution{{DraftNamedProgram: DraftNamedProgram{Name: sol, DraftProgram: DraftProgram{Language: "cpp"}}, Verdicts: []string{"OK"}}},
 			MainSolution: &sol,
@@ -83,10 +83,10 @@ func TestValidateLocatesViolations(t *testing.T) {
 			d.Testset.Groups[0].Groups = []DraftGroup{{ID: uuid.New(), Name: "main", Aggregate: "sum", Feedback: "complete"}}
 		}, "/testset/groups/0/groups/0/name", pkg.ErrDuplicate.Code},
 		"validator of an unknown group": {func(d *Draft) {
-			d.Validators = []DraftValidator{{DraftNamedProgram: DraftNamedProgram{Name: "a", DraftProgram: DraftProgram{Language: "cpp"}}, DraftJury: DraftJury{Protocol: sandbox.ProtocolTestlib}, Groups: []uuid.UUID{uuid.New()}}}
+			d.Validators = []DraftValidator{{DraftNamedProgram: DraftNamedProgram{Name: "a", DraftProgram: DraftProgram{Language: "cpp"}}, DraftJury: DraftJury{}, Groups: []uuid.UUID{uuid.New()}}}
 		}, "/validators/0/groups/0", pkg.ErrUnknown.Code},
 		"validator of the testset": {func(d *Draft) {
-			d.Validators = []DraftValidator{{DraftNamedProgram: DraftNamedProgram{Name: "a", DraftProgram: DraftProgram{Language: "cpp"}}, DraftJury: DraftJury{Protocol: sandbox.ProtocolTestlib}, Groups: []uuid.UUID{d.Testset.ID}}}
+			d.Validators = []DraftValidator{{DraftNamedProgram: DraftNamedProgram{Name: "a", DraftProgram: DraftProgram{Language: "cpp"}}, DraftJury: DraftJury{}, Groups: []uuid.UUID{d.Testset.ID}}}
 		}, "/validators/0/groups/0", pkg.ErrInconsistent.Code},
 		"group arguments of a testlib checker":   {func(d *Draft) { d.Testset.Groups[0].CheckerArgs = []string{"case_sensitive"} }, "/testset/groups/0/checker_args", pkg.ErrInconsistent.Code},
 		"arguments of a testlib checker":         {func(d *Draft) { d.Checker.Args = []string{"case_sensitive"} }, "/checker/args", pkg.ErrInconsistent.Code},

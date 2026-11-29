@@ -10209,8 +10209,10 @@ func (s *ProblemDraft) SetTests(val []ProblemDraftTest) {
 	s.Tests = val
 }
 
-// An interactive test's answer is the interactor's output on the main solution, or provided for ICPC
-// interactors, which read it.
+type ProblemDraftAdapter string
+
+// An interactive test's answer is the interactor's output on the main solution, or provided for
+// interactors behind an adapter, which read it.
 // Ref: #/components/schemas/ProblemDraftAnswer
 type ProblemDraftAnswer struct {
 	Mode     ProblemDraftAnswerMode `json:"mode"`
@@ -10324,18 +10326,18 @@ func (s *ProblemDraftAsset) SetObjectID(val uuid.UUID) {
 	s.ObjectID = val
 }
 
-// The checker. A standard checker (standard is set) has an empty source and the testlib protocol;
-// every build takes its current version from GET /lib with the system testlib.h, compiled in the C++
-// configuration language.
+// The checker. A standard checker (standard is set) has an empty source and no adapter; every build
+// takes its current version from GET /lib with the system testlib.h, compiled in the C++ configuration
+// language.
 // Ref: #/components/schemas/ProblemDraftChecker
 type ProblemDraftChecker struct {
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
 	Language string `json:"language"`
 	Source   string `json:"source"`
 	// Name of a standard checker from GET /lib, such as wcmp, or empty for the author's own source.
-	Standard string               `json:"standard"`
-	Protocol ProblemDraftProtocol `json:"protocol"`
-	// Arguments after those of the protocol; only ICPC programs take them.
+	Standard string              `json:"standard"`
+	Adapter  ProblemDraftAdapter `json:"adapter"`
+	// Arguments after testlib's own; only programs behind an adapter take them.
 	Args []string `json:"args"`
 	// Run by every build after compiling the checker; a test whose verdict or points differ fails the
 	// build.
@@ -10357,9 +10359,9 @@ func (s *ProblemDraftChecker) GetStandard() string {
 	return s.Standard
 }
 
-// GetProtocol returns the value of Protocol.
-func (s *ProblemDraftChecker) GetProtocol() ProblemDraftProtocol {
-	return s.Protocol
+// GetAdapter returns the value of Adapter.
+func (s *ProblemDraftChecker) GetAdapter() ProblemDraftAdapter {
+	return s.Adapter
 }
 
 // GetArgs returns the value of Args.
@@ -10387,9 +10389,9 @@ func (s *ProblemDraftChecker) SetStandard(val string) {
 	s.Standard = val
 }
 
-// SetProtocol sets the value of Protocol.
-func (s *ProblemDraftChecker) SetProtocol(val ProblemDraftProtocol) {
-	s.Protocol = val
+// SetAdapter sets the value of Adapter.
+func (s *ProblemDraftChecker) SetAdapter(val ProblemDraftAdapter) {
+	s.Adapter = val
 }
 
 // SetArgs sets the value of Args.
@@ -10411,7 +10413,8 @@ type ProblemDraftCheckerTest struct {
 	Output  uuid.UUID                      `json:"output"`
 	Answer  uuid.UUID                      `json:"answer"`
 	Verdict ProblemDraftCheckerTestVerdict `json:"verdict"`
-	// Points the checker must give with the POINTS verdict; null accepts any.
+	// The share of the test's points, from 0 to 1, the checker must give with the POINTS verdict; null
+	// accepts any.
 	Points NilFloat64 `json:"points"`
 }
 
@@ -10578,9 +10581,12 @@ type ProblemDraftGroup struct {
 	// What participants see of the group's own tests while the contest runs: every test, tests up to the
 	// first failure, the group's points, or nothing.
 	Feedback ProblemDraftGroupFeedback `json:"feedback"`
-	// Passed after the ICPC checker's or interactor's own arguments on the group's own tests.
+	// Passed after the checker's or interactor's own arguments on the group's own tests; only programs
+	// behind an adapter take them. The ICPC adapters take the test's points first, which score.txt counts
+	// against.
 	CheckerArgs []string `json:"checker_args"`
-	// Passed after the ICPC validators' own arguments on the group's own tests.
+	// Passed after the validators' own arguments on the group's own tests; only programs behind an adapter
+	// take them.
 	ValidatorArgs []string            `json:"validator_args"`
 	Groups        []ProblemDraftGroup `json:"groups"`
 }
@@ -10883,10 +10889,10 @@ func (s *ProblemDraftInputMode) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/ProblemDraftInteractor
 type ProblemDraftInteractor struct {
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
-	Language string               `json:"language"`
-	Source   string               `json:"source"`
-	Protocol ProblemDraftProtocol `json:"protocol"`
-	// Arguments after those of the protocol; only ICPC programs take them.
+	Language string              `json:"language"`
+	Source   string              `json:"source"`
+	Adapter  ProblemDraftAdapter `json:"adapter"`
+	// Arguments after testlib's own; only programs behind an adapter take them.
 	Args []string `json:"args"`
 }
 
@@ -10900,9 +10906,9 @@ func (s *ProblemDraftInteractor) GetSource() string {
 	return s.Source
 }
 
-// GetProtocol returns the value of Protocol.
-func (s *ProblemDraftInteractor) GetProtocol() ProblemDraftProtocol {
-	return s.Protocol
+// GetAdapter returns the value of Adapter.
+func (s *ProblemDraftInteractor) GetAdapter() ProblemDraftAdapter {
+	return s.Adapter
 }
 
 // GetArgs returns the value of Args.
@@ -10920,9 +10926,9 @@ func (s *ProblemDraftInteractor) SetSource(val string) {
 	s.Source = val
 }
 
-// SetProtocol sets the value of Protocol.
-func (s *ProblemDraftInteractor) SetProtocol(val ProblemDraftProtocol) {
-	s.Protocol = val
+// SetAdapter sets the value of Adapter.
+func (s *ProblemDraftInteractor) SetAdapter(val ProblemDraftAdapter) {
+	s.Adapter = val
 }
 
 // SetArgs sets the value of Args.
@@ -11024,52 +11030,6 @@ func (s *ProblemDraftNamedProgram) SetLanguage(val string) {
 // SetSource sets the value of Source.
 func (s *ProblemDraftNamedProgram) SetSource(val string) {
 	s.Source = val
-}
-
-// How a checker, interactor or validator is called and reports. testlib uses testlib's arguments and
-// exit codes; icpc follows the ICPC problem package format (exit 42 accepts, 43 rejects; a checker
-// reads the output on standard input and gets input, answer and a feedback directory, where an
-// accepting checker or interactor may write its points to score.txt).
-// Ref: #/components/schemas/ProblemDraftProtocol
-type ProblemDraftProtocol string
-
-const (
-	ProblemDraftProtocolTestlib ProblemDraftProtocol = "testlib"
-	ProblemDraftProtocolIcpc    ProblemDraftProtocol = "icpc"
-)
-
-// AllValues returns all ProblemDraftProtocol values.
-func (ProblemDraftProtocol) AllValues() []ProblemDraftProtocol {
-	return []ProblemDraftProtocol{
-		ProblemDraftProtocolTestlib,
-		ProblemDraftProtocolIcpc,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ProblemDraftProtocol) MarshalText() ([]byte, error) {
-	switch s {
-	case ProblemDraftProtocolTestlib:
-		return []byte(s), nil
-	case ProblemDraftProtocolIcpc:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProblemDraftProtocol) UnmarshalText(data []byte) error {
-	switch ProblemDraftProtocol(data) {
-	case ProblemDraftProtocolTestlib:
-		*s = ProblemDraftProtocolTestlib
-		return nil
-	case ProblemDraftProtocolIcpc:
-		*s = ProblemDraftProtocolIcpc
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // A solution; the build judges it on every test unless verdicts is empty.
@@ -11397,10 +11357,10 @@ type ProblemDraftValidator struct {
 	// language.
 	Name string `json:"name"`
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
-	Language string               `json:"language"`
-	Source   string               `json:"source"`
-	Protocol ProblemDraftProtocol `json:"protocol"`
-	// Arguments after those of the protocol; only ICPC programs take them.
+	Language string              `json:"language"`
+	Source   string              `json:"source"`
+	Adapter  ProblemDraftAdapter `json:"adapter"`
+	// Arguments after testlib's own; only programs behind an adapter take them.
 	Args []string `json:"args"`
 	// IDs of the groups whose tests, subgroups included, the validator checks; empty checks every test.
 	Groups []uuid.UUID `json:"groups"`
@@ -11423,9 +11383,9 @@ func (s *ProblemDraftValidator) GetSource() string {
 	return s.Source
 }
 
-// GetProtocol returns the value of Protocol.
-func (s *ProblemDraftValidator) GetProtocol() ProblemDraftProtocol {
-	return s.Protocol
+// GetAdapter returns the value of Adapter.
+func (s *ProblemDraftValidator) GetAdapter() ProblemDraftAdapter {
+	return s.Adapter
 }
 
 // GetArgs returns the value of Args.
@@ -11458,9 +11418,9 @@ func (s *ProblemDraftValidator) SetSource(val string) {
 	s.Source = val
 }
 
-// SetProtocol sets the value of Protocol.
-func (s *ProblemDraftValidator) SetProtocol(val ProblemDraftProtocol) {
-	s.Protocol = val
+// SetAdapter sets the value of Adapter.
+func (s *ProblemDraftValidator) SetAdapter(val ProblemDraftAdapter) {
+	s.Adapter = val
 }
 
 // SetArgs sets the value of Args.

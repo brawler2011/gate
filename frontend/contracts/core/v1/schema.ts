@@ -1751,7 +1751,7 @@ export interface components {
             generator: string;
             args: string[];
         };
-        /** @description An interactive test's answer is the interactor's output on the main solution, or provided for ICPC interactors, which read it. */
+        /** @description An interactive test's answer is the interactor's output on the main solution, or provided for interactors behind an adapter, which read it. */
         ProblemDraftAnswer: {
             /** @enum {string} */
             mode: "provided" | "generated" | "interactive";
@@ -1766,28 +1766,25 @@ export interface components {
             language: string;
             source: string;
         };
-        /**
-         * @description How a checker, interactor or validator is called and reports. testlib uses testlib's arguments and exit codes; icpc follows the ICPC problem package format (exit 42 accepts, 43 rejects; a checker reads the output on standard input and gets input, answer and a feedback directory, where an accepting checker or interactor may write its points to score.txt).
-         * @enum {string}
-         */
-        ProblemDraftProtocol: "testlib" | "icpc";
+        /** @description Name of the system adapter that runs this program of another format, such as ICPC or CMS, as a testlib checker, interactor or validator; empty for a testlib program. Adapters are named after their format and role, such as icpc-checker, icpc-interactor, icpc-validator and cms-checker. */
+        ProblemDraftAdapter: string;
         ProblemDraftInteractor: {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
-            protocol: components["schemas"]["ProblemDraftProtocol"];
-            /** @description Arguments after those of the protocol; only ICPC programs take them. */
+            adapter: components["schemas"]["ProblemDraftAdapter"];
+            /** @description Arguments after testlib's own; only programs behind an adapter take them. */
             args: string[];
         };
-        /** @description The checker. A standard checker (standard is set) has an empty source and the testlib protocol; every build takes its current version from GET /lib with the system testlib.h, compiled in the C++ configuration language. */
+        /** @description The checker. A standard checker (standard is set) has an empty source and no adapter; every build takes its current version from GET /lib with the system testlib.h, compiled in the C++ configuration language. */
         ProblemDraftChecker: {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
             /** @description Name of a standard checker from GET /lib, such as wcmp, or empty for the author's own source. */
             standard: string;
-            protocol: components["schemas"]["ProblemDraftProtocol"];
-            /** @description Arguments after those of the protocol; only ICPC programs take them. */
+            adapter: components["schemas"]["ProblemDraftAdapter"];
+            /** @description Arguments after testlib's own; only programs behind an adapter take them. */
             args: string[];
             /** @description Run by every build after compiling the checker; a test whose verdict or points differ fails the build. */
             tests: components["schemas"]["ProblemDraftCheckerTest"][];
@@ -1811,7 +1808,7 @@ export interface components {
             verdict: "OK" | "WA" | "PE" | "FAIL" | "POINTS";
             /**
              * Format: double
-             * @description Points the checker must give with the POINTS verdict; null accepts any.
+             * @description The share of the test's points, from 0 to 1, the checker must give with the POINTS verdict; null accepts any.
              */
             points: number | null;
         };
@@ -1893,8 +1890,8 @@ export interface components {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
-            protocol: components["schemas"]["ProblemDraftProtocol"];
-            /** @description Arguments after those of the protocol; only ICPC programs take them. */
+            adapter: components["schemas"]["ProblemDraftAdapter"];
+            /** @description Arguments after testlib's own; only programs behind an adapter take them. */
             args: string[];
             /** @description IDs of the groups whose tests, subgroups included, the validator checks; empty checks every test. */
             groups: string[];
@@ -1955,9 +1952,9 @@ export interface components {
              * @enum {string}
              */
             feedback: "complete" | "icpc" | "points" | "none";
-            /** @description Passed after the ICPC checker's or interactor's own arguments on the group's own tests. */
+            /** @description Passed after the checker's or interactor's own arguments on the group's own tests; only programs behind an adapter take them. The ICPC adapters take the test's points first, which score.txt counts against. */
             checker_args: string[];
-            /** @description Passed after the ICPC validators' own arguments on the group's own tests. */
+            /** @description Passed after the validators' own arguments on the group's own tests; only programs behind an adapter take them. */
             validator_args: string[];
             groups: components["schemas"]["ProblemDraftGroup"][];
         };
@@ -5616,7 +5613,7 @@ export type ProblemDraftInput = components['schemas']['ProblemDraftInput'];
 export type ProblemDraftStep = components['schemas']['ProblemDraftStep'];
 export type ProblemDraftAnswer = components['schemas']['ProblemDraftAnswer'];
 export type ProblemDraftProgram = components['schemas']['ProblemDraftProgram'];
-export type ProblemDraftProtocol = components['schemas']['ProblemDraftProtocol'];
+export type ProblemDraftAdapter = components['schemas']['ProblemDraftAdapter'];
 export type ProblemDraftInteractor = components['schemas']['ProblemDraftInteractor'];
 export type ProblemDraftChecker = components['schemas']['ProblemDraftChecker'];
 export type ProblemDraftCheckerTest = components['schemas']['ProblemDraftCheckerTest'];

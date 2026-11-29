@@ -267,45 +267,44 @@ func award(p *gfmt.Problem, results []TestResult) []TestResult {
 	return results
 }
 
-func TestAwardTakesJuryPointsAsPolygon(t *testing.T) {
-	score := func(f float64) *float64 { return &f }
+func TestAwardTakesJuryShareOfPoints(t *testing.T) {
+	share := func(f float64) *float64 { return &f }
 	for name, c := range map[string]struct {
 		grading string
-		score   *float64
+		share   *float64
 		verdict string
 		points  points.Value
 	}{
-		"partial":            {"points", score(2.5), "POINTS", 250},
-		"all points pass":    {"points", score(4), "OK", 400},
-		"zero points":        {"points", score(0), "POINTS", 0},
-		"above the test":     {"points", score(4.01), "FAIL", 0},
-		"rounds to the test": {"points", score(4.004), "FAIL", 0},
-		"negative":           {"points", score(-1), "FAIL", 0},
+		"partial":            {"points", share(0.625), "POINTS", 250},
+		"whole share passes": {"points", share(1), "OK", 400},
+		"zero":               {"points", share(0), "POINTS", 0},
+		"above one":          {"points", share(1.01), "FAIL", 0},
+		"negative":           {"points", share(-0.1), "FAIL", 0},
 		"no number":          {"points", nil, "FAIL", 0},
-		"pass-fail problem":  {"pass-fail", score(2), "FAIL", 0},
+		"pass-fail problem":  {"pass-fail", share(0.5), "FAIL", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := TestResult{Verdict: "POINTS", Score: c.score}
+			r := TestResult{Verdict: "POINTS", Score: c.share}
 			r.Award(4*points.Unit, c.grading)
 			assert.Equal(t, c.verdict, r.Verdict)
 			assert.Equal(t, c.points, r.Points)
 		})
 	}
-	r := TestResult{Verdict: "POINTS", Score: score(3)}
+	r := TestResult{Verdict: "POINTS", Score: share(0.5)}
 	r.Award(0, "points")
-	assert.Equal(t, "OK", r.Verdict, "a test worth nothing passes with any points")
+	assert.Equal(t, "OK", r.Verdict, "a test worth nothing passes with any share")
 }
 
 // Jury points count in groups like any score; a test short of its points has failed for requirements and stops.
 func TestPartialPointsGradeLikeCodeforces(t *testing.T) {
 	p := testProblemWithGroups()
 	partial := func(f float64) TestResult { return TestResult{Verdict: "POINTS", Score: &f} }
-	results := []TestResult{{TestNumber: 1, Verdict: "OK"}, partial(10), {TestNumber: 3, Verdict: "OK"}, {TestNumber: 4, Verdict: "OK"}}
+	results := []TestResult{{TestNumber: 1, Verdict: "OK"}, partial(0.3), {TestNumber: 3, Verdict: "OK"}, {TestNumber: 4, Verdict: "OK"}}
 	results[1].TestNumber = 2
 	verdict := NewVerdictCalculator(p).Calculate(award(p, results))
 	assert.Equal(t, submissionsmodel.Partial, verdict.State)
 	assert.Nil(t, verdict.FailedTest, "a partial result names no test")
-	// group1 sums 33.33 and 10; group2 requires group1, which test 2 failed.
+	// group1 sums 33.33 and 0.3 of 33.33; group2 requires group1, which test 2 failed.
 	assert.Equal(t, points.Value(4333), verdict.Score)
 	assert.Equal(t, points.Value(1000), *verdict.TestDetails.Tests[1].Points)
 	assert.Equal(t, "POINTS", verdict.TestDetails.Tests[1].Verdict)

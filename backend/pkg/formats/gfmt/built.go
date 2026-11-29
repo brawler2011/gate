@@ -103,6 +103,15 @@ func (p *Problem) CheckBuilt(regular func(string) error) error {
 		if err := regular(path); err != nil {
 			return err
 		}
+		if source.Adapter != "" {
+			adapter := AdapterPath(source.Adapter)
+			if p.Sources[adapter].Language == "" {
+				return fmt.Errorf("%s has no language", adapter)
+			}
+			if err := regular(adapter); err != nil {
+				return err
+			}
+		}
 	}
 	if (p.Type == "communication") != (p.Processes > 0) || p.Processes < 0 || p.Processes > spec.MaxProcesses {
 		return fmt.Errorf("invalid package processes")
