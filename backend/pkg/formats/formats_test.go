@@ -276,11 +276,21 @@ func TestTPS(t *testing.T) {
 	require.Equal(t, []string{"grader/cpp/cup.h", "grader/cpp/grader.cpp", "grader/java/grader.java"}, graders)
 	require.Equal(t, "cup", p.SolutionName)
 	require.Equal(t, []string{"public/cpp/cup.cpp", "public/examples/01.in"}, attachments)
+
+	communication := unpack(t, "tps-shipped")
+	write(t, communication, "problem.json", `{"name": "cup", "type": "Communication", "num_processes": 2}`)
+	write(t, communication, "grader/manager.cpp", "int main() {}\n")
+	q, err = Read(communication)
+	require.NoError(t, err)
+	require.Equal(t, "communication", q.Type)
+	require.Equal(t, 2, q.Processes)
+	require.Equal(t, spec.Program{File: spec.File{Name: "manager.cpp", Path: "grader/manager.cpp"}, Dependencies: map[string]string{}, Adapter: "tps-interactor"}, *q.Interactor)
 }
 
 func TestTPSRejectsWhatGateLacks(t *testing.T) {
 	for name, c := range map[string]struct{ file, text, want string }{
 		"two steps":      {"problem.json", `{"name": "x", "type": "TwoSteps"}`, "TPS task type TwoSteps is not supported"},
+		"no manager":     {"problem.json", `{"name": "x", "type": "Communication"}`, "a communication task needs grader/manager.cpp"},
 		"score type":     {"problem.json", `{"name": "x", "type": "Batch", "score_type": "GroupMul"}`, "score type GroupMul is not supported"},
 		"validator args": {"subtasks.json", `{"global_validators": ["validator.cpp 5"], "subtasks": {"a": {"index": 0, "score": 100}}}`, "validator command"},
 	} {

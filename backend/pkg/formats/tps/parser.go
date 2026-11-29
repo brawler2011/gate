@@ -10,6 +10,7 @@ import (
 	"math"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
@@ -27,6 +28,7 @@ type problemJSON struct {
 	MemoryLimit float64 `json:"memory_limit"`
 	HasChecker  *bool   `json:"has_checker"`
 	HasGrader   *bool   `json:"has_grader"`
+	Processes   *int    `json:"num_processes"`
 	ScoreType   string  `json:"score_type"`
 }
 
@@ -57,6 +59,19 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		p.Type = "standard"
 	case "OutputOnly":
 		p.Type = "output-only"
+	case "Communication":
+		p.Type = "communication"
+		p.Processes = 1
+		if prob.Processes != nil {
+			p.Processes = *prob.Processes
+		}
+		if p.Processes < 1 || p.Processes > spec.MaxProcesses {
+			return nil, spec.Fail(pkg.ErrRange, "problem.json", strconv.Itoa(p.Processes), "num_processes must be from 1 to %d", spec.MaxProcesses)
+		}
+		if !regular(fsys, "grader/manager.cpp") {
+			return nil, spec.Fail(pkg.ErrPackageLayout, "grader/manager.cpp", "", "a communication task needs grader/manager.cpp")
+		}
+		p.Interactor = &spec.Program{File: spec.File{Name: "manager.cpp", Path: "grader/manager.cpp"}, Dependencies: headers(fsys, "grader"), Adapter: "tps-interactor"}
 	default:
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.json", prob.Type, "TPS task type %s is not supported", prob.Type)
 	}
@@ -115,6 +130,9 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 // unify points every program at one copy of each header, the checker's first: a draft has one library file of each name.
 func unify(p *spec.Problem) {
 	programs := []*spec.Program{p.Checker}
+	if p.Interactor != nil {
+		programs = append(programs, p.Interactor)
+	}
 	for i := range p.Validators {
 		programs = append(programs, &p.Validators[i])
 	}
