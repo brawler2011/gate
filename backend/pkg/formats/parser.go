@@ -13,6 +13,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/formats/pcms2"
 	"github.com/brawler2011/gate/backend/pkg/formats/polygon"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	"github.com/brawler2011/gate/backend/pkg/formats/tps"
 	"gopkg.in/yaml.v3"
 )
 
@@ -40,11 +41,17 @@ func detect(fsys fs.FS) (string, error) {
 		}
 		return "polygon", nil
 	}
+	if exists(fsys, "problem.json") && exists(fsys, "subtasks.json") {
+		return "tps", nil
+	}
+	if exists(fsys, "task.yaml") && !exists(fsys, "problem.yaml") {
+		return "", spec.Fail(pkg.ErrUnsupported, "task.yaml", "", "This is a CMS task in the Italian format (task.yaml), which Gate does not import: its statements follow each organizer's own templates. Import the task's TPS, Polygon or ICPC package instead")
+	}
 	if _, err := fs.Stat(fsys, "problem.yaml"); err != nil {
 		if _, err := fs.Stat(fsys, "problem.properties"); err == nil {
 			return "", spec.Fail(pkg.ErrUnsupported, "problem.properties", "", "The directory has only problem.properties, without problem.xml, tests or a statement: import the problem's Polygon or ICPC package instead")
 		}
-		return "", spec.Fail(pkg.ErrPackageLayout, "", "", "No problem.xml or problem.yaml in the package root: Gate imports Polygon, PCMS2, ICPC and Gate packages")
+		return "", spec.Fail(pkg.ErrPackageLayout, "", "", "No problem.xml, problem.yaml or problem.json in the package root: Gate imports Polygon, PCMS2, ICPC, TPS and Gate packages")
 	}
 	data, err := spec.ReadFile(fsys, "problem.yaml")
 	if err != nil {
@@ -78,6 +85,8 @@ func Read(dir string) (*spec.Problem, error) {
 	switch format {
 	case "gfmt":
 		return gfmt.Read(fsys)
+	case "tps":
+		return tps.Read(fsys)
 	case "polygon":
 		return polygon.Read(fsys)
 	case "pcms2":
@@ -89,6 +98,11 @@ func Read(dir string) (*spec.Problem, error) {
 	default:
 		return icpc.Read(fsys)
 	}
+}
+
+func exists(fsys fs.FS, name string) bool {
+	info, err := fs.Stat(fsys, name)
+	return err == nil && info.Mode().IsRegular()
 }
 
 // renamed serves a file under another name.

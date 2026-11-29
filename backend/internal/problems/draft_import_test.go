@@ -726,3 +726,11 @@ func TestImportRejectsUnsupportedPolygonSourceTypes(t *testing.T) {
 	_, err = importDir(t, unpack(t, "polygon-unsupported-type"), nil)
 	require.ErrorContains(t, err, `solutions/main.pas: unsupported Polygon source type "pascal.fpc"`)
 }
+
+// The TPS site fills \subtasks with its subtask table, which Gate's own scoring replaces.
+func TestImportDropsTPSSubtaskTable(t *testing.T) {
+	plan, err := importDir(t, "../../pkg/testdata/tps/sum", map[string]string{"statement/index.tex": "Print the sum.\n\\subtasks\n\\subtasksfoo\n"})
+	require.NoError(t, err)
+	defer plan.Close()
+	require.Equal(t, "Print the sum.\n\\subtasksfoo", plan.draft.Statement("en").Legend)
+}

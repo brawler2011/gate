@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -648,6 +649,9 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 		sections[name] = strings.TrimRightFunc(text, unicode.IsSpace)
 	}
 	for name, text := range sections {
+		for _, command := range s.Drop {
+			text = regexp.MustCompile(`\\`+regexp.QuoteMeta(command)+`\b[ \t]*\n?`).ReplaceAllString(text, "")
+		}
 		section := st.Section(name)
 		if section == nil {
 			return spec.Fail(pkg.ErrUnknown, "", name, "unknown statement section %s in %s", name, s.Language)

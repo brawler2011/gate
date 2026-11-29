@@ -1,0 +1,9 @@
+{
+	"name": "sum",
+	"code": "sum",
+	"title": "Sum",
+	"type": "Batch",
+	"time_limit": 1.0,
+	"memory_limit": 256,
+	"has_grader": false
+}
