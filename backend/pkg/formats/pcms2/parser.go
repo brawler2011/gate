@@ -289,7 +289,7 @@ func statements(fsys fs.FS, p *spec.Problem, list []Statement) []spec.Statement 
 		entries, _ := fs.ReadDir(fsys, dir)
 		for _, e := range entries {
 			if e.Type().IsRegular() {
-				p.AddStatementFile(e.Name(), path.Join(dir, e.Name()))
+				p.AddStatementFile(fsys, e.Name(), path.Join(dir, e.Name()))
 			}
 		}
 	}

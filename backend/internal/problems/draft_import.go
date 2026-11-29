@@ -16,7 +16,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -283,6 +282,9 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		if err := c.addStatement(ctx, s); err != nil {
 			return err
 		}
+	}
+	if err := c.checkImages(); err != nil {
+		return err
 	}
 	for _, list := range []struct {
 		files []spec.File
@@ -724,17 +726,22 @@ func (c *importConverter) addPictures(ctx context.Context, pictures []spec.File)
 	return nil
 }
 
-// pictureRef is the file argument of \includegraphics and \illustration.
-var pictureRef = regexp.MustCompile(`(\\includegraphics\s*(?:\[[^\]]*\]\s*)?|\\illustration\s*\{[^{}]*\}\s*)\{([^{}]*)\}`)
-
 func (c *importConverter) renamePictures(text string) string {
-	return pictureRef.ReplaceAllStringFunc(text, func(m string) string {
-		parts := pictureRef.FindStringSubmatch(m)
-		if svg, ok := c.pictures[strings.TrimSpace(parts[2])]; ok {
-			return parts[1] + "{" + svg + "}"
+	return statement.RenameImages(text, c.pictures)
+}
+
+// checkImages rejects a statement image that no package file or converted picture provides.
+func (c *importConverter) checkImages() error {
+	for _, s := range c.draft.Statements {
+		for _, section := range s.SiteSections() {
+			for _, ref := range statement.ImageRefs(section.Text) {
+				if _, ok := statement.ImageFile(ref, c.draft.HasAsset); !ok {
+					return spec.Fail(pkg.ErrPackageLayout, "", ref, "the %s section of the %s statement shows %s, which no package file or MetaPost figure provides", section.Name, s.Language, ref)
+				}
+			}
 		}
-		return m
-	})
+	}
+	return nil
 }
 
 // latex reads a LaTeX file, or converts a Markdown one.

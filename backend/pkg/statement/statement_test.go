@@ -141,6 +141,12 @@ func TestHTMLExplainsTemplateFeatures(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// A % starts a comment unless an odd number of backslashes escapes it; macro parameters are not files.
+func TestImageRefsSkipCommentsAndParameters(t *testing.T) {
+	text := "\\includegraphics{a} % \\includegraphics{b}\n50\\% \\includegraphics{c}\nline\\\\% \\includegraphics{d}\n\\newcommand{\\img}[1]{\\includegraphics{#1}}\\illustration{.3}{e}{x}"
+	require.Equal(t, []string{"a", "c", "e"}, ImageRefs(text))
+}
+
 func TestQuantityPicksPluralFormAndSeparator(t *testing.T) {
 	for _, c := range []struct {
 		lang         string

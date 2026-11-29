@@ -9,6 +9,7 @@ import (
 	"iter"
 	"math"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -168,15 +169,29 @@ func (p *Problem) AddAsset(name, rel string) {
 }
 
 // AddStatementFile keeps an image as an asset and a PostScript or MetaPost picture for conversion; it ignores other files.
-func (p *Problem) AddStatementFile(name, rel string) {
-	switch strings.ToLower(path.Ext(name)) {
-	case ".eps", ".ps", ".mp":
+// MetaPost names its outputs pic.1, pic.2, and so on, like Polygon's example.01, so only PostScript content tells them apart.
+func (p *Problem) AddStatementFile(fsys fs.FS, name, rel string) {
+	switch ext := strings.ToLower(path.Ext(name)); {
+	case ext == ".eps" || ext == ".ps" || ext == ".mp" || ext == ".mps" || metapostOutput.MatchString(ext) && postScript(fsys, rel):
 		addFirst(&p.Pictures, name, rel)
 	default:
 		if IsImage(name) {
 			addFirst(&p.Assets, name, rel)
 		}
 	}
+}
+
+var metapostOutput = regexp.MustCompile(`^\.[0-9]+$`)
+
+func postScript(fsys fs.FS, name string) bool {
+	f, err := fsys.Open(name)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 2)
+	n, _ := io.ReadFull(f, head)
+	return string(head[:n]) == "%!"
 }
 
 func addFirst(files *[]File, name, rel string) {
