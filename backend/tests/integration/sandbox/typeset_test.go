@@ -149,7 +149,7 @@ func TestTypesetStatements(t *testing.T) {
 	})
 
 	t.Run("ICPC Markdown becomes LaTeX that both typesetters read", func(t *testing.T) {
-		tex, _, err := ts.LaTeX(ctx, "markdown", "Add **two** numbers $a+b$:\n\n- one\n- two\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n## Input\n\nTwo integers.\n\n## Output\n\nTheir sum.\n")
+		tex, _, err := ts.LaTeX(ctx, "markdown", "Add **two** numbers $a+b$:\n\n![A picture](pic.png)\n\n- one\n- two\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n## Input\n\nTwo integers.\n\n## Output\n\nTheir sum.\n")
 		require.NoError(t, err)
 		split := statement.SplitTeX(tex)
 		require.Contains(t, split["legend"], "\\textbf{two}")
@@ -160,11 +160,16 @@ func TestTypesetStatements(t *testing.T) {
 		for _, name := range statement.Order {
 			sections = append(sections, statement.Section{Name: name, Text: split[name]})
 		}
-		html, err := statement.HTML(ctx, ts, sections, nil)
+		html, err := statement.HTML(ctx, ts, sections, func(name string) bool { return name == "pic.png" })
 		require.NoError(t, err)
 		require.Contains(t, html["legend"], "<td style=\"text-align: right\">2</td>")
-		doc := statement.NewDocument(statement.Contest{Language: "en", Problems: []statement.Problem{{Title: "Sum", Sections: sections}}})
-		_, err = ts.PDF(ctx, doc.Source, statement.Files("en"))
+		require.Contains(t, html["legend"], `src="pic.png"`)
+		doc := statement.NewDocument(statement.Contest{Language: "en", Problems: []statement.Problem{{Title: "Sum", Assets: "assets", Sections: sections}}})
+		png, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==")
 		require.NoError(t, err)
+		files := statement.Files("en")
+		files["assets/pic.png"] = png
+		_, err = ts.PDF(ctx, doc.Source, files)
+		require.NoError(t, doc.Explain(err))
 	})
 }

@@ -17,6 +17,11 @@ end
 BulletList = loosen
 OrderedList = loosen
 
+-- pandoc wraps images in \pandocbounded, which only its own template defines.
+function Image(img)
+  return pandoc.RawInline("latex", "\\includegraphics{" .. img.src .. "}")
+end
+
 local columns = {AlignLeft = "l", AlignRight = "r", AlignCenter = "c", AlignDefault = "l"}
 
 function Table(tbl)
