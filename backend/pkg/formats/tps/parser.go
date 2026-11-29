@@ -89,7 +89,8 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		p.Checker = checker(fsys)
 	}
 	if p.Checker == nil {
-		p.Checker = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: icpc.DefaultValidator, Adapter: "icpc-checker"}
+		// CMS compares outputs token by token with case; the adapter takes the test's worth first, and 0 ignores score.txt.
+		p.Checker = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: icpc.DefaultValidator, Adapter: "icpc-checker", Args: []string{"0", "case_sensitive"}}
 	}
 	if p.Validators, err = validators(fsys, subs, names); err != nil {
 		return nil, err
@@ -140,6 +141,11 @@ func testSets(fsys fs.FS, generators []spec.Program) (map[string][]*spec.Test, e
 		return shipped(fsys)
 	}
 	if _, err := fs.Stat(fsys, "gen/data"); err == nil {
+		for _, frame := range []string{"gen/input.header", "gen/input.footer"} {
+			if regular(fsys, frame) {
+				return nil, spec.Fail(pkg.ErrUnsupported, frame, "", "%s, which TPS adds to every generated input, is not supported; ship the generated tests with tests/mapping instead", frame)
+			}
+		}
 		return generated(fsys, generators)
 	}
 	return nil, spec.Fail(pkg.ErrPackageLayout, "tests", "", "the task has neither generated tests with tests/mapping nor gen/data to generate them")
@@ -291,15 +297,18 @@ func headers(fsys fs.FS, dir string) map[string]string {
 	return deps
 }
 
-// checker is nil for a task without checker/checker.cpp, which compares outputs.
+// checker is nil for a task without checker/checker.cpp or checker.py, which compares outputs.
 func checker(fsys fs.FS) *spec.Program {
-	if _, err := fs.Stat(fsys, "checker/checker.cpp"); err != nil {
-		return nil
+	for _, name := range []string{"checker.cpp", "checker.py"} {
+		if rel := path.Join("checker", name); regular(fsys, rel) {
+			return &spec.Program{File: spec.File{Name: name, Path: rel}, Dependencies: headers(fsys, "checker"), Adapter: "cms-checker"}
+		}
 	}
-	return &spec.Program{File: spec.File{Name: "checker.cpp", Path: "checker/checker.cpp"}, Dependencies: headers(fsys, "checker"), Adapter: "cms-checker"}
+	return nil
 }
 
-// validators keeps global and subtask validators; a subtask-sensitive one gets the subtask as --group, as Gate passes it.
+// validators keeps global and subtask validators. A subtask-sensitive one takes the subtask as --group, as Gate passes it, or
+// as its first argument behind the TPS adapter.
 func validators(fsys fs.FS, subs subtasksJSON, names []string) ([]spec.Program, error) {
 	var result []spec.Program
 	add := func(command string, groups []string, sensitive bool) error {
@@ -307,7 +316,11 @@ func validators(fsys fs.FS, subs subtasksJSON, names []string) ([]spec.Program, 
 		if len(fields) == 0 {
 			return nil
 		}
+		adapter := ""
 		if sensitive {
+			if i := slices.Index(fields, "{subtask}"); i > 0 && fields[i-1] != "--group" {
+				adapter = "tps-validator"
+			}
 			fields = slices.DeleteFunc(fields, func(f string) bool { return f == "--group" || f == "{subtask}" })
 		}
 		rel := path.Join("validator", fields[0])
@@ -317,7 +330,7 @@ func validators(fsys fs.FS, subs subtasksJSON, names []string) ([]spec.Program, 
 		if _, err := fs.Stat(fsys, rel); err != nil {
 			return spec.Fail(pkg.ErrPackageLayout, rel, "", "validator %s is missing", rel)
 		}
-		result = append(result, spec.Program{File: spec.File{Name: fields[0], Path: rel}, Dependencies: headers(fsys, "validator"), Groups: groups})
+		result = append(result, spec.Program{File: spec.File{Name: fields[0], Path: rel}, Dependencies: headers(fsys, "validator"), Groups: groups, Adapter: adapter})
 		return nil
 	}
 	for _, v := range subs.GlobalValidators {
@@ -520,4 +533,9 @@ func share(tests []spec.Test, score points.Value, aggregate string, samples bool
 			}
 		}
 	}
+}
+
+func regular(fsys fs.FS, name string) bool {
+	info, err := fs.Stat(fsys, name)
+	return err == nil && info.Mode().IsRegular()
 }

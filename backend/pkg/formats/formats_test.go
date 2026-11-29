@@ -220,9 +220,10 @@ func TestPolygonGraders(t *testing.T) {
 func TestTPS(t *testing.T) {
 	p, err := Read(filepath.Join("..", "testdata", "tps", "sum"))
 	require.NoError(t, err)
-	require.Equal(t, summary{Type: "standard/points", Checker: "checker.cpp", Main: "solution/sum.cpp", Generators: []string{"gen.cpp"}, Statements: []string{"en"},
+	require.Equal(t, summary{Type: "standard/points", Checker: "checker.cpp", Main: "solution/sum.cpp", Validators: []string{"validator.cpp"}, Generators: []string{"gen.cpp"}, Statements: []string{"en"},
 		Groups: []string{"/sum/0.00/0.00/0.00", "samples/min/1.00/1.00/0.00", "small/min/2.00/0.00/80.00", "full/min/1.00/0.00/60.00"}}, summarize(p))
 	require.Equal(t, "cms-checker", p.Checker.Adapter)
+	require.Equal(t, "tps-validator", p.Validators[0].Adapter, "the validator takes the subtask as its first argument")
 	require.Equal(t, []string{"small"}, p.Testset.Groups[2].Requires)
 	require.Equal(t, "gen/manual/sample-1.in", p.Testset.Groups[0].Tests[0].Input)
 	require.Equal(t, []spec.Step{{Generator: "gen/gen.cpp", Args: []string{"1000000000", "2000000000"}}}, p.Testset.Groups[2].Tests[0].Steps)
@@ -294,6 +295,12 @@ func TestTPSRejectsWhatGateLacks(t *testing.T) {
 	write(t, dir, "task.yaml", "name: x\n")
 	_, err := Read(dir)
 	require.ErrorContains(t, err, "Italian format (task.yaml)")
+
+	dir = filepath.Join(t.TempDir(), "sum")
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "tps", "sum"))))
+	write(t, dir, "gen/input.header", "secret\n")
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "gen/input.header, which TPS adds to every generated input, is not supported")
 }
 
 func TestICPCGroups(t *testing.T) {

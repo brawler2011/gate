@@ -1,5 +1,6 @@
 {
 	"global_validators": [],
+	"subtask_sensitive_validators": ["validator.cpp {subtask}"],
 	"subtasks": {
 		"samples": {"index": 0, "score": 0, "validators": []},
 		"small": {"index": 1, "score": 40, "validators": []},
