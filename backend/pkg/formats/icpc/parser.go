@@ -103,7 +103,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 		return nil, spec.Fail(pkg.ErrPackageLayout, "output_validators", "", "package has %d output validators; Gate supports one", len(output))
 	}
 	if !custom && !interactive {
-		output = []spec.Program{{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: defaultValidator}}
+		output = []spec.Program{{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: DefaultValidator}}
 	}
 	if p.Validators, err = collect("input_validators"); err != nil {
 		return nil, err
@@ -173,7 +173,7 @@ func hasTests(fsys fs.FS, root *spec.Group) error {
 // The ICPC default output validator, called with the validator_flags of the problem.
 //
 //go:embed validator/default.cpp
-var defaultValidator string
+var DefaultValidator string
 
 var testlibInclude = regexp.MustCompile(`(?m)^\s*#\s*include\s*["<]testlib\.h[">]`)
 

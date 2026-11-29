@@ -134,7 +134,7 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	case output == nil && interactive:
 		return nil, spec.Fail(pkg.ErrPackageLayout, "output_validator", "", "an interactive problem needs an output validator")
 	case output == nil:
-		output = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: defaultValidator}
+		output = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: DefaultValidator}
 	}
 	role := "checker"
 	if interactive {

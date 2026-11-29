@@ -137,6 +137,8 @@ type Statement struct {
 	Sections map[string]string
 	// Tutorial is a LaTeX or Markdown file, told apart by extension.
 	Tutorial string
+	// Drop names commands without arguments that the format's own site fills in; the import removes them.
+	Drop []string
 }
 
 // LanguageCode turns Polygon and PCMS2 language names into codes.

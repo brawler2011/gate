@@ -216,6 +216,86 @@ func TestPolygonGraders(t *testing.T) {
 	require.Equal(t, []spec.File{{Name: "adder.h", Path: "files/adder.h"}, {Name: "testlib.h", Path: "files/testlib.h"}}, p.Library)
 }
 
+// Subtasks become groups of the tests they list first; one that lists another's tests requires it. The checker runs behind the CMS adapter.
+func TestTPS(t *testing.T) {
+	p, err := Read(filepath.Join("..", "testdata", "tps", "sum"))
+	require.NoError(t, err)
+	require.Equal(t, summary{Type: "standard/points", Checker: "checker.cpp", Main: "solution/sum.cpp", Generators: []string{"gen.cpp"}, Statements: []string{"en"},
+		Groups: []string{"/sum/0.00/0.00/0.00", "samples/min/1.00/1.00/0.00", "small/min/2.00/0.00/80.00", "full/min/1.00/0.00/60.00"}}, summarize(p))
+	require.Equal(t, "cms-checker", p.Checker.Adapter)
+	require.Equal(t, []string{"small"}, p.Testset.Groups[2].Requires)
+	require.Equal(t, "gen/manual/sample-1.in", p.Testset.Groups[0].Tests[0].Input)
+	require.Equal(t, []spec.Step{{Generator: "gen/gen.cpp", Args: []string{"1000000000", "2000000000"}}}, p.Testset.Groups[2].Tests[0].Steps)
+	verdicts := map[string][]string{}
+	for _, s := range p.Solutions {
+		verdicts[s.Name] = s.Verdicts
+	}
+	require.Equal(t, map[string][]string{"sum.cpp": {"OK"}, "off.cpp": nil, "wrong.cpp": {"WA", "PE", "OLE"}}, verdicts)
+
+	p, err = Read(unpack(t, "tps-shipped"))
+	require.NoError(t, err)
+	require.Equal(t, 1500, p.TimeLimitMs)
+	require.Equal(t, spec.Test{Input: "tests/1-01.in", Answer: "tests/1-01.out", Points: 30 * points.Unit}, p.Testset.Groups[1].Tests[0])
+	require.Equal(t, []string{"a"}, p.Testset.Groups[2].Requires)
+
+	partial := unpack(t, "tps-shipped")
+	write(t, partial, "tests/mapping", "samples 0-01\nsamples 0-02\na 1-01\na 0-01\nb 1-01\nb 2-01\n")
+	q, err := Read(partial)
+	require.NoError(t, err)
+	require.Equal(t, []string{"samples/min/2.00/2.00/0.00", "a/min/2.00/0.00/60.00", "b/min/2.00/0.00/140.00"}, summarize(q).Groups[1:], "a copies the one sample it lists, b the test of a")
+	require.Empty(t, q.Testset.Groups[1].Requires)
+
+	only := unpack(t, "tps-shipped")
+	write(t, only, "tests/mapping", "samples 0-01\na 1-01\nb 1-01\nb 0-01\nb 1-01\n")
+	q, err = Read(only)
+	require.NoError(t, err)
+	require.Equal(t, []string{"samples/min/1.00/1.00/0.00", "a/min/1.00/0.00/30.00", "b/min/2.00/0.00/140.00"}, summarize(q).Groups[1:], "b, made only of other subtasks' tests, copies them once each")
+	require.Empty(t, q.Testset.Groups[2].Requires)
+
+	sum := unpack(t, "tps-shipped")
+	write(t, sum, "problem.json", `{"name": "cup", "type": "Batch", "score_type": "Sum"}`)
+	q, err = Read(sum)
+	require.NoError(t, err)
+	require.Equal(t, []string{"samples/sum/1.00/1.00/0.00", "a/sum/1.00/0.00/30.00", "b/sum/2.00/0.00/70.00"}, summarize(q).Groups[1:], "a sum splits its points over every test it lists")
+	require.Empty(t, q.Testset.Groups[2].Requires)
+	var validators []string
+	for _, v := range p.Validators {
+		validators = append(validators, v.Name+strings.Join(v.Groups, ","))
+	}
+	require.Equal(t, []string{"validator.cpp", "sensitive.cpp", "a.cppa"}, validators)
+	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "checker/testlib.h", Pinned: true}}, p.Library, "one testlib.h, the checker's")
+	require.Equal(t, "checker/testlib.h", p.Validators[0].Dependencies["testlib.h"])
+	var graders, attachments []string
+	for _, g := range p.Graders {
+		graders = append(graders, g.Path)
+	}
+	for _, a := range p.Attachments {
+		attachments = append(attachments, a.Path)
+	}
+	require.Equal(t, []string{"grader/cpp/cup.h", "grader/cpp/grader.cpp", "grader/java/grader.java"}, graders)
+	require.Equal(t, "cup", p.SolutionName)
+	require.Equal(t, []string{"public/cpp/cup.cpp", "public/examples/01.in"}, attachments)
+}
+
+func TestTPSRejectsWhatGateLacks(t *testing.T) {
+	for name, c := range map[string]struct{ file, text, want string }{
+		"two steps":      {"problem.json", `{"name": "x", "type": "TwoSteps"}`, "TPS task type TwoSteps is not supported"},
+		"score type":     {"problem.json", `{"name": "x", "type": "Batch", "score_type": "GroupMul"}`, "score type GroupMul is not supported"},
+		"validator args": {"subtasks.json", `{"global_validators": ["validator.cpp 5"], "subtasks": {"a": {"index": 0, "score": 100}}}`, "validator command"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := unpack(t, "tps-shipped")
+			write(t, dir, c.file, c.text)
+			_, err := Read(dir)
+			require.ErrorContains(t, err, c.want)
+		})
+	}
+	dir := t.TempDir()
+	write(t, dir, "task.yaml", "name: x\n")
+	_, err := Read(dir)
+	require.ErrorContains(t, err, "Italian format (task.yaml)")
+}
+
 func TestICPCGroups(t *testing.T) {
 	p, err := Read(unpack(t, "icpc-groups"))
 	require.NoError(t, err)

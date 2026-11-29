@@ -1,0 +1,11 @@
+@subtask samples
+manual sample-1.in
+
+# Small numbers.
+@subtask small
+gen 1 2
+gen 10 20
+
+@subtask full
+@include small
+gen 1000000000 2000000000

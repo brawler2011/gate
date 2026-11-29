@@ -1,0 +1,5 @@
+{
+	"sum.cpp": {"verdict": "model_solution"},
+	"off.cpp": {"verdict": "partially_correct"},
+	"wrong.cpp": {"verdict": "incorrect"}
+}

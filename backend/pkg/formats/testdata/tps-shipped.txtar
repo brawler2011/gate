@@ -1,0 +1,57 @@
+A TPS task with generated tests, graders, subtask validators and public files.
+
+-- problem.json --
+{"name": "cup", "title": "Cup", "type": "Batch", "time_limit": 1.5, "memory_limit": 128, "score_type": "GroupMin"}
+-- subtasks.json --
+{
+	"global_validators": ["validator.cpp"],
+	"subtask_sensitive_validators": ["sensitive.cpp --group {subtask}"],
+	"subtasks": {
+		"samples": {"index": 0, "score": 0, "validators": []},
+		"a": {"index": 1, "score": 30, "validators": ["a.cpp"]},
+		"b": {"index": 2, "score": 70, "validators": []}
+	}
+}
+-- tests/mapping --
+samples 0-01
+a 1-01
+b 1-01
+b 2-01
+-- tests/0-01.in --
+1
+-- tests/0-01.out --
+1
+-- tests/1-01.in --
+2
+-- tests/1-01.out --
+2
+-- tests/2-01.in --
+3
+-- tests/2-01.out --
+3
+-- validator/validator.cpp --
+#include "testlib.h"
+-- validator/sensitive.cpp --
+#include "testlib.h"
+-- validator/a.cpp --
+#include "testlib.h"
+-- validator/testlib.h --
+// validator copy
+-- checker/checker.cpp --
+#include "testlib.h"
+-- checker/testlib.h --
+// CMS copy
+-- grader/cpp/grader.cpp --
+#include "cup.h"
+-- grader/cpp/cup.h --
+int cup();
+-- grader/java/grader.java --
+public class grader {}
+-- grader/pas/grader.pas --
+begin end.
+-- public/cpp/cup.cpp --
+#include "cup.h"
+-- public/examples/01.in --
+1
+-- public/files --
+public cpp/cup.cpp
