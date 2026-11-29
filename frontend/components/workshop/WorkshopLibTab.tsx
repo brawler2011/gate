@@ -58,7 +58,7 @@ const SolutionName = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
     <Stack gap="xs">
       <TextInput
         label="Имя решения"
-        description="Под этим именем грейдер на Python или Java импортирует решение (import aplusb, класс aplusb); точка входа — grader.py или grader.java. Без имени эти языки недоступны."
+        description="Под этим именем грейдер на Python, Java или Rust импортирует решение (import aplusb, класс aplusb, mod aplusb); точка входа — grader.py, единственный .java-файл грейдера или main.rs. Без имени эти языки недоступны."
         placeholder="aplusb"
         value={value}
         onChange={(e) => setValue(e.currentTarget.value)}

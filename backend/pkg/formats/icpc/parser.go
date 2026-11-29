@@ -86,11 +86,11 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 			p.MemoryLimitMb = prob.Limits.Memory
 		}
 	}
-	collect := func(folder string) ([]spec.Program, error) {
-		programs, headers, err := programs(fsys, folder)
-		p.Library = append(p.Library, headers...)
-		return programs, err
+	var err error
+	if p.Graders, p.SolutionName, err = graders(fsys); err != nil {
+		return nil, err
 	}
+	collect := collector(fsys, p, nil)
 	output, err := collect("output_validators")
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if p.Generators, err = collect("generators"); err != nil {
 		return nil, err
 	}
-	if p.Solutions, p.MainSolution, err = submissions(fsys, collect, scoring); err != nil {
+	if p.Solutions, p.MainSolution, err = submissions(fsys, collector(fsys, p, withoutGraders(p.Graders)), scoring); err != nil {
 		return nil, err
 	}
 	tree := testdata{fsys: fsys, scoring: scoring, customScore: customScore, legacy: prob.Grading}
@@ -138,7 +138,17 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	}
 	p.Statements = statements(fsys, p)
 	prob.Name.title(p)
-	return p, nil
+	p.Attachments, err = attachments(fsys)
+	return p, err
+}
+
+// collector reads the programs of a folder and adds their headers to the library; skip drops files by name.
+func collector(fsys fs.FS, p *spec.Problem, skip func(string) bool) func(string) ([]spec.Program, error) {
+	return func(folder string) ([]spec.Program, error) {
+		programs, headers, err := programs(fsys, folder, skip)
+		p.Library = append(p.Library, headers...)
+		return programs, err
+	}
 }
 
 // hasTests explains a data/ without test cases, which generator-based tools leave until they run.
@@ -180,7 +190,7 @@ func protocol(fsys fs.FS, p spec.Program) (string, error) {
 }
 
 // A program is one source file with its adjacent headers, optionally in its own directory.
-func programs(fsys fs.FS, folder string) ([]spec.Program, []spec.File, error) {
+func programs(fsys fs.FS, folder string, skip func(string) bool) ([]spec.Program, []spec.File, error) {
 	entries, err := fs.ReadDir(fsys, folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
@@ -188,7 +198,7 @@ func programs(fsys fs.FS, folder string) ([]spec.Program, []spec.File, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("read %s: %w", folder, err)
 	}
-	sources, headers := split(folder, entries)
+	sources, headers := split(folder, entries, skip)
 	var result []spec.Program
 	for _, source := range sources {
 		result = append(result, program(source, headers))
@@ -203,7 +213,7 @@ func programs(fsys fs.FS, folder string) ([]spec.Program, []spec.File, error) {
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s: %w", dir, err)
 		}
-		sources, headers := split(dir, files)
+		sources, headers := split(dir, files, skip)
 		if len(sources) != 1 {
 			return nil, nil, spec.Fail(pkg.ErrPackageLayout, dir, "", "%s must hold one source file, found %d", dir, len(sources))
 		}
@@ -213,12 +223,12 @@ func programs(fsys fs.FS, folder string) ([]spec.Program, []spec.File, error) {
 	return result, library, nil
 }
 
-func split(dir string, entries []fs.DirEntry) ([]string, []spec.File) {
+func split(dir string, entries []fs.DirEntry, skip func(string) bool) ([]string, []spec.File) {
 	var sources []string
 	var headers []spec.File
 	for _, e := range entries {
 		switch {
-		case !e.Type().IsRegular():
+		case !e.Type().IsRegular() || skip != nil && skip(e.Name()):
 		case spec.IsHeaderFile(e.Name()):
 			headers = append(headers, spec.File{Name: e.Name(), Path: path.Join(dir, e.Name())})
 		case spec.IsSourceFile(e.Name()):

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path"
@@ -221,8 +222,27 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		generators[g.Path] = name
 	}
 	solutions := map[string]string{}
+	graders := make([]string, len(p.Graders))
+	for i, g := range p.Graders {
+		graders[i] = g.Name
+	}
+	ungraded := func(s spec.Program) bool {
+		lang, err := c.uc.Languages.Lookup(cmp.Or(s.Language, c.uc.Languages.ForPath(s.Name)))
+		return len(graders) > 0 && err == nil && !lang.Graded(graders, p.SolutionName)
+	}
+	mainPath := p.MainSolution
+	// A package's first accepted solution may be in a language its graders leave out.
+	if i := slices.IndexFunc(p.Solutions, func(s spec.Program) bool { return s.Path == mainPath }); i >= 0 && ungraded(p.Solutions[i]) {
+		if j := slices.IndexFunc(p.Solutions, func(s spec.Program) bool { return slices.Equal(s.Verdicts, []string{"OK"}) && !ungraded(s) }); j >= 0 {
+			mainPath = p.Solutions[j].Path
+		}
+	}
 	for _, s := range p.Solutions {
-		if s.Text == "" && s.Path != p.MainSolution && c.skip(s.Path) {
+		if s.Text == "" && s.Path != mainPath && c.skip(s.Path) {
+			continue
+		}
+		if s.Path != mainPath && ungraded(s) {
+			slog.WarnContext(ctx, "import skips a solution in a language without graders", "path", s.Path)
 			continue
 		}
 		programs := c.draft.SolutionPrograms()
@@ -236,12 +256,12 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		}
 		c.draft.Solutions = append(c.draft.Solutions, model.DraftSolution{DraftNamedProgram: programs[len(programs)-1], Verdicts: verdicts, Points: s.Points})
 		solutions[s.Path] = name
-		if s.Path == p.MainSolution {
+		if s.Path == mainPath {
 			c.draft.MainSolution = &name
 		}
 	}
-	if p.MainSolution != "" && c.draft.MainSolution == nil {
-		return spec.Fail(pkg.ErrUnknown, "", p.MainSolution, "main solution %s not found", p.MainSolution)
+	if mainPath != "" && c.draft.MainSolution == nil {
+		return spec.Fail(pkg.ErrUnknown, "", mainPath, "main solution %s not found", mainPath)
 	}
 	for _, a := range p.Assets {
 		if !model.ValidFileName(a.Name) {
@@ -269,6 +289,17 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		draft *[]model.DraftFile
 	}{{p.Graders, &c.draft.Graders}, {p.Attachments, &c.draft.Attachments}} {
 		for _, f := range list.files {
+			// Draft attachments are text, so archives that some packages give participants stay out.
+			if list.draft == &c.draft.Attachments {
+				binary, err := c.binary(f.Path)
+				if err != nil {
+					return err
+				}
+				if binary {
+					slog.WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
+					continue
+				}
+			}
 			text, err := c.readText(f.Path, "")
 			if err != nil {
 				return err
