@@ -40,12 +40,16 @@ Easy.
 	// pandoc writes ICPC Markdown headings this way.
 	markdown := "Add them.\n\n\\subsection{Input}\\label{input}\n\nTwo numbers.\n\n\\subsection{Sample Input}\\label{sample}\n\n1 2\n"
 	require.Equal(t, map[string]string{"legend": "Add them.", "input": "Two numbers."}, SplitTeX(markdown))
+
+	bapc := "\\problemname{Sum}\nAdd them.\n\\begin{Input}\n  Two numbers.\n\\end{Input}\n\n\\begin{Output}\n  The sum.\n\\end{Output}\n"
+	require.Equal(t, map[string]string{"legend": "Add them.", "input": "Two numbers.", "output": "The sum."}, SplitTeX(bapc))
 }
 
-// pandocStub answers as pandoc does and reports one skipped command, found by its text.
+// pandocStub answers as pandoc does and reports one skipped command, found by its text, and one missing include.
 type pandocStub struct {
 	html    string
 	skipped string
+	include string
 }
 
 func (p pandocStub) HTML(_ context.Context, tex string) (string, []sandbox.PandocMessage, error) {
@@ -53,6 +57,9 @@ func (p pandocStub) HTML(_ context.Context, tex string) (string, []sandbox.Pando
 	for i, line := range strings.Split(tex, "\n") {
 		if p.skipped != "" && strings.Contains(line, p.skipped) {
 			log = append(log, sandbox.PandocMessage{Type: "SkippedContent", Contents: sandbox.PandocContents(p.skipped), Line: i + 1})
+		}
+		if p.include != "" && strings.Contains(line, p.include) {
+			log = append(log, sandbox.PandocMessage{Type: "CouldNotLoadIncludeFile", Path: p.include, Line: i + 1})
 		}
 	}
 	return p.html, log, nil
@@ -118,6 +125,20 @@ func TestHTMLSkipsOnlyLayoutCommands(t *testing.T) {
 		_, err := HTML(context.Background(), pandocStub{html: out, skipped: skipped}, []Section{{Name: "legend", Text: skipped + "Text."}}, nil)
 		require.Equal(t, !layout, err != nil, skipped)
 	}
+}
+
+// Statements of other contest templates fail naming what Gate lacks; pandoc's description without labels keeps its items.
+func TestHTMLExplainsTemplateFeatures(t *testing.T) {
+	out := `<h1 class="unnumbered" id="gate-section-legend">gate-section-legend</h1><p>Text.</p>`
+	boi := "Text.\n\\ifx\\boi\\undefined\\input{../templates/words-en.tex}\\fi\n"
+	_, err := HTML(context.Background(), pandocStub{html: out, skipped: "\\ifx", include: "../templates/words-en.tex"}, []Section{{Name: "legend", Text: boi}}, nil)
+	require.Equal(t, &Error{Section: "legend", Line: 2, Message: "the statement reads ../templates/words-en.tex, which Gate does not have: a statement cannot include files, such as those of a contest template"}, err)
+
+	_, err = HTML(context.Background(), pandocStub{html: out, skipped: "\\ifdefined"}, []Section{{Name: "legend", Text: "\\ifdefined\\pacnw A\\else B\\fi"}}, nil)
+	require.ErrorContains(t, err, "\\ifdefined tests a macro of the contest's own template")
+
+	_, err = HTML(context.Background(), pandocStub{html: out, skipped: "\\begin{description}"}, []Section{{Name: "legend", Text: "\\begin{description}\\item{A} b\\end{description}"}}, nil)
+	require.NoError(t, err)
 }
 
 func TestQuantityPicksPluralFormAndSeparator(t *testing.T) {
