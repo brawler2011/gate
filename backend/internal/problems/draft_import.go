@@ -673,9 +673,10 @@ func (c *importConverter) addPictures(ctx context.Context, pictures []spec.File)
 	asset := func(name string) bool {
 		return slices.ContainsFunc(c.draft.Assets, func(a model.DraftAsset) bool { return a.Name == name })
 	}
-	// A TikZ figure usually ships beside the image compiled from it.
+	// The site shows PDF images only as links, so a TikZ figure replaces its compiled PDF but not other images of it.
+	shown := func(name string) bool { return path.Ext(name) != ".pdf" && asset(name) }
 	pictures = slices.DeleteFunc(slices.Clone(pictures), func(f spec.File) bool {
-		_, compiled := statement.ImageFile(strings.TrimSuffix(f.Name, ".tex"), asset)
+		_, compiled := statement.ImageFile(strings.TrimSuffix(f.Name, ".tex"), shown)
 		return path.Ext(f.Name) == ".tex" && compiled
 	})
 	if len(pictures) == 0 {
@@ -725,8 +726,7 @@ func (c *importConverter) addPictures(ctx context.Context, pictures []spec.File)
 		c.draft.Assets = append(c.draft.Assets, model.DraftAsset{Name: name, ObjectID: oid})
 		c.pictures[ps] = name
 		if path.Ext(ps) == ".tex" {
-			// Statements show the PDF that LaTeX compiles from a figure.
-			c.pictures[base+".pdf"] = name
+			c.pictures[base+".pdf"], c.pictures[base] = name, name
 		}
 		// graphicx tries other extensions before PostScript, so an extensionless reference means the picture only without them.
 		if _, other := statement.ImageFile(base, asset); base != ps && !other {
@@ -740,10 +740,13 @@ func (c *importConverter) renamePictures(text string) string {
 	return statement.RenameImages(text, c.pictures)
 }
 
-// checkImages rejects a statement image that no package file or converted picture provides.
+// checkImages rejects a statement image that no package file or converted picture provides, and TikZ drawn in the statement text.
 func (c *importConverter) checkImages() error {
 	for _, s := range c.draft.Statements {
 		for _, section := range s.SiteSections() {
+			if strings.Contains(section.Text, "\\begin{tikzpicture}") {
+				return spec.Fail(pkg.ErrUnsupported, "", section.Name, "the %s section of the %s statement draws with TikZ; Gate converts only TikZ figures in their own files", section.Name, s.Language)
+			}
 			for _, ref := range statement.ImageRefs(section.Text) {
 				if _, ok := statement.ImageFile(ref, c.draft.HasAsset); !ok {
 					return spec.Fail(pkg.ErrPackageLayout, "", ref, "the %s section of the %s statement shows %s, which no package file or converted figure provides", section.Name, s.Language, ref)
