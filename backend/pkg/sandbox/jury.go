@@ -3,34 +3,26 @@ package sandbox
 import (
 	"context"
 	"fmt"
+	"path"
 	"slices"
-	"strconv"
 	"strings"
 )
 
-// Protocol is how a checker, interactor or validator is called and reports its verdict.
-type Protocol string
+// wrappedDir holds the program a jury program wraps, with its command line in wrappedDir/cmd.
+const wrappedDir = "wrapped"
 
-const (
-	ProtocolTestlib Protocol = "testlib"
-	// ICPC programs accept with exit 42 and reject with 43; checkers and interactors also get a feedback directory.
-	ProtocolICPC Protocol = "icpc"
-)
-
-const (
-	icpcAccept   = 42
-	icpcReject   = 43
-	feedbackDir  = "feedback/"
-	judgeMessage = feedbackDir + "judgemessage.txt"
-	scoreFile    = feedbackDir + "score.txt"
-)
-
-// Jury is a compiled checker, interactor or validator; Args follow the arguments of its protocol.
+// Jury is a compiled testlib checker, interactor or validator; Args follow testlib's own arguments.
 type Jury struct {
 	Executable Executable
 	Language   string
-	Protocol   Protocol
 	Args       []string
+	// Wraps is a program the jury program runs, such as a program of another format behind a system adapter.
+	Wraps *Wrapped
+}
+
+type Wrapped struct {
+	Executable Executable
+	Language   string
 }
 
 // With appends arguments, such as those of a test group, after the jury's own.
@@ -39,42 +31,35 @@ func (j Jury) With(args []string) Jury {
 	return j
 }
 
-// icpcFeedback lets an ICPC checker or interactor write the feedback directory it gets after input and answer.
-func icpcFeedback(c *cmd) {
-	c.CopyIn[feedbackDir+".keep"] = *memoryFile("")
-	c.CopyOut = append(c.CopyOut, judgeMessage+"?", scoreFile+"?")
+// juryCommand runs j with testlib's arguments, then its own.
+func (s *Sandbox) juryCommand(j Jury, input File, args []string, extras []File, limits FileRunLimits) (*cmd, error) {
+	c, err := s.fileCommand(j.Executable, j.Language, input, append(args, j.Args...), extras, limits)
+	if err != nil || j.Wraps == nil {
+		return c, err
+	}
+	argv, files, err := s.program(j.Wraps.Executable, j.Wraps.Language, wrappedDir)
+	if err != nil {
+		return nil, err
+	}
+	cmdFile := path.Join(wrappedDir, "cmd")
+	for name, f := range files {
+		if _, taken := c.CopyIn[name]; taken || name == cmdFile {
+			return nil, fmt.Errorf("wrapped file %q clashes with the jury program", name)
+		}
+		c.CopyIn[name] = f
+	}
+	c.CopyIn[cmdFile] = *memoryFile(strings.Join(argv, "\n") + "\n")
+	return c, nil
 }
 
-// verdict reads a checker or interactor result; a program that did not exit on its own failed.
+// verdict reads a testlib checker or interactor result; a program that did not exit on its own failed.
 func (j Jury) verdict(r result, stdout string) (Status, *float64, string) {
 	message := r.Files["stderr"]
 	if r.Status != resultAccepted && r.Status != resultNonzeroExit {
 		return StatusFail, nil, message
 	}
-	if j.Protocol != ProtocolICPC {
-		status, score := parseTestlibVerdict(r.ExitStatus, stdout, message)
-		return status, score, message
-	}
-	if m := r.Files[judgeMessage]; m != "" {
-		message = m
-	}
-	switch r.ExitStatus {
-	case icpcAccept:
-		text, scored := r.Files[scoreFile]
-		if !scored {
-			return StatusOK, nil, message
-		}
-		score, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
-		if err != nil {
-			return StatusFail, nil, fmt.Sprintf("score.txt holds %q, not a number", text)
-		}
-		return StatusPoints, &score, message
-	// Legacy validators often write a zero score.txt when they reject, which Kattis ignored.
-	case icpcReject:
-		return StatusWA, nil, message
-	default:
-		return StatusFail, nil, message
-	}
+	status, score := parseTestlibVerdict(r.ExitStatus, stdout, message)
+	return status, score, message
 }
 
 type ValidatorResult struct {
@@ -83,14 +68,14 @@ type ValidatorResult struct {
 	Message string
 }
 
-// ValidateFiles passes a testlib validator --group when group is set.
+// ValidateFiles passes a validator --group when group is set.
 func (s *Sandbox) ValidateFiles(ctx context.Context, v Jury, input File, group string, limits FileRunLimits) (*ValidatorResult, error) {
 	limits.Output = limits.Diagnostic
 	var args []string
-	if group != "" && v.Protocol != ProtocolICPC {
+	if group != "" {
 		args = []string{"--group", group}
 	}
-	c, err := s.fileCommand(v.Executable, v.Language, input, append(args, v.Args...), nil, limits)
+	c, err := s.juryCommand(v, input, args, nil, limits)
 	if err != nil {
 		return nil, err
 	}
@@ -101,19 +86,12 @@ func (s *Sandbox) ValidateFiles(ctx context.Context, v Jury, input File, group s
 	}
 	r := results[0]
 	result := &ValidatorResult{Status: statusToString(r.Status), Message: r.Files["stderr"]}
-	exited := r.Status == resultAccepted || r.Status == resultNonzeroExit
 	switch {
-	case !exited && r.Status != resultSignalled:
-	case v.Protocol != ProtocolICPC && r.ExitStatus == 0 && r.Status == resultAccepted:
+	case r.Status != resultAccepted && r.Status != resultNonzeroExit && r.Status != resultSignalled:
+	case r.ExitStatus == 0 && r.Status == resultAccepted:
 		result.Status = StatusOK
-	case v.Protocol != ProtocolICPC:
-		result.Status = StatusWA
-	case exited && r.ExitStatus == icpcAccept:
-		result.Status = StatusOK
-	case exited && r.ExitStatus == icpcReject:
-		result.Status = StatusWA
 	default:
-		result.Status = StatusFail
+		result.Status = StatusWA
 	}
 	return result, nil
 }

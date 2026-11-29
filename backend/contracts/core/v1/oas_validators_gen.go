@@ -2886,17 +2886,6 @@ func (s *ProblemDraftChecker) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.Protocol.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "protocol",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if s.Args == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -3193,17 +3182,6 @@ func (s *ProblemDraftInteractor) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.Protocol.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "protocol",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if s.Args == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -3218,17 +3196,6 @@ func (s *ProblemDraftInteractor) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s ProblemDraftProtocol) Validate() error {
-	switch s {
-	case "testlib":
-		return nil
-	case "icpc":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *ProblemDraftSolution) Validate() error {
@@ -3408,17 +3375,6 @@ func (s *ProblemDraftValidator) Validate() error {
 	}
 
 	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.Protocol.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "protocol",
-			Error: err,
-		})
-	}
 	if err := func() error {
 		if s.Args == nil {
 			return errors.New("nil is invalid value")

@@ -80,7 +80,7 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 		return strings.TrimPrefix(path, gfmt.RoleFolder(role)+"/")
 	}
 	if c := d.Checker; c != nil {
-		source := gfmt.Source{Standard: c.Standard, Protocol: string(c.Protocol), Args: c.Args}
+		source := gfmt.Source{Standard: c.Standard, Adapter: c.Adapter, Args: c.Args}
 		for i, t := range c.Tests {
 			name := fmt.Sprintf("checker/%02d", i+1)
 			test := gfmt.ProgramTest{Input: p.object(name, t.Input), Output: p.object(name+".o", t.Output), Answer: p.object(name+".a", t.Answer), Verdict: t.Verdict, Points: t.Points}
@@ -93,10 +93,10 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 		program("checker", name, model.DraftProgram{Language: c.Language, Source: c.Text()}, source)
 	}
 	if d.Interactor != nil {
-		program("interactor", "interactor", d.Interactor.DraftProgram, gfmt.Source{Protocol: string(d.Interactor.Protocol), Args: d.Interactor.Args})
+		program("interactor", "interactor", d.Interactor.DraftProgram, gfmt.Source{Adapter: d.Interactor.Adapter, Args: d.Interactor.Args})
 	}
 	for _, v := range d.Validators {
-		source := gfmt.Source{Protocol: string(v.Protocol), Args: v.Args}
+		source := gfmt.Source{Adapter: v.Adapter, Args: v.Args}
 		for _, id := range v.Groups {
 			source.Groups = append(source.Groups, d.Group(id).Name)
 		}
@@ -105,6 +105,13 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 			source.Tests = append(source.Tests, test)
 		}
 		program("validator", v.Name, v.DraftProgram, source)
+	}
+	for _, name := range d.Adapters() {
+		if adapter, ok := syslib.LookupAdapter(name); ok {
+			path := gfmt.AdapterPath(name)
+			m.Sources[path] = gfmt.Source{Language: languages.ForPath(path)}
+			p.files = append(p.files, file{name: path, text: adapter.Content})
+		}
 	}
 	for _, g := range d.Generators {
 		program("generator", g.Name, g.DraftProgram, gfmt.Source{})

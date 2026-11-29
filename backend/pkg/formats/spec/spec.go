@@ -42,17 +42,17 @@ func Fail(code *pkg.Error, path, value, format string, args ...any) error {
 
 // Paths are slash-separated relative to the package root; names may repeat.
 type Problem struct {
-	Title         string
-	Type          string // one of ProblemTypes
-	Grading       string // one of Gradings
+	Title   string
+	Type    string // one of ProblemTypes
+	Grading string // one of Gradings
 	// TimeLimitMs is zero when the build derives it by TimeRule.
 	TimeLimitMs   int
 	MemoryLimitMb int
 	// TimeRule is nil for formats that leave the time limit to the author alone.
-	TimeRule *TimeRule
-	Checker  *Program
-	Validators    []Program
-	Interactor    *Program
+	TimeRule   *TimeRule
+	Checker    *Program
+	Validators []Program
+	Interactor *Program
 	// Processes is the number of solution copies a communication problem runs at once.
 	Processes int
 	// Tests identify generators by path.
@@ -94,9 +94,9 @@ type Program struct {
 	Dependencies map[string]string
 	// Standard checker sources remain in the package even when identified by testlib name.
 	Standard string
-	// Protocol of a checker, interactor or validator is a sandbox.Protocol; empty means testlib.
-	Protocol string
-	Args     []string
+	// Adapter names a system adapter that runs this checker, interactor or validator of another format.
+	Adapter string
+	Args    []string
 	// Text is the source of a program the importer writes itself instead of reading Path.
 	Text string
 	// Groups limits a validator to the tests of these groups; empty means every test.

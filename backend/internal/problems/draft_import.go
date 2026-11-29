@@ -535,10 +535,7 @@ func (c *importConverter) checker(program spec.Program) (*model.DraftChecker, er
 }
 
 func jury(program spec.Program) model.DraftJury {
-	j := model.DraftJury{Protocol: sandbox.Protocol(program.Protocol), Args: program.Args}
-	if j.Protocol == "" {
-		j.Protocol = sandbox.ProtocolTestlib
-	}
+	j := model.DraftJury{Adapter: program.Adapter, Args: program.Args}
 	if j.Args == nil {
 		j.Args = []string{}
 	}
@@ -849,8 +846,8 @@ func (c *importConverter) test(test spec.Test, group uuid.UUID, generators, solu
 		t.Input = model.DraftInput{Mode: "manual", ObjectID: &oid, Steps: []model.DraftStep{}}
 	}
 	switch {
-	// Only ICPC interactors read the answer; testlib ones produce it.
-	case spec.Interactive(c.draft.Type) && (test.Answer == "" || c.draft.Interactor == nil || c.draft.Interactor.Protocol != sandbox.ProtocolICPC):
+	// Only interactors behind an adapter read the answer; testlib ones produce it.
+	case spec.Interactive(c.draft.Type) && (test.Answer == "" || c.draft.Interactor == nil || c.draft.Interactor.Adapter == ""):
 		t.Answer = model.DraftAnswer{Mode: "interactive"}
 	case test.Answer != "":
 		oid, err := c.object(test.Answer, "test-answer")

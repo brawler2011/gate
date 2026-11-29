@@ -37,14 +37,15 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		files[rel] = true
 		folder, name, _ := strings.Cut(rel, "/")
 		switch {
-		case rel == "problem.yaml" || folder == TestFolder:
+		// Imports take adapters from the system, as they do standard checkers.
+		case rel == "problem.yaml" || folder == TestFolder || folder == AdapterFolder:
 		case folderRole(folder) != "" && name != "" && !strings.Contains(name, "/"):
 			deps, err := dependencies(rel, manifest.Sources[rel])
 			if err != nil {
 				return err
 			}
 			source := manifest.Sources[rel]
-			programs[folder] = append(programs[folder], spec.Program{File: spec.File{Name: name, Path: rel}, Language: source.Language, Dependencies: deps, Standard: source.Standard, Protocol: source.Protocol, Args: source.Args, Groups: source.Groups})
+			programs[folder] = append(programs[folder], spec.Program{File: spec.File{Name: name, Path: rel}, Language: source.Language, Dependencies: deps, Standard: source.Standard, Adapter: source.Adapter, Args: source.Args, Groups: source.Groups})
 		case folder == LibraryFolder && name != "" && !strings.Contains(name, "/"):
 			auto := manifest.Sources[rel].AutoUpdate
 			p.Library = append(p.Library, spec.File{Name: name, Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto})

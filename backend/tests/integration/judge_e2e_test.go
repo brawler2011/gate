@@ -101,7 +101,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 	d, err := drafts.GetDraft(ctx, problemID)
 	require.NoError(t, err)
 	generator, solution, group := "gen", "main", uuid.New()
-	d.Checker = &problemsmodel.DraftChecker{DraftJury: problemsmodel.DraftJury{Protocol: sandbox.ProtocolTestlib}, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <fstream>\nint main(int n,char**v){\n#ifdef REJECT_ALL\nreturn 1;\n#endif\nlong long a,b;std::ifstream out(v[2]),ans(v[3]);return !(out>>a) || !(ans>>b) || a!=b;}"}}
+	d.Checker = &problemsmodel.DraftChecker{DraftJury: problemsmodel.DraftJury{}, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <fstream>\nint main(int n,char**v){\n#ifdef REJECT_ALL\nreturn 1;\n#endif\nlong long a,b;std::ifstream out(v[2]),ans(v[3]);return !(out>>a) || !(ans>>b) || a!=b;}"}}
 	d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1], sys.argv[2])\n"}}}
 	d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;std::cout<<a+b<<'\\n';}"}}, Verdicts: []string{}}}
 	d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Print a+b."}}
@@ -344,6 +344,59 @@ func (h *judgeHarness) submit(t *testing.T, problem uuid.UUID, language string, 
 	return sub
 }
 
+// Jury programs of other formats run behind system adapters: an ICPC output validator scores through score.txt against the
+// test's worth, and a CMS checker prints its share; the ICPC input validator accepts the build's tests.
+func TestAdaptedJuryE2E(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping E2E test in short mode")
+	}
+	t.Parallel()
+	h := newJudgeHarness(t)
+	program := func(source string) problemsmodel.DraftProgram {
+		return problemsmodel.DraftProgram{Language: "python3", Source: source}
+	}
+	draft := func(checker problemsmodel.DraftChecker, args []string) func(*problemsmodel.Draft) {
+		return func(d *problemsmodel.Draft) {
+			generator, solution, group := "gen", "main", uuid.New()
+			d.Grading = "points"
+			d.Checker = &checker
+			d.Validators = []problemsmodel.DraftValidator{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: "icpc", DraftProgram: program("import sys\nint(sys.stdin.read())\nsys.exit(42)\n")},
+				DraftJury: problemsmodel.DraftJury{Adapter: "icpc-validator", Args: []string{}}, Groups: []uuid.UUID{}, Tests: []problemsmodel.DraftValidatorTest{}}}
+			d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: program("import sys\nprint(sys.argv[1])\n")}}
+			d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution, DraftProgram: program("print(2 * int(input()))\n")}, Verdicts: []string{}}}
+			d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Print twice the number."}}
+			d.MainSolution = &solution
+			d.Testset = problemsmodel.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []problemsmodel.DraftGroup{{ID: group, Name: "All", Aggregate: "sum", Feedback: "complete", CheckerArgs: args}}}
+			d.Tests = []problemsmodel.DraftTest{{ID: uuid.New(), Ordinal: 1, GroupID: group, Points: 100 * points.Unit,
+				Input:  problemsmodel.DraftInput{Mode: "generator", Steps: []problemsmodel.DraftStep{{Generator: generator, Args: []string{"5"}}}},
+				Answer: problemsmodel.DraftAnswer{Mode: "generated", Solution: &solution}}}
+		}
+	}
+	icpc := problemsmodel.DraftChecker{DraftProgram: program("import sys\ninp, ans, fb = sys.argv[1:4]\ngot, want = int(sys.stdin.read()), int(open(ans).read())\n" +
+		"if got == want:\n    sys.exit(42)\nif abs(got - want) == 1:\n    open(fb + 'score.txt', 'w').write('25')\n    sys.exit(42)\nsys.exit(43)\n"),
+		DraftJury: problemsmodel.DraftJury{Adapter: "icpc-checker", Args: []string{}}, Tests: []problemsmodel.DraftCheckerTest{}}
+	cms := problemsmodel.DraftChecker{DraftProgram: program("import sys\ninp, ans, out = sys.argv[1:4]\ngot, want = int(open(out).read()), int(open(ans).read())\n" +
+		"sys.stderr.write('checked')\nprint(1 if got == want else 0.5 if abs(got - want) == 1 else 0)\n"),
+		DraftJury: problemsmodel.DraftJury{Adapter: "cms-checker", Args: []string{}}, Tests: []problemsmodel.DraftCheckerTest{}}
+	for name, c := range map[string]struct {
+		problem uuid.UUID
+		close   points.Value
+	}{
+		"ICPC": {h.publish(t, "icpc-adapter", draft(icpc, []string{"100"})), 25 * points.Unit},
+		"CMS":  {h.publish(t, "cms-adapter", draft(cms, []string{})), 50 * points.Unit},
+	} {
+		t.Run(name, func(t *testing.T) {
+			full := h.submit(t, c.problem, "python3", "print(2 * int(input()))")
+			assert.Equal(t, submissionsmodel.Accepted, full.State)
+			assert.Equal(t, 100*points.Unit, full.Score)
+			close := h.submit(t, c.problem, "python3", "print(2 * int(input()) + 1)")
+			assert.Equal(t, submissionsmodel.Partial, close.State)
+			assert.Equal(t, c.close, close.Score)
+			assert.Equal(t, submissionsmodel.GotWA, h.submit(t, c.problem, "python3", "print(0)").State)
+		})
+	}
+}
+
 // Interactive verdicts may come from the interactor or from a checker comparing recorded dialogue.
 func TestInteractiveJudgingE2E(t *testing.T) {
 	if testing.Short() {
@@ -358,7 +411,7 @@ func TestInteractiveJudgingE2E(t *testing.T) {
 		return func(d *problemsmodel.Draft) {
 			generator, solution, group := "gen", "main", uuid.New()
 			d.Type = "interactive"
-			testlib := problemsmodel.DraftJury{Protocol: sandbox.ProtocolTestlib}
+			testlib := problemsmodel.DraftJury{}
 			d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: checkerSource}, DraftJury: testlib}
 			d.Interactor = &problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: interactorSource}, DraftJury: testlib}
 			d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1])\n"}}}
@@ -389,9 +442,9 @@ func TestInteractiveJudgingE2E(t *testing.T) {
 		})
 	}
 	t.Run("InteractorGivesPoints", func(t *testing.T) {
-		// testlib quitp: exit 7 with the test's points, here 30 of 100 for an answer one off.
+		// testlib quitp: exit 7 with a share of the test's points, here 0.3 of 100 for an answer one off.
 		scorer := "import sys\na = int(open(sys.argv[1]).read())\nprint(a, flush=True)\nreply = int(input())\nopen(sys.argv[2], 'w').write(str(reply) + '\\n')\n" +
-			"if reply == a + 1:\n    sys.stderr.write('points 30\\n')\n    sys.exit(7)\nsys.exit(0 if reply == 2 * a else 1)\n"
+			"if reply == a + 1:\n    sys.stderr.write('points 0.3\\n')\n    sys.exit(7)\nsys.exit(0 if reply == 2 * a else 1)\n"
 		problemID := h.publish(t, "interactor-points", func(d *problemsmodel.Draft) {
 			draft(scorer, acceptAll)(d)
 			d.Grading = "points"
@@ -409,7 +462,7 @@ func TestInteractiveJudgingE2E(t *testing.T) {
 		assert.Equal(t, points.Value(0), zero.Score)
 	})
 	t.Run("CheckerJudgesFullPoints", func(t *testing.T) {
-		full := "import sys\na = int(open(sys.argv[1]).read())\nprint(a, flush=True)\nopen(sys.argv[2], 'w').write(input().strip() + '\\n')\nsys.stderr.write('points 100\\n')\nsys.exit(7)\n"
+		full := "import sys\na = int(open(sys.argv[1]).read())\nprint(a, flush=True)\nopen(sys.argv[2], 'w').write(input().strip() + '\\n')\nsys.stderr.write('points 1\\n')\nsys.exit(7)\n"
 		problemID := h.publish(t, "full-points-checker", func(d *problemsmodel.Draft) {
 			draft(full, "import sys\nout, ans = open(sys.argv[2]).read().split(), open(sys.argv[3]).read().split()\nsys.exit(0 if out == ans else 1)\n")(d)
 			d.Grading = "points"
@@ -445,7 +498,7 @@ func TestCommunicationJudgingE2E(t *testing.T) {
 		generator, solution, group := "gen", "main", uuid.New()
 		d.Type = "communication"
 		d.Processes = 2
-		d.Interactor = &problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: manager}, DraftJury: problemsmodel.DraftJury{Protocol: sandbox.ProtocolTestlib}}
+		d.Interactor = &problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: manager}, DraftJury: problemsmodel.DraftJury{}}
 		d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1])\n"}}}
 		d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: correct}}, Verdicts: []string{}}}
 		d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Pass the number from the first copy to the second."}}
@@ -470,7 +523,7 @@ func TestStandardCheckerE2E(t *testing.T) {
 	draft := func(standard, solution string) func(*problemsmodel.Draft) {
 		return func(d *problemsmodel.Draft) {
 			generator, main, group := "gen", "main", uuid.New()
-			d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{Protocol: sandbox.ProtocolTestlib}, Standard: standard}
+			d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{}, Standard: standard}
 			d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1], sys.argv[2])\n"}}}
 			d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: main, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: solution}}, Verdicts: []string{}}}
 			d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Compute."}}
@@ -509,7 +562,7 @@ func TestOutputOnlyJudgingE2E(t *testing.T) {
 	problemID := h.publish(t, "output-only", func(d *problemsmodel.Draft) {
 		generator, main, group := "gen", "main", uuid.New()
 		d.Type, d.Grading = "output-only", "points"
-		d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{Protocol: sandbox.ProtocolTestlib}, Standard: "wcmp"}
+		d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{}, Standard: "wcmp"}
 		d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1])\n"}}}
 		d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: main, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "print(2 * int(input()))\n"}}, Verdicts: []string{}}}
 		d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Double each number."}}
@@ -567,10 +620,12 @@ func TestGraderJudgingE2E(t *testing.T) {
 	t.Parallel()
 	h := newJudgeHarness(t)
 	const header = "long long sum(long long a, long long b);\n"
-	solution := func(body string) string { return "#include \"sum.h\"\nlong long sum(long long a, long long b) { return " + body + "; }\n" }
+	solution := func(body string) string {
+		return "#include \"sum.h\"\nlong long sum(long long a, long long b) { return " + body + "; }\n"
+	}
 	problemID := h.publish(t, "grader", func(d *problemsmodel.Draft) {
 		generator, main, group := "gen", "main", uuid.New()
-		d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{Protocol: sandbox.ProtocolTestlib}, Standard: "wcmp"}
+		d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{}, Standard: "wcmp"}
 		d.Graders = []problemsmodel.DraftFile{{Name: "sum.h", Content: header},
 			{Name: "grader.cpp", Content: "#include <cstdio>\n#include \"sum.h\"\nint main() { long long a, b; scanf(\"%lld %lld\", &a, &b); printf(\"%lld\\n\", sum(a, b)); }\n"},
 			{Name: "grader.py", Content: "import aplusb\na, b = map(int, input().split())\nprint(aplusb.sum(a, b))\n"},

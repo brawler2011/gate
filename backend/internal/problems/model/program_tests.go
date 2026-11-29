@@ -39,13 +39,13 @@ type ProgramTestResult struct {
 	Mismatch string        `json:"mismatch"`
 }
 
-// Check fills the result of a checker run; score is the checker's own number for POINTS.
+// Check fills the result of a checker run; score is the share of the test's points the checker gave with POINTS.
 func (t *DraftCheckerTest) Check(verdict string, score *float64) ProgramTestResult {
 	result := ProgramTestResult{ID: t.ID, Verdict: verdict}
 	if score != nil {
 		value, ok := points.FromFloat(*score)
-		if !ok {
-			result.Mismatch = fmt.Sprintf("checker printed invalid points %g", *score)
+		if !ok || value > points.Unit {
+			result.Mismatch = fmt.Sprintf("checker printed a share of %g, not from 0 to 1", *score)
 			return result
 		}
 		result.Points = &value
@@ -102,8 +102,8 @@ func (d *Draft) validateProgramTests(v *validation, q DraftQuotas) {
 			}
 			if t.Points != nil && t.Verdict != "POINTS" {
 				v.fail(at+"/points", pkg.ErrInconsistent, with(at+"/verdict"), "expected points need the POINTS verdict")
-			} else if t.Points != nil && (*t.Points < 0 || *t.Points > points.Max) {
-				v.fail(at+"/points", pkg.ErrRange, map[string]any{"min": 0, "max": points.Max}, "expected points are out of range")
+			} else if t.Points != nil && (*t.Points < 0 || *t.Points > points.Unit) {
+				v.fail(at+"/points", pkg.ErrRange, map[string]any{"min": 0, "max": 1}, "the expected share of the points is not from 0 to 1")
 			}
 		}
 	}
