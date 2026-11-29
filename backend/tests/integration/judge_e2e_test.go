@@ -489,10 +489,10 @@ func TestCommunicationJudgingE2E(t *testing.T) {
 		manager = "import sys\na = open(sys.argv[1]).read().strip()\n" +
 			"def ask(i, message):\n    with open(6 + 2 * i, 'w') as w:\n        w.write(message + '\\n')\n    return open(5 + 2 * i).readline().strip()\n" +
 			"reply = ask(1, ask(0, a))\nopen(sys.argv[2], 'w').write(reply + '\\n')\nsys.exit(0 if reply == a else 1)\n"
-		// TPS managers open the paths they are given and leave the verdict to the checker.
+		// TPS managers open the paths they are given, then print the reply for the checker or the share of the points.
 		tpsManager = "import sys\na = input().strip()\n" +
 			"def ask(i, message):\n    with open(sys.argv[2 + 2 * i], 'w') as w:\n        w.write(message + '\\n')\n    return open(sys.argv[1 + 2 * i]).readline().strip()\n" +
-			"print(ask(1, ask(0, a)))\n"
+			"reply = ask(1, ask(0, a))\n"
 		compare = "import sys\nsys.exit(0 if open(sys.argv[2]).read().split() == open(sys.argv[3]).read().split() else 1)\n"
 		encode  = "import sys\nx = int(input())\nif sys.argv[1] == '0':\n    print(2 * x, flush=True)\nelse:\n"
 		correct = encode + "    print(x // 2, flush=True)\n"
@@ -503,6 +503,7 @@ func TestCommunicationJudgingE2E(t *testing.T) {
 		return h.publish(t, name, func(d *problemsmodel.Draft) {
 			generator, solution, group := "gen", "main", uuid.New()
 			d.Type = "communication"
+			d.Grading = "points"
 			d.Processes = 2
 			d.Interactor = &interactor
 			d.Checker = checker
@@ -518,7 +519,7 @@ func TestCommunicationJudgingE2E(t *testing.T) {
 	}
 	for name, problemID := range map[string]uuid.UUID{
 		"Testlib": publish("communication", problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: manager}, DraftJury: problemsmodel.DraftJury{}}, nil),
-		"TPS": publish("tps-communication", problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: tpsManager},
+		"TPS": publish("tps-communication", problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: tpsManager + "print(reply)\n"},
 			DraftJury: problemsmodel.DraftJury{Adapter: "tps-interactor", Args: []string{}}},
 			&problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: compare}, DraftJury: problemsmodel.DraftJury{}}),
 	} {
@@ -528,6 +529,15 @@ func TestCommunicationJudgingE2E(t *testing.T) {
 			assert.Equal(t, submissionsmodel.GotTL, h.submit(t, problemID, "python3", slow).State)
 		})
 	}
+	t.Run("TPSScores", func(t *testing.T) {
+		scorer := tpsManager + "print(1 if reply == a else 0.5 if reply == str(2 * int(a)) else 0)\nsys.stderr.write('scored\\n')\n"
+		problemID := publish("tps-scores", problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: scorer},
+			DraftJury: problemsmodel.DraftJury{Adapter: "tps-interactor", Args: []string{"scores"}}}, nil)
+		assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problemID, "python3", correct).State)
+		partial := h.submit(t, problemID, "python3", wrong)
+		assert.Equal(t, submissionsmodel.Partial, partial.State)
+		assert.Equal(t, 50*points.Unit, partial.Score)
+	})
 }
 
 // Standard checkers build with the system testlib.h without a draft copy.
