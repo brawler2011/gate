@@ -138,6 +138,8 @@ func NewDocument(c Contest) Document {
 	// SVG images arrive converted to PDF under their own names.
 	w.text("\\usepackage{amsmath,amssymb}\n\\usepackage{graphicx}\n\\DeclareGraphicsRule{.svg}{pdf}{*}{}\n")
 	w.text(fmt.Sprintf("\\usepackage[%s]{olymp}\n", c.Language))
+	// Kattis statements link with \href; hyperref goes last, as it redefines other packages' commands.
+	w.text("\\usepackage[hidelinks]{hyperref}\n")
 	w.text(fmt.Sprintf("\\contest{%s}{%s}{%s}\n", escape(c.Title), escape(c.Place), escape(c.Date)))
 	if c.Date == "" {
 		// olymp.sty ends the header line with \\, which fails after an empty paragraph.

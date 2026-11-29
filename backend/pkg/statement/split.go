@@ -6,7 +6,10 @@ import (
 )
 
 // Headings of olymp.sty, Polygon and ICPC statements, and of pandoc's LaTeX from ICPC Markdown; the first group names the section.
-var sectionHeading = regexp.MustCompile(`(?i)\\(InputFile|OutputFile|Interaction|Scoring|Examples?|Notes?|Explanations?)\b|\\(?:sub)*section\*?\{\s*(Input|Output|Interaction|Scoring|Examples?|Samples?|Sample input|Notes?|Explanations?)\s*\}(?:\\label\{[^}]*\})?|\\begin\{example\}`)
+// BAPC statements wrap the input and output sections in environments instead.
+var sectionHeading = regexp.MustCompile(`(?i)\\(InputFile|OutputFile|Interaction|Scoring|Examples?|Notes?|Explanations?)\b|\\(?:sub)*section\*?\{\s*(Input|Output|Interaction|Scoring|Examples?|Samples?|Sample input|Notes?|Explanations?)\s*\}(?:\\label\{[^}]*\})?|\\begin\{example\}|\\begin\{(Input|Output)\}`)
+
+var sectionEnd = regexp.MustCompile(`\\end\{(?:Input|Output)\}`)
 
 var sectionNames = map[string]string{
 	"inputfile": "input", "input": "input", "outputfile": "output", "output": "output",
@@ -15,7 +18,7 @@ var sectionNames = map[string]string{
 
 // SplitTeX splits a whole-problem LaTeX statement into sections; examples are left out because samples come from tests.
 func SplitTeX(tex string) map[string]string {
-	content := body(tex)
+	content := sectionEnd.ReplaceAllString(body(tex), "")
 	sections := map[string]string{}
 	current, start := "legend", 0
 	add := func(end int) {
@@ -34,6 +37,8 @@ func SplitTeX(tex string) map[string]string {
 			name = content[m[2]:m[3]]
 		case m[4] >= 0:
 			name = content[m[4]:m[5]]
+		case m[6] >= 0:
+			name = content[m[6]:m[7]]
 		}
 		// Unknown names are examples, which are dropped.
 		current, start = sectionNames[strings.ToLower(name)], m[1]

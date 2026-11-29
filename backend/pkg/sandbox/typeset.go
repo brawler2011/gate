@@ -63,6 +63,8 @@ type PandocMessage struct {
 	Line     int            `json:"line"`
 	Column   int            `json:"column"`
 	Pretty   string         `json:"pretty"`
+	// Path names the file of a CouldNotLoadIncludeFile entry.
+	Path string `json:"path"`
 }
 
 var texErrorLine = regexp.MustCompile(`(?m)^\./doc\.tex:(\d+): (.*)$`)
