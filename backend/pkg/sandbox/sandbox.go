@@ -134,8 +134,9 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 	}
 	var linked []string
 	if graders != nil {
-		g, ok := lang.graded(graders.Solution)
-		if !ok || !lang.Graded(slices.Collect(maps.Keys(graders.Files)), graders.Solution) {
+		names := slices.Collect(maps.Keys(graders.Files))
+		g, ok := lang.graded(names, graders.Solution)
+		if !ok || !lang.Graded(names, graders.Solution) {
 			return Executable{}, fmt.Errorf("%w: %s", ErrGradersUnsupported, langKey)
 		}
 		for _, name := range slices.Sorted(maps.Keys(graders.Files)) {

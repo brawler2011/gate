@@ -127,6 +127,9 @@ func TestGradedLanguagesOfRepositoryCatalog(t *testing.T) {
 		{"solution named like the entry", []string{"grader.py"}, "grader", []string{}},
 		{"solution named like the interpreted file", []string{"grader.py"}, "foo", []string{}},
 		{"grader named like the solution", []string{"grader.py", "aplusb.py"}, "aplusb", []string{}},
+		{"java main class from the grader file", []string{"Main.java"}, "aplusb", []string{"java"}},
+		{"two java graders", []string{"Main.java", "Helper.java"}, "aplusb", []string{}},
+		{"rust", []string{"main.rs"}, "aplusb", []string{"rust", "rust2021"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, cfg.Graded(tc.graders, tc.solution))

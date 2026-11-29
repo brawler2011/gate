@@ -95,8 +95,8 @@ execute = "/usr/bin/java -Xmx192m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -ja
 
 [java.graders]
 code_file = "${solution}.java"
-compile = "/usr/bin/javac-jar ${name} grader ${solution}.java ${graders}"
-entry = "grader.java"
+compile = "/usr/bin/javac-jar ${name} ${entry} ${solution}.java ${graders}"
+entry = "*.java"
 
 [rust]
 name = "Rust 1.95 (2024 edition)"
@@ -109,6 +109,11 @@ compile = "/usr/bin/rustc -O --edition 2024 -o ${name} foo.rs"
 compile_file = "solution"
 execute = "${dir}/${name}"
 
+[rust.graders]
+code_file = "${solution}.rs"
+compile = "/usr/bin/rustc -O --edition 2024 -o ${name} main.rs"
+entry = "main.rs"
+
 [rust2021]
 name = "Rust 1.95 (2021 edition)"
 extensions = ["rs"]
@@ -119,6 +124,11 @@ code_file = "foo.rs"
 compile = "/usr/bin/rustc -O --edition 2021 -o ${name} foo.rs"
 compile_file = "solution"
 execute = "${dir}/${name}"
+
+[rust2021.graders]
+code_file = "${solution}.rs"
+compile = "/usr/bin/rustc -O --edition 2021 -o ${name} main.rs"
+entry = "main.rs"
 
 [node]
 name = "JavaScript (Node.js 24)"
@@ -162,7 +172,7 @@ package = "dotnet-sdk_10"
 variant = "full"
 type = "compiler"
 code_file = "foo.cs"
-compile = "/usr/bin/csc-dll ${name} foo.cs"
+compile = "/usr/bin/csc-dll ${name} foo.cs ${graders}"
 compile_file = "solution.dll"
 execute = "/usr/bin/dotnet-dll ${dir}/solution.dll"
 

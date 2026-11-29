@@ -183,6 +183,39 @@ func TestPolygonResources(t *testing.T) {
 	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "files/testlib.h"}, {Name: "helper.inc", Path: "files/helper.inc"}}, p.Library)
 }
 
+// Graders come from include/<language>; Python 2 is left out, Kattis's main.py becomes the grader.py entry, and copies beside a submission are dropped.
+func TestICPCGraders(t *testing.T) {
+	p, err := Read(filepath.Join("..", "testdata", "icpc", "grader-sum"))
+	require.NoError(t, err)
+	require.Equal(t, []spec.File{{Name: "Main.java", Path: "include/java/Main.java"}, {Name: "adder.h", Path: "include/cpp/adder.h"}, {Name: "grader.cpp", Path: "include/cpp/grader.cpp"},
+		{Name: "grader.py", Path: "include/python3/main.py"}, {Name: "main.rs", Path: "include/rust/main.rs"}}, p.Graders)
+	require.Equal(t, "adder", p.SolutionName)
+	require.Contains(t, p.Solutions, spec.Program{File: spec.File{Name: "adder.cc", Path: "submissions/accepted/copied/adder.cc"}, Dependencies: map[string]string{}, Verdicts: []string{"OK"}})
+	require.Empty(t, p.Library)
+}
+
+// A grader in a subfolder, such as a Java package, leaves its language out; clashing names leave out the later language.
+func TestICPCGradersLeftOut(t *testing.T) {
+	dir := unpack(t, "icpc-groups")
+	write(t, dir, "include/cpp/grader.h", "int f();\n")
+	write(t, dir, "include/cpp/grader.cpp", "int main() {}\n")
+	write(t, dir, "include/c/grader.h", "int g();\n")
+	write(t, dir, "include/c/grader.c", "int main() {}\n")
+	write(t, dir, "include/java/Main.java", "public class Main {}\n")
+	write(t, dir, "include/java/util/Helper.java", "package util;\n")
+	p, err := Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, []spec.File{{Name: "grader.cpp", Path: "include/cpp/grader.cpp"}, {Name: "grader.h", Path: "include/cpp/grader.h"}}, p.Graders)
+	require.Equal(t, "grader", p.SolutionName)
+}
+
+func TestPolygonGraders(t *testing.T) {
+	p, err := Read(unpack(t, "polygon-graders"))
+	require.NoError(t, err)
+	require.Equal(t, []spec.File{{Name: "grader.cpp", Path: "files/grader.cpp"}, {Name: "adder.h", Path: "files/adder.h"}}, p.Graders)
+	require.Equal(t, []spec.File{{Name: "adder.h", Path: "files/adder.h"}, {Name: "testlib.h", Path: "files/testlib.h"}}, p.Library)
+}
+
 func TestICPCGroups(t *testing.T) {
 	p, err := Read(unpack(t, "icpc-groups"))
 	require.NoError(t, err)
@@ -367,7 +400,6 @@ func TestICPCCurrentScoring(t *testing.T) {
 		"data/secret/1-easy/test_group.yaml":        {"score_aggregation: min\n", "unbounded max_score"},
 		"data/secret/2-sum/c.yaml":                  {"args: [x]\n", "args of a single test case are not supported"},
 		"data/secret/2-sum/c.files/f.txt":           {"x", "input files are not supported"},
-		"include/cpp/grader.h":                      {"", "included files are not supported"},
 		"data/secret/1-easy/nested/test_group.yaml": {"", "test data groups cannot nest"},
 		"data/sample/test_group.yaml":               {"scoring: {score: 1}\n", "field scoring not found"},
 	} {

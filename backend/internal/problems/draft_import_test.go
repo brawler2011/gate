@@ -43,12 +43,12 @@ var testCatalog = &sandbox.Config{
 	Missing: map[string]sandbox.Language{"kotlin": {Name: "Kotlin", Extensions: []string{"kt"}}},
 	Langs: map[string]sandbox.Language{
 		"c":        {Extensions: []string{"c"}},
-		"cpp17":    {Extensions: []string{"cpp", "cc", "cxx"}},
-		"cpp20":    {Extensions: []string{"cpp", "cc", "cxx"}},
-		"python3":  {Extensions: []string{"py"}},
+		"cpp17":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"cpp20":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"python3":  {Extensions: []string{"py"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.py", Entry: "grader.py"}},
 		"go":       {Extensions: []string{"go"}},
-		"java":     {Extensions: []string{"java"}},
-		"rust2021": {Extensions: []string{"rs"}},
+		"java":     {Extensions: []string{"java"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.java", Compile: "javac ${graders}", Entry: "*.java"}},
+		"rust2021": {Extensions: []string{"rs"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.rs", Entry: "main.rs"}},
 		"node":     {Extensions: []string{"js"}},
 	},
 }
@@ -397,6 +397,22 @@ func unpack(t *testing.T, name string) string {
 	dir := t.TempDir()
 	require.NoError(t, os.CopyFS(dir, fsys))
 	return dir
+}
+
+// Solutions in languages the graders leave out are skipped, and the main solution moves to an accepted one that links.
+func TestImportSkipsSolutionsWithoutGraders(t *testing.T) {
+	plan, err := importDir(t, "../../pkg/testdata/icpc/grader-sum", map[string]string{"submissions/accepted/0.go": "package main\n", "attachments/kit.zip": "PK\x03\x04\x00"})
+	require.NoError(t, err)
+	defer plan.Close()
+	languages := map[string]string{}
+	for _, s := range plan.draft.Solutions {
+		languages[s.Name] = s.Language
+	}
+	require.NotContains(t, languages, "0")
+	require.NotContains(t, languages, "adder.go")
+	require.Equal(t, "cpp17", languages[*plan.draft.MainSolution])
+	require.Empty(t, plan.draft.Attachments)
+	require.NoError(t, plan.draft.ValidateBuild(importQuotas, newImportUseCase(t).BuildOptions.Languages))
 }
 
 func importDir(t *testing.T, source string, extra map[string]string) (*draftImport, error) {
