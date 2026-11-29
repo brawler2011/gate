@@ -10,6 +10,7 @@ import (
 	"math"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
@@ -27,6 +28,7 @@ type problemJSON struct {
 	MemoryLimit float64 `json:"memory_limit"`
 	HasChecker  *bool   `json:"has_checker"`
 	HasGrader   *bool   `json:"has_grader"`
+	Processes   *int    `json:"num_processes"`
 	ScoreType   string  `json:"score_type"`
 }
 
@@ -57,6 +59,19 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		p.Type = "standard"
 	case "OutputOnly":
 		p.Type = "output-only"
+	case "Communication":
+		p.Type = "communication"
+		p.Processes = 1
+		if prob.Processes != nil {
+			p.Processes = *prob.Processes
+		}
+		if p.Processes < 1 || p.Processes > spec.MaxProcesses {
+			return nil, spec.Fail(pkg.ErrRange, "problem.json", strconv.Itoa(p.Processes), "num_processes must be from 1 to %d", spec.MaxProcesses)
+		}
+		if !regular(fsys, "grader/manager.cpp") {
+			return nil, spec.Fail(pkg.ErrPackageLayout, "grader/manager.cpp", "", "a communication task needs grader/manager.cpp")
+		}
+		p.Interactor = &spec.Program{File: spec.File{Name: "manager.cpp", Path: "grader/manager.cpp"}, Dependencies: headers(fsys, "grader"), Adapter: "tps-interactor", Args: []string{}}
 	default:
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.json", prob.Type, "TPS task type %s is not supported", prob.Type)
 	}
@@ -85,10 +100,17 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	if p.Testset, err = groups(names, subs.Subtasks, sets, aggregate); err != nil {
 		return nil, err
 	}
-	if prob.HasChecker == nil || *prob.HasChecker {
+	// A TPS manager scores the test itself unless has_checker asks for a checker.
+	hasChecker := p.Interactor == nil
+	if prob.HasChecker != nil {
+		hasChecker = *prob.HasChecker
+	}
+	if hasChecker {
 		p.Checker = checker(fsys)
 	}
-	if p.Checker == nil {
+	if p.Interactor != nil && !hasChecker {
+		p.Interactor.Args = []string{"scores"}
+	} else if p.Checker == nil {
 		// CMS compares outputs token by token with case; the adapter takes the test's worth first, and 0 ignores score.txt.
 		p.Checker = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: icpc.DefaultValidator, Adapter: "icpc-checker", Args: []string{"0", "case_sensitive"}}
 	}
@@ -114,7 +136,12 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 
 // unify points every program at one copy of each header, the checker's first: a draft has one library file of each name.
 func unify(p *spec.Problem) {
-	programs := []*spec.Program{p.Checker}
+	var programs []*spec.Program
+	for _, program := range []*spec.Program{p.Checker, p.Interactor} {
+		if program != nil {
+			programs = append(programs, program)
+		}
+	}
 	for i := range p.Validators {
 		programs = append(programs, &p.Validators[i])
 	}
