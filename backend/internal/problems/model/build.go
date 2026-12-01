@@ -46,6 +46,11 @@ type StoredObject struct {
 	Size           int64     `json:"size"`
 }
 
+type GeneratedInput struct {
+	TestID uuid.UUID
+	Object StoredObject
+}
+
 // NewStoredObject reserves a key; insert its row only after upload, atomically with its first reference.
 func NewStoredObject(org uuid.UUID, spec UploadSpec) StoredObject {
 	id := uuid.New()
@@ -95,13 +100,13 @@ type PackageDescriptor struct {
 // PackageIndex is written once at publication so reads need not open the package archive.
 type PackageIndex struct {
 	Title, ShortName, Type, Grading string
-	TimeLimitMs, MemoryLimitMb int
-	MaxScore                   *points.Value
-	InputFile, OutputFile      string
-	Statements                 []BuiltStatement
-	PDFs                       []StatementPDF
-	Samples                    []Sample
-	Assets                     []DraftAsset
+	TimeLimitMs, MemoryLimitMb      int
+	MaxScore                        *points.Value
+	InputFile, OutputFile           string
+	Statements                      []BuiltStatement
+	PDFs                            []StatementPDF
+	Samples                         []Sample
+	Assets                          []DraftAsset
 	// Files is the archive given to participants: attachments and an output-only problem's test inputs.
 	Files *StoredObject
 	// Languages a submission may use; nil allows every language.

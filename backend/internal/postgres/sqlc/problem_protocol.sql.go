@@ -651,6 +651,25 @@ func (q *Queries) ReadPackageStatement(ctx context.Context, id uuid.UUID) (ReadP
 	return i, err
 }
 
+const recordBuildInputs = `-- name: RecordBuildInputs :execrows
+UPDATE problem_builds SET snapshot=$1::jsonb
+WHERE id=$2 AND state='running' AND lease_token=$3 AND lease_deadline>clock_timestamp()
+`
+
+type RecordBuildInputsParams struct {
+	Snapshot []byte     `json:"snapshot"`
+	ID       uuid.UUID  `json:"id"`
+	Token    *uuid.UUID `json:"token"`
+}
+
+func (q *Queries) RecordBuildInputs(ctx context.Context, arg RecordBuildInputsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordBuildInputs, arg.Snapshot, arg.ID, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const recordBuildProgramTests = `-- name: RecordBuildProgramTests :execrows
 UPDATE problem_builds SET program_tests=$1::jsonb
 WHERE id=$2 AND state='running' AND lease_token=$3 AND lease_deadline>clock_timestamp()

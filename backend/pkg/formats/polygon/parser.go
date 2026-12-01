@@ -344,6 +344,9 @@ func convertTest(fsys fs.FS, testset Testset, number int, t Test, generators map
 		return spec.Test{}, err
 	}
 	test := spec.Test{Points: weight, Sample: t.Sample, Ordinal: number}
+	if input := fmt.Sprintf(testset.InputPathPattern, number); t.Method != "generated" || exists(fsys, input) {
+		test.Input = input
+	}
 	if t.Method == "generated" {
 		steps, err := spec.Steps(t.Cmd, generators)
 		if err != nil {
@@ -352,7 +355,6 @@ func convertTest(fsys fs.FS, testset Testset, number int, t Test, generators map
 		test.Steps, test.File = steps, t.FromFile
 		return test, nil
 	}
-	test.Input = fmt.Sprintf(testset.InputPathPattern, number)
 	if answer := fmt.Sprintf(testset.AnswerPathPattern, number); exists(fsys, answer) {
 		test.Answer = answer
 	}
