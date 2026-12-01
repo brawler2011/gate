@@ -138,6 +138,10 @@ WHERE id=sqlc.arg(id) AND state='running' AND lease_token=sqlc.arg(token) AND le
 UPDATE problem_builds SET program_tests=sqlc.arg(program_tests)::jsonb
 WHERE id=sqlc.arg(id) AND state='running' AND lease_token=sqlc.arg(token) AND lease_deadline>clock_timestamp();
 
+-- name: RecordBuildInputs :execrows
+UPDATE problem_builds SET snapshot=sqlc.arg(snapshot)::jsonb
+WHERE id=sqlc.arg(id) AND state='running' AND lease_token=sqlc.arg(token) AND lease_deadline>clock_timestamp();
+
 -- name: ListRecoverableBuildIDs :many
 SELECT id FROM problem_builds WHERE state='running' AND (lease_deadline<=clock_timestamp() OR deadline<=clock_timestamp())
 ORDER BY id LIMIT 100;
@@ -160,4 +164,3 @@ SELECT id FROM problem_builds WHERE problem_id=$1 ORDER BY created_at DESC,id DE
 -- name: UpdateProblemDraftRow :exec
 UPDATE problem_drafts SET updated_at=clock_timestamp(),revision=$2,title=$3,short_name=$4,type=$5,grading=$6,time_limit_ms=$7,memory_limit_mb=$8,max_score=$9,
  content=$10,object_ids=$11 WHERE problem_id=$1;
-

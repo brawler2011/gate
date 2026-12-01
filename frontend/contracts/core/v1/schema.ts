@@ -1741,6 +1741,8 @@ export interface components {
             mode: "manual" | "generator";
             /** Format: uuid */
             object_id: string | null;
+            /** @description Server-managed recipe key of a saved generated input; empty without one. */
+            key: string;
             /** @description Generators run connected by pipes, each reading the previous one's output; empty for manual input. */
             steps: components["schemas"]["ProblemDraftStep"][];
             /** @description File the generator run writes as the input; empty takes the last step's output. Tests with the same steps share one run. */

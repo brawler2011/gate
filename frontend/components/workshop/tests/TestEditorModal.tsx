@@ -92,8 +92,8 @@ export const TestEditorModal = ({draft, test, isNew, saving, onClose, onSubmit}:
       points: toHundredths(points) / 100,
       input:
         inputMode === "manual"
-          ? {mode: "manual", object_id: test.input.object_id, steps: [], file: ""}
-          : {mode: "generator", object_id: null, steps: steps.map((step) => ({generator: step.generator, args: parseArgs(step.args)})), file: generatedFile.trim()},
+          ? {mode: "manual", object_id: test.input.object_id, key: "", steps: [], file: ""}
+          : {mode: "generator", object_id: test.input.mode === "generator" ? test.input.object_id : null, key: test.input.key, steps: steps.map((step) => ({generator: step.generator, args: parseArgs(step.args)})), file: generatedFile.trim()},
       answer: buildAnswer(),
     };
     onSubmit(next, {
