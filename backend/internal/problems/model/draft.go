@@ -237,6 +237,8 @@ type DraftTest struct {
 type DraftInput struct {
 	Mode     string     `json:"mode"`
 	ObjectID *uuid.UUID `json:"object_id"`
+	// Key identifies the author-controlled recipe that produced ObjectID.
+	Key string `json:"key"`
 	// Steps run connected by pipes, each step reading the previous one's output.
 	Steps []DraftStep `json:"steps"`
 	// File names the file the run writes as the input, instead of the last step's output.
@@ -510,7 +512,8 @@ func ValidFileName(name string) bool {
 }
 
 var (
-	languageKey = regexp.MustCompile(`^[a-z0-9][a-z0-9+_.-]{0,31}$`)
+	generationKey = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	languageKey   = regexp.MustCompile(`^[a-z0-9][a-z0-9+_.-]{0,31}$`)
 )
 
 // EachObject visits every stored object reference with a description of it; f may replace the ID.
@@ -1057,12 +1060,12 @@ func (d *Draft) validateTests(v *validation) {
 		i := test.Input
 		switch i.Mode {
 		case "manual":
-			if i.ObjectID == nil || *i.ObjectID == uuid.Nil || len(i.Steps) != 0 || i.File != "" {
+			if i.ObjectID == nil || *i.ObjectID == uuid.Nil || len(i.Steps) != 0 || i.File != "" || i.Key != "" {
 				v.fail(at+"/input", pkg.ErrInconsistent, with(at+"/input/mode"), "manual input needs content and no generator")
 			}
 		case "generator":
-			if i.ObjectID != nil {
-				v.fail(at+"/input/object_id", pkg.ErrInconsistent, with(at+"/input/mode"), "generated input cannot have content")
+			if (i.ObjectID == nil) != (i.Key == "") || (i.ObjectID != nil && (*i.ObjectID == uuid.Nil || !generationKey.MatchString(i.Key))) {
+				v.fail(at+"/input/key", pkg.ErrInconsistent, with(at+"/input/object_id"), "saved generated input needs an object and its recipe key")
 			}
 			switch {
 			case len(i.Steps) == 0:

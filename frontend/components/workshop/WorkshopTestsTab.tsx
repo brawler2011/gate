@@ -17,6 +17,7 @@ import {
   moveTest,
   newGeneratedTest,
   newManualTest,
+  regenerateTests,
   removeGroup,
   removeTest,
   requirableGroups,
@@ -243,10 +244,15 @@ const describeInput = (test: ProblemDraftTest, draft: ProblemDraft, problemId: s
   }
   const command = test.input.steps.map((step) => [step.generator || "?", ...step.args].join(" ")).join(" | ");
   return (
-    <Text size="sm" ff="monospace">
-      {command}
-      {test.input.file && ` → ${test.input.file}`}
-    </Text>
+    <Stack gap={2}>
+      <Text size="sm" ff="monospace">
+        {command}
+        {test.input.file && ` → ${test.input.file}`}
+      </Text>
+      {test.input.object_id
+        ? <Anchor size="xs" href={objectUrl(problemId, test.input.object_id)} target="_blank" rel="noreferrer">сохранённый ввод</Anchor>
+        : <Text size="xs" c="dimmed">будет сгенерирован при сборке</Text>}
+    </Stack>
   );
 };
 
@@ -272,6 +278,9 @@ const TestsSection = ({draft, problemId}: PanelProps): ReactNode => {
   const {save, isSaving} = useSaveDraft(problemId);
   const {upload, isUploading} = useUploadToDraft(problemId);
   const [editing, setEditing] = useState<{test: ProblemDraftTest; isNew: boolean} | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const generated = draft.tests.filter((test) => test.input.mode === "generator");
+  const selectedCount = generated.filter((test) => selected.includes(test.id)).length;
   const rows = groupRows(draft);
   const groupNames = new Map(rows.map(({group}) => [group.id, groupLabel(group)]));
 
@@ -311,10 +320,32 @@ const TestsSection = ({draft, problemId}: PanelProps): ReactNode => {
             </Button>
           </Group>
         </Group>
+        {generated.length > 0 && (
+          <Group gap="xs">
+            <Button size="xs" variant="light" disabled={isSaving || selectedCount === 0}
+              onClick={() => void save((current) => regenerateTests(current, selected))}>
+              Перегенерировать выбранные
+            </Button>
+            <Button size="xs" variant="light" disabled={isSaving}
+              onClick={() => void save((current) => regenerateTests(current))}>
+              Перегенерировать все
+            </Button>
+            <Text size="xs" c="dimmed">При следующей сборке. Все файлы одного запуска перегенерируются вместе.</Text>
+          </Group>
+        )}
         {draft.tests.length > 0 && (
           <Table withTableBorder highlightOnHover>
             <Table.Thead>
               <Table.Tr>
+                <Table.Th w={35}>
+                  <Checkbox aria-label="Выбрать все сгенерированные тесты" disabled={generated.length === 0}
+                    checked={generated.length > 0 && selectedCount === generated.length}
+                    indeterminate={selectedCount > 0 && selectedCount < generated.length}
+                    onChange={(event) => setSelected(event.currentTarget.checked
+                      ? generated.map((test) => test.id)
+                      : [])}
+                  />
+                </Table.Th>
                 <Table.Th w={50}>№</Table.Th>
                 <Table.Th>Группа</Table.Th>
                 <Table.Th>Вход</Table.Th>
@@ -326,6 +357,14 @@ const TestsSection = ({draft, problemId}: PanelProps): ReactNode => {
             <Table.Tbody>
               {draft.tests.map((test, index) => (
                 <Table.Tr key={test.id}>
+                  <Table.Td>
+                    <Checkbox aria-label={`Выбрать тест ${test.ordinal}`} disabled={test.input.mode !== "generator"}
+                      checked={selected.includes(test.id)}
+                      onChange={(event) => setSelected(event.currentTarget.checked
+                        ? [...selected, test.id]
+                        : selected.filter((id) => id !== test.id))}
+                    />
+                  </Table.Td>
                   <Table.Td>
                     {test.ordinal}
                     {test.sample && (

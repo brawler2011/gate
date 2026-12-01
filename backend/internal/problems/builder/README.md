@@ -1,6 +1,7 @@
 # Publication integrity
 
-Builds use an immutable draft snapshot. Later saves cannot alter an in-flight
+Builds freeze the draft's author-controlled content. Materialized inputs are added
+to the snapshot so retries use the same bytes. Later saves cannot alter an in-flight
 build, and rebuilding a revision may produce a separate immutable package.
 
 Publication requires compiled components, materialized tests, successful validation

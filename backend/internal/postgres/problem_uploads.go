@@ -106,11 +106,11 @@ func applyUploadChange(d *model.Draft, change model.UploadChange, objects map[st
 
 // The caller must store uploads with verified SHA-256 values before finalization.
 func (r *ProblemDraftsRepo) FinalizeUploads(ctx context.Context, id uuid.UUID, expected int64, change model.UploadChange, objects map[string]model.StoredObject) (model.Draft, error) {
-	return r.finalizeUploadDraft(ctx, id, expected, slices.Collect(maps.Values(objects)), func(d *model.Draft) error { return applyUploadChange(d, change, objects) })
+	return r.finalizeUploadDraft(ctx, id, expected, slices.Collect(maps.Values(objects)), true, func(d *model.Draft) error { return applyUploadChange(d, change, objects) })
 }
 
 func (r *ProblemDraftsRepo) FinalizeImport(ctx context.Context, id uuid.UUID, expected int64, draft model.Draft, objects []model.StoredObject) (model.Draft, error) {
-	return r.finalizeUploadDraft(ctx, id, expected, objects, func(d *model.Draft) error {
+	return r.finalizeUploadDraft(ctx, id, expected, objects, false, func(d *model.Draft) error {
 		draft.ProblemID = id
 		draft.Revision = expected
 		*d = draft
@@ -118,13 +118,13 @@ func (r *ProblemDraftsRepo) FinalizeImport(ctx context.Context, id uuid.UUID, ex
 	})
 }
 
-func (r *ProblemDraftsRepo) finalizeUploadDraft(ctx context.Context, id uuid.UUID, expected int64, objects []model.StoredObject, apply func(*model.Draft) error) (model.Draft, error) {
+func (r *ProblemDraftsRepo) finalizeUploadDraft(ctx context.Context, id uuid.UUID, expected int64, objects []model.StoredObject, reconcile bool, apply func(*model.Draft) error) (model.Draft, error) {
 	return serializableRetry(func() (model.Draft, error) {
-		return r.finalizeUploadDraftOnce(ctx, id, expected, objects, apply)
+		return r.finalizeUploadDraftOnce(ctx, id, expected, objects, reconcile, apply)
 	})
 }
 
-func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, id uuid.UUID, expected int64, objects []model.StoredObject, apply func(*model.Draft) error) (model.Draft, error) {
+func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, id uuid.UUID, expected int64, objects []model.StoredObject, reconcile bool, apply func(*model.Draft) error) (model.Draft, error) {
 	tx, err := beginSerializable(ctx, r.pool)
 	if err != nil {
 		return model.Draft{}, err
@@ -145,6 +145,8 @@ func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, id uuid
 	if err != nil {
 		return model.Draft{}, err
 	}
+	previous := draft
+	previous.Tests = slices.Clone(draft.Tests)
 	org, err := q.ProblemOrganizationID(ctx, id)
 	if err != nil {
 		return model.Draft{}, dbError("finalize upload draft", err)
@@ -167,6 +169,15 @@ func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, id uuid
 	}
 	if err := draft.Validate(r.quotas); err != nil {
 		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid upload change")
+	}
+	if reconcile {
+		digests, err := libraryDigests(ctx, q, draft)
+		if err != nil {
+			return model.Draft{}, err
+		}
+		if err := draft.ReconcileInputs(previous, digests); err != nil {
+			return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid generation recipe")
+		}
 	}
 	if err := insertObjects(ctx, tx, objects); err != nil {
 		return model.Draft{}, err

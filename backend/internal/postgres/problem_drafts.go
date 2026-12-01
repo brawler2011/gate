@@ -111,6 +111,17 @@ func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, draft model.Draft) (m
 	if err := draft.Validate(r.quotas); err != nil {
 		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid draft")
 	}
+	current, err := readProblemDraft(ctx, q, draft.ProblemID)
+	if err != nil {
+		return model.Draft{}, err
+	}
+	digests, err := libraryDigests(ctx, q, draft)
+	if err != nil {
+		return model.Draft{}, err
+	}
+	if err := draft.ReconcileInputs(current, digests); err != nil {
+		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid generation recipe")
+	}
 	known, err := q.DraftObjectIDs(ctx, draft.ProblemID)
 	if err != nil {
 		return model.Draft{}, dbError("save draft", err)
@@ -120,6 +131,27 @@ func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, draft model.Draft) (m
 		return model.Draft{}, err
 	}
 	return draft, commitTx(ctx, tx)
+}
+
+func libraryDigests(ctx context.Context, q *sqlc.Queries, d model.Draft) (map[uuid.UUID]string, error) {
+	ids := []uuid.UUID{}
+	for _, f := range d.Library {
+		if f.ObjectID != nil {
+			ids = append(ids, *f.ObjectID)
+		}
+	}
+	digests := map[uuid.UUID]string{}
+	if len(ids) == 0 {
+		return digests, nil
+	}
+	objects, err := q.ListStoredObjects(ctx, ids)
+	if err != nil {
+		return nil, dbError("read library digests", err)
+	}
+	for _, o := range objects {
+		digests[o.ID] = o.Sha256
+	}
+	return digests, nil
 }
 
 // writeDraft accepts only objects in known, so a reference is always created with its object or copied from a live one,

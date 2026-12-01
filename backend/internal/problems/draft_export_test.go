@@ -99,7 +99,23 @@ func TestBuiltPackageImportsBackAsDraft(t *testing.T) {
 			again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(data), uuid.New(), 1)
 			require.NoError(t, err)
 			defer again.Close()
-			require.Equal(t, normalized(plan), normalized(again))
+			expected, actual := normalized(plan), normalized(again)
+			for i, test := range plan.draft.Tests {
+				if test.Input.Mode != "generator" || test.Input.ObjectID != nil {
+					continue
+				}
+				require.NotNil(t, again.draft.Tests[i].Input.ObjectID)
+				r, err := again.open(*again.draft.Tests[i].Input.ObjectID)
+				require.NoError(t, err)
+				input, err := io.ReadAll(r)
+				require.NoError(t, err)
+				require.NoError(t, r.Close())
+				require.Equal(t, "generated input\n", string(input))
+				require.NotEmpty(t, actual.Tests[i].Input.Key)
+				expected.Tests[i].Input.ObjectID = actual.Tests[i].Input.ObjectID
+				expected.Tests[i].Input.Key = actual.Tests[i].Input.Key
+			}
+			require.Equal(t, expected, actual)
 		})
 	}
 }

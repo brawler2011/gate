@@ -3393,6 +3393,7 @@ components:
       required:
       - mode
       - object_id
+      - key
       - steps
       - file
       properties:
@@ -3405,6 +3406,9 @@ components:
           type: string
           format: uuid
           nullable: true
+        key:
+          type: string
+          description: Server-managed recipe key of a saved generated input; empty without one.
         steps:
           type: array
           description: Generators run connected by pipes, each reading the previous one's output; empty for manual input.
@@ -8418,4 +8422,3 @@ components:
             $ref: "#/components/schemas/ContestClarificationModel"
         pagination:
           $ref: "#/components/schemas/PaginationModel"
-

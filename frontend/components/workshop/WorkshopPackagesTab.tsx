@@ -3,7 +3,7 @@
 import {Alert, Anchor, Badge, Box, Button, Code, Group, List, Loader, Pagination, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useMutation, useQuery, useQueryClient, type UseQueryResult} from "@tanstack/react-query";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
@@ -70,6 +70,12 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
   const [problems, setProblems] = useState<string[]>([]);
 
   const builds = useProblemBuilds(problemId);
+  const {refetch: refetchDraft} = draft;
+  useEffect(() => {
+    if (builds.data && !builds.data.some((item) => ACTIVE_STATES.has(item.state))) {
+      void refetchDraft();
+    }
+  }, [builds.data, refetchDraft]);
 
   const packages = usePagedQuery(["problem-packages", problemId], (page, pageSize) =>
     unwrap(api.GET("/problems/{id}/packages", {params: {path: {id: problemId}, query: {page, pageSize}}})),

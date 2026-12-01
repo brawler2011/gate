@@ -19034,6 +19034,10 @@ func (s *ProblemDraftInput) encodeFields(e *jx.Encoder) {
 		s.ObjectID.Encode(e)
 	}
 	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
 		e.FieldStart("steps")
 		e.ArrStart()
 		for _, elem := range s.Steps {
@@ -19047,11 +19051,12 @@ func (s *ProblemDraftInput) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraftInput = [4]string{
+var jsonFieldsNameOfProblemDraftInput = [5]string{
 	0: "mode",
 	1: "object_id",
-	2: "steps",
-	3: "file",
+	2: "key",
+	3: "steps",
+	4: "file",
 }
 
 // Decode decodes ProblemDraftInput from json.
@@ -19083,8 +19088,20 @@ func (s *ProblemDraftInput) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"object_id\"")
 			}
-		case "steps":
+		case "key":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "steps":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Steps = make([]ProblemDraftStep, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -19102,7 +19119,7 @@ func (s *ProblemDraftInput) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"steps\"")
 			}
 		case "file":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.File = string(v)
@@ -19123,7 +19140,7 @@ func (s *ProblemDraftInput) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

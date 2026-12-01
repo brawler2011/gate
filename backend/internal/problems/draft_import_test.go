@@ -26,6 +26,21 @@ import (
 
 var importQuotas = model.DraftQuotas{FileBytes: 1 << 20, TextBytes: 4 << 20, Files: 1000, Tests: 1000, Components: 100, Groups: 100}
 
+func TestImportPreservesGeneratedInputs(t *testing.T) {
+	plan, err := importDir(t, "../../pkg/testdata/polygon/max-subarray", nil)
+	require.NoError(t, err)
+	defer plan.Close()
+	generated := 0
+	for _, test := range plan.draft.Tests {
+		if test.Input.Mode != "generator" {
+			continue
+		}
+		generated++
+		require.NotNil(t, test.Input.ObjectID, "a generation command must not discard the shipped input")
+	}
+	require.Positive(t, generated)
+}
+
 func newImportUseCase(t *testing.T) *DraftUseCase {
 	return &DraftUseCase{
 		TempDir: t.TempDir(), UploadTTL: 1e10, DraftQuotas: importQuotas,
@@ -645,8 +660,9 @@ func TestImportKeepsPolygonPipelinesAndFiles(t *testing.T) {
 	plan, err := importDir(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{"problem.xml": changed})
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, model.DraftInput{Mode: "generator", Steps: []model.DraftStep{{Generator: "echo", Args: []string{"0", "0"}}, {Generator: "echo", Args: []string{"a b"}}}}, plan.draft.Tests[3].Input)
-	require.Equal(t, model.DraftInput{Mode: "generator", Steps: []model.DraftStep{{Generator: "echo", Args: []string{}}}, File: "7"}, plan.draft.Tests[4].Input)
+	require.Equal(t, []model.DraftStep{{Generator: "echo", Args: []string{"0", "0"}}, {Generator: "echo", Args: []string{"a b"}}}, plan.draft.Tests[3].Input.Steps)
+	require.Equal(t, []model.DraftStep{{Generator: "echo", Args: []string{}}}, plan.draft.Tests[4].Input.Steps)
+	require.Equal(t, "7", plan.draft.Tests[4].Input.File)
 	require.NoError(t, plan.draft.Validate(importQuotas))
 	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
 }

@@ -10798,6 +10798,8 @@ func (s *ProblemDraftGroupFeedback) UnmarshalText(data []byte) error {
 type ProblemDraftInput struct {
 	Mode     ProblemDraftInputMode `json:"mode"`
 	ObjectID NilUUID               `json:"object_id"`
+	// Server-managed recipe key of a saved generated input; empty without one.
+	Key string `json:"key"`
 	// Generators run connected by pipes, each reading the previous one's output; empty for manual input.
 	Steps []ProblemDraftStep `json:"steps"`
 	// File the generator run writes as the input; empty takes the last step's output. Tests with the same
@@ -10813,6 +10815,11 @@ func (s *ProblemDraftInput) GetMode() ProblemDraftInputMode {
 // GetObjectID returns the value of ObjectID.
 func (s *ProblemDraftInput) GetObjectID() NilUUID {
 	return s.ObjectID
+}
+
+// GetKey returns the value of Key.
+func (s *ProblemDraftInput) GetKey() string {
+	return s.Key
 }
 
 // GetSteps returns the value of Steps.
@@ -10833,6 +10840,11 @@ func (s *ProblemDraftInput) SetMode(val ProblemDraftInputMode) {
 // SetObjectID sets the value of ObjectID.
 func (s *ProblemDraftInput) SetObjectID(val NilUUID) {
 	s.ObjectID = val
+}
+
+// SetKey sets the value of Key.
+func (s *ProblemDraftInput) SetKey(val string) {
+	s.Key = val
 }
 
 // SetSteps sets the value of Steps.

@@ -197,9 +197,10 @@ func convertGroup(g Group, generators map[string]string, files map[string]bool) 
 
 func convertTest(t Test, generators map[string]string, files map[string]bool) (spec.Test, error) {
 	test := spec.Test{Points: t.Points, Ordinal: t.Ordinal}
-	if t.Generate == "" {
+	if t.Input != "" {
 		test.Input = TestFolder + "/" + t.Input
-	} else {
+	}
+	if t.Generate != "" {
 		steps, err := spec.Steps(t.Generate, generators)
 		if err != nil {
 			return test, err

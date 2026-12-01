@@ -47,6 +47,7 @@ type BuildRepository interface {
 	FinishBuildAttempt(context.Context, uuid.UUID, uuid.UUID, json.RawMessage, bool) error
 	RecordBuildSolutions(context.Context, uuid.UUID, uuid.UUID, []model.SolutionResult) error
 	RecordBuildProgramTests(context.Context, uuid.UUID, uuid.UUID, []model.ProgramTestResult) error
+	RecordGeneratedInputs(context.Context, uuid.UUID, uuid.UUID, []model.GeneratedInput) error
 }
 type Pipeline struct {
 	Repo      BuildRepository
@@ -168,22 +169,26 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 	if err := os.Mkdir(work, 0700); err != nil {
 		return uuid.Nil, fmt.Errorf("mkdir: %w", err)
 	}
-	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), tests: testFiles(s.Draft), compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
+	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
 	defer e.releaseComponents()
+	if err := e.materialize(ctx); err != nil {
+		return uuid.Nil, fail("materialize", 0, "infrastructure", err)
+	}
+	e.tests = testFiles(e.build.Snapshot.Draft)
 	local := map[uuid.UUID]archive.BuiltTest{}
 	for id, t := range e.tests {
 		local[id] = archive.BuiltTest{Input: filepath.Join(work, t.Input), Answer: filepath.Join(work, t.Answer)}
 	}
-	if e.pkg, err = archive.Layout(s.Draft, p.Languages, local); err != nil {
+	if e.pkg, err = archive.Layout(e.build.Snapshot.Draft, p.Languages, local); err != nil {
 		return uuid.Nil, fail("package", 0, "infrastructure", err)
-	}
-	if err := e.materialize(ctx); err != nil {
-		return uuid.Nil, fail("materialize", 0, "infrastructure", err)
 	}
 	if err := e.compile(ctx); err != nil {
 		return uuid.Nil, err
 	}
 	if err := e.checkPrograms(ctx); err != nil {
+		return uuid.Nil, err
+	}
+	if err := e.prepareInputs(ctx); err != nil {
 		return uuid.Nil, err
 	}
 	if err := e.runTests(ctx); err != nil {
@@ -343,7 +348,7 @@ func testFiles(d model.Draft) map[uuid.UUID]archive.BuiltTest {
 	files := make(map[uuid.UUID]archive.BuiltTest, len(d.Tests))
 	for _, t := range d.Tests {
 		f := archive.BuiltTest{Input: "tests/" + t.ID.String() + ".in", Answer: "tests/" + t.ID.String() + ".ans"}
-		if t.Input.Mode == "manual" {
+		if t.Input.ObjectID != nil {
 			f.Input = "objects/" + t.Input.ObjectID.String()
 		}
 		if t.Answer.Mode == "provided" {
@@ -382,6 +387,23 @@ func (e *execution) materialize(ctx context.Context) error {
 		}
 		if n != o.Size || digest != o.SHA256 {
 			return fmt.Errorf("%s: snapshot object bytes differ from registry", objectReferences(s.Draft, o.ID))
+		}
+	}
+	digests := map[uuid.UUID]string{}
+	for _, o := range objects {
+		digests[o.ID] = o.SHA256
+	}
+	for i := range e.build.Snapshot.Draft.Tests {
+		in := &e.build.Snapshot.Draft.Tests[i].Input
+		if in.Mode != "generator" || in.ObjectID == nil {
+			continue
+		}
+		key, err := e.build.Snapshot.Draft.GenerationKey(*in, digests)
+		if err != nil {
+			return err
+		}
+		if key != in.Key {
+			in.ObjectID, in.Key = nil, ""
 		}
 	}
 	return nil
@@ -463,8 +485,10 @@ func (e *execution) compile(ctx context.Context) error {
 		required[programKey("solution", *d.MainSolution)] = true
 	}
 	for _, test := range d.Tests {
-		for _, step := range test.Input.Steps {
-			required[programKey("generator", step.Generator)] = true
+		if test.Input.ObjectID == nil {
+			for _, step := range test.Input.Steps {
+				required[programKey("generator", step.Generator)] = true
+			}
 		}
 		if test.Answer.Solution != nil {
 			required[programKey("solution", *test.Answer.Solution)] = true
@@ -590,7 +614,7 @@ func (e *execution) runShared(ctx context.Context, key string, steps []model.Dra
 	var tests []model.DraftTest
 	var names []string
 	for _, t := range e.build.Snapshot.Draft.Tests {
-		if t.Input.Mode == "generator" && t.Input.File != "" && command(t.Input) == key {
+		if t.Input.Mode == "generator" && t.Input.File != "" && t.Input.ObjectID == nil && command(t.Input) == key {
 			tests = append(tests, t)
 			if !slices.Contains(names, t.Input.File) {
 				names = append(names, t.Input.File)
@@ -651,6 +675,81 @@ func (e *execution) solutionLimits(timeLimit time.Duration) sandbox.FileRunLimit
 	return e.build.Snapshot.Limits.Solution(e.pipeline.Calibration().Limit(timeLimit), bytesize.Size(d.MemoryLimitMb)*bytesize.MiB)
 }
 
+func (e *execution) prepareInputs(ctx context.Context) error {
+	d := &e.build.Snapshot.Draft
+	e.runsCtx = ctx
+	if err := ordered(ctx, len(d.Tests), e.pipeline.Parallelism, func(ctx context.Context, i int) error {
+		test := d.Tests[i]
+		var id string
+		var err error
+		if test.Input.Mode == "generator" && test.Input.ObjectID == nil {
+			id, err = e.generate(ctx, test)
+		} else {
+			id, err = e.upload(ctx, e.tests[test.ID].Input)
+			if err != nil {
+				return fail("input", test.Ordinal, "infrastructure", err)
+			}
+		}
+		defer e.release(id)
+		if err != nil {
+			return err
+		}
+		group := d.Group(test.GroupID)
+		for i := range d.Validators {
+			v := &d.Validators[i]
+			if !d.Validates(v, test.GroupID) {
+				continue
+			}
+			r, err := e.sandbox.ValidateFiles(ctx, e.jury(programKey("validator", v.Name), v.DraftJury).With(group.ValidatorArgs), sandbox.FileID(id), group.Name, e.build.Snapshot.Limits.Auxiliary)
+			if err != nil {
+				return fail("validate", test.Ordinal, "infrastructure", fmt.Errorf("validator %s: %w", v.Name, err))
+			}
+			if r.Status != sandbox.StatusOK {
+				message := fmt.Sprintf("validator %s: %s", v.Name, r.Message)
+				if test.Input.Mode == "generator" && test.Input.ObjectID != nil {
+					message += "; saved input was preserved; fix the validator or explicitly regenerate the test"
+				}
+				return fail("validate", test.Ordinal, string(r.Status), errors.New(message))
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	inputs := []model.GeneratedInput{}
+	for _, test := range d.Tests {
+		if test.Input.Mode != "generator" || test.Input.ObjectID != nil {
+			continue
+		}
+		object, err := e.storeInput(ctx, e.tests[test.ID].Input)
+		if err != nil {
+			return fail("save-inputs", test.Ordinal, "infrastructure", err)
+		}
+		inputs = append(inputs, model.GeneratedInput{TestID: test.ID, Object: object})
+	}
+	if err := e.pipeline.Repo.RecordGeneratedInputs(ctx, e.build.ID, *e.build.LeaseToken, inputs); err != nil {
+		return fail("save-inputs", 0, "infrastructure", err)
+	}
+	return nil
+}
+
+func (e *execution) storeInput(ctx context.Context, path string) (model.StoredObject, error) {
+	f, err := os.Open(filepath.Join(e.dir.root, path))
+	if err != nil {
+		return model.StoredObject{}, fmt.Errorf("read generated input: %w", err)
+	}
+	defer f.Close()
+	h := sha256.New()
+	size, err := io.Copy(h, f)
+	if err != nil {
+		return model.StoredObject{}, fmt.Errorf("read generated input: %w", err)
+	}
+	digest := hex.EncodeToString(h.Sum(nil))
+	o := model.NewStoredObject(e.build.OrganizationID, model.UploadSpec{Purpose: "test-input", SHA256: digest, Size: size})
+	err = e.pipeline.Store.UploadFileWithSHA256(ctx, e.pipeline.Bucket, o.Key, io.NewSectionReader(f, 0, size), "application/octet-stream", digest)
+	return o, err
+}
+
 type testResult struct {
 	solutions map[string]judging.TestResult
 	sample    *model.Sample
@@ -666,7 +765,6 @@ func (e *execution) runTests(ctx context.Context) error {
 		limit = time.Duration(*d.TimeLimitMs) * time.Millisecond
 	}
 	first := func(sol *model.DraftSolution) bool { return d.TimeRule == nil || sol.MustPass() }
-	e.runsCtx = ctx
 	results := make([]testResult, len(tests))
 	err := ordered(ctx, len(tests), e.pipeline.Parallelism, func(ctx context.Context, i int) error {
 		var err error
@@ -831,39 +929,12 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		}
 	}()
 	files := e.tests[test.ID]
-	var inputID string
-	if test.Input.Mode == "manual" {
-		id, err := e.upload(ctx, files.Input)
-		if err != nil {
-			return tr, fail("input", test.Ordinal, "infrastructure", err)
-		}
-		inputID = id
-		ids = append(ids, id)
-	} else {
-		id, err := e.generate(ctx, test)
-		ids = append(ids, id)
-		if err != nil {
-			return tr, err
-		}
-		inputID = id
+	inputID, err := e.upload(ctx, files.Input)
+	if err != nil {
+		return tr, fail("input", test.Ordinal, "infrastructure", err)
 	}
+	ids = append(ids, inputID)
 	group := s.Draft.Group(test.GroupID)
-	if group == nil {
-		return tr, fail("validate", test.Ordinal, "infrastructure", errors.New("test has no group"))
-	}
-	for i := range s.Draft.Validators {
-		validator := &s.Draft.Validators[i]
-		if !s.Draft.Validates(validator, test.GroupID) {
-			continue
-		}
-		result, err := e.sandbox.ValidateFiles(ctx, e.jury(programKey("validator", validator.Name), validator.DraftJury).With(group.ValidatorArgs), sandbox.FileID(inputID), group.Name, aux)
-		if err != nil {
-			return tr, fail("validate", test.Ordinal, "infrastructure", fmt.Errorf("validator %s: %w", validator.Name, err))
-		}
-		if result.Status != sandbox.StatusOK {
-			return tr, fail("validate", test.Ordinal, string(result.Status), fmt.Errorf("validator %s: %s", validator.Name, result.Message))
-		}
-	}
 	var outputID, answerID string
 	// answerer is the solution whose output the checker grades as the answer, if any.
 	var answerer *string

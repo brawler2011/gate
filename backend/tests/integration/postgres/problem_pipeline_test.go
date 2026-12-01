@@ -214,6 +214,9 @@ func buildPackage(t *testing.T, ctx context.Context, repo *postgres.ProblemDraft
 	b, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
 	pid, err := pipeline.Execute(ctx, b)
+	var readErr error
+	*d, readErr = repo.GetDraft(ctx, d.ProblemID)
+	require.NoError(t, readErr)
 	return b.ID, pid, err
 }
 

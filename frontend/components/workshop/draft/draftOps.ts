@@ -418,7 +418,7 @@ export const newGeneratedTest = (draft: ProblemDraft, groupId: string): ProblemD
   statement_input: null,
   statement_output: null,
   points: 0,
-  input: {mode: "generator", object_id: null, steps: [{generator: draft.generators[0]?.name ?? "", args: []}], file: ""},
+  input: {mode: "generator", object_id: null, key: "", steps: [{generator: draft.generators[0]?.name ?? "", args: []}], file: ""},
   answer: newAnswer(draft, "generated"),
 });
 
@@ -431,9 +431,21 @@ export const newManualTest = (draft: ProblemDraft, groupId: string): ProblemDraf
   statement_input: null,
   statement_output: null,
   points: 0,
-  input: {mode: "manual", object_id: null, steps: [], file: ""},
+  input: {mode: "manual", object_id: null, key: "", steps: [], file: ""},
   answer: newAnswer(draft, "provided"),
 });
+
+export const regenerateTests = (draft: ProblemDraft, ids?: string[]): ProblemDraft => {
+  const selected = draft.tests.filter((t) => t.input.mode === "generator" && (!ids || ids.includes(t.id)));
+  const runs = new Set(selected.filter((t) => t.input.file).map((t) => JSON.stringify(t.input.steps)));
+  return {
+    ...draft,
+    tests: draft.tests.map((t) => t.input.mode === "generator" &&
+      (selected.some((s) => s.id === t.id) || (t.input.file && runs.has(JSON.stringify(t.input.steps))))
+      ? {...t, input: {...t.input, object_id: null, key: ""}}
+      : t),
+  };
+};
 
 const SECTION_LABELS: Record<string, string> = {
   legend: "легенда",

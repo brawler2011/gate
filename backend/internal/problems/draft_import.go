@@ -160,6 +160,20 @@ func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, 
 	if err := c.convert(ctx, p); err != nil {
 		return err
 	}
+	digests := map[uuid.UUID]string{}
+	for _, o := range result.objects {
+		digests[o.temporaryID] = o.spec.SHA256
+	}
+	for i := range c.draft.Tests {
+		in := &c.draft.Tests[i].Input
+		if in.Mode == "generator" && in.ObjectID != nil {
+			key, err := c.draft.GenerationKey(*in, digests)
+			if err != nil {
+				return err
+			}
+			in.Key = key
+		}
+	}
 	result.draft = c.draft
 	result.converted = c.converted
 	result.skipped = c.skipped
@@ -853,6 +867,13 @@ func (c *importConverter) test(test spec.Test, group uuid.UUID, generators, solu
 				return t, spec.Fail(pkg.ErrUnknown, "", step.Generator, "generator %s not found", step.Generator)
 			}
 			t.Input.Steps = append(t.Input.Steps, model.DraftStep{Generator: gen, Args: append([]string{}, step.Args...)})
+		}
+		if test.Input != "" && !c.skip(test.Input) {
+			oid, err := c.object(test.Input, "test-input")
+			if err != nil {
+				return t, err
+			}
+			t.Input.ObjectID = &oid
 		}
 	} else {
 		oid, err := c.object(test.Input, "test-input")
