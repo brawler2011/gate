@@ -83,12 +83,12 @@ func (s *IntegrationTestSuite) TestEjudgeContestImport() {
 	imported, err := s.client.ImportProblems(ctx, &corev1.ImportProblemsReq{Package: ht.MultipartFile{Name: "contest.zip", File: bytes.NewReader(archive.Bytes()), Size: int64(archive.Len())}},
 		corev1.ImportProblemsParams{OrganizationID: corev1.NewOptUUID(org.ID)})
 	s.Require().NoError(err)
-	s.Require().Len(imported.Problems, 2)
+	s.Require().Len(imported.Problems, 3)
 	for i, want := range []struct {
 		title     string
 		timeLimit int64
 		maxScore  string
-	}{{"Sum", 2000, "100.00"}, {"Maximum", 3000, "100.00"}} {
+	}{{"Sum", 2000, "100.00"}, {"Maximum", 3000, "100.00"}, {"Half", 2000, "100.00"}} {
 		problem := imported.Problems[i]
 		s.Equal(want.title, problem.Title)
 		draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem.ID})

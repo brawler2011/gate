@@ -60,6 +60,16 @@ func (latexTypesetter) LaTeX(_ context.Context, _, text string) (string, []sandb
 	return text, nil, nil
 }
 
+// A failed import leaves nothing in the temporary directory.
+func TestFailedImportRemovesItsFiles(t *testing.T) {
+	uc := newImportUseCase(t)
+	_, _, err := uc.parseImports(context.Background(), strings.NewReader("not a zip"))
+	require.Error(t, err)
+	entries, err := os.ReadDir(uc.TempDir)
+	require.NoError(t, err)
+	require.Empty(t, entries)
+}
+
 // testCatalog has two configurations for .cpp; the extension suggests the first.
 var testCatalog = &sandbox.Config{
 	Order:   []string{"c", "cpp17", "cpp20", "python3", "go", "java", "rust2021", "node"},

@@ -4,6 +4,7 @@
 package ejudge
 
 import (
+	"embed"
 	"fmt"
 	"io/fs"
 	"path"
@@ -285,7 +286,8 @@ func (p *problem) read() (*spec.Problem, error) {
 		}
 		for name, rel := range program.Dependencies {
 			if !slices.ContainsFunc(result.Library, func(f spec.File) bool { return f.Path == rel }) {
-				result.Library = append(result.Library, spec.File{Name: name, Path: rel})
+				// A ported checker's testlib.h is Gate's own.
+				result.Library = append(result.Library, spec.File{Name: name, Path: rel, System: program.Text != ""})
 			}
 		}
 	}
@@ -442,10 +444,8 @@ func (p *problem) judgeProgram(key, cmd string) (*spec.Program, error) {
 	return program, nil
 }
 
-// standardCheckers maps ejudge's checkers to testlib ones that accept the same outputs.
+// standardCheckers maps ejudge's checkers to testlib ones that give the same verdicts.
 var standardCheckers = map[string]string{
-	"cmp_file":             "lcmp",
-	"cmp_file_nospace":     "lcmp",
 	"cmp_bytes":            "fcmp",
 	"cmp_int":              "ncmp",
 	"cmp_int_seq":          "ncmp",
@@ -453,12 +453,25 @@ var standardCheckers = map[string]string{
 	"cmp_long_long_seq":    "ncmp",
 	"cmp_unsigned_int":     "ncmp",
 	"cmp_unsigned_int_seq": "ncmp",
-	"cmp_huge_int":         "hcmp",
-	"cmp_yesno":            "yesno",
 }
 
-// Real-number checkers compare with absolute or relative error EPS, as rcmpN does with 1e-N.
-var realCheckers = map[string]string{"1e-4": "rcmp4", "1e-6": "rcmp6", "1e-9": "rcmp9"}
+//go:embed checkers
+var checkerSources embed.FS
+
+// portedCheckers are testlib ports of ejudge checkers that no testlib checker matches, with their defines.
+var portedCheckers = map[string]struct {
+	source  string
+	defines []string
+}{
+	"cmp_file":            {"lines.cpp", nil},
+	"cmp_file_nospace":    {"lines.cpp", []string{"EJUDGE_NOSPACE"}},
+	"cmp_huge_int":        {"huge_int.cpp", nil},
+	"cmp_yesno":           {"yesno.cpp", nil},
+	"cmp_double":          {"double.cpp", nil},
+	"cmp_double_seq":      {"double.cpp", []string{"EJUDGE_SEQ"}},
+	"cmp_long_double":     {"double.cpp", []string{"EJUDGE_LONG"}},
+	"cmp_long_double_seq": {"double.cpp", []string{"EJUDGE_SEQ", "EJUDGE_LONG"}},
+}
 
 func (p *problem) checker() (*spec.Program, error) {
 	name := p.str("standard_checker")
@@ -476,23 +489,41 @@ func (p *problem) checker() (*spec.Program, error) {
 			env[key] = value
 		}
 	}
-	testlib, ok := standardCheckers[name]
-	switch name {
-	case "cmp_double", "cmp_double_seq", "cmp_long_double", "cmp_long_double_seq":
-		eps := strings.ToLower(env["EPS"])
-		if testlib, ok = realCheckers[eps]; !ok || env["ABSOLUTE"] != "" {
-			return nil, p.fail(pkg.ErrUnsupported, p.c.config, name, "standard_checker %s with EPS=%s%s has no testlib counterpart: Gate has rcmp4, rcmp6 and rcmp9 for relative or absolute error 1e-4, 1e-6 and 1e-9", name, eps, map[bool]string{true: " ABSOLUTE"}[env["ABSOLUTE"] != ""])
-		}
+	if _, ok := env["EJ_BASE"]; ok {
+		return nil, p.fail(pkg.ErrUnsupported, p.c.config, "EJ_BASE", "standard_checker %s with EJ_BASE has no testlib counterpart", name)
 	}
+	if testlib, ok := standardCheckers[name]; ok {
+		return &spec.Program{File: spec.File{Name: testlib + ".cpp"}, Standard: testlib}, nil
+	}
+	ported, ok := portedCheckers[name]
 	if !ok {
 		return nil, p.fail(pkg.ErrUnsupported, p.c.config, name, "standard_checker %s has no testlib counterpart", name)
 	}
-	for _, key := range []string{"EJUDGE_NOCASE", "EJ_BASE"} {
-		if env[key] != "" {
-			return nil, p.fail(pkg.ErrUnsupported, p.c.config, key, "standard_checker %s with %s has no testlib counterpart", name, key)
+	defines := slices.Clone(ported.defines)
+	// ejudge checkers test only whether these variables are set.
+	for key, define := range map[string]string{"EJUDGE_NOCASE": "EJUDGE_NOCASE", "CASE_INSENSITIVE": "EJUDGE_CASE_INSENSITIVE", "ABSOLUTE": "EJUDGE_ABSOLUTE"} {
+		if _, ok := env[key]; ok {
+			defines = append(defines, define)
 		}
 	}
-	return &spec.Program{File: spec.File{Name: testlib + ".cpp"}, Standard: testlib}, nil
+	slices.Sort(defines)
+	var text strings.Builder
+	for _, d := range defines {
+		fmt.Fprintf(&text, "#define %s\n", d)
+	}
+	if ported.source == "double.cpp" {
+		eps, err := strconv.ParseFloat(env["EPS"], 64)
+		if err != nil || eps <= 0 || eps >= 1 {
+			return nil, p.fail(pkg.ErrFormat, p.c.config, "EPS", "standard_checker %s needs checker_env EPS between 0 and 1, not %q", name, env["EPS"])
+		}
+		fmt.Fprintf(&text, "#define EJUDGE_EPS %s\n", strconv.FormatFloat(eps, 'g', -1, 64))
+	}
+	source, err := checkerSources.ReadFile("checkers/" + ported.source)
+	if err != nil {
+		return nil, fmt.Errorf("ported checker: %w", err)
+	}
+	text.Write(source)
+	return &spec.Program{File: spec.File{Name: name + ".cpp"}, Dependencies: map[string]string{"testlib.h": "testlib.h"}, Text: text.String()}, nil
 }
 
 var testPattern = regexp.MustCompile("^[^%]*%0?[0-9]*d[^%]*$")
@@ -588,8 +619,53 @@ func regular(fsys fs.FS, name string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// scoring gives tests points: by the groups of gvaluer's valuer.cfg, by test_score_list in the kirov and olympiad systems, or none.
+// scoring gives tests points that add up to what ejudge awards.
 func (p *problem) scoring(result *spec.Problem) error {
+	if err := p.points(result); err != nil || result.Grading != spec.GradingPoints {
+		return err
+	}
+	system, _ := p.c.global.get("score_system")
+	if system != "kirov" && system != "olympiad" {
+		return nil
+	}
+	full, ok, err := p.number("full_score")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		full = 100
+	}
+	// ejudge gives full_score to a run that passes every test and caps other runs at it, or only caps them with variable_full_score.
+	total, want := maxScore(&result.Testset), points.Value(full)*points.Unit
+	if total == want || p.on("variable_full_score") && total < want {
+		return nil
+	}
+	return p.fail(pkg.ErrUnsupported, p.c.config, "full_score", "tests are worth %s, but ejudge awards full_score %d for passing all of them: Gate scores only by tests", total, full)
+}
+
+func maxScore(g *spec.Group) points.Value {
+	var scores []points.Value
+	for _, t := range g.Tests {
+		scores = append(scores, t.Points)
+	}
+	for i := range g.Groups {
+		scores = append(scores, maxScore(&g.Groups[i]))
+	}
+	if g.Aggregate == "min" {
+		if len(scores) == 0 {
+			return 0
+		}
+		return slices.Min(scores)
+	}
+	var sum points.Value
+	for _, s := range scores {
+		sum += s
+	}
+	return sum
+}
+
+// points scores tests by the groups of gvaluer's valuer.cfg, by test_score_list in the kirov and olympiad systems, or not at all.
+func (p *problem) points(result *spec.Problem) error {
 	if cmd := p.str("valuer_cmd"); cmd != "" {
 		return p.valuer(result, cmd)
 	}
@@ -622,9 +698,12 @@ func (p *problem) scoring(result *spec.Problem) error {
 	return nil
 }
 
-// statements reads the ejudge XML statement of xml_file, marking tests that its examples show as samples.
+// statements reads the ejudge XML statement of xml_file, marking tests that its examples show as samples, or else the HTML of statement_file.
 func (p *problem) statements(result *spec.Problem) error {
-	file := p.str("xml_file")
+	file, html := p.str("xml_file"), false
+	if file == "" {
+		file, html = p.str("statement_file"), true
+	}
 	if file == "" {
 		return nil
 	}
@@ -651,6 +730,18 @@ func (p *problem) statements(result *spec.Problem) error {
 	if !regular(p.c.fsys, full) {
 		return nil
 	}
+	if html {
+		data, err := spec.ReadFile(p.c.fsys, full)
+		if err != nil {
+			return err
+		}
+		text, _, err := spec.DecodeText(data, "")
+		if err != nil {
+			return p.fail(pkg.ErrPackageSyntax, full, "", "%s: %v", full, err)
+		}
+		result.Statements = append(result.Statements, spec.Statement{Language: "ru", Fragments: map[string]string{"legend": text}})
+		return nil
+	}
 	statements, examples, err := readStatement(p.c.fsys, full)
 	if err != nil {
 		return err
@@ -667,13 +758,15 @@ func (p *problem) statements(result *spec.Problem) error {
 			result.AddStatementFile(p.c.fsys, path.Base(src), path.Join(path.Dir(full), src))
 		}
 	}
-	for i := range result.Testset.Tests {
-		t := &result.Testset.Tests[i]
-		data, err := spec.ReadFile(p.c.fsys, t.Input)
-		if err != nil {
-			continue
+	for g := range result.Testset.All() {
+		for i := range g.Tests {
+			t := &g.Tests[i]
+			data, err := spec.ReadFile(p.c.fsys, t.Input)
+			if err != nil {
+				continue
+			}
+			t.Sample = slices.Contains(examples, normalize(string(data)))
 		}
-		t.Sample = slices.Contains(examples, normalize(string(data)))
 	}
 	return nil
 }

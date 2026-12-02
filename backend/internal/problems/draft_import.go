@@ -89,8 +89,8 @@ func (uc *DraftUseCase) parseImports(ctx context.Context, reader io.Reader) (str
 	return root, plans, nil
 }
 
-func (uc *DraftUseCase) extractImport(ctx context.Context, reader io.Reader) (root, packageRoot string, err error) {
-	root, err = os.MkdirTemp(uc.TempDir, "import-")
+func (uc *DraftUseCase) extractImport(ctx context.Context, reader io.Reader) (_, packageRoot string, err error) {
+	root, err := os.MkdirTemp(uc.TempDir, "import-")
 	if err != nil {
 		return "", "", fmt.Errorf("mkdirtemp: %w", err)
 	}
