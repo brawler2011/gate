@@ -232,7 +232,7 @@ public class Main {
 		checker := sandbox.Jury{Executable: executable, Language: "java"}
 		input, answer := r.upload(t, []byte("1\n")), r.upload(t, []byte("3\n"))
 		for output, want := range map[string]sandbox.Status{"3\n": sandbox.StatusOK, "2\n": sandbox.StatusWA} {
-			res, err := sb.CheckFiles(ctx, checker, input, r.upload(t, []byte(output)), answer, solutionLimits(limits, 5000, 256))
+			res, err := sb.CheckFiles(ctx, checker, input, r.upload(t, []byte(output)), answer, nil, solutionLimits(limits, 5000, 256))
 			if err != nil {
 				t.Fatalf("check: %v", err)
 			}

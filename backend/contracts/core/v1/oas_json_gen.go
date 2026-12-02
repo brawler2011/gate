@@ -17282,6 +17282,10 @@ func (s *ProblemDraft) encodeFields(e *jx.Encoder) {
 		e.Int32(s.Processes)
 	}
 	{
+		e.FieldStart("passes")
+		e.Int32(s.Passes)
+	}
+	{
 		e.FieldStart("library")
 		e.ArrStart()
 		for _, elem := range s.Library {
@@ -17339,7 +17343,7 @@ func (s *ProblemDraft) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraft = [27]string{
+var jsonFieldsNameOfProblemDraft = [28]string{
 	0:  "problem_id",
 	1:  "revision",
 	2:  "title",
@@ -17359,14 +17363,15 @@ var jsonFieldsNameOfProblemDraft = [27]string{
 	16: "input_file",
 	17: "output_file",
 	18: "processes",
-	19: "library",
-	20: "graders",
-	21: "solution_name",
-	22: "attachments",
-	23: "statements",
-	24: "assets",
-	25: "testset",
-	26: "tests",
+	19: "passes",
+	20: "library",
+	21: "graders",
+	22: "solution_name",
+	23: "attachments",
+	24: "statements",
+	25: "assets",
+	26: "testset",
+	27: "tests",
 }
 
 // Decode decodes ProblemDraft from json.
@@ -17608,8 +17613,20 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"processes\"")
 			}
-		case "library":
+		case "passes":
 			requiredBitSet[2] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int32()
+				s.Passes = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"passes\"")
+			}
+		case "library":
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				s.Library = make([]ProblemDraftLibraryFile, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -17627,7 +17644,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"library\"")
 			}
 		case "graders":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				s.Graders = make([]ProblemDraftFile, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -17645,7 +17662,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"graders\"")
 			}
 		case "solution_name":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.SolutionName = string(v)
@@ -17657,7 +17674,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"solution_name\"")
 			}
 		case "attachments":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				s.Attachments = make([]ProblemDraftFile, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -17675,7 +17692,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"attachments\"")
 			}
 		case "statements":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				s.Statements = make([]ProblemDraftStatement, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -17693,7 +17710,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"statements\"")
 			}
 		case "assets":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				s.Assets = make([]ProblemDraftAsset, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -17711,7 +17728,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"assets\"")
 			}
 		case "testset":
-			requiredBitSet[3] |= 1 << 1
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				if err := s.Testset.Decode(d); err != nil {
 					return err
@@ -17721,7 +17738,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"testset\"")
 			}
 		case "tests":
-			requiredBitSet[3] |= 1 << 2
+			requiredBitSet[3] |= 1 << 3
 			if err := func() error {
 				s.Tests = make([]ProblemDraftTest, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -17751,7 +17768,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

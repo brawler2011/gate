@@ -28,6 +28,7 @@ import (
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/bytesize"
 	"github.com/brawler2011/gate/backend/pkg/calibration"
+	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
 	"github.com/google/uuid"
@@ -935,77 +936,61 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 	}
 	ids = append(ids, inputID)
 	group := s.Draft.Group(test.GroupID)
-	var outputID, answerID string
-	// answerer is the solution whose output the checker grades as the answer, if any.
-	var answerer *string
-	if spec.Interactive(s.Draft.Type) {
-		answerer = s.Draft.MainSolution
-		var answer sandbox.File
-		if test.Answer.Mode == "provided" {
-			id, err := e.upload(ctx, files.Answer)
-			if err != nil {
-				return tr, fail("answer", test.Ordinal, "infrastructure", err)
-			}
-			answerID, answer = id, sandbox.FileID(id)
-			ids = append(ids, id)
-		}
-		sol := e.compiled[programKey("solution", *s.Draft.MainSolution)]
-		result, err := e.sandbox.InteractFiles(ctx, sol.executable, sol.language, e.jury("interactor", s.Draft.Interactor.DraftJury).With(group.CheckerArgs), s.Draft.Processes, sandbox.FileID(inputID), answer, e.solutionLimits(limit), aux)
+	var answerID string
+	if test.Answer.Mode == "provided" {
+		id, err := e.upload(ctx, files.Answer)
 		if err != nil {
-			return tr, fail("interact", test.Ordinal, "infrastructure", err)
+			return tr, fail("answer", test.Ordinal, "infrastructure", err)
 		}
-		ids = append(ids, result.OutputID)
-		if r := e.award(test, string(result.Status), result.Score, result.Message); r.Verdict != string(sandbox.StatusOK) {
-			return tr, fail("interact", test.Ordinal, r.Verdict, answerFailure(answerer, r.Verdict, r.Message))
-		}
-		outputID = result.OutputID
-		// Without a provided answer, the main solution's interactor output becomes the answer for later judging.
-		if answerID == "" {
-			answerID = outputID
-			if err := e.download(ctx, files.Answer, answerID, int64(s.Limits.ObjectBytes)); err != nil {
-				return tr, fail("interact", test.Ordinal, "infrastructure", err)
+		answerID = id
+		ids = append(ids, id)
+	}
+	// answerer is the solution whose output the checker grades as the answer, if any.
+	answerer := test.Answer.Solution
+	if spec.Interactive(s.Draft.Type) || test.Answer.Mode == "provided" {
+		answerer = s.Draft.MainSolution
+	}
+	if answerer == nil {
+		if s.Draft.Checker != nil {
+			result, err := e.sandbox.CheckFiles(ctx, e.jury("checker", s.Draft.Checker.DraftJury).With(group.CheckerArgs), sandbox.FileID(inputID), sandbox.FileID(answerID), sandbox.FileID(answerID), nil, aux)
+			if err != nil {
+				return tr, fail("check", test.Ordinal, "infrastructure", err)
+			}
+			if r := e.award(test, string(result.Status), result.Score, result.Message); r.Verdict != string(sandbox.StatusOK) {
+				return tr, fail("check", test.Ordinal, r.Verdict, errors.New(r.Message))
 			}
 		}
 	} else {
-		if test.Answer.Mode == "provided" {
-			id, err := e.upload(ctx, files.Answer)
-			if err != nil {
-				return tr, fail("answer", test.Ordinal, "infrastructure", err)
-			}
-			answerID = id
-			ids = append(ids, id)
+		var answer sandbox.File
+		if answerID != "" {
+			answer = sandbox.FileID(answerID)
 		}
-		solution := test.Answer.Solution
-		if test.Answer.Mode == "provided" {
-			solution = s.Draft.MainSolution
+		trial := e.trial(*answerer, group.CheckerArgs, limit, sandbox.FileID(inputID), answer, test.Points)
+		trial.AnswerFromOutput = answerID == ""
+		r, err := trial.Run(ctx)
+		ids = append(ids, r.OutputID)
+		if r.AnswerID != r.OutputID {
+			ids = append(ids, r.AnswerID)
 		}
-		outputID, answerer = answerID, solution
-		if solution != nil {
-			sol := e.compiled[programKey("solution", *solution)]
-			result, err := e.sandbox.RunSolution(ctx, sol.executable, sol.language, sandbox.FileID(inputID), s.Draft.Streams(), e.solutionLimits(limit))
-			if err != nil {
-				return tr, fail("answer", test.Ordinal, "infrastructure", err)
-			}
-			ids = append(ids, result.OutputID)
-			if result.Status != sandbox.StatusOK || result.ExitStatus != 0 {
-				return tr, fail("answer", test.Ordinal, string(result.Status), answerFailure(solution, string(result.Status), fmt.Sprintf("exit %d: %s", result.ExitStatus, result.Stderr)))
-			}
-			outputID = result.OutputID
-			if test.Answer.Mode == "generated" {
-				answerID = outputID
-				if err := e.download(ctx, files.Answer, answerID, int64(s.Limits.ObjectBytes)); err != nil {
-					return tr, fail("answer", test.Ordinal, "infrastructure", err)
-				}
-			}
+		stage := map[string]string{"solution": "answer", "interactor": "interact", "checker": "check", "": "answer"}[r.By]
+		if spec.Interactive(s.Draft.Type) && r.By == "solution" {
+			stage = "interact"
 		}
-	}
-	if s.Draft.Checker != nil {
-		result, err := e.sandbox.CheckFiles(ctx, e.jury("checker", s.Draft.Checker.DraftJury).With(group.CheckerArgs), sandbox.FileID(inputID), sandbox.FileID(outputID), sandbox.FileID(answerID), aux)
 		if err != nil {
-			return tr, fail("check", test.Ordinal, "infrastructure", err)
+			return tr, fail(stage, test.Ordinal, "infrastructure", err)
 		}
-		if r := e.award(test, string(result.Status), result.Score, result.Message); r.Verdict != string(sandbox.StatusOK) {
-			return tr, fail("check", test.Ordinal, r.Verdict, answerFailure(answerer, r.Verdict, r.Message))
+		if r.Verdict != string(sandbox.StatusOK) {
+			message := r.Message
+			if r.By == "solution" {
+				message = fmt.Sprintf("exit %d: %s", r.ExitStatus, r.Stderr)
+			}
+			return tr, fail(stage, test.Ordinal, r.Verdict, answerFailure(answerer, r.Verdict, message))
+		}
+		if answerID == "" {
+			answerID = r.AnswerID
+			if err := e.download(ctx, files.Answer, answerID, int64(s.Limits.ObjectBytes)); err != nil {
+				return tr, fail(stage, test.Ordinal, "infrastructure", err)
+			}
 		}
 	}
 	for i := range s.Draft.Solutions {
@@ -1019,8 +1004,8 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		}
 		tr.solutions[sol.Name] = result
 	}
-	// Interactive test files are interactor data, not what the participant sees.
-	interactive := spec.Interactive(s.Draft.Type)
+	// Interactive and multi-pass test files are jury data, not what the participant sees.
+	interactive := spec.Interactive(s.Draft.Type) || s.Draft.Passes > 0
 	if test.Sample && (!interactive || test.StatementInput != nil) {
 		input, answer := files.Input, files.Answer
 		if test.StatementInput != nil {
@@ -1072,36 +1057,34 @@ func (e *execution) award(test model.DraftTest, status string, score *float64, m
 
 // judgeOnce passes args, those of the test's group, to the checker or interactor.
 func (e *execution) judgeOnce(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration) (judging.TestResult, error) {
-	s := e.build.Snapshot
-	aux := s.Limits.Auxiliary
-	sol := e.compiled[programKey("solution", name)]
-	result := judging.TestResult{TestNumber: test.Ordinal}
-	var outputID string
-	if spec.Interactive(s.Draft.Type) {
-		r, err := e.sandbox.InteractFiles(ctx, sol.executable, sol.language, e.jury("interactor", s.Draft.Interactor.DraftJury).With(args), s.Draft.Processes, sandbox.FileID(inputID), sandbox.FileID(answerID), e.solutionLimits(limit), aux)
-		if err != nil {
-			return result, err
-		}
-		defer e.release(r.OutputID)
-		outputID, result.Verdict, result.Score, result.Time = r.OutputID, string(r.Status), r.Score, e.pipeline.Calibration().Normalize(r.SolutionResult.Time).Nanoseconds()
-		result.Award(test.Points, s.Draft.Grading)
-	} else {
-		r, err := e.sandbox.RunSolution(ctx, sol.executable, sol.language, sandbox.FileID(inputID), s.Draft.Streams(), e.solutionLimits(limit))
-		if err != nil {
-			return result, err
-		}
-		defer e.release(r.OutputID)
-		outputID, result.Verdict, result.Time = r.OutputID, string(r.Status), e.pipeline.Calibration().Normalize(r.Time).Nanoseconds()
+	r, err := e.trial(name, args, limit, sandbox.FileID(inputID), sandbox.FileID(answerID), test.Points).Run(ctx)
+	e.release(r.OutputID)
+	if err != nil {
+		return judging.TestResult{TestNumber: test.Ordinal}, err
 	}
-	if s.Draft.Checker != nil && result.Verdict == string(sandbox.StatusOK) {
-		r, err := e.sandbox.CheckFiles(ctx, e.jury("checker", s.Draft.Checker.DraftJury).With(args), sandbox.FileID(inputID), sandbox.FileID(outputID), sandbox.FileID(answerID), aux)
-		if err != nil {
-			return result, err
-		}
-		result.Verdict, result.Score = string(r.Status), r.Score
-		result.Award(test.Points, s.Draft.Grading)
-	}
+	result := r.TestResult
+	result.TestNumber = test.Ordinal
 	return result, nil
+}
+
+// trial judges the solution as the judge does, with args, those of the test's group, for the checker or interactor.
+func (e *execution) trial(name string, args []string, limit time.Duration, input, answer sandbox.File, worth points.Value) judging.Trial {
+	s := e.build.Snapshot
+	d := &s.Draft
+	sol := e.compiled[programKey("solution", name)]
+	t := judging.Trial{
+		Sandbox: e.sandbox, Release: e.release, Solution: sol.executable, Language: sol.language, Streams: d.Streams(), Processes: d.Processes, Passes: d.Passes,
+		Input: input, Answer: answer, Limits: e.solutionLimits(limit), Aux: s.Limits.Auxiliary, Points: worth, Grading: d.Grading, Calibration: e.pipeline.Calibration(),
+	}
+	if d.Checker != nil {
+		c := e.jury("checker", d.Checker.DraftJury).With(args)
+		t.Checker = &c
+	}
+	if spec.Interactive(d.Type) {
+		i := e.jury("interactor", d.Interactor.DraftJury).With(args)
+		t.Interactor = &i
+	}
+	return t
 }
 
 // checkSolutions records what every solution got and fails the build when one misses its expectation.
@@ -1188,7 +1171,7 @@ func (e *execution) checkPrograms(ctx context.Context) error {
 				}
 				files[j] = f
 			}
-			r, err := e.sandbox.CheckFiles(ctx, e.jury("checker", d.Checker.DraftJury), files[0], files[1], files[2], aux)
+			r, err := e.sandbox.CheckFiles(ctx, e.jury("checker", d.Checker.DraftJury), files[0], files[1], files[2], nil, aux)
 			if err != nil {
 				return fail("program-tests", 0, "infrastructure", fmt.Errorf("checker test %d: %w", i+1, err))
 			}

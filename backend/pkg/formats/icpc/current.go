@@ -29,7 +29,8 @@ type CurrentProblem struct {
 			ACToTimeLimit  float64 `yaml:"ac_to_time_limit"`
 			TimeLimitToTLE float64 `yaml:"time_limit_to_tle"`
 		} `yaml:"time_multipliers"`
-		Memory int `yaml:"memory"` // in MiB
+		Memory           int `yaml:"memory"` // in MiB
+		ValidationPasses int `yaml:"validation_passes"`
 	} `yaml:"limits"`
 }
 
@@ -101,12 +102,17 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 			p.Type = "interactive"
 		case "submit-answer":
 			p.Type = "output-only"
+		case "multi-pass":
+			var err error
+			if p.Passes, err = passes(prob.Limits.ValidationPasses); err != nil {
+				return nil, err
+			}
 		default:
 			return nil, unsupported("problem.yaml", t, "%s problems are not supported", t)
 		}
 	}
-	if slices.Contains(prob.Type, "interactive") && slices.Contains(prob.Type, "submit-answer") {
-		return nil, unsupported("problem.yaml", "submit-answer", "submit-answer problems cannot be interactive")
+	if slices.Contains(prob.Type, "submit-answer") && (slices.Contains(prob.Type, "interactive") || p.Passes > 0) {
+		return nil, unsupported("problem.yaml", "submit-answer", "submit-answer problems cannot be interactive or multi-pass")
 	}
 	if prob.Limits.TimeLimit > 0 {
 		p.TimeLimitMs = int(prob.Limits.TimeLimit * 1000)
@@ -131,8 +137,8 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	}
 	interactive := p.Type == "interactive"
 	switch {
-	case output == nil && interactive:
-		return nil, spec.Fail(pkg.ErrPackageLayout, "output_validator", "", "an interactive problem needs an output validator")
+	case output == nil && (interactive || p.Passes > 0):
+		return nil, spec.Fail(pkg.ErrPackageLayout, "output_validator", "", "an interactive or multi-pass problem needs an output validator")
 	case output == nil:
 		output = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: DefaultValidator}
 	}

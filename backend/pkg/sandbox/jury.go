@@ -6,6 +6,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/brawler2011/gate/backend/pkg/bytesize"
 )
 
 // wrappedDir holds the program a jury program wraps, with its command line in wrappedDir/cmd.
@@ -60,6 +62,62 @@ func (j Jury) verdict(r result, stdout string) (Status, *float64, string) {
 	}
 	status, score := parseTestlibVerdict(r.ExitStatus, stdout, message)
 	return status, score, message
+}
+
+// Pass carries a multi-pass test from one run of its jury program to the next; nil runs a single pass.
+type Pass struct {
+	// State is the file the jury left on the pass before; zero on the first pass.
+	State File
+}
+
+// NextPass is what a jury that accepted a pass left for another: the solution's next input and the jury's state. The caller
+// owns both IDs.
+type NextPass struct{ InputID, StateID string }
+
+const (
+	nextPassFile = "nextpass.in"
+	stateFile    = "state"
+)
+
+// passFiles gives c the state of the pass before and keeps the files it writes to ask for another pass, each up to size.
+func (p *Pass) files(c *cmd, size bytesize.Size) error {
+	if p == nil {
+		return nil
+	}
+	for _, name := range []string{nextPassFile, stateFile} {
+		if _, taken := c.CopyIn[name]; taken {
+			return fmt.Errorf("jury file %q clashes with a pass file", name)
+		}
+	}
+	if p.State != (File{}) {
+		r, err := p.State.request()
+		if err != nil {
+			return err
+		}
+		c.CopyIn[stateFile] = *r
+	}
+	c.CopyOutCached = append(c.CopyOutCached, nextPassFile+"?", stateFile+"?")
+	c.CopyOutMax = max(c.CopyOutMax, size.Uint64())
+	return nil
+}
+
+// next takes the files r left for another pass; only an accepting jury may ask for one.
+func (s *Sandbox) next(p *Pass, r result, status *Status, message *string) *NextPass {
+	if p == nil {
+		return nil
+	}
+	n := &NextPass{InputID: r.FileIDs[nextPassFile], StateID: r.FileIDs[stateFile]}
+	switch {
+	case slices.ContainsFunc(r.FileError, func(e fileError) bool { return e.Name == nextPassFile || e.Name == stateFile }):
+		*status, *message = StatusFail, "the jury's nextpass.in or state is unreadable or too large"
+	case n.InputID == "":
+	case *status != StatusOK:
+		*status, *message = StatusFail, "the jury asked for another pass without accepting this one"
+	default:
+		return n
+	}
+	s.client.release(n.InputID, n.StateID)
+	return nil
 }
 
 type ValidatorResult struct {

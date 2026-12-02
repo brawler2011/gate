@@ -56,6 +56,8 @@ type Problem struct {
 	Interactor *Program
 	// Processes is the number of solution copies a communication problem runs at once.
 	Processes int
+	// Passes is the most runs of a multi-pass problem's solution on a test; 0 for single-pass problems.
+	Passes int
 	// Tests identify generators by path.
 	Generators []Program
 	Solutions  []Program
@@ -269,6 +271,14 @@ func TestGrading(root *Group) string {
 // Interactive reports whether the interactor, a manager on communication problems, talks to the running solution.
 func Interactive(problemType string) bool {
 	return problemType == "interactive" || problemType == "communication"
+}
+
+// MaxPasses bounds the passes of a multi-pass problem, each with the full time limit.
+const MaxPasses = 32
+
+// ValidPasses reports whether a problem of the type can run that many passes, 0 meaning one without nextpass.in.
+func ValidPasses(problemType string, passes int) bool {
+	return passes == 0 || (problemType == "standard" || problemType == "interactive") && passes >= 2 && passes <= MaxPasses
 }
 
 // MaxProcesses bounds the solution copies of a communication problem, each with the full memory limit.

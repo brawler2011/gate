@@ -64,6 +64,8 @@ type DraftContent struct {
 	OutputFile string `json:"output_file"`
 	// Processes is the number of solution copies a communication problem runs at once; 0 for other types.
 	Processes int `json:"processes"`
+	// Passes is the most runs of a multi-pass problem's solution on a test; 0 for single-pass problems.
+	Passes int `json:"passes"`
 }
 
 type DraftProgram struct {
@@ -677,6 +679,9 @@ func (d *Draft) ValidateBuild(q DraftQuotas, languages map[string]sandbox.Langua
 	if spec.Interactive(d.Type) && d.MainSolution == nil {
 		v.fail("/main_solution", pkg.ErrRequired, nil, "interactive problem requires a main solution")
 	}
+	if d.Passes > 0 && d.MainSolution == nil {
+		v.fail("/main_solution", pkg.ErrRequired, nil, "multi-pass problem requires a main solution")
+	}
 	if strings.TrimSpace(d.Title) == "" {
 		v.fail("/title", pkg.ErrRequired, nil, "title is required")
 	}
@@ -728,6 +733,9 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 		v.fail("/processes", pkg.ErrInconsistent, with("/type"), "only a communication problem runs several processes")
 	case d.Type == "communication" && (d.Processes < 1 || d.Processes > spec.MaxProcesses):
 		v.fail("/processes", pkg.ErrRange, map[string]any{"min": 1, "max": spec.MaxProcesses}, "processes are out of range")
+	}
+	if !spec.ValidPasses(d.Type, d.Passes) {
+		v.fail("/passes", pkg.ErrRange, map[string]any{"min": 2, "max": spec.MaxPasses}, "only standard and interactive problems run from 2 to %d passes", spec.MaxPasses)
 	}
 	programs := len(d.Validators) + len(d.Generators) + len(d.Solutions)
 	if d.Checker != nil {

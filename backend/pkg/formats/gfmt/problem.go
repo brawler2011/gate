@@ -26,6 +26,8 @@ type Problem struct {
 	OutputFile string `yaml:"output_file,omitempty" json:"output_file,omitempty"`
 	// Processes is the number of solution copies a communication problem runs at once.
 	Processes int `yaml:"processes,omitempty" json:"processes,omitempty"`
+	// Passes is the most runs of a multi-pass problem's solution on a test; the jury asks for each next one with nextpass.in.
+	Passes int `yaml:"passes,omitempty" json:"passes,omitempty"`
 	// SolutionName is the module or class name under which graders import the solution.
 	SolutionName string `yaml:"solution_name,omitempty" json:"solution_name,omitempty"`
 	// MainSolution names the solutions/ file whose output answers tests without an answer.
@@ -80,9 +82,9 @@ type Test struct {
 	StatementOutput string `yaml:"statement_output,omitempty" json:"statement_output,omitempty"`
 }
 
-// ShowsInput reports whether the statement shows the test's own input; an interactive one is the interactor's.
+// ShowsInput reports whether the statement shows the test's own input; an interactive or multi-pass one is jury data.
 func (p *Problem) ShowsInput(t Test) bool {
-	return t.Sample && t.StatementInput == "" && !spec.Interactive(p.Type)
+	return t.Sample && t.StatementInput == "" && !spec.Interactive(p.Type) && p.Passes == 0
 }
 
 // Pretests keeps only pretests and drops groups left without tests; ok is false unless that leaves a proper subset.

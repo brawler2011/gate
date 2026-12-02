@@ -207,46 +207,23 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 	if err != nil {
 		return TestResult{}, err //nolint:wrapcheck // names the path
 	}
-	run := func() (TestResult, string, error) {
-		result := TestResult{TestNumber: test.Test.Ordinal, Sample: test.Test.Sample, Public: p.ShowsInput(test.Test), Group: test.Group.Name}
-		if interactor != nil {
-			r, err := sb.InteractFiles(ctx, sol, lang, interactor.With(test.Group.CheckerArgs), p.Processes, input, answer, limits, j.Limits.Auxiliary)
-			if err != nil {
-				return result, "", err
-			}
-			result.Verdict, result.Message, result.Score = string(r.Status), r.Message, r.Score
-			result.Time, result.Memory = calib.Normalize(r.SolutionResult.Time).Nanoseconds(), r.SolutionResult.Memory
-			return result, r.OutputID, nil
-		}
-		r, err := sb.RunSolution(ctx, sol, lang, input, sandbox.Streams{Input: p.InputFile, Output: p.OutputFile}, limits)
-		if err != nil {
-			return result, "", err
-		}
-		result.Verdict, result.Message, result.Time, result.Memory = string(r.Status), string(r.Stderr), calib.Normalize(r.Time).Nanoseconds(), r.Memory
-		return result, r.OutputID, nil
+	trial := Trial{
+		Sandbox: sb, Release: j.release, Solution: sol, Language: lang, Streams: sandbox.Streams{Input: p.InputFile, Output: p.OutputFile},
+		Processes: p.Processes, Passes: p.Passes, Interactor: with(interactor, test.Group.CheckerArgs), Checker: with(checker, test.Group.CheckerArgs),
+		Input: input, Answer: answer, Limits: limits, Aux: j.Limits.Auxiliary, Points: test.Test.Points, Grading: p.Grading, Calibration: calib,
 	}
-	result, output, err := run()
-	if err == nil && j.RerunTLE && result.Verdict == string(sandbox.StatusTLE) {
-		j.release(output)
-		result, output, err = run()
+	r, err := trial.Run(ctx)
+	if err == nil && j.RerunTLE && r.Verdict == string(sandbox.StatusTLE) {
+		j.release(r.OutputID)
+		r, err = trial.Run(ctx)
 	}
+	defer j.release(r.OutputID)
 	if err != nil {
-		return result, err
+		return TestResult{}, err
 	}
-	defer j.release(output)
-	// An interactor's full points still leave the checker to judge the dialogue.
-	result.Award(test.Test.Points, p.Grading)
-	if checker != nil && result.Verdict == string(sandbox.StatusOK) {
-		check, err := sb.CheckFiles(ctx, checker.With(test.Group.CheckerArgs), input, sandbox.FileID(output), answer, j.Limits.Auxiliary)
-		if err != nil {
-			return result, err
-		}
-		result.Verdict = string(check.Status)
-		result.Message = check.Message
-		result.CheckerOutput = check.Message
-		result.Score = check.Score
-		result.Award(test.Test.Points, p.Grading)
-	}
+	result := r.TestResult
+	result.TestNumber, result.Sample, result.Public, result.Group = test.Test.Ordinal, test.Test.Sample, p.ShowsInput(test.Test), test.Group.Name
+	output := r.OutputID
 	if details && result.Verdict != "OK" {
 		if interactor == nil {
 			preview, truncated, err := j.Files.Preview(ctx, output, maxTestDetailSize)
@@ -266,6 +243,15 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 		}
 	}
 	return result, nil
+}
+
+// with is nil for a missing jury program.
+func with(j *sandbox.Jury, args []string) *sandbox.Jury {
+	if j == nil {
+		return nil
+	}
+	w := j.With(args)
+	return &w
 }
 
 // JudgeOutputs checks the outputs an output-only submission gave, files named by test ordinal in dir; a missing one is WA.
@@ -319,7 +305,7 @@ func (j *PackageJudge) checkOutput(ctx context.Context, sb *sandbox.Sandbox, pkg
 				return result, err //nolint:wrapcheck // names the path
 			}
 		}
-		check, err := sb.CheckFiles(ctx, checker.With(test.Group.CheckerArgs), files[0], files[1], files[2], j.Limits.Auxiliary)
+		check, err := sb.CheckFiles(ctx, checker.With(test.Group.CheckerArgs), files[0], files[1], files[2], nil, j.Limits.Auxiliary)
 		if err != nil {
 			return result, err
 		}
