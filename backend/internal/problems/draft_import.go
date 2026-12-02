@@ -456,6 +456,9 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 			return nil
 		}
 		for _, f := range program.Files {
+			if f.Kept {
+				continue
+			}
 			if binary, err := c.binary(f.Path); err != nil || binary {
 				binaries[f.Name] = true
 				if err != nil {
@@ -656,7 +659,7 @@ func (c *importConverter) ownFiles(list []spec.File, judge bool) (model.DraftFil
 		if system, ok := syslib.Lookup(f.Name); ok && !f.Pinned && system.IsUpstream(text) {
 			file = model.DraftLibraryFile{AutoUpdate: true}
 		}
-		if shared, ok := c.draft.Library[f.Name]; judge && ok && shared == file {
+		if shared, ok := c.draft.Library[f.Name]; judge && !f.Kept && ok && shared == file {
 			continue
 		}
 		if err := c.charge(len(file.Content)); err != nil {

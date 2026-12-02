@@ -198,7 +198,7 @@ func TestExportRoundTripKeepsDraftDetails(t *testing.T) {
 		{ID: uuid.New(), Input: object, Output: object, Answer: object, Verdict: "POINTS", Points: &half},
 	}}
 	d.Generators = append(d.Generators, model.DraftNamedProgram{Name: "gen", DraftProgram: model.DraftProgram{Language: "python3", Source: "print(1)\n",
-		Files: model.DraftFiles{"util.h": {Content: "// own\n"}, "testlib.h": {AutoUpdate: true}}}})
+		Files: model.DraftFiles{"util.h": {Content: "// own\n"}, "gen.h": {Content: "// only here\n"}, "testlib.h": {AutoUpdate: true}}}})
 	d.Validators = append(d.Validators, model.DraftValidator{DraftNamedProgram: model.DraftNamedProgram{Name: "second", DraftProgram: model.DraftProgram{Language: "python3", Source: "pass\n"}}, DraftJury: model.DraftJury{Adapter: "icpc-validator", Args: []string{"--max", "9"}},
 		Groups: []uuid.UUID{d.Testset.Groups[1].ID}, Tests: []model.DraftValidatorTest{{ID: uuid.New(), Input: object, Valid: true, Group: "a b"}, {ID: uuid.New(), Input: object}}})
 	gen, other := "gen", d.Solutions[1].Name

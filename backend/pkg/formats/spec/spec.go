@@ -87,6 +87,8 @@ type File struct {
 	System bool
 	// Pinned keeps the file's text even when it is an upstream copy of a system file.
 	Pinned bool
+	// Kept is a program's file the package gives it on purpose; another format's identical copies may merge into the library.
+	Kept bool
 }
 
 type Program struct {

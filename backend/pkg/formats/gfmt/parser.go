@@ -50,7 +50,7 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 			programs[folder] = append(programs[folder], spec.Program{File: spec.File{Name: name, Path: rel}, Language: source.Language, Dependencies: deps, Standard: source.Standard, Adapter: source.Adapter, Args: source.Args, Groups: source.Groups})
 		case folderRole(folder) != "" && strings.Count(name, "/") == 1:
 			auto := manifest.Sources[rel].AutoUpdate
-			owned[path.Dir(rel)] = append(owned[path.Dir(rel)], spec.File{Name: path.Base(rel), Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto})
+			owned[path.Dir(rel)] = append(owned[path.Dir(rel)], spec.File{Name: path.Base(rel), Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto, Kept: true})
 		case folder == LibraryFolder && name != "" && !strings.Contains(name, "/"):
 			auto := manifest.Sources[rel].AutoUpdate
 			p.Library = append(p.Library, spec.File{Name: name, Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto})
