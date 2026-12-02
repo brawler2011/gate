@@ -209,6 +209,23 @@ func TestICPCGradersLeftOut(t *testing.T) {
 	require.Equal(t, "grader", p.SolutionName)
 }
 
+// generators/ of BAPCtools packages also holds test data and folders of several generators.
+func TestICPCGeneratorFolders(t *testing.T) {
+	dir := unpack(t, "icpc-groups")
+	write(t, dir, "generators/manual/edge.in", "1\n")
+	write(t, dir, "generators/gens/a.cpp", "int main() {}\n")
+	write(t, dir, "generators/gens/b.cpp", "int main() {}\n")
+	write(t, dir, "generators/gens/util.h", "\n")
+	p, err := Read(dir)
+	require.NoError(t, err)
+	var names []string
+	for _, g := range p.Generators {
+		names = append(names, g.Path)
+		require.Equal(t, map[string]string{"util.h": "generators/gens/util.h"}, g.Dependencies)
+	}
+	require.Equal(t, []string{"generators/gens/a.cpp", "generators/gens/b.cpp"}, names)
+}
+
 func TestPolygonGraders(t *testing.T) {
 	p, err := Read(unpack(t, "polygon-graders"))
 	require.NoError(t, err)
