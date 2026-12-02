@@ -1013,6 +1013,20 @@ func (c *importConverter) test(test spec.Test, group uuid.UUID, generators, solu
 		}
 		*example.text = &text
 	}
+	if test.Interaction != "" {
+		text, err := c.readText(test.Interaction, "")
+		if err != nil {
+			return t, err
+		}
+		input, output, err := spec.SplitInteraction(strings.ReplaceAll(text, "\r\n", "\n"))
+		if err != nil {
+			return t, spec.Fail(pkg.ErrInvalid, test.Interaction, "", "%s: %v", test.Interaction, err)
+		}
+		if err := c.charge(len(input) + len(output)); err != nil {
+			return t, err
+		}
+		t.StatementInput, t.StatementOutput = &input, &output
+	}
 	return t, nil
 }
 

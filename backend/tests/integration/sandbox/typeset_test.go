@@ -80,6 +80,14 @@ func TestTypesetStatements(t *testing.T) {
 		require.NotContains(t, string(pdf), "/Type3", "Cyrillic text falls back to bitmap fonts")
 	})
 
+	t.Run("PDF prints samples with TeX special characters", func(t *testing.T) {
+		c := problem("Text.")
+		c.Problems[0].Samples = []statement.Sample{{Input: "\n.#.\n100% $x_1^2$ & {\\} ~\n", Output: "risky\n\n---\n"}}
+		doc := statement.NewDocument(c)
+		_, err := ts.PDF(ctx, doc.Source, statement.Files("ru"))
+		require.NoError(t, doc.Explain(err))
+	})
+
 	t.Run("PDF wraps text around an illustration", func(t *testing.T) {
 		doc := statement.NewDocument(problem("\\noindent\\illustration{0.3}{pic.png}{By X}Text.\\begin{shortitems}\\item one\\end{shortitems}"))
 		png, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==")

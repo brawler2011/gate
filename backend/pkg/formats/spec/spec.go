@@ -322,6 +322,8 @@ type Test struct {
 	Pretest        bool
 	// StatementInput and StatementOutput name files the statement shows instead of a sample's own.
 	StatementInput, StatementOutput string
+	// Interaction names an ICPC .interaction log that the import turns into the statement input and output.
+	Interaction string
 	// Positive ordinals order tests across groups; zero keeps the group order.
 	Ordinal int
 }
@@ -402,6 +404,49 @@ func (p *Problem) SetExamples(fsys fs.FS, dir string, files func(Test) (input, a
 			t.StatementOutput = regularFile(fsys, example+".a")
 		}
 	}
+}
+
+// SplitInteraction lays an ICPC .interaction log out as two columns: each run of < lines beside the > lines after it,
+// padded with empty lines to stay aligned, and a --- line in both between passes.
+func SplitInteraction(log string) (input, output string, err error) {
+	var in, out strings.Builder
+	var read, written []string
+	flush := func(pad bool) {
+		for pad && len(read) < len(written) {
+			read = append(read, "")
+		}
+		for pad && len(written) < len(read) {
+			written = append(written, "")
+		}
+		for _, line := range read {
+			in.WriteString(line)
+			in.WriteByte('\n')
+		}
+		for _, line := range written {
+			out.WriteString(line)
+			out.WriteByte('\n')
+		}
+		read, written = nil, nil
+	}
+	for i, line := range strings.Split(strings.TrimSuffix(log, "\n"), "\n") {
+		switch {
+		case strings.TrimSpace(line) == "---":
+			flush(true)
+			in.WriteString("---\n")
+			out.WriteString("---\n")
+		case strings.HasPrefix(line, "<"):
+			if len(written) > 0 {
+				flush(true)
+			}
+			read = append(read, line[1:])
+		case strings.HasPrefix(line, ">"):
+			written = append(written, line[1:])
+		default:
+			return "", "", fmt.Errorf("line %d starts with neither < nor >", i+1)
+		}
+	}
+	flush(false)
+	return in.String(), out.String(), nil
 }
 
 // ExampleDir is the first language folder in root holding example.01.
