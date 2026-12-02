@@ -153,7 +153,7 @@ func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, 
 	c := &importConverter{uc: uc, result: result, root: root, textTests: p.TextTests, objects: map[string]uuid.UUID{}}
 	c.draft = model.Draft{ProblemID: id, Revision: revision, Title: p.Title, ShortName: "problem-" + id.String()[:8], Type: p.Type, Grading: p.Grading, MemoryLimitMb: p.MemoryLimitMb,
 		DraftContent: model.DraftContent{TimeRule: p.TimeRule, InputFile: p.InputFile, OutputFile: p.OutputFile, Processes: p.Processes, Passes: p.Passes, SolutionName: p.SolutionName, Validators: []model.DraftValidator{}, Generators: []model.DraftNamedProgram{}, Solutions: []model.DraftSolution{},
-			Library: []model.DraftLibraryFile{}, Graders: []model.DraftFile{}, Attachments: []model.DraftFile{}, Statements: []model.DraftStatement{}, Assets: []model.DraftAsset{}, Tests: []model.DraftTest{}}}
+			Library: model.DraftFiles{}, Graders: []model.DraftFile{}, Attachments: []model.DraftFile{}, Statements: []model.DraftStatement{}, Assets: []model.DraftAsset{}, Tests: []model.DraftTest{}}}
 	if p.TimeLimitMs > 0 {
 		c.draft.TimeLimitMs = &p.TimeLimitMs
 	}
@@ -210,7 +210,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		}
 	}
 	if p.Interactor != nil {
-		program, err := c.program(*p.Interactor)
+		program, err := c.program(*p.Interactor, true)
 		if err != nil {
 			return err
 		}
@@ -218,7 +218,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 	}
 	for _, v := range p.Validators {
 		programs := c.draft.ValidatorPrograms()
-		if _, err := c.named(&programs, v); err != nil {
+		if _, err := c.named(&programs, v, true); err != nil {
 			return err
 		}
 		tests, err := c.validatorTests(v.ValidatorTests)
@@ -229,7 +229,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 	}
 	generators := map[string]string{}
 	for _, g := range p.Generators {
-		name, err := c.named(&c.draft.Generators, g)
+		name, err := c.named(&c.draft.Generators, g, true)
 		if err != nil {
 			return err
 		}
@@ -260,7 +260,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 			continue
 		}
 		programs := c.draft.SolutionPrograms()
-		name, err := c.named(&programs, s)
+		name, err := c.named(&programs, s, false)
 		if err != nil {
 			return err
 		}
@@ -448,9 +448,31 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 		}
 		return nil
 	}
+	// own holds the distinct texts of judge programs' own files by name; a name of one text, or of upstream copies only,
+	// moves to the library unless a library file has it.
+	own, binaries := map[string][]string{}, map[string]bool{}
 	judge := func(program *spec.Program) error {
 		if program == nil {
 			return nil
+		}
+		for _, f := range program.Files {
+			if f.Kept {
+				continue
+			}
+			if binary, err := c.binary(f.Path); err != nil || binary {
+				binaries[f.Name] = true
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			text, err := c.readText(f.Path, "")
+			if err != nil {
+				return err
+			}
+			if !slices.Contains(own[f.Name], text) {
+				own[f.Name] = append(own[f.Name], text)
+			}
 		}
 		if program.Dependencies == nil {
 			for _, f := range p.Library {
@@ -502,7 +524,7 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 	}
 	for _, name := range order {
 		list := texts[name]
-		file := model.DraftLibraryFile{Name: name}
+		var file model.DraftLibraryFile
 		current, known := syslib.Lookup(name)
 		upstream := known && len(list) > 0
 		for _, text := range list {
@@ -528,7 +550,26 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 			return spec.Fail(pkg.ErrDuplicate, strings.Join(sources[name], ", "), name,
 				"programs include different files named %s: %s; a problem has one library file of each name, so rename one of them", name, strings.Join(sources[name], ", "))
 		}
-		c.draft.Library = append(c.draft.Library, file)
+		c.draft.Library[name] = file
+	}
+	for _, name := range slices.Sorted(maps.Keys(own)) {
+		list := own[name]
+		current, known := syslib.Lookup(name)
+		upstream := known
+		for _, text := range list {
+			upstream = upstream && current.IsUpstream(text)
+		}
+		_, taken := c.draft.Library[name]
+		switch {
+		case taken || binaries[name] || !model.ValidFileName(name):
+		case upstream:
+			c.draft.Library[name] = model.DraftLibraryFile{AutoUpdate: true}
+		case len(list) == 1:
+			if err := c.charge(len(list[0])); err != nil {
+				return err
+			}
+			c.draft.Library[name] = model.DraftLibraryFile{Content: list[0]}
+		}
 	}
 	return nil
 }
@@ -542,7 +583,7 @@ func (c *importConverter) checker(program spec.Program) (*model.DraftChecker, er
 		}
 		return &model.DraftChecker{DraftProgram: model.DraftProgram{Language: language}, DraftJury: jury(spec.Program{}), Standard: program.Standard}, nil
 	}
-	p, err := c.program(program)
+	p, err := c.program(program, true)
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +598,8 @@ func jury(program spec.Program) model.DraftJury {
 	return j
 }
 
-func (c *importConverter) program(program spec.Program) (*model.DraftProgram, error) {
+// program converts a judge program, which compiles with the library, or a solution.
+func (c *importConverter) program(program spec.Program, judge bool) (*model.DraftProgram, error) {
 	language, err := c.language(program)
 	if err != nil {
 		return nil, err
@@ -572,7 +614,60 @@ func (c *importConverter) program(program spec.Program) (*model.DraftProgram, er
 	if err := c.charge(len(text)); err != nil {
 		return nil, err
 	}
-	return &model.DraftProgram{Language: language, Source: text}, nil
+	files, err := c.ownFiles(program.Files, judge)
+	if err != nil {
+		return nil, err
+	}
+	return &model.DraftProgram{Language: language, Source: text, Files: files}, nil
+}
+
+// ownFiles reads a program's own files, leaving out those a judge program finds in the library.
+func (c *importConverter) ownFiles(list []spec.File, judge bool) (model.DraftFiles, error) {
+	files := model.DraftFiles{}
+	for _, f := range list {
+		if !model.ValidFileName(f.Name) {
+			return nil, spec.Fail(pkg.ErrFormat, f.Path, f.Name, "invalid file name %s", f.Name)
+		}
+		if _, ok := syslib.Lookup(f.Name); ok && f.System {
+			files[f.Name] = model.DraftLibraryFile{AutoUpdate: true}
+			if err := c.charge(0); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		binary, err := c.binary(f.Path)
+		if err != nil {
+			return nil, err
+		}
+		if binary {
+			oid, err := c.object(f.Path, "library")
+			if err != nil {
+				return nil, err
+			}
+			files[f.Name] = model.DraftLibraryFile{ObjectID: &oid}
+			if err := c.charge(0); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		text, err := c.readText(f.Path, "")
+		if err != nil {
+			return nil, err
+		}
+		// Upstream copies auto-update, as in the library.
+		file := model.DraftLibraryFile{Content: text}
+		if system, ok := syslib.Lookup(f.Name); ok && !f.Pinned && system.IsUpstream(text) {
+			file = model.DraftLibraryFile{AutoUpdate: true}
+		}
+		if shared, ok := c.draft.Library[f.Name]; judge && !f.Kept && ok && shared == file {
+			continue
+		}
+		if err := c.charge(len(file.Content)); err != nil {
+			return nil, err
+		}
+		files[f.Name] = file
+	}
+	return files, nil
 }
 
 func (c *importConverter) language(program spec.Program) (string, error) {
@@ -596,8 +691,8 @@ func (c *importConverter) language(program spec.Program) (string, error) {
 }
 
 // Disambiguate duplicate program stems within a role, including across languages.
-func (c *importConverter) named(list *[]model.DraftNamedProgram, program spec.Program) (string, error) {
-	p, err := c.program(program)
+func (c *importConverter) named(list *[]model.DraftNamedProgram, program spec.Program, judge bool) (string, error) {
+	p, err := c.program(program, judge)
 	if err != nil {
 		return "", err
 	}

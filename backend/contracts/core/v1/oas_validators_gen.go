@@ -2748,17 +2748,6 @@ func (s *ProblemDraft) Validate() error {
 		})
 	}
 	if err := func() error {
-		if s.Library == nil {
-			return errors.New("nil is invalid value")
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "library",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if s.Graders == nil {
 			return errors.New("nil is invalid value")
 		}

@@ -152,7 +152,7 @@ func TestProblemDraftRenamesKeepReferences(t *testing.T) {
 	ctx, pool, repo, org, d := draftFixture(t)
 	object := draftObject(t, ctx, pool, org, d.ProblemID)
 	generator, group := "gen", uuid.New()
-	d.Library = []model.DraftLibraryFile{{Name: "testlib.h", Content: "// lib"}}
+	d.Library = model.DraftFiles{"testlib.h": {Content: "// lib"}}
 	d.Generators = []model.DraftNamedProgram{named(generator, "cpp17", "int main(){}")}
 	d.Assets = []model.DraftAsset{{Name: "pic.png", ObjectID: object}}
 	d.Testset = model.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []model.DraftGroup{{ID: group, Name: "All", Aggregate: "min", Feedback: "complete"}}}
@@ -162,7 +162,7 @@ func TestProblemDraftRenamesKeepReferences(t *testing.T) {
 	saved, err := repo.GetDraft(ctx, d.ProblemID)
 	require.NoError(t, err)
 
-	saved.Library[0].Name = "testlib-0.9.h"
+	saved.Library = model.DraftFiles{"testlib-0.9.h": saved.Library["testlib.h"]}
 	saved.Generators[0].Name = "random"
 	saved.Tests[0].Input.Steps = []model.DraftStep{{Generator: saved.Generators[0].Name, Args: []string{}}}
 	saved.Assets[0].Name = "graph.png"
@@ -171,7 +171,7 @@ func TestProblemDraftRenamesKeepReferences(t *testing.T) {
 	renamed, err := repo.GetDraft(ctx, d.ProblemID)
 	require.NoError(t, err)
 	require.Equal(t, "random", renamed.Generators[0].Name)
-	require.Equal(t, "testlib-0.9.h", renamed.Library[0].Name)
+	require.Equal(t, model.DraftFiles{"testlib-0.9.h": {Content: "// lib"}}, renamed.Library)
 	require.Equal(t, saved.Tests, renamed.Tests)
 	require.Equal(t, []model.DraftAsset{{Name: "graph.png", ObjectID: object}}, renamed.Assets)
 

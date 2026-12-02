@@ -148,7 +148,11 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 				linked = append(linked, name)
 			}
 		}
-		dependencies = maps.Clone(graders.Files)
+		dependencies = maps.Clone(dependencies)
+		if dependencies == nil {
+			dependencies = map[string][]byte{}
+		}
+		maps.Copy(dependencies, graders.Files)
 		codeFile, compileCmd = g.codeFile, g.compile
 		if g.entry != "" && lang.Type == "interpreter" {
 			// The entry grader runs under the solution's usual name, so running needs no grader settings.

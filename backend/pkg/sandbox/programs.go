@@ -23,7 +23,7 @@ type Program struct {
 	Source   []byte
 	Language string
 	Deps     map[string][]byte
-	// Graders, when set, are built with the source instead of Deps.
+	// Graders, when set, are built with the source over Deps.
 	Graders *Graders
 }
 

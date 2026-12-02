@@ -23,10 +23,10 @@ const checkerTests = [checkerTest("t1", "OK"), checkerTest("t2", "WA")];
 
 const draft: ProblemDraft = {
   problem_id: "problem", revision: 3, title: "A", short_name: "a", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
-  memory_limit_mb: 256, input_file: "", output_file: "", processes: 0, passes: 0, max_score: null, checker: {language: "cpp20", source: "", adapter: "", args: [], standard: "wcmp", tests: checkerTests},
+  memory_limit_mb: 256, input_file: "", output_file: "", processes: 0, passes: 0, max_score: null, checker: {language: "cpp20", source: "", files: {}, adapter: "", args: [], standard: "wcmp", tests: checkerTests},
   interactor: null,
   validators: [], generators: [], solutions: [], main_solution: null, statements: [], assets: [], testset: {id: "root", name: "", aggregate: "sum", stop_on_failure: false, requires: [], feedback: "complete", checker_args: [], validator_args: [], groups: []},
-  tests: [], library: [], graders: [], solution_name: "", attachments: [],
+  tests: [], library: {}, graders: [], solution_name: "", attachments: [],
 };
 
 const mockApi = (stored: ProblemDraft, builds: ProblemBuild[] = []): ProblemDraft[] => {
@@ -65,9 +65,9 @@ describe("workshop checker", () => {
     await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
     fireEvent.click(button);
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0].checker).toEqual({language: "cpp20", source: WCMP, adapter: "", args: [], standard: "", tests: checkerTests});
+    expect(puts[0].checker).toEqual({language: "cpp20", source: WCMP, files: {}, adapter: "", args: [], standard: "", tests: checkerTests});
     // Customizing a standard checker supplies its missing system includes.
-    expect(puts[0].library).toEqual([{name: "testlib.h", content: "", auto_update: true, object_id: null}]);
+    expect(puts[0].library).toEqual({"testlib.h": {content: "", auto_update: true, object_id: null}});
     // The copy is an ordinary checker the author edits.
     await waitFor(() => expect(view.getByRole("button", {name: "Сохранить"})).toBeTruthy());
   });

@@ -135,11 +135,15 @@ func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, draft model.Draft) (m
 
 func libraryDigests(ctx context.Context, q *sqlc.Queries, d model.Draft) (map[uuid.UUID]string, error) {
 	ids := []uuid.UUID{}
-	for _, f := range d.Library {
-		if f.ObjectID != nil {
-			ids = append(ids, *f.ObjectID)
+	add := func(files model.DraftFiles) {
+		for _, f := range files {
+			if f.ObjectID != nil {
+				ids = append(ids, *f.ObjectID)
+			}
 		}
 	}
+	add(d.Library)
+	d.Programs(func(_ string, p *model.DraftProgram) { add(p.Files) })
 	digests := map[uuid.UUID]string{}
 	if len(ids) == 0 {
 		return digests, nil

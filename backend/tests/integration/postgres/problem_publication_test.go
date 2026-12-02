@@ -130,8 +130,8 @@ func TestPublicationRejectsInconsistentSaves(t *testing.T) {
 		name, message string
 		change        func(*model.Draft)
 	}{
-		{"library name taken", "/library/1/name: duplicate name", func(d *model.Draft) {
-			d.Library = []model.DraftLibraryFile{{Name: "a.h"}, {Name: "a.h"}}
+		{"invalid library name", "/library/a~1b.h: invalid name", func(d *model.Draft) {
+			d.Library = model.DraftFiles{"a/b.h": {}}
 		}},
 		{"unknown group", "/tests/0/group_id: unknown group", func(d *model.Draft) { d.Tests[0].GroupID = uuid.New() }},
 		{"unknown requirement", "unknown group", func(d *model.Draft) {

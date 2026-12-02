@@ -87,9 +87,9 @@ func TestReadTestdataPackages(t *testing.T) {
 		"icpc/interactive-guess": {Type: "interactive/pass-fail", Validators: []string{"validator.cpp"}, Interactor: "interactor.cpp", Main: "submissions/accepted/accepted.cpp", Library: []string{"testlib.h", "testlib.h"}, Statements: []string{"en"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/1.00/0.00/0.00"}},
 		// Kattis packages of version 2025-09; the .ctd input validator is not a program Gate runs.
-		"icpc/different": {Type: "standard/pass-fail", Checker: "validate.cc", Validators: []string{"validate.py"}, Main: "submissions/accepted/different.c", Library: []string{"validate.h"}, Statements: []string{"en"},
+		"icpc/different": {Type: "standard/pass-fail", Checker: "validate.cc", Validators: []string{"validate.py"}, Main: "submissions/accepted/different.c", Statements: []string{"en"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/2.00/0.00/0.00"}},
-		"icpc/guess": {Type: "interactive/pass-fail", Validators: []string{"validate.py"}, Interactor: "validate.cc", Main: "submissions/accepted/guess.cc", Library: []string{"validate.h"}, Statements: []string{"en"},
+		"icpc/guess": {Type: "interactive/pass-fail", Validators: []string{"validate.py"}, Interactor: "validate.cc", Main: "submissions/accepted/guess.cc", Statements: []string{"en"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "secret/sum/10.00/0.00/0.00"}},
 		"pcms2/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/12.00/3.00/0.00"}},
@@ -221,7 +221,7 @@ func TestICPCGeneratorFolders(t *testing.T) {
 	var names []string
 	for _, g := range p.Generators {
 		names = append(names, g.Path)
-		require.Equal(t, map[string]string{"util.h": "generators/gens/util.h"}, g.Dependencies)
+		require.Equal(t, []spec.File{{Name: "util.h", Path: "generators/gens/util.h"}}, g.Files)
 	}
 	require.Equal(t, []string{"generators/gens/a.cpp", "generators/gens/b.cpp"}, names)
 }
@@ -339,9 +339,10 @@ func TestTPSRejectsWhatGateLacks(t *testing.T) {
 func TestICPCGroups(t *testing.T) {
 	p, err := Read(unpack(t, "icpc-groups"))
 	require.NoError(t, err)
-	require.Equal(t, summary{Type: "standard/pass-fail", Checker: "checker.cpp", Library: []string{"testlib.h"},
+	require.Equal(t, summary{Type: "standard/pass-fail", Checker: "checker.cpp",
 		Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/0.00/0.00/0.00", "secret/group1/sum/1.00/0.00/0.00", "secret/group2/sum/0.00/0.00/0.00", "secret/group2/nested/sum/1.00/0.00/0.00"}}, summarize(p))
 	require.Equal(t, "output_validators/checker/checker.cpp", p.Checker.Path)
+	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "output_validators/checker/testlib.h"}}, p.Checker.Files)
 	require.Empty(t, tests(p)[2].Answer)
 }
 

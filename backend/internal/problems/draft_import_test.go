@@ -118,7 +118,7 @@ func TestAuthorPackagesImportIntoBuildableDrafts(t *testing.T) {
 			}
 			// Programs including testlib.h keep it in the library.
 			if (d.Checker != nil && strings.Contains(d.Checker.Source, "testlib.h")) || (d.Interactor != nil && strings.Contains(d.Interactor.Source, "testlib.h")) {
-				require.NotNil(t, libraryFile(d, "testlib.h"))
+				require.Contains(t, d.Library, "testlib.h")
 			}
 		})
 	}
@@ -185,8 +185,8 @@ func TestImportSkipsMissingOptionalPolygonFiles(t *testing.T) {
 	require.Len(t, plan.draft.Checker.Tests, 2)
 	require.Len(t, plan.draft.Validators[0].Tests, 1)
 	require.Len(t, plan.draft.Solutions, 5)
-	require.NotNil(t, libraryFile(plan.draft, "testlib.h"))
-	require.Nil(t, libraryFile(plan.draft, "testlib4j.jar"))
+	require.Contains(t, plan.draft.Library, "testlib.h")
+	require.NotContains(t, plan.draft.Library, "testlib4j.jar")
 	require.ElementsMatch(t, []string{"files/testlib4j.jar", "files/tests/checker-tests/02.o", "files/tests/validator-tests/01", "solutions/257073270_Spider47_ok.cpp"}, plan.skipped)
 
 	require.NoError(t, os.Remove(filepath.Join(dir, "solutions/solution_mm.cpp")))
@@ -212,7 +212,7 @@ func TestImportMapsPolygonStandardChecker(t *testing.T) {
 	plan, err = importDir(t, pkgDir, map[string]string{"problem.xml": unknown})
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, model.DraftProgram{Language: "cpp17", Source: string(source)}, plan.draft.Checker.DraftProgram)
+	require.Equal(t, model.DraftProgram{Language: "cpp17", Source: string(source), Files: model.DraftFiles{}}, plan.draft.Checker.DraftProgram)
 	require.Empty(t, plan.draft.Checker.Standard)
 }
 
@@ -275,7 +275,10 @@ func TestImportChargesSharedLibraryOnce(t *testing.T) {
 	plan, err := importDir(t, t.TempDir(), files)
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, []model.DraftLibraryFile{{Name: "testlib.h", Content: header}}, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {Content: header}}, plan.draft.Library)
+	for _, g := range plan.draft.Generators {
+		require.Empty(t, g.Files)
+	}
 }
 
 // Many statements naming one large file are charged as they are converted.
@@ -308,19 +311,15 @@ func TestImportEnforcesQuotasWhileConverting(t *testing.T) {
 	require.ErrorIs(t, err, pkg.ErrPayloadTooLarge)
 }
 
-// A draft has one library file of each name, and judge programs share it.
-func TestImportRejectsDifferentLibraryFilesOfOneName(t *testing.T) {
-	_, err := importDir(t, unpack(t, "icpc-program-headers"), nil)
-	require.ErrorContains(t, err, "different files named helper.h: output_validators/check/helper.h, input_validators/validate/helper.h")
-}
-
-func libraryFile(d model.Draft, name string) *model.DraftLibraryFile {
-	for i := range d.Library {
-		if d.Library[i].Name == name {
-			return &d.Library[i]
-		}
-	}
-	return nil
+// Different files of one name in program directories stay with their programs.
+func TestImportKeepsDifferentProgramFilesOfOneName(t *testing.T) {
+	plan, err := importDir(t, unpack(t, "icpc-program-headers"), nil)
+	require.NoError(t, err)
+	defer plan.Close()
+	require.NotContains(t, plan.draft.Library, "helper.h")
+	require.Contains(t, plan.draft.Checker.Files, "helper.h")
+	require.Contains(t, plan.draft.Validators[0].Files, "helper.h")
+	require.NotEqual(t, plan.draft.Checker.Files["helper.h"], plan.draft.Validators[0].Files["helper.h"])
 }
 
 // Upstream testlib copies become auto-updated references; modified copies retain their text.
@@ -329,7 +328,7 @@ func TestImportRecognizesUpstreamTestlib(t *testing.T) {
 	plan, err := importDir(t, pkgDir, nil)
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, []model.DraftLibraryFile{{Name: "testlib.h", AutoUpdate: true}}, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {AutoUpdate: true}}, plan.draft.Library)
 	require.NoError(t, plan.draft.Validate(importQuotas))
 
 	original, err := os.ReadFile(pkgDir + "/files/testlib.h")
@@ -338,7 +337,7 @@ func TestImportRecognizesUpstreamTestlib(t *testing.T) {
 	plan, err = importDir(t, pkgDir, map[string]string{"files/testlib.h": patched})
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, []model.DraftLibraryFile{{Name: "testlib.h", Content: patched}}, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {Content: patched}}, plan.draft.Library)
 }
 
 // Unused upstream testlib variants must merge into one auto-updated library file.
@@ -355,11 +354,15 @@ func TestImportMergesUpstreamTestlibVersions(t *testing.T) {
 	plan, err := importDir(t, t.TempDir(), files)
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, []model.DraftLibraryFile{{Name: "testlib.h", AutoUpdate: true}}, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {AutoUpdate: true}}, plan.draft.Library)
 
 	files["input_validators/validate/testlib.h"] = system.Content + "// patched\n"
-	_, err = importDir(t, t.TempDir(), files)
-	require.ErrorContains(t, err, "different files named testlib.h")
+	plan, err = importDir(t, t.TempDir(), files)
+	require.NoError(t, err)
+	defer plan.Close()
+	require.Empty(t, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {AutoUpdate: true}}, plan.draft.Checker.Files)
+	require.Equal(t, model.DraftFiles{"testlib.h": {Content: system.Content + "// patched\n"}}, plan.draft.Validators[0].Files)
 }
 
 // An old upstream testlib shared with a generator still auto-updates: pre-2023 copies do not compile with GCC 13+.
@@ -367,7 +370,7 @@ func TestImportUpdatesGeneratorTestlib(t *testing.T) {
 	plan, err := importDir(t, "../../pkg/testdata/polygon/max-subarray", nil)
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, []model.DraftLibraryFile{{Name: "testlib.h", AutoUpdate: true}}, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {AutoUpdate: true}}, plan.draft.Library)
 }
 
 // Templates and GFMT packages must reference system testlib without copying it.
@@ -375,7 +378,7 @@ func TestImportSystemLibrary(t *testing.T) {
 	plan, err := importAPlusB(t, nil)
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, []model.DraftLibraryFile{{Name: "testlib.h", AutoUpdate: true}}, plan.draft.Library)
+	require.Equal(t, model.DraftFiles{"testlib.h": {AutoUpdate: true}}, plan.draft.Library)
 
 	_, err = importAPlusB(t, map[string]string{"lib/testlib.h": "// copy\n"})
 	require.ErrorContains(t, err, "system library file")

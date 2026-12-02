@@ -131,7 +131,7 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if p.Validators, err = collect("input_validators"); err != nil {
 		return nil, err
 	}
-	output, err := outputValidator(fsys, p)
+	output, err := outputValidator(fsys)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +181,7 @@ func nonEmpty(fsys fs.FS, dir string) bool {
 }
 
 // outputValidator reads output_validator/, which is one program.
-func outputValidator(fsys fs.FS, p *spec.Problem) (*spec.Program, error) {
+func outputValidator(fsys fs.FS) (*spec.Program, error) {
 	const dir = "output_validator"
 	if !nonEmpty(fsys, dir) {
 		return nil, nil
@@ -193,13 +193,11 @@ func outputValidator(fsys fs.FS, p *spec.Problem) (*spec.Program, error) {
 	if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == "build" || e.Name() == "run" }) {
 		return nil, spec.Fail(pkg.ErrUnsupported, dir, "", "%s: build and run scripts are not supported", dir)
 	}
-	sources, headers := split(dir, entries, nil)
-	if len(sources) != 1 {
-		return nil, spec.Fail(pkg.ErrPackageLayout, dir, "", "%s must hold one source file, found %d", dir, len(sources))
+	list, err := directory(fsys, dir, nil, false)
+	if err != nil {
+		return nil, err
 	}
-	p.Library = append(p.Library, headers...)
-	result := program(sources[0], headers)
-	return &result, nil
+	return &list[0], nil
 }
 
 // Files in attachments/ itself go to participants; code templates in its subdirectories are not imported.

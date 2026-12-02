@@ -20,7 +20,7 @@ func validDraft() Draft {
 			Generators:   []DraftNamedProgram{{Name: gen, DraftProgram: DraftProgram{Language: "python"}}},
 			Solutions:    []DraftSolution{{DraftNamedProgram: DraftNamedProgram{Name: sol, DraftProgram: DraftProgram{Language: "cpp"}}, Verdicts: []string{"OK"}}},
 			MainSolution: &sol,
-			Library:      []DraftLibraryFile{{Name: "testlib.h"}},
+			Library:      DraftFiles{"testlib.h": {}},
 			Statements:   []DraftStatement{{Language: "en", Legend: "\\includegraphics[width=3cm]{graph.png}"}},
 			Assets:       []DraftAsset{{Name: "graph.png", ObjectID: uuid.New()}},
 			Testset: DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete",
@@ -55,10 +55,8 @@ func TestValidateLocatesViolations(t *testing.T) {
 		"two generators of one name": {func(d *Draft) {
 			d.Generators = append(d.Generators, DraftNamedProgram{Name: "gen", DraftProgram: DraftProgram{Language: "cpp"}})
 		}, "/generators/1/name", pkg.ErrDuplicate.Code},
-		"two library files of one name": {func(d *Draft) {
-			d.Library = append(d.Library, DraftLibraryFile{Name: "testlib.h"})
-		}, "/library/1/name", pkg.ErrDuplicate.Code},
-		"library name with a folder": {func(d *Draft) { d.Library[0].Name = "lib/testlib.h" }, "/library/0/name", pkg.ErrFormat.Code},
+		"library name with a folder":      {func(d *Draft) { d.Library["lib/testlib.h"] = DraftLibraryFile{} }, "/library/lib~1testlib.h", pkg.ErrFormat.Code},
+		"program file name with a folder": {func(d *Draft) { d.Checker.Files = DraftFiles{"a/b.h": {}} }, "/checker/files/a~1b.h", pkg.ErrFormat.Code},
 		"requirement cycle": {func(d *Draft) {
 			other := uuid.New()
 			d.Testset.Groups = append(d.Testset.Groups, DraftGroup{ID: other, Name: "other", Aggregate: "sum", Feedback: "complete", Requires: []uuid.UUID{d.Testset.Groups[0].ID}})
@@ -76,8 +74,8 @@ func TestValidateLocatesViolations(t *testing.T) {
 			d.Testset.Requires = []uuid.UUID{d.Testset.Groups[0].ID}
 		}, "/testset/requires/0", pkg.ErrInconsistent.Code},
 		"auto-updated file with own text": {func(d *Draft) {
-			d.Library[0].AutoUpdate, d.Library[0].Content = true, "// patched"
-		}, "/library/0/auto_update", pkg.ErrInconsistent.Code},
+			d.Library["testlib.h"] = DraftLibraryFile{AutoUpdate: true, Content: "// patched"}
+		}, "/library/testlib.h/auto_update", pkg.ErrInconsistent.Code},
 		"unnamed subgroup": {func(d *Draft) { d.Testset.Groups[0].Name = "" }, "/testset/groups/0/name", pkg.ErrRequired.Code},
 		"two groups of one name": {func(d *Draft) {
 			d.Testset.Groups[0].Groups = []DraftGroup{{ID: uuid.New(), Name: "main", Aggregate: "sum", Feedback: "complete"}}

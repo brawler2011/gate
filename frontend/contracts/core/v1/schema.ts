@@ -1762,11 +1762,12 @@ export interface components {
             /** @description Name of a solution of the draft. */
             solution: string | null;
         };
-        /** @description A source in a language configuration. The checker, interactor, validators and generators compile with the whole draft library, each file under its name; solutions compile alone. */
+        /** @description A source in a language configuration. The checker, interactor, validators and generators compile with the whole draft library, each file under its name, and their own files over it; solutions compile with their own files only. */
         ProblemDraftProgram: {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
+            files: components["schemas"]["ProblemDraftFiles"];
         };
         /** @description Name of the system adapter that runs this program of another format, such as ICPC or CMS, as a testlib checker, interactor or validator; empty for a testlib program. Adapters are named after their format and role, such as icpc-checker, icpc-interactor, icpc-validator and cms-checker. */
         ProblemDraftAdapter: string;
@@ -1774,6 +1775,7 @@ export interface components {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
+            files: components["schemas"]["ProblemDraftFiles"];
             adapter: components["schemas"]["ProblemDraftAdapter"];
             /** @description Arguments after testlib's own; only programs behind an adapter take them. */
             args: string[];
@@ -1783,6 +1785,7 @@ export interface components {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
+            files: components["schemas"]["ProblemDraftFiles"];
             /** @description Name of a standard checker from GET /lib, such as wcmp, or empty for the author's own source. */
             standard: string;
             adapter: components["schemas"]["ProblemDraftAdapter"];
@@ -1848,6 +1851,7 @@ export interface components {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
+            files: components["schemas"]["ProblemDraftFiles"];
         };
         /** @description A solution; the build judges it on every test unless verdicts is empty. */
         ProblemDraftSolution: {
@@ -1856,6 +1860,7 @@ export interface components {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
+            files: components["schemas"]["ProblemDraftFiles"];
             /** @description Verdicts allowed on a test besides OK; unless OK is listed, some test must get one of them, and CE expects a compilation error. Empty keeps the solution out of the build. */
             verdicts: components["schemas"]["ProblemSolutionVerdict"][];
             /**
@@ -1892,6 +1897,7 @@ export interface components {
             /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
             language: string;
             source: string;
+            files: components["schemas"]["ProblemDraftFiles"];
             adapter: components["schemas"]["ProblemDraftAdapter"];
             /** @description Arguments after testlib's own; only programs behind an adapter take them. */
             args: string[];
@@ -1904,9 +1910,11 @@ export interface components {
             name: string;
             content: string;
         };
-        /** @description A file judge programs include or load by its name; names are unique in a draft and identify the file. */
+        /** @description Files by name, which programs include or load. */
+        ProblemDraftFiles: {
+            [key: string]: components["schemas"]["ProblemDraftLibraryFile"];
+        };
         ProblemDraftLibraryFile: {
-            name: string;
             /** @description Empty for an auto-updated or binary file. */
             content: string;
             /** @description The file is the system library file of its name from GET /lib, whose current text every build takes. Only an empty file named after a system library file can be auto-updated. */
@@ -2041,7 +2049,7 @@ export interface components {
              * @description Most runs of the solution on a test in a multi-pass standard or interactive problem, 0 for one run. The checker, or the interactor, asks for another pass by accepting and writing nextpass.in in its working directory: the next pass gives that file to both the solution and the jury as the input. A file state it writes there is in its working directory on the next pass.
              */
             passes: number;
-            library: components["schemas"]["ProblemDraftLibraryFile"][];
+            library: components["schemas"]["ProblemDraftFiles"];
             /** @description Files linked with every solution; only languages that compile one of them can be submitted. */
             graders: components["schemas"]["ProblemDraftFile"][];
             /** @description Module or class name under which graders import the solution, such as aplusb for import aplusb; empty makes the languages that need it unavailable. */
@@ -5632,6 +5640,7 @@ export type ProblemSolutionVerdict = components['schemas']['ProblemSolutionVerdi
 export type ProblemBuildSolution = components['schemas']['ProblemBuildSolution'];
 export type ProblemDraftValidator = components['schemas']['ProblemDraftValidator'];
 export type ProblemDraftFile = components['schemas']['ProblemDraftFile'];
+export type ProblemDraftFiles = components['schemas']['ProblemDraftFiles'];
 export type ProblemDraftLibraryFile = components['schemas']['ProblemDraftLibraryFile'];
 export type StatementPreview = components['schemas']['StatementPreview'];
 export type ProblemDraftStatement = components['schemas']['ProblemDraftStatement'];

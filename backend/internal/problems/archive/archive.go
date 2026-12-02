@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -72,11 +73,25 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 	if d.TimeLimitMs != nil {
 		m.Limits.TimeMs = *d.TimeLimitMs
 	}
+	files := func(folder string, files model.DraftFiles) {
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			f, path := files[name], folder+"/"+name
+			if _, ok := syslib.Lookup(name); ok {
+				m.Sources[path] = gfmt.Source{AutoUpdate: &f.AutoUpdate}
+			}
+			if f.ObjectID != nil {
+				p.files = append(p.files, file{name: path, object: *f.ObjectID})
+			} else {
+				p.files = append(p.files, file{name: path, text: f.Text(name)})
+			}
+		}
+	}
 	program := func(role, name string, prog model.DraftProgram, source gfmt.Source) string {
 		path := ProgramPath(languages, role, name, prog.Language)
 		source.Language = prog.Language
 		m.Sources[path] = source
 		p.files = append(p.files, file{name: path, text: prog.Source})
+		files(gfmt.ProgramFiles(path), prog.Files)
 		return strings.TrimPrefix(path, gfmt.RoleFolder(role)+"/")
 	}
 	if c := d.Checker; c != nil {
@@ -90,7 +105,7 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 		if _, ok := syslib.LookupChecker(c.Standard); ok {
 			name = c.Standard
 		}
-		program("checker", name, model.DraftProgram{Language: c.Language, Source: c.Text()}, source)
+		program("checker", name, model.DraftProgram{Language: c.Language, Source: c.Text(), Files: c.Files}, source)
 	}
 	if d.Interactor != nil {
 		program("interactor", "interactor", d.Interactor.DraftProgram, gfmt.Source{Adapter: d.Interactor.Adapter, Args: d.Interactor.Args})
@@ -125,17 +140,7 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 	if d.MainSolution != nil {
 		m.MainSolution = solutions[*d.MainSolution]
 	}
-	for _, f := range d.Library {
-		path := gfmt.LibraryFolder + "/" + f.Name
-		if _, ok := syslib.Lookup(f.Name); ok {
-			m.Sources[path] = gfmt.Source{AutoUpdate: &f.AutoUpdate}
-		}
-		if f.ObjectID != nil {
-			p.files = append(p.files, file{name: path, object: *f.ObjectID})
-		} else {
-			p.files = append(p.files, file{name: path, text: f.Text()})
-		}
-	}
+	files(gfmt.LibraryFolder, d.Library)
 	for folder, files := range map[string][]model.DraftFile{gfmt.GraderFolder: d.Graders, gfmt.AttachmentFolder: d.Attachments} {
 		for _, f := range files {
 			p.files = append(p.files, file{name: folder + "/" + f.Name, text: f.Content})

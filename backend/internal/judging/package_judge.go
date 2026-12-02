@@ -73,6 +73,15 @@ func (j *PackageJudge) program(ctx context.Context, pkg *LoadedPackage, path, la
 			return sandbox.Executable{}, err
 		}
 	}
+	own, err := os.ReadDir(filepath.Join(pkg.Format.Path, gfmt.ProgramFiles(path)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return sandbox.Executable{}, fmt.Errorf("readdir: %w", err)
+	}
+	for _, f := range own {
+		if deps[f.Name()], err = read(gfmt.ProgramFiles(path) + "/" + f.Name()); err != nil {
+			return sandbox.Executable{}, err
+		}
+	}
 	limits := j.Limits.Compile
 	compiled, err := j.Programs.Get(ctx, sandbox.Program{Source: text, Language: language, Deps: deps}, limits)
 	if err != nil {

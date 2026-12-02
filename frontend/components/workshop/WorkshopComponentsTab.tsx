@@ -6,6 +6,7 @@ import {useSearchParams} from "react-router-dom";
 
 import {CheckerTests, ValidatorTests} from "@/components/workshop/ProgramTests";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
+import {FileMapPanel} from "@/components/workshop/WorkshopLibTab";
 import {useProblemBuilds} from "@/components/workshop/WorkshopPackagesTab";
 import {languageName, useLanguages, type SupportedLanguage} from "@/lib/languages";
 import {useStandardCheckers, useSystemLibrary} from "@/lib/systemLibrary";
@@ -92,6 +93,11 @@ const ProgramEditor = (props: ProgramEditorProps): ReactNode => {
 // Imported programs of another format, such as ICPC validators, run behind a system adapter that speaks testlib to Gate.
 const AdapterNote = ({adapter}: {adapter?: string}): ReactNode =>
   adapter ? <Text size="xs" c="dimmed">Запускается через системный переходник {adapter}</Text> : null;
+
+const ownFilesNote = (role: ComponentRole): string =>
+  role === "solution"
+    ? "Своих файлов нет. Они компилируются вместе с решением, например модули на Python или заголовки."
+    : "Своих файлов нет. Они компилируются вместе с программой поверх библиотеки: файл с именем файла библиотеки заменяет его.";
 
 const NewProgramForm = ({withName, saving, onCreate}: {
   withName: boolean;
@@ -332,7 +338,7 @@ const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNod
               return save((current) =>
                 role === "checker"
                   ? setSingleProgram(current, "checker", customChecker(language, source))
-                  : setSingleProgram(current, "interactor", {language, source, adapter: "", args: []}),
+                  : setSingleProgram(current, "interactor", {language, source, files: {}, adapter: "", args: []}),
               );
             }}
           />
@@ -368,6 +374,7 @@ const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNod
       >
         <AdapterNote adapter={draft[role]?.adapter} />
       </ProgramEditor>
+      <FileMapPanel draft={draft} problemId={problemId} owner={{role}} title="Файлы программы" empty={ownFilesNote(role)} param="program-file" />
       {checker && <CheckerTests draft={draft} problemId={problemId} />}
     </Stack>
   );
@@ -529,6 +536,15 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
                 </Button>
               )}
             </ProgramEditor>
+            <FileMapPanel
+              key={`files:${editorKey(selected.name)}`}
+              draft={draft}
+              problemId={problemId}
+              owner={{role, name: selected.name}}
+              title="Файлы программы"
+              empty={ownFilesNote(role)}
+              param="program-file"
+            />
             {role === "validator" && (
               <ValidatorTests key={editorKey(selected.name)} draft={draft} problemId={problemId} name={selected.name} />
             )}

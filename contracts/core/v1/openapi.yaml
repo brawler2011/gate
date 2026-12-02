@@ -3453,17 +3453,20 @@ components:
           description: Name of a solution of the draft.
           nullable: true
     ProblemDraftProgram:
-      description: A source in a language configuration. The checker, interactor, validators and generators compile with the whole draft library, each file under its name; solutions compile alone.
+      description: A source in a language configuration. The checker, interactor, validators and generators compile with the whole draft library, each file under its name, and their own files over it; solutions compile with their own files only.
       type: object
       required:
       - language
       - source
+      - files
       properties:
         language:
           type: string
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
+        files:
+          $ref: '#/components/schemas/ProblemDraftFiles'
     ProblemDraftAdapter:
       type: string
       description: Name of the system adapter that runs this program of another format, such as ICPC or CMS, as a testlib checker, interactor or validator; empty for a testlib program. Adapters are named after their format and role, such as icpc-checker, icpc-interactor, icpc-validator and cms-checker.
@@ -3472,6 +3475,7 @@ components:
       required:
       - language
       - source
+      - files
       - adapter
       - args
       properties:
@@ -3480,6 +3484,8 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
+        files:
+          $ref: '#/components/schemas/ProblemDraftFiles'
         adapter:
           $ref: '#/components/schemas/ProblemDraftAdapter'
         args:
@@ -3493,6 +3499,7 @@ components:
       required:
       - language
       - source
+      - files
       - adapter
       - args
       - standard
@@ -3503,6 +3510,8 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
+        files:
+          $ref: '#/components/schemas/ProblemDraftFiles'
         standard:
           type: string
           description: Name of a standard checker from GET /lib, such as wcmp, or empty for the author's own source.
@@ -3606,6 +3615,7 @@ components:
       - name
       - language
       - source
+      - files
       properties:
         name:
           type: string
@@ -3615,6 +3625,8 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
+        files:
+          $ref: '#/components/schemas/ProblemDraftFiles'
     ProblemDraftSolution:
       description: A solution; the build judges it on every test unless verdicts is empty.
       type: object
@@ -3622,6 +3634,7 @@ components:
       - name
       - language
       - source
+      - files
       - verdicts
       - points
       properties:
@@ -3633,6 +3646,8 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
+        files:
+          $ref: '#/components/schemas/ProblemDraftFiles'
         verdicts:
           type: array
           description: Verdicts allowed on a test besides OK; unless OK is listed, some test must get one of them, and CE expects a compilation error. Empty keeps the solution out of the build.
@@ -3694,6 +3709,7 @@ components:
       - name
       - language
       - source
+      - files
       - adapter
       - args
       - groups
@@ -3707,6 +3723,8 @@ components:
           description: Identifier of the language configuration from GET /languages, such as cpp17 or python3.
         source:
           type: string
+        files:
+          $ref: '#/components/schemas/ProblemDraftFiles'
         adapter:
           $ref: '#/components/schemas/ProblemDraftAdapter'
         args:
@@ -3735,17 +3753,18 @@ components:
           type: string
         content:
           type: string
+    ProblemDraftFiles:
+      description: Files by name, which programs include or load.
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/ProblemDraftLibraryFile'
     ProblemDraftLibraryFile:
-      description: A file judge programs include or load by its name; names are unique in a draft and identify the file.
       type: object
       required:
-      - name
       - content
       - auto_update
       - object_id
       properties:
-        name:
-          type: string
         content:
           type: string
           description: Empty for an auto-updated or binary file.
@@ -4049,9 +4068,7 @@ components:
           maximum: 32
           description: "Most runs of the solution on a test in a multi-pass standard or interactive problem, 0 for one run. The checker, or the interactor, asks for another pass by accepting and writing nextpass.in in its working directory: the next pass gives that file to both the solution and the jury as the input. A file state it writes there is in its working directory on the next pass."
         library:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDraftLibraryFile'
+          $ref: '#/components/schemas/ProblemDraftFiles'
         graders:
           description: Files linked with every solution; only languages that compile one of them can be submitted.
           type: array

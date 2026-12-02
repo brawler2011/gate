@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"iter"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -47,7 +48,7 @@ type DraftContent struct {
 	Generators   []DraftNamedProgram `json:"generators"`
 	Solutions    []DraftSolution     `json:"solutions"`
 	MainSolution *string             `json:"main_solution"`
-	Library      []DraftLibraryFile  `json:"library"`
+	Library      DraftFiles          `json:"library"`
 	// Graders are linked with every solution; only languages that compile one of them can be submitted.
 	Graders []DraftFile `json:"graders"`
 	// SolutionName is the module or class name under which graders import the solution; languages that need it are unavailable while it is empty.
@@ -71,6 +72,8 @@ type DraftContent struct {
 type DraftProgram struct {
 	Language string `json:"language"`
 	Source   string `json:"source"`
+	// Files compile with the program over the library, so a file of a library name replaces that library file for it.
+	Files DraftFiles `json:"files"`
 }
 
 // DraftJury is how a checker, interactor or validator runs. With Adapter set, a system adapter for its role runs the program,
@@ -128,19 +131,45 @@ func (d *Draft) Validates(v *DraftValidator, group uuid.UUID) bool {
 	return false
 }
 
+// DraftFiles maps file names to files, so a name occurs once.
+type DraftFiles map[string]DraftLibraryFile
+
 // DraftLibraryFile stores no content when AutoUpdate selects the current system library or ObjectID holds a binary file, such as a jar.
 type DraftLibraryFile struct {
-	Name       string     `json:"name"`
 	Content    string     `json:"content"`
 	AutoUpdate bool       `json:"auto_update"`
 	ObjectID   *uuid.UUID `json:"object_id"`
 }
 
-func (f *DraftLibraryFile) Text() string {
-	if system, ok := syslib.Lookup(f.Name); ok && f.AutoUpdate {
+func (f DraftLibraryFile) Text(name string) string {
+	if system, ok := syslib.Lookup(name); ok && f.AutoUpdate {
 		return system.Content
 	}
 	return f.Content
+}
+
+// Programs visits every program of the draft by its JSON pointer.
+func (d *Draft) Programs(f func(at string, p *DraftProgram)) {
+	if d.Checker != nil {
+		f("/checker", &d.Checker.DraftProgram)
+	}
+	if d.Interactor != nil {
+		f("/interactor", &d.Interactor.DraftProgram)
+	}
+	for i := range d.Validators {
+		f(fmt.Sprintf("/validators/%d", i), &d.Validators[i].DraftProgram)
+	}
+	for i := range d.Generators {
+		f(fmt.Sprintf("/generators/%d", i), &d.Generators[i].DraftProgram)
+	}
+	for i := range d.Solutions {
+		f(fmt.Sprintf("/solutions/%d", i), &d.Solutions[i].DraftProgram)
+	}
+}
+
+// FilePointer escapes a file name as a JSON pointer token.
+func FilePointer(at, name string) string {
+	return at + "/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
 }
 
 type DraftFile struct {
@@ -458,8 +487,13 @@ func (d *Draft) Normalize() {
 		}
 	}
 	if d.Library == nil {
-		d.Library = []DraftLibraryFile{}
+		d.Library = DraftFiles{}
 	}
+	d.Programs(func(_ string, p *DraftProgram) {
+		if p.Files == nil {
+			p.Files = DraftFiles{}
+		}
+	})
 	for _, files := range []*[]DraftFile{&d.Graders, &d.Attachments} {
 		if *files == nil {
 			*files = []DraftFile{}
@@ -532,11 +566,16 @@ func (d *Draft) EachObject(f func(ref string, id *uuid.UUID)) {
 	for i := range d.Assets {
 		f(fmt.Sprintf("asset %q", d.Assets[i].Name), &d.Assets[i].ObjectID)
 	}
-	for i := range d.Library {
-		if d.Library[i].ObjectID != nil {
-			f(fmt.Sprintf("library file %q", d.Library[i].Name), d.Library[i].ObjectID)
+	objects := func(what string, files DraftFiles) {
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			if file := files[name]; file.ObjectID != nil {
+				f(fmt.Sprintf("%s %q", what, name), file.ObjectID)
+				files[name] = file
+			}
 		}
 	}
+	objects("library file", d.Library)
+	d.Programs(func(at string, p *DraftProgram) { objects("file of "+at+":", p.Files) })
 	if d.Checker != nil {
 		for i := range d.Checker.Tests {
 			t := &d.Checker.Tests[i]
@@ -747,8 +786,10 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 	if programs > q.Components {
 		v.fail("", pkg.ErrTooMany, maximum(q.Components), "more than %d programs", q.Components)
 	}
-	if len(d.Library)+len(d.Assets)+len(d.Graders)+len(d.Attachments) > q.Files {
-		v.fail("/library", pkg.ErrTooMany, maximum(q.Files), "more than %d library files, graders, attachments and assets", q.Files)
+	files := len(d.Library) + len(d.Assets) + len(d.Graders) + len(d.Attachments)
+	d.Programs(func(_ string, p *DraftProgram) { files += len(p.Files) })
+	if files > q.Files {
+		v.fail("/library", pkg.ErrTooMany, maximum(q.Files), "more than %d files", q.Files)
 	}
 	if len(d.Tests) > q.Tests {
 		v.fail("/tests", pkg.ErrTooMany, maximum(q.Tests), "more than %d tests", q.Tests)
@@ -764,18 +805,23 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 		}
 		total += int64(len(content))
 	}
-	library := make(map[string]bool)
-	for i, f := range d.Library {
-		at := fmt.Sprintf("/library/%d", i)
-		v.name(at+"/name", f.Name, ValidFileName(f.Name), library)
-		text(at+"/content", f.Content)
-		if _, ok := syslib.Lookup(f.Name); f.AutoUpdate && (!ok || f.Content != "") {
-			v.fail(at+"/auto_update", pkg.ErrInconsistent, with(at+"/content"), "only an empty system library file can be auto-updated")
-		}
-		if f.ObjectID != nil && (f.AutoUpdate || f.Content != "") {
-			v.fail(at+"/object_id", pkg.ErrInconsistent, with(at+"/content"), "a binary library file has neither text nor auto-update")
+	fileMap := func(list string, files DraftFiles) {
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			f, at := files[name], FilePointer(list, name)
+			if !ValidFileName(name) {
+				v.fail(at, pkg.ErrFormat, nil, "invalid name %q", name)
+			}
+			text(at+"/content", f.Content)
+			if _, ok := syslib.Lookup(name); f.AutoUpdate && (!ok || f.Content != "") {
+				v.fail(at+"/auto_update", pkg.ErrInconsistent, with(at+"/content"), "only an empty system library file can be auto-updated")
+			}
+			if f.ObjectID != nil && (f.AutoUpdate || f.Content != "") {
+				v.fail(at+"/object_id", pkg.ErrInconsistent, with(at+"/content"), "a binary file has neither text nor auto-update")
+			}
 		}
 	}
+	fileMap("/library", d.Library)
+	d.Programs(func(at string, p *DraftProgram) { fileMap(at+"/files", p.Files) })
 	for list, files := range map[string][]DraftFile{"graders": d.Graders, "attachments": d.Attachments} {
 		names := make(map[string]bool)
 		for i, f := range files {
