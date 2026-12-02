@@ -1,6 +1,7 @@
 #include "testlib.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -16,8 +17,14 @@ static real read(InStream &in, TResult bad, const char *what) {
     std::string s = in.readWord();
     if (s.rfind("\xEF\xBB\xBF", 0) == 0) s.erase(0, 3);
     char *end = nullptr;
-    real v = (real)strtold(s.c_str(), &end);
+    errno = 0;
+#ifdef EJUDGE_LONG
+    real v = strtold(s.c_str(), &end);
+#else
+    real v = strtod(s.c_str(), &end);
+#endif
     if (s.empty() || *end) quitf(bad, "%s: %s is not a number", what, compress(s).c_str());
+    if (errno) quitf(bad, "%s: %s is out of range", what, compress(s).c_str());
     return v;
 }
 

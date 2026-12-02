@@ -5,9 +5,22 @@
 #include <vector>
 
 // ejudge's cmp_file: lines match without trailing spaces or trailing empty lines; cmp_file_nospace also drops empty lines and squeezes spaces.
+// Lines split only at \n: testlib's readLine would drop carriage returns that ejudge keeps.
 static std::vector<std::string> readLines(InStream &in) {
     std::vector<std::string> lines;
-    while (!in.eof()) lines.push_back(in.readLine());
+    std::string line;
+    bool open = false;
+    while (!in.eof()) {
+        char c = in.readChar();
+        open = c != '\n';
+        if (open) {
+            line += c;
+        } else {
+            lines.push_back(line);
+            line.clear();
+        }
+    }
+    if (open) lines.push_back(line);
     if (!lines.empty() && lines[0].rfind("\xEF\xBB\xBF", 0) == 0) lines[0].erase(0, 3);
     for (auto &line : lines) {
         while (!line.empty() && isspace((unsigned char)line.back())) line.pop_back();

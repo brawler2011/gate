@@ -265,6 +265,12 @@ func (p *problem) read() (*spec.Problem, error) {
 	if result.MemoryLimitMb, err = p.memoryLimit(); err != nil {
 		return nil, err
 	}
+	// ejudge writes input_file even with use_stdin and sends use_stdout's output to output_file, so solutions may use either.
+	for _, io := range [][3]string{{"use_stdin", "input_file", "combined_stdin"}, {"use_stdout", "output_file", "combined_stdout"}} {
+		if p.on(io[2]) || p.on(io[0]) && p.str(io[1]) != "" {
+			return nil, p.fail(pkg.ErrUnsupported, p.c.config, io[1], "%s with %s %s lets solutions use either the stream or the file, but Gate gives a solution only one of them", io[0], io[1], p.str(io[1]))
+		}
+	}
 	if !p.on("use_stdin") {
 		result.InputFile = cmpOr(p.str("input_file"), "input")
 	}
@@ -489,8 +495,10 @@ func (p *problem) checker() (*spec.Program, error) {
 			env[key] = value
 		}
 	}
-	if _, ok := env["EJ_BASE"]; ok {
-		return nil, p.fail(pkg.ErrUnsupported, p.c.config, "EJ_BASE", "standard_checker %s with EJ_BASE has no testlib counterpart", name)
+	for _, key := range []string{"EJ_BASE", "EJ_REQUIRE_NL"} {
+		if _, ok := env[key]; ok {
+			return nil, p.fail(pkg.ErrUnsupported, p.c.config, key, "standard_checker %s with %s has no testlib counterpart", name, key)
+		}
 	}
 	if testlib, ok := standardCheckers[name]; ok {
 		return &spec.Program{File: spec.File{Name: testlib + ".cpp"}, Standard: testlib}, nil
@@ -619,9 +627,9 @@ func regular(fsys fs.FS, name string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// scoring gives tests points that add up to what ejudge awards.
+// scoring gives tests points that add up to what ejudge awards; a valuer's score replaces ejudge's own.
 func (p *problem) scoring(result *spec.Problem) error {
-	if err := p.points(result); err != nil || result.Grading != spec.GradingPoints {
+	if err := p.points(result); err != nil || result.Grading != spec.GradingPoints || p.str("valuer_cmd") != "" {
 		return err
 	}
 	system, _ := p.c.global.get("score_system")
@@ -707,25 +715,23 @@ func (p *problem) statements(result *spec.Problem) error {
 	if file == "" {
 		return nil
 	}
-	var full string
+	// xml_file is in the problem directory of the advanced layout; statement_file is always in statement_dir.
+	var dir string
 	var err error
-	if p.c.advanced {
-		dir, err := p.dir()
-		if err != nil {
-			return err
-		}
-		full, err = p.join(dir, file)
-		if err != nil {
-			return err
-		}
-	} else {
-		dir, err := p.globalDir("statement_dir", "../statements")
-		if err != nil {
-			return err
-		}
-		if full, err = p.join(dir, file); err != nil {
-			return err
-		}
+	switch {
+	case p.c.lone:
+		dir = "."
+	case p.c.advanced && !html:
+		dir, err = p.dir()
+	default:
+		dir, err = p.globalDir("statement_dir", "../statements")
+	}
+	if err != nil {
+		return err
+	}
+	full, err := p.join(dir, file)
+	if err != nil {
+		return err
 	}
 	if !regular(p.c.fsys, full) {
 		return nil
@@ -740,6 +746,9 @@ func (p *problem) statements(result *spec.Problem) error {
 			return p.fail(pkg.ErrPackageSyntax, full, "", "%s: %v", full, err)
 		}
 		result.Statements = append(result.Statements, spec.Statement{Language: "ru", Fragments: map[string]string{"legend": text}})
+		for _, m := range imageSource.FindAllStringSubmatch(text, -1) {
+			result.AddStatementFile(p.c.fsys, path.Base(m[1]), path.Join(path.Dir(full), m[1]))
+		}
 		return nil
 	}
 	statements, examples, err := readStatement(p.c.fsys, full)
