@@ -158,6 +158,11 @@ func (t *testdata) group(dir string, parent settings, isRoot bool) (spec.Group, 
 		if answer := path.Join(dir, stem+".ans"); regular(t.fsys, answer) {
 			test.Answer = answer
 		}
+		if sample {
+			if err := sampleInteraction(t.fsys, path.Join(dir, stem), &test); err != nil {
+				return group, false, err
+			}
+		}
 		group.Tests = append(group.Tests, test)
 		found = true
 	}
