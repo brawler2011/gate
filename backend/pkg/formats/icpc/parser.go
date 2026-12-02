@@ -240,8 +240,9 @@ func adapterArgs(program *spec.Program, root *spec.Group, customScore bool) {
 	}
 }
 
-// A program is one source file with its adjacent headers, optionally in its own directory. A loose folder, like generators/,
-// may also hold directories of data or of several programs, which generators.yaml tells apart.
+// A program is a source file, using the folder's headers, or a directory compiled as a whole, whose entry point is its only
+// source or main.*; the directory's other files are the program's own. A loose folder, like generators/, may also hold
+// directories of data or of several programs, which generators.yaml tells apart.
 func programs(fsys fs.FS, folder string, skip func(string) bool, loose bool) ([]spec.Program, []spec.File, error) {
 	entries, err := fs.ReadDir(fsys, folder)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -255,26 +256,66 @@ func programs(fsys fs.FS, folder string, skip func(string) bool, loose bool) ([]
 	for _, source := range sources {
 		result = append(result, program(source, headers))
 	}
-	library := headers
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		dir := path.Join(folder, e.Name())
-		files, err := fs.ReadDir(fsys, dir)
+		list, err := directory(fsys, path.Join(folder, e.Name()), skip, loose)
 		if err != nil {
-			return nil, nil, fmt.Errorf("read %s: %w", dir, err)
+			return nil, nil, err
 		}
-		sources, headers := split(dir, files, skip)
-		if len(sources) != 1 && !loose {
-			return nil, nil, spec.Fail(pkg.ErrPackageLayout, dir, "", "%s must hold one source file, found %d", dir, len(sources))
+		for i := range list {
+			// Only generators.yaml lists the folder's headers a generator uses, so a generator may use any of them.
+			if loose {
+				list[i].Dependencies = program("", headers).Dependencies
+			}
 		}
-		for _, source := range sources {
-			result = append(result, program(source, headers))
-		}
-		library = append(library, headers...)
+		result = append(result, list...)
 	}
-	return result, library, nil
+	return result, headers, nil
+}
+
+// directory reads a program compiled as a whole, or, when loose, every program or none.
+func directory(fsys fs.FS, dir string, skip func(string) bool, loose bool) ([]spec.Program, error) {
+	files, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+	var sources, rest []string
+	for _, f := range files {
+		name := path.Join(dir, f.Name())
+		switch {
+		case !f.Type().IsRegular() || skip != nil && skip(f.Name()):
+		case spec.IsSourceFile(f.Name()):
+			sources = append(sources, name)
+		default:
+			rest = append(rest, name)
+		}
+	}
+	mains := slices.DeleteFunc(slices.Clone(sources), func(s string) bool { return !strings.HasPrefix(strings.ToLower(path.Base(s)), "main.") })
+	if len(sources) == 1 {
+		mains = sources
+	}
+	switch {
+	case len(mains) == 1:
+		return []spec.Program{own(mains[0], append(slices.DeleteFunc(slices.Clone(sources), func(s string) bool { return s == mains[0] }), rest...))}, nil
+	case loose:
+		var result []spec.Program
+		for _, source := range sources {
+			result = append(result, own(source, rest))
+		}
+		return result, nil
+	}
+	return nil, spec.Fail(pkg.ErrPackageLayout, dir, "", "%s must hold one source file or one main file, found %d sources", dir, len(sources))
+}
+
+// own is a directory program, which brings its files and selects none from the library.
+func own(source string, files []string) spec.Program {
+	p := spec.Program{File: spec.File{Name: path.Base(source), Path: source}, Dependencies: map[string]string{}}
+	for _, f := range files {
+		p.Files = append(p.Files, spec.File{Name: path.Base(f), Path: f})
+	}
+	return p
 }
 
 func split(dir string, entries []fs.DirEntry, skip func(string) bool) ([]string, []spec.File) {

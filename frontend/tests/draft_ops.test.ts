@@ -2,7 +2,9 @@ import {describe, expect, test} from "bun:test";
 
 import {
   addGroup,
+  addLibraryFile,
   addProgram,
+  filesOf,
   newGeneratedTest,
   describePointer,
   emptyStatement,
@@ -13,8 +15,10 @@ import {
   newManualTest,
   regenerateTests,
   removeGroup,
+  removeLibraryFile,
   removeProgram,
   removeTest,
+  renameLibraryFile,
   renameProgram,
   requirableGroups,
   setValidatorGroups,
@@ -41,7 +45,7 @@ const emptyDraft = (): ProblemDraft => ({
   generators: [],
   solutions: [],
   main_solution: null,
-  library: [], graders: [], solution_name: "", attachments: [],
+  library: {}, graders: [], solution_name: "", attachments: [],
   statements: [],
   assets: [],
   testset: {id: "root", name: "", aggregate: "sum", stop_on_failure: false, requires: [], feedback: "complete", checker_args: [], validator_args: [], groups: []},
@@ -57,6 +61,21 @@ const applied = (result: OpResult): ProblemDraft => {
   }
   return result.draft;
 };
+
+describe("program files", () => {
+  test("edit the named program's own files apart from the library", () => {
+    const owner = {role: "validator", name: "b"} as const;
+    let draft = applied(addProgram(emptyDraft(), "validator", "a", "cpp20", ""));
+    draft = applied(addProgram(draft, "validator", "b", "cpp20", ""));
+    draft = addLibraryFile(addLibraryFile(draft, "x.h"), "x.h", owner);
+    expect(Object.keys(filesOf(draft, owner))).toEqual(["x.h"]);
+    expect(filesOf(draft, {role: "validator", name: "a"})).toEqual({});
+    expect("error" in renameLibraryFile(draft, "x.h", "x.h", owner)).toBe(true);
+    draft = removeLibraryFile(applied(renameLibraryFile(draft, "x.h", "y.h", owner)), "y.h", owner);
+    expect(filesOf(draft, owner)).toEqual({});
+    expect(Object.keys(draft.library)).toEqual(["x.h"]);
+  });
+});
 
 describe("programs", () => {
   test("the first solution becomes the main one, and removing it clears the choice", () => {

@@ -12,8 +12,11 @@ import {
   addDraftFile,
   addLibraryFile,
   addSystemFile,
+  filesOf,
+  LIBRARY,
   removeDraftFile,
   removeLibraryFile,
+  renameLibraryFile,
   startAutoUpdate,
   stopAutoUpdate,
   updateDraftFile,
@@ -22,7 +25,7 @@ import {
 import {SourceEditor} from "./draft/SourceEditor";
 import {objectUrl, useSaveDraft} from "./draft/useDraft";
 
-import type {FileList} from "./draft/draftOps";
+import type {FileList, FilesOwner} from "./draft/draftOps";
 import type {ProblemDraft, ProblemDraftLibraryFile} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
@@ -76,19 +79,19 @@ const SolutionName = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
 };
 
 type SystemFileProps = {
-  file: ProblemDraftLibraryFile;
+  name: string;
   saving: boolean;
   onStop: (text: string) => void;
   onDelete: () => void;
 };
 
-const SystemFile = ({file, saving, onStop, onDelete}: SystemFileProps): ReactNode => {
-  const system = useSystemLibrary()?.find((s) => s.name === file.name);
+const SystemFile = ({name, saving, onStop, onDelete}: SystemFileProps): ReactNode => {
+  const system = useSystemLibrary()?.find((s) => s.name === name);
   return (
     <Stack gap="md">
       <Group gap="xs">
         <Text ff="monospace" size="sm" fw={600}>
-          {file.name}
+          {name}
         </Text>
         <Badge variant="light">Автообновление</Badge>
       </Group>
@@ -145,38 +148,52 @@ const StartAutoUpdate = ({name, version, saving, onStart}: StartProps): ReactNod
   );
 };
 
-const LibraryPanel = ({draft, problemId}: {draft: ProblemDraft; problemId: string}): ReactNode => {
+type FileMapProps = {
+  draft: ProblemDraft;
+  problemId: string;
+  owner: FilesOwner;
+  title: string;
+  empty: string;
+  // param is the URL query parameter of the open file.
+  param: string;
+};
+
+// FileMapPanel edits the library or a program's own files.
+export const FileMapPanel = ({draft, problemId, owner, title, empty, param}: FileMapProps): ReactNode => {
   const {save, isSaving} = useSaveDraft(problemId);
   const [params, setParams] = useSearchParams();
   const [newName, setNewName] = useState("");
-  const selected = draft.library.find((file) => file.name === params.get("file")) ?? draft.library[0];
+  const files = filesOf(draft, owner);
+  const names = Object.keys(files).sort();
+  const name = names.find((n) => n === params.get(param)) ?? names[0];
+  const selected = name === undefined ? undefined : {name, ...files[name]};
 
   const open = (name: string) => {
     const next = new URLSearchParams(params);
-    next.set("file", name);
+    next.set(param, name);
     setParams(next, {replace: true});
   };
 
   const handleCreate = async () => {
     const name = newName.trim();
-    if (await save((current) => addLibraryFile(current, name))) {
+    if (await save((current) => (name in filesOf(current, owner) ? {error: `Файл «${name}» уже есть`} : addLibraryFile(current, name, owner)))) {
       setNewName("");
       open(name);
     }
   };
 
   const handleRename = async (from: string, to: string) => {
-    if (await save((current) => updateLibraryFile(current, from, {name: to}))) {
+    if (await save((current) => renameLibraryFile(current, from, to, owner))) {
       open(to);
     }
   };
 
   const system = useSystemLibrary() ?? [];
-  const missing = system.filter((s) => !draft.library.some((file) => file.name === s.name));
+  const missing = system.filter((s) => !(s.name in files));
   const systemCopy = system.find((s) => s.name === selected?.name);
 
   const handleAddSystem = async (name: string) => {
-    if (await save((current) => addSystemFile(current, name))) {
+    if (await save((current) => addSystemFile(current, name, owner))) {
       open(name);
     }
   };
@@ -184,21 +201,20 @@ const LibraryPanel = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
   return (
     <Grid gutter="lg">
       <Grid.Col span={{base: 12, md: 4}}>
-        <SectionPaper title="Библиотека">
+        <SectionPaper title={title}>
           <Stack gap="xs">
-            {draft.library.length === 0 && (
+            {names.length === 0 && (
               <Text size="sm" c="dimmed">
-                Файлов пока нет. Файлы библиотеки доступны чекеру, валидатору, интерактору и генераторам
-                под своими именами.
+                {empty}
               </Text>
             )}
-            {draft.library.map((file) => (
+            {names.map((name) => (
               <NavLink
-                key={file.name}
-                active={file.name === selected?.name}
-                label={file.name}
-                description={libraryNote(file)}
-                onClick={() => open(file.name)}
+                key={name}
+                active={name === selected?.name}
+                label={name}
+                description={libraryNote(files[name])}
+                onClick={() => open(name)}
               />
             ))}
             {missing.length > 0 && (
@@ -229,10 +245,10 @@ const LibraryPanel = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
           <SectionPaper>
             <SystemFile
               key={selected.name}
-              file={selected}
+              name={selected.name}
               saving={isSaving}
-              onStop={(text) => void save((current) => stopAutoUpdate(current, selected.name, text))}
-              onDelete={() => void save((current) => removeLibraryFile(current, selected.name))}
+              onStop={(text) => void save((current) => stopAutoUpdate(current, selected.name, text, owner))}
+              onDelete={() => void save((current) => removeLibraryFile(current, selected.name, owner))}
             />
           </SectionPaper>
         )}
@@ -244,7 +260,7 @@ const LibraryPanel = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
                 Двоичный файл из пакета. Программы жюри на Java получают jar-файлы библиотеки в classpath.
               </Text>
               <Group justify="space-between">
-                <Button variant="subtle" color="red" loading={isSaving} onClick={() => void save((current) => removeLibraryFile(current, selected.name))}>
+                <Button variant="subtle" color="red" loading={isSaving} onClick={() => void save((current) => removeLibraryFile(current, selected.name, owner))}>
                   Удалить
                 </Button>
                 <Anchor href={objectUrl(problemId, selected.object_id)} target="_blank" rel="noreferrer" size="sm">
@@ -262,7 +278,7 @@ const LibraryPanel = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
                   name={selected.name}
                   version={systemCopy.version}
                   saving={isSaving}
-                  onStart={() => void save((current) => startAutoUpdate(current, selected.name))}
+                  onStart={() => void save((current) => startAutoUpdate(current, selected.name, owner))}
                 />
               )}
               <RenameFile
@@ -276,8 +292,10 @@ const LibraryPanel = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
                 label={selected.name}
                 content={selected.content}
                 saving={isSaving}
-                onSave={(content) => void save((current) => updateLibraryFile(current, selected.name, {content}))}
-                onDelete={() => void save((current) => removeLibraryFile(current, selected.name))}
+                onSave={(content) =>
+                  void save((current) => updateLibraryFile(current, selected.name, {content}, owner))
+                }
+                onDelete={() => void save((current) => removeLibraryFile(current, selected.name, owner))}
               />
             </Stack>
           </SectionPaper>
@@ -394,7 +412,14 @@ export const WorkshopLibTab = ({problemId}: Props): ReactNode => (
       <DraftGate problemId={problemId}>
         {(draft) => (
           <>
-            <LibraryPanel draft={draft} problemId={problemId} />
+            <FileMapPanel
+              draft={draft}
+              problemId={problemId}
+              owner={LIBRARY}
+              title="Библиотека"
+              empty="Файлов пока нет. Файлы библиотеки доступны чекеру, валидатору, интерактору и генераторам под своими именами."
+              param="file"
+            />
             <FilesPanel draft={draft} problemId={problemId} list="graders" />
             <FilesPanel draft={draft} problemId={problemId} list="attachments" />
           </>

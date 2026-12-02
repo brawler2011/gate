@@ -12,7 +12,8 @@ func TestSavedInputsFollowAuthorRecipe(t *testing.T) {
 	blob, input := uuid.New(), uuid.New()
 	d := validDraft()
 	d.Generators = []DraftNamedProgram{{Name: "gen", DraftProgram: DraftProgram{Language: "cpp17", Source: "source"}}, {Name: "filter", DraftProgram: DraftProgram{Language: "python3", Source: "filter"}}}
-	d.Library = []DraftLibraryFile{{Name: "testlib.h", AutoUpdate: true}, {Name: "lib.h", Content: "library"}, {Name: "lib.jar", ObjectID: &blob}}
+	d.Library = DraftFiles{"testlib.h": {AutoUpdate: true}, "lib.h": {Content: "library"}, "lib.jar": {ObjectID: &blob}}
+	d.Generators[0].Files = DraftFiles{"gen.h": {Content: "own"}}
 	d.Tests[0].Input = DraftInput{Mode: "generator", ObjectID: &input, Steps: []DraftStep{{Generator: "gen", Args: []string{"seed"}}, {Generator: "filter"}}, File: "a.in"}
 	digests := map[uuid.UUID]string{blob: "binary contents"}
 	key, err := d.GenerationKey(d.Tests[0].Input, digests)
@@ -24,18 +25,18 @@ func TestSavedInputsFollowAuthorRecipe(t *testing.T) {
 		keep bool
 	}{
 		{"title", func(d *Draft, _ map[uuid.UUID]string) { d.Title = "new title" }, true},
-		{"system update", func(d *Draft, _ map[uuid.UUID]string) { d.Library[0].Content = "new system version" }, true},
-		{"library order", func(d *Draft, _ map[uuid.UUID]string) { d.Library[0], d.Library[1] = d.Library[1], d.Library[0] }, true},
+		{"system update", func(d *Draft, _ map[uuid.UUID]string) { d.Library["testlib.h"] = DraftLibraryFile{AutoUpdate: true} }, true},
 		{"binary reimport", func(d *Draft, hashes map[uuid.UUID]string) {
 			id := uuid.New()
 			hashes[id] = hashes[blob]
-			d.Library[2].ObjectID = &id
+			d.Library["lib.jar"] = DraftLibraryFile{ObjectID: &id}
 		}, true},
 		{"generator", func(d *Draft, _ map[uuid.UUID]string) { d.Generators[0].Source += "changed" }, false},
 		{"pipeline", func(d *Draft, _ map[uuid.UUID]string) { d.Generators[1].Source += "changed" }, false},
 		{"language", func(d *Draft, _ map[uuid.UUID]string) { d.Generators[0].Language = "cpp20" }, false},
 		{"arguments", func(d *Draft, _ map[uuid.UUID]string) { d.Tests[0].Input.Steps[0].Args = []string{"new seed"} }, false},
-		{"library", func(d *Draft, _ map[uuid.UUID]string) { d.Library[1].Content += "changed" }, false},
+		{"library", func(d *Draft, _ map[uuid.UUID]string) { d.Library["lib.h"] = DraftLibraryFile{Content: "changed"} }, false},
+		{"generator file", func(d *Draft, _ map[uuid.UUID]string) { d.Generators[0].Files["gen.h"] = DraftLibraryFile{Content: "changed"} }, false},
 		{"binary", func(_ *Draft, hashes map[uuid.UUID]string) { hashes[blob] = "new binary" }, false},
 		{"file selector", func(d *Draft, _ map[uuid.UUID]string) { d.Tests[0].Input.File = "b.in" }, false},
 		{"explicit regeneration", func(d *Draft, _ map[uuid.UUID]string) { d.Tests[0].Input.ObjectID = nil; d.Tests[0].Input.Key = "" }, false},

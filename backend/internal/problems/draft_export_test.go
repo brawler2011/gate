@@ -189,7 +189,7 @@ func TestExportRoundTripKeepsDraftDetails(t *testing.T) {
 	require.NoError(t, err)
 	defer plan.Close()
 	d := &plan.draft
-	d.Library = append(d.Library, model.DraftLibraryFile{Name: "util.h", Content: "#pragma once\n"})
+	d.Library["util.h"] = model.DraftLibraryFile{Content: "#pragma once\n"}
 	d.InputFile, d.OutputFile = "input.txt", "output.txt"
 	object := *d.Tests[0].Input.ObjectID
 	half := points.Value(50)
@@ -197,7 +197,8 @@ func TestExportRoundTripKeepsDraftDetails(t *testing.T) {
 		{ID: uuid.New(), Input: object, Output: object, Answer: object, Verdict: "OK"},
 		{ID: uuid.New(), Input: object, Output: object, Answer: object, Verdict: "POINTS", Points: &half},
 	}}
-	d.Generators = append(d.Generators, model.DraftNamedProgram{Name: "gen", DraftProgram: model.DraftProgram{Language: "python3", Source: "print(1)\n"}})
+	d.Generators = append(d.Generators, model.DraftNamedProgram{Name: "gen", DraftProgram: model.DraftProgram{Language: "python3", Source: "print(1)\n",
+		Files: model.DraftFiles{"util.h": {Content: "// own\n"}, "testlib.h": {AutoUpdate: true}}}})
 	d.Validators = append(d.Validators, model.DraftValidator{DraftNamedProgram: model.DraftNamedProgram{Name: "second", DraftProgram: model.DraftProgram{Language: "python3", Source: "pass\n"}}, DraftJury: model.DraftJury{Adapter: "icpc-validator", Args: []string{"--max", "9"}},
 		Groups: []uuid.UUID{d.Testset.Groups[1].ID}, Tests: []model.DraftValidatorTest{{ID: uuid.New(), Input: object, Valid: true, Group: "a b"}, {ID: uuid.New(), Input: object}}})
 	gen, other := "gen", d.Solutions[1].Name
@@ -239,7 +240,7 @@ func TestExportRoundTripKeepsLibraryWithoutJudgePrograms(t *testing.T) {
 	require.NoError(t, err)
 	defer plan.Close()
 	plan.draft.Checker, plan.draft.Validators = nil, nil
-	plan.draft.Library = append(plan.draft.Library, model.DraftLibraryFile{Name: "util.h", Content: "#pragma once\n"})
+	plan.draft.Library["util.h"] = model.DraftLibraryFile{Content: "#pragma once\n"}
 	require.NoError(t, plan.draft.Validate(importQuotas))
 	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
 }

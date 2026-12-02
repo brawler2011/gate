@@ -9929,8 +9929,8 @@ type ProblemDraft struct {
 	// The checker, or the interactor, asks for another pass by accepting and writing nextpass.in in its
 	// working directory: the next pass gives that file to both the solution and the jury as the input. A
 	// file state it writes there is in its working directory on the next pass.
-	Passes  int32                     `json:"passes"`
-	Library []ProblemDraftLibraryFile `json:"library"`
+	Passes  int32             `json:"passes"`
+	Library ProblemDraftFiles `json:"library"`
 	// Files linked with every solution; only languages that compile one of them can be submitted.
 	Graders []ProblemDraftFile `json:"graders"`
 	// Module or class name under which graders import the solution, such as aplusb for import aplusb;
@@ -10045,7 +10045,7 @@ func (s *ProblemDraft) GetPasses() int32 {
 }
 
 // GetLibrary returns the value of Library.
-func (s *ProblemDraft) GetLibrary() []ProblemDraftLibraryFile {
+func (s *ProblemDraft) GetLibrary() ProblemDraftFiles {
 	return s.Library
 }
 
@@ -10185,7 +10185,7 @@ func (s *ProblemDraft) SetPasses(val int32) {
 }
 
 // SetLibrary sets the value of Library.
-func (s *ProblemDraft) SetLibrary(val []ProblemDraftLibraryFile) {
+func (s *ProblemDraft) SetLibrary(val ProblemDraftFiles) {
 	s.Library = val
 }
 
@@ -10347,8 +10347,9 @@ func (s *ProblemDraftAsset) SetObjectID(val uuid.UUID) {
 // Ref: #/components/schemas/ProblemDraftChecker
 type ProblemDraftChecker struct {
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
-	Language string `json:"language"`
-	Source   string `json:"source"`
+	Language string            `json:"language"`
+	Source   string            `json:"source"`
+	Files    ProblemDraftFiles `json:"files"`
 	// Name of a standard checker from GET /lib, such as wcmp, or empty for the author's own source.
 	Standard string              `json:"standard"`
 	Adapter  ProblemDraftAdapter `json:"adapter"`
@@ -10367,6 +10368,11 @@ func (s *ProblemDraftChecker) GetLanguage() string {
 // GetSource returns the value of Source.
 func (s *ProblemDraftChecker) GetSource() string {
 	return s.Source
+}
+
+// GetFiles returns the value of Files.
+func (s *ProblemDraftChecker) GetFiles() ProblemDraftFiles {
+	return s.Files
 }
 
 // GetStandard returns the value of Standard.
@@ -10397,6 +10403,11 @@ func (s *ProblemDraftChecker) SetLanguage(val string) {
 // SetSource sets the value of Source.
 func (s *ProblemDraftChecker) SetSource(val string) {
 	s.Source = val
+}
+
+// SetFiles sets the value of Files.
+func (s *ProblemDraftChecker) SetFiles(val ProblemDraftFiles) {
+	s.Files = val
 }
 
 // SetStandard sets the value of Standard.
@@ -10579,6 +10590,19 @@ func (s *ProblemDraftFile) SetName(val string) {
 // SetContent sets the value of Content.
 func (s *ProblemDraftFile) SetContent(val string) {
 	s.Content = val
+}
+
+// Files by name, which programs include or load.
+// Ref: #/components/schemas/ProblemDraftFiles
+type ProblemDraftFiles map[string]ProblemDraftLibraryFile
+
+func (s *ProblemDraftFiles) init() ProblemDraftFiles {
+	m := *s
+	if m == nil {
+		m = map[string]ProblemDraftLibraryFile{}
+		*s = m
+	}
+	return m
 }
 
 // A test group scoring its tests and subgroups, taken in the order of their first tests. The testset
@@ -10918,6 +10942,7 @@ type ProblemDraftInteractor struct {
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
 	Language string              `json:"language"`
 	Source   string              `json:"source"`
+	Files    ProblemDraftFiles   `json:"files"`
 	Adapter  ProblemDraftAdapter `json:"adapter"`
 	// Arguments after testlib's own; only programs behind an adapter take them.
 	Args []string `json:"args"`
@@ -10931,6 +10956,11 @@ func (s *ProblemDraftInteractor) GetLanguage() string {
 // GetSource returns the value of Source.
 func (s *ProblemDraftInteractor) GetSource() string {
 	return s.Source
+}
+
+// GetFiles returns the value of Files.
+func (s *ProblemDraftInteractor) GetFiles() ProblemDraftFiles {
+	return s.Files
 }
 
 // GetAdapter returns the value of Adapter.
@@ -10953,6 +10983,11 @@ func (s *ProblemDraftInteractor) SetSource(val string) {
 	s.Source = val
 }
 
+// SetFiles sets the value of Files.
+func (s *ProblemDraftInteractor) SetFiles(val ProblemDraftFiles) {
+	s.Files = val
+}
+
 // SetAdapter sets the value of Adapter.
 func (s *ProblemDraftInteractor) SetAdapter(val ProblemDraftAdapter) {
 	s.Adapter = val
@@ -10963,11 +10998,8 @@ func (s *ProblemDraftInteractor) SetArgs(val []string) {
 	s.Args = val
 }
 
-// A file judge programs include or load by its name; names are unique in a draft and identify the
-// file.
 // Ref: #/components/schemas/ProblemDraftLibraryFile
 type ProblemDraftLibraryFile struct {
-	Name string `json:"name"`
 	// Empty for an auto-updated or binary file.
 	Content string `json:"content"`
 	// The file is the system library file of its name from GET /lib, whose current text every build takes.
@@ -10976,11 +11008,6 @@ type ProblemDraftLibraryFile struct {
 	// The stored bytes of a binary file, such as a jar Java programs get on their classpath; null for
 	// text.
 	ObjectID NilUUID `json:"object_id"`
-}
-
-// GetName returns the value of Name.
-func (s *ProblemDraftLibraryFile) GetName() string {
-	return s.Name
 }
 
 // GetContent returns the value of Content.
@@ -10996,11 +11023,6 @@ func (s *ProblemDraftLibraryFile) GetAutoUpdate() bool {
 // GetObjectID returns the value of ObjectID.
 func (s *ProblemDraftLibraryFile) GetObjectID() NilUUID {
 	return s.ObjectID
-}
-
-// SetName sets the value of Name.
-func (s *ProblemDraftLibraryFile) SetName(val string) {
-	s.Name = val
 }
 
 // SetContent sets the value of Content.
@@ -11025,8 +11047,9 @@ type ProblemDraftNamedProgram struct {
 	// its language.
 	Name string `json:"name"`
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
-	Language string `json:"language"`
-	Source   string `json:"source"`
+	Language string            `json:"language"`
+	Source   string            `json:"source"`
+	Files    ProblemDraftFiles `json:"files"`
 }
 
 // GetName returns the value of Name.
@@ -11044,6 +11067,11 @@ func (s *ProblemDraftNamedProgram) GetSource() string {
 	return s.Source
 }
 
+// GetFiles returns the value of Files.
+func (s *ProblemDraftNamedProgram) GetFiles() ProblemDraftFiles {
+	return s.Files
+}
+
 // SetName sets the value of Name.
 func (s *ProblemDraftNamedProgram) SetName(val string) {
 	s.Name = val
@@ -11059,6 +11087,11 @@ func (s *ProblemDraftNamedProgram) SetSource(val string) {
 	s.Source = val
 }
 
+// SetFiles sets the value of Files.
+func (s *ProblemDraftNamedProgram) SetFiles(val ProblemDraftFiles) {
+	s.Files = val
+}
+
 // A solution; the build judges it on every test unless verdicts is empty.
 // Ref: #/components/schemas/ProblemDraftSolution
 type ProblemDraftSolution struct {
@@ -11066,8 +11099,9 @@ type ProblemDraftSolution struct {
 	// language.
 	Name string `json:"name"`
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
-	Language string `json:"language"`
-	Source   string `json:"source"`
+	Language string            `json:"language"`
+	Source   string            `json:"source"`
+	Files    ProblemDraftFiles `json:"files"`
 	// Verdicts allowed on a test besides OK; unless OK is listed, some test must get one of them, and CE
 	// expects a compilation error. Empty keeps the solution out of the build.
 	Verdicts []ProblemSolutionVerdict `json:"verdicts"`
@@ -11088,6 +11122,11 @@ func (s *ProblemDraftSolution) GetLanguage() string {
 // GetSource returns the value of Source.
 func (s *ProblemDraftSolution) GetSource() string {
 	return s.Source
+}
+
+// GetFiles returns the value of Files.
+func (s *ProblemDraftSolution) GetFiles() ProblemDraftFiles {
+	return s.Files
 }
 
 // GetVerdicts returns the value of Verdicts.
@@ -11113,6 +11152,11 @@ func (s *ProblemDraftSolution) SetLanguage(val string) {
 // SetSource sets the value of Source.
 func (s *ProblemDraftSolution) SetSource(val string) {
 	s.Source = val
+}
+
+// SetFiles sets the value of Files.
+func (s *ProblemDraftSolution) SetFiles(val ProblemDraftFiles) {
+	s.Files = val
 }
 
 // SetVerdicts sets the value of Verdicts.
@@ -11386,6 +11430,7 @@ type ProblemDraftValidator struct {
 	// Identifier of the language configuration from GET /languages, such as cpp17 or python3.
 	Language string              `json:"language"`
 	Source   string              `json:"source"`
+	Files    ProblemDraftFiles   `json:"files"`
 	Adapter  ProblemDraftAdapter `json:"adapter"`
 	// Arguments after testlib's own; only programs behind an adapter take them.
 	Args []string `json:"args"`
@@ -11408,6 +11453,11 @@ func (s *ProblemDraftValidator) GetLanguage() string {
 // GetSource returns the value of Source.
 func (s *ProblemDraftValidator) GetSource() string {
 	return s.Source
+}
+
+// GetFiles returns the value of Files.
+func (s *ProblemDraftValidator) GetFiles() ProblemDraftFiles {
+	return s.Files
 }
 
 // GetAdapter returns the value of Adapter.
@@ -11443,6 +11493,11 @@ func (s *ProblemDraftValidator) SetLanguage(val string) {
 // SetSource sets the value of Source.
 func (s *ProblemDraftValidator) SetSource(val string) {
 	s.Source = val
+}
+
+// SetFiles sets the value of Files.
+func (s *ProblemDraftValidator) SetFiles(val ProblemDraftFiles) {
+	s.Files = val
 }
 
 // SetAdapter sets the value of Adapter.

@@ -1,5 +1,10 @@
 package gfmt
 
+import (
+	"path"
+	"strings"
+)
+
 // Draft entries have no paths; readers, builders and exporters share this package layout.
 const (
 	LibraryFolder = "lib"
@@ -14,6 +19,11 @@ const (
 )
 
 func AdapterPath(name string) string { return AdapterFolder + "/" + name + ".cpp" }
+
+// ProgramFiles is the folder of the files a program at programPath compiles with over lib/.
+func ProgramFiles(programPath string) string {
+	return strings.TrimSuffix(programPath, path.Ext(programPath))
+}
 
 var roleFolders = map[string]string{
 	"checker": "checkers", "validator": "validators", "interactor": "interactors", "generator": "generators", "solution": "solutions",

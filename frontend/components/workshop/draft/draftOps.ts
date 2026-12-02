@@ -3,6 +3,7 @@ import type {
   ProblemDraftChecker,
   ProblemDraftCheckerTest,
   ProblemDraftFile,
+  ProblemDraftFiles,
   ProblemDraftLibraryFile,
   ProblemDraftNamedProgram,
   ProblemDraftSolution,
@@ -55,10 +56,11 @@ export const setSingleProgram = <Role extends SingleRole>(
     [role]: program,
   });
 
-export const customChecker = (language: string, source: string): ProblemDraftChecker => ({language, source, adapter: "", args: [], standard: "", tests: []});
+export const customChecker = (language: string, source: string): ProblemDraftChecker =>
+  ({language, source, files: {}, adapter: "", args: [], standard: "", tests: []});
 
 export const standardChecker = (name: string, language: string): ProblemDraftChecker =>
-  ({language, source: "", adapter: "", args: [], standard: name, tests: []});
+  ({language, source: "", files: {}, adapter: "", args: [], standard: name, tests: []});
 
 // Preserve system includes when converting a standard checker to editable source.
 export const customizeChecker = (draft: ProblemDraft, source: string, systemFiles: string[]): ProblemDraft => {
@@ -66,10 +68,11 @@ export const customizeChecker = (draft: ProblemDraft, source: string, systemFile
     return draft;
   }
   const missing = systemFiles.filter(
-    (name) => source.includes(`#include "${name}"`) && !draft.library.some((file) => file.name === name),
+    (name) => source.includes(`#include "${name}"`) && !(name in draft.library),
   );
-  const next = {...draft, checker: {...customChecker(draft.checker.language, source), tests: draft.checker.tests}};
-  return missing.reduce(addSystemFile, next);
+  const {files, tests} = draft.checker;
+  const next = {...draft, checker: {...customChecker(draft.checker.language, source), files, tests}};
+  return missing.reduce<ProblemDraft>((current, name) => addSystemFile(current, name), next);
 };
 
 const nameTaken = (role: ListRole, name: string): OpResult => ({
@@ -87,7 +90,7 @@ export const addProgram = (
     return nameTaken(role, name);
   }
   const extra = {validator: {adapter: "", args: [], groups: [], tests: []}, solution: {verdicts: ["OK"], points: null}, generator: {}}[role];
-  const program = {name, language, source, ...extra};
+  const program = {name, language, source, files: {}, ...extra};
   return {
     draft: {
       ...draft,
@@ -177,32 +180,80 @@ export const removeProgram = (draft: ProblemDraft, role: ListRole, name: string)
   main_solution: role === "solution" && draft.main_solution === name ? null : draft.main_solution,
 });
 
-export const addLibraryFile = (draft: ProblemDraft, name: string): ProblemDraft => ({
-  ...draft,
-  library: [...draft.library, {name, content: "", auto_update: false, object_id: null}],
-});
+// The library, or the own files of a program, which compile over the library.
+export type FilesOwner = {role: "library"} | {role: SingleRole} | {role: ListRole; name: string};
 
-export const addSystemFile = (draft: ProblemDraft, name: string): ProblemDraft => ({
-  ...draft,
-  library: [...draft.library, {name, content: "", auto_update: true, object_id: null}],
-});
+export const LIBRARY: FilesOwner = {role: "library"};
 
-export const startAutoUpdate = (draft: ProblemDraft, name: string): ProblemDraft =>
-  updateLibraryFile(draft, name, {content: "", auto_update: true});
+export const filesOf = (draft: ProblemDraft, owner: FilesOwner): ProblemDraftFiles => {
+  if (owner.role === "library") {
+    return draft.library;
+  }
+  if ("name" in owner) {
+    return programsOf(draft, owner.role).find((p) => p.name === owner.name)?.files ?? {};
+  }
+  return draft[owner.role]?.files ?? {};
+};
 
-export const stopAutoUpdate = (draft: ProblemDraft, name: string, systemText: string): ProblemDraft =>
-  updateLibraryFile(draft, name, {content: systemText, auto_update: false});
+type FilesChange = (files: ProblemDraftFiles) => ProblemDraftFiles;
+
+const mapFiles = (draft: ProblemDraft, owner: FilesOwner, change: FilesChange): ProblemDraft => {
+  if (owner.role === "library") {
+    return {...draft, library: change(draft.library)};
+  }
+  if ("name" in owner) {
+    const programs = programsOf(draft, owner.role)
+      .map((p) => (p.name === owner.name ? {...p, files: change(p.files)} : p));
+    return {...draft, [LIST_FIELDS[owner.role]]: programs};
+  }
+  const program = draft[owner.role];
+  return program ? {...draft, [owner.role]: {...program, files: change(program.files)}} : draft;
+};
+
+const withFile = (files: ProblemDraftFiles, name: string, file: ProblemDraftLibraryFile): ProblemDraftFiles =>
+  ({...files, [name]: file});
+
+export const addLibraryFile = (draft: ProblemDraft, name: string, owner: FilesOwner = LIBRARY): ProblemDraft =>
+  mapFiles(draft, owner, (files) => withFile(files, name, {content: "", auto_update: false, object_id: null}));
+
+export const addSystemFile = (draft: ProblemDraft, name: string, owner: FilesOwner = LIBRARY): ProblemDraft =>
+  mapFiles(draft, owner, (files) => withFile(files, name, {content: "", auto_update: true, object_id: null}));
+
+export const startAutoUpdate = (draft: ProblemDraft, name: string, owner: FilesOwner = LIBRARY): ProblemDraft =>
+  updateLibraryFile(draft, name, {content: "", auto_update: true}, owner);
+
+export const stopAutoUpdate = (
+  draft: ProblemDraft,
+  name: string,
+  systemText: string,
+  owner: FilesOwner = LIBRARY,
+): ProblemDraft =>
+  updateLibraryFile(draft, name, {content: systemText, auto_update: false}, owner);
 
 export const updateLibraryFile = (
   draft: ProblemDraft,
   name: string,
   patch: Partial<ProblemDraftLibraryFile>,
-): ProblemDraft => ({...draft, library: draft.library.map((f) => (f.name === name ? {...f, ...patch} : f))});
+  owner: FilesOwner = LIBRARY,
+): ProblemDraft =>
+  mapFiles(draft, owner, (files) => (files[name] ? withFile(files, name, {...files[name], ...patch}) : files));
 
-export const removeLibraryFile = (draft: ProblemDraft, name: string): ProblemDraft => ({
-  ...draft,
-  library: draft.library.filter((f) => f.name !== name),
-});
+export const renameLibraryFile = (
+  draft: ProblemDraft,
+  from: string,
+  to: string,
+  owner: FilesOwner = LIBRARY,
+): OpResult => {
+  if (to in filesOf(draft, owner)) {
+    return {error: `Файл «${to}» уже есть`};
+  }
+  return {
+    draft: mapFiles(draft, owner, ({[from]: file, ...rest}) => (file ? withFile(rest, to, file) : rest)),
+  };
+};
+
+export const removeLibraryFile = (draft: ProblemDraft, name: string, owner: FilesOwner = LIBRARY): ProblemDraft =>
+  mapFiles(draft, owner, ({[name]: _, ...rest}) => rest);
 
 export type FileList = "graders" | "attachments";
 
@@ -480,7 +531,7 @@ export const describePointer = (draft: ProblemDraft, pointer: string): string =>
       return name ? `${ROLE_LABELS[role]} ${name}` : ROLE_LABELS[role];
     }
     case "library":
-      return `Библиотека ${draft.library[at]?.name ?? ""}`.trim();
+      return `Библиотека ${index ? index.replaceAll("~1", "/").replaceAll("~0", "~") : ""}`.trim();
     case "graders":
       return `Грейдер ${draft.graders[at]?.name ?? ""}`.trim();
     case "attachments":

@@ -1,11 +1,11 @@
 package problemsmodel
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/google/uuid"
@@ -13,12 +13,31 @@ import (
 
 // GenerationKey excludes the environment so Gate updates cannot replace saved inputs.
 func (d *Draft) GenerationKey(in DraftInput, digests map[uuid.UUID]string) (string, error) {
+	type library struct {
+		Name, Kind, Content string
+	}
 	type step struct {
 		Name, Language, Source string
 		Args                   []string
+		Files                  []library
 	}
-	type library struct {
-		Name, Kind, Content string
+	entries := func(files DraftFiles) ([]library, error) {
+		result := []library{}
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			f := files[name]
+			entry := library{Name: name, Kind: "text", Content: f.Content}
+			switch {
+			case f.AutoUpdate:
+				entry.Kind, entry.Content = "system", ""
+			case f.ObjectID != nil:
+				entry.Kind, entry.Content = "binary", digests[*f.ObjectID]
+				if entry.Content == "" {
+					return nil, fmt.Errorf("file %q has no content digest", name)
+				}
+			}
+			result = append(result, entry)
+		}
+		return result, nil
 	}
 	recipe := struct {
 		Steps   []step
@@ -29,25 +48,16 @@ func (d *Draft) GenerationKey(in DraftInput, digests map[uuid.UUID]string) (stri
 		if g == nil {
 			return "", fmt.Errorf("unknown generator %q", s.Generator)
 		}
-		args := append([]string{}, s.Args...)
-		recipe.Steps = append(recipe.Steps, step{g.Name, g.Language, g.Source, args})
-	}
-	for _, f := range d.Library {
-		entry := library{Name: f.Name, Kind: "text", Content: f.Content}
-		switch {
-		case f.AutoUpdate:
-			entry.Kind, entry.Content = "system", ""
-		case f.ObjectID != nil:
-			entry.Kind, entry.Content = "binary", digests[*f.ObjectID]
-			if entry.Content == "" {
-				return "", fmt.Errorf("library %q has no content digest", f.Name)
-			}
+		files, err := entries(g.Files)
+		if err != nil {
+			return "", err
 		}
-		recipe.Library = append(recipe.Library, entry)
+		recipe.Steps = append(recipe.Steps, step{g.Name, g.Language, g.Source, append([]string{}, s.Args...), files})
 	}
-	slices.SortFunc(recipe.Library, func(a, b library) int {
-		return cmp.Compare(a.Name, b.Name)
-	})
+	var err error
+	if recipe.Library, err = entries(d.Library); err != nil {
+		return "", err
+	}
 	data, err := json.Marshal(recipe)
 	if err != nil {
 		return "", fmt.Errorf("encode generation recipe: %w", err)
