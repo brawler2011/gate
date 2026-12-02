@@ -9924,8 +9924,13 @@ type ProblemDraft struct {
 	// Solution copies a communication problem runs at once, 0 for other types. Copy i gets i as its only
 	// argument and talks over its standard streams to the manager, which reads it on fd 5+2i and writes to
 	// it on fd 6+2i; the manager otherwise is called as an interactor.
-	Processes int32                     `json:"processes"`
-	Library   []ProblemDraftLibraryFile `json:"library"`
+	Processes int32 `json:"processes"`
+	// Most runs of the solution on a test in a multi-pass standard or interactive problem, 0 for one run.
+	// The checker, or the interactor, asks for another pass by accepting and writing nextpass.in in its
+	// working directory: the next pass gives that file to both the solution and the jury as the input. A
+	// file state it writes there is in its working directory on the next pass.
+	Passes  int32                     `json:"passes"`
+	Library []ProblemDraftLibraryFile `json:"library"`
 	// Files linked with every solution; only languages that compile one of them can be submitted.
 	Graders []ProblemDraftFile `json:"graders"`
 	// Module or class name under which graders import the solution, such as aplusb for import aplusb;
@@ -10032,6 +10037,11 @@ func (s *ProblemDraft) GetOutputFile() string {
 // GetProcesses returns the value of Processes.
 func (s *ProblemDraft) GetProcesses() int32 {
 	return s.Processes
+}
+
+// GetPasses returns the value of Passes.
+func (s *ProblemDraft) GetPasses() int32 {
+	return s.Passes
 }
 
 // GetLibrary returns the value of Library.
@@ -10167,6 +10177,11 @@ func (s *ProblemDraft) SetOutputFile(val string) {
 // SetProcesses sets the value of Processes.
 func (s *ProblemDraft) SetProcesses(val int32) {
 	s.Processes = val
+}
+
+// SetPasses sets the value of Passes.
+func (s *ProblemDraft) SetPasses(val int32) {
+	s.Passes = val
 }
 
 // SetLibrary sets the value of Library.

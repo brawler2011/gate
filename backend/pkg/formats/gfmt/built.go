@@ -116,6 +116,9 @@ func (p *Problem) CheckBuilt(regular func(string) error) error {
 	if (p.Type == "communication") != (p.Processes > 0) || p.Processes < 0 || p.Processes > spec.MaxProcesses {
 		return fmt.Errorf("invalid package processes")
 	}
+	if !spec.ValidPasses(p.Type, p.Passes) {
+		return fmt.Errorf("invalid package passes")
+	}
 	for role, required := range map[string]bool{"checker": !spec.Interactive(p.Type), "interactor": spec.Interactive(p.Type)} {
 		if roles[role] > 1 || required && roles[role] == 0 {
 			return fmt.Errorf("package needs exactly one %s", role)
