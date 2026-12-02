@@ -149,9 +149,11 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 			return nil, err
 		}
 	}
-	if p.Generators, err = collect("generators"); err != nil {
+	generators, headers, err := programs(fsys, "generators", nil, true)
+	if err != nil {
 		return nil, err
 	}
+	p.Generators, p.Library = generators, append(p.Library, headers...)
 	if p.Solutions, p.MainSolution, err = submissions(fsys, collector(fsys, p, withoutGraders(p.Graders)), scoring); err != nil {
 		return nil, err
 	}
@@ -172,7 +174,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 // collector reads the programs of a folder and adds their headers to the library; skip drops files by name.
 func collector(fsys fs.FS, p *spec.Problem, skip func(string) bool) func(string) ([]spec.Program, error) {
 	return func(folder string) ([]spec.Program, error) {
-		programs, headers, err := programs(fsys, folder, skip)
+		programs, headers, err := programs(fsys, folder, skip, false)
 		p.Library = append(p.Library, headers...)
 		return programs, err
 	}
@@ -238,8 +240,9 @@ func adapterArgs(program *spec.Program, root *spec.Group, customScore bool) {
 	}
 }
 
-// A program is one source file with its adjacent headers, optionally in its own directory.
-func programs(fsys fs.FS, folder string, skip func(string) bool) ([]spec.Program, []spec.File, error) {
+// A program is one source file with its adjacent headers, optionally in its own directory. A loose folder, like generators/,
+// may also hold directories of data or of several programs, which generators.yaml tells apart.
+func programs(fsys fs.FS, folder string, skip func(string) bool, loose bool) ([]spec.Program, []spec.File, error) {
 	entries, err := fs.ReadDir(fsys, folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
@@ -263,10 +266,12 @@ func programs(fsys fs.FS, folder string, skip func(string) bool) ([]spec.Program
 			return nil, nil, fmt.Errorf("read %s: %w", dir, err)
 		}
 		sources, headers := split(dir, files, skip)
-		if len(sources) != 1 {
+		if len(sources) != 1 && !loose {
 			return nil, nil, spec.Fail(pkg.ErrPackageLayout, dir, "", "%s must hold one source file, found %d", dir, len(sources))
 		}
-		result = append(result, program(sources[0], headers))
+		for _, source := range sources {
+			result = append(result, program(source, headers))
+		}
 		library = append(library, headers...)
 	}
 	return result, library, nil
