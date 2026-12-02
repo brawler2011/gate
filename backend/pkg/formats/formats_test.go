@@ -581,6 +581,37 @@ func TestICPCTimeLimits(t *testing.T) {
 	}
 }
 
+// A sample's .interaction is its statement example in both ICPC versions; the spec forbids other statement files beside it.
+func TestICPCSampleInteraction(t *testing.T) {
+	read := func(source string, extra map[string]string) (*spec.Problem, error) {
+		dir := filepath.Join(t.TempDir(), source)
+		require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", source))))
+		for name, text := range extra {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
+		}
+		return Read(dir)
+	}
+	sample := func(p *spec.Problem) spec.Test {
+		for g := range p.Testset.All() {
+			for _, test := range g.Tests {
+				if test.Sample {
+					return test
+				}
+			}
+		}
+		t.Fatal("no sample")
+		return spec.Test{}
+	}
+	p, err := read("guess", map[string]string{"data/sample/1.in": "995\n"})
+	require.NoError(t, err)
+	require.Equal(t, "data/sample/1.interaction", sample(p).Interaction)
+	p, err = read("interactive-guess", map[string]string{"data/sample/01.interaction": "<1\n>1\n"})
+	require.NoError(t, err)
+	require.Equal(t, "data/sample/01.interaction", sample(p).Interaction)
+	_, err = read("guess", map[string]string{"data/sample/1.in": "995\n", "data/sample/1.in.statement": "995\n"})
+	require.ErrorContains(t, err, "cannot have data/sample/1.in.statement")
+}
+
 func TestICPCRejectsSeveralOutputValidators(t *testing.T) {
 	_, err := Read(unpack(t, "icpc-two-output-validators"))
 	require.ErrorContains(t, err, "2 output validators")

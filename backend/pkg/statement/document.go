@@ -48,7 +48,7 @@ func Files(lang string) map[string][]byte {
 }
 
 // Version keys stored booklets: bump it whenever NewDocument, olymp.sty or a language file print differently.
-const Version = 2
+const Version = 3
 
 // Order is the order of sections in a statement; macros a section defines apply in the sections after it.
 var Order = []string{"legend", "input", "output", "interaction", "scoring", "notes"}
@@ -225,13 +225,17 @@ func quantity(tag language.Tag, value, scale int, unit string) string {
 
 var forms = map[plural.Form]string{plural.Zero: "zero", plural.One: "one", plural.Two: "two", plural.Few: "few", plural.Many: "many", plural.Other: "other"}
 
-// olymp.sty reads samples verbatim up to a final newline.
+// olymp.sty reads samples as TeX up to a final newline, and \obeylines drops empty lines that align interaction columns.
 func sample(s string) string {
 	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
-	if !strings.HasSuffix(s, "\n") {
-		s += "\n"
+	lines := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = escapes.Replace(line)
+		if line == "" {
+			lines[i] = `\strut`
+		}
 	}
-	return s
+	return strings.Join(lines, "\n") + "\n"
 }
 
 var escapes = strings.NewReplacer("\\", "\\textbackslash{}", "{", "\\{", "}", "\\}", "&", "\\&", "%", "\\%", "$", "\\$", "#", "\\#", "_", "\\_", "~", "\\textasciitilde{}", "^", "\\textasciicircum{}")

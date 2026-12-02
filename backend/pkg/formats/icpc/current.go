@@ -510,6 +510,9 @@ func (d *currentData) tests(dir string, sample bool) ([]spec.Test, error) {
 			test.Answer = stem + ".ans"
 		}
 		if sample {
+			if err := sampleInteraction(d.fsys, stem, &test); err != nil {
+				return nil, err
+			}
 			if regular(d.fsys, stem+".in.statement") {
 				test.StatementInput = stem + ".in.statement"
 			}
@@ -522,6 +525,21 @@ func (d *currentData) tests(dir string, sample bool) ([]spec.Test, error) {
 		result = append(result, test)
 	}
 	return result, nil
+}
+
+// sampleInteraction shows stem.interaction in the statement; the spec forbids other statement files beside it.
+func sampleInteraction(fsys fs.FS, stem string, t *spec.Test) error {
+	name := stem + ".interaction"
+	if !regular(fsys, name) {
+		return nil
+	}
+	for _, other := range []string{".in.statement", ".ans.statement", ".out"} {
+		if regular(fsys, stem+other) {
+			return spec.Fail(pkg.ErrInconsistent, name, "", "%s: a sample with an interaction cannot have %s", stem, stem+other)
+		}
+	}
+	t.Interaction = name
+	return nil
 }
 
 // testConfig rejects what Gate cannot give a single test: its own arguments and input files.
