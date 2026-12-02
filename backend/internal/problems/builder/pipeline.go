@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math"
 	"net"
 	"os"
@@ -507,17 +508,22 @@ func (e *execution) compile(ctx context.Context) error {
 			needed = append(needed, p)
 		}
 	}
-	library := map[string][]byte{}
-	for i := range d.Library {
-		f := &d.Library[i]
-		library[f.Name] = []byte(f.Text())
-		if f.ObjectID != nil {
-			data, err := os.ReadFile(filepath.Join(e.dir.root, "objects", f.ObjectID.String()))
-			if err != nil {
-				return fail("compile", 0, "infrastructure", err)
+	read := func(into map[string][]byte, files model.DraftFiles) error {
+		for name, f := range files {
+			into[name] = []byte(f.Text(name))
+			if f.ObjectID != nil {
+				data, err := os.ReadFile(filepath.Join(e.dir.root, "objects", f.ObjectID.String()))
+				if err != nil {
+					return fail("compile", 0, "infrastructure", err)
+				}
+				into[name] = data
 			}
-			library[f.Name] = data
 		}
+		return nil
+	}
+	library := map[string][]byte{}
+	if err := read(library, d.Library); err != nil {
+		return err
 	}
 	var mu sync.Mutex
 	return ordered(ctx, len(needed), e.pipeline.Parallelism, func(ctx context.Context, i int) error {
@@ -527,7 +533,10 @@ func (e *execution) compile(ctx context.Context) error {
 		if p.role == "solution" {
 			program.Graders = d.GraderFiles()
 		} else {
-			program.Deps = library
+			maps.Copy(program.Deps, library)
+		}
+		if err := read(program.Deps, p.program.Files); err != nil {
+			return err
 		}
 		compiled, err := e.pipeline.Programs.Get(ctx, program, s.Limits.Compile)
 		if err != nil && judged[p.key] && processKind(err) == "author" {

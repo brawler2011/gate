@@ -17287,11 +17287,7 @@ func (s *ProblemDraft) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("library")
-		e.ArrStart()
-		for _, elem := range s.Library {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
+		s.Library.Encode(e)
 	}
 	{
 		e.FieldStart("graders")
@@ -17628,15 +17624,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 		case "library":
 			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
-				s.Library = make([]ProblemDraftLibraryFile, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem ProblemDraftLibraryFile
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Library = append(s.Library, elem)
-					return nil
-				}); err != nil {
+				if err := s.Library.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -18151,6 +18139,10 @@ func (s *ProblemDraftChecker) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		e.FieldStart("files")
+		s.Files.Encode(e)
+	}
+	{
 		e.FieldStart("standard")
 		e.Str(s.Standard)
 	}
@@ -18176,13 +18168,14 @@ func (s *ProblemDraftChecker) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraftChecker = [6]string{
+var jsonFieldsNameOfProblemDraftChecker = [7]string{
 	0: "language",
 	1: "source",
-	2: "standard",
-	3: "adapter",
-	4: "args",
-	5: "tests",
+	2: "files",
+	3: "standard",
+	4: "adapter",
+	5: "args",
+	6: "tests",
 }
 
 // Decode decodes ProblemDraftChecker from json.
@@ -18218,8 +18211,18 @@ func (s *ProblemDraftChecker) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
-		case "standard":
+		case "files":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Files.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "standard":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Standard = string(v)
@@ -18231,7 +18234,7 @@ func (s *ProblemDraftChecker) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"standard\"")
 			}
 		case "adapter":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Adapter.Decode(d); err != nil {
 					return err
@@ -18241,7 +18244,7 @@ func (s *ProblemDraftChecker) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"adapter\"")
 			}
 		case "args":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Args = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -18261,7 +18264,7 @@ func (s *ProblemDraftChecker) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"args\"")
 			}
 		case "tests":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Tests = make([]ProblemDraftCheckerTest, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -18288,7 +18291,7 @@ func (s *ProblemDraftChecker) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -18666,6 +18669,60 @@ func (s *ProblemDraftFile) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProblemDraftFile) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ProblemDraftFiles) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ProblemDraftFiles) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		elem.Encode(e)
+	}
+}
+
+// Decode decodes ProblemDraftFiles from json.
+func (s *ProblemDraftFiles) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProblemDraftFiles to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem ProblemDraftLibraryFile
+		if err := func() error {
+			if err := elem.Decode(d); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProblemDraftFiles")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProblemDraftFiles) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProblemDraftFiles) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -19261,6 +19318,10 @@ func (s *ProblemDraftInteractor) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		e.FieldStart("files")
+		s.Files.Encode(e)
+	}
+	{
 		e.FieldStart("adapter")
 		s.Adapter.Encode(e)
 	}
@@ -19274,11 +19335,12 @@ func (s *ProblemDraftInteractor) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraftInteractor = [4]string{
+var jsonFieldsNameOfProblemDraftInteractor = [5]string{
 	0: "language",
 	1: "source",
-	2: "adapter",
-	3: "args",
+	2: "files",
+	3: "adapter",
+	4: "args",
 }
 
 // Decode decodes ProblemDraftInteractor from json.
@@ -19314,8 +19376,18 @@ func (s *ProblemDraftInteractor) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
-		case "adapter":
+		case "files":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Files.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "adapter":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Adapter.Decode(d); err != nil {
 					return err
@@ -19325,7 +19397,7 @@ func (s *ProblemDraftInteractor) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"adapter\"")
 			}
 		case "args":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Args = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -19354,7 +19426,7 @@ func (s *ProblemDraftInteractor) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -19410,10 +19482,6 @@ func (s *ProblemDraftLibraryFile) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ProblemDraftLibraryFile) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("name")
-		e.Str(s.Name)
-	}
-	{
 		e.FieldStart("content")
 		e.Str(s.Content)
 	}
@@ -19427,11 +19495,10 @@ func (s *ProblemDraftLibraryFile) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraftLibraryFile = [4]string{
-	0: "name",
-	1: "content",
-	2: "auto_update",
-	3: "object_id",
+var jsonFieldsNameOfProblemDraftLibraryFile = [3]string{
+	0: "content",
+	1: "auto_update",
+	2: "object_id",
 }
 
 // Decode decodes ProblemDraftLibraryFile from json.
@@ -19443,20 +19510,8 @@ func (s *ProblemDraftLibraryFile) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "name":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Name = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"name\"")
-			}
 		case "content":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Content = string(v)
@@ -19468,7 +19523,7 @@ func (s *ProblemDraftLibraryFile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"content\"")
 			}
 		case "auto_update":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.AutoUpdate = bool(v)
@@ -19480,7 +19535,7 @@ func (s *ProblemDraftLibraryFile) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"auto_update\"")
 			}
 		case "object_id":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.ObjectID.Decode(d); err != nil {
 					return err
@@ -19499,7 +19554,7 @@ func (s *ProblemDraftLibraryFile) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -19566,12 +19621,17 @@ func (s *ProblemDraftNamedProgram) encodeFields(e *jx.Encoder) {
 		e.FieldStart("source")
 		e.Str(s.Source)
 	}
+	{
+		e.FieldStart("files")
+		s.Files.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfProblemDraftNamedProgram = [3]string{
+var jsonFieldsNameOfProblemDraftNamedProgram = [4]string{
 	0: "name",
 	1: "language",
 	2: "source",
+	3: "files",
 }
 
 // Decode decodes ProblemDraftNamedProgram from json.
@@ -19619,6 +19679,16 @@ func (s *ProblemDraftNamedProgram) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
+		case "files":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Files.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -19629,7 +19699,7 @@ func (s *ProblemDraftNamedProgram) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -19697,6 +19767,10 @@ func (s *ProblemDraftSolution) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		e.FieldStart("files")
+		s.Files.Encode(e)
+	}
+	{
 		e.FieldStart("verdicts")
 		e.ArrStart()
 		for _, elem := range s.Verdicts {
@@ -19710,12 +19784,13 @@ func (s *ProblemDraftSolution) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraftSolution = [5]string{
+var jsonFieldsNameOfProblemDraftSolution = [6]string{
 	0: "name",
 	1: "language",
 	2: "source",
-	3: "verdicts",
-	4: "points",
+	3: "files",
+	4: "verdicts",
+	5: "points",
 }
 
 // Decode decodes ProblemDraftSolution from json.
@@ -19763,8 +19838,18 @@ func (s *ProblemDraftSolution) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
-		case "verdicts":
+		case "files":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Files.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "verdicts":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Verdicts = make([]ProblemSolutionVerdict, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -19782,7 +19867,7 @@ func (s *ProblemDraftSolution) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"verdicts\"")
 			}
 		case "points":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Points.Decode(d); err != nil {
 					return err
@@ -19801,7 +19886,7 @@ func (s *ProblemDraftSolution) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -20469,6 +20554,10 @@ func (s *ProblemDraftValidator) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		e.FieldStart("files")
+		s.Files.Encode(e)
+	}
+	{
 		e.FieldStart("adapter")
 		s.Adapter.Encode(e)
 	}
@@ -20498,14 +20587,15 @@ func (s *ProblemDraftValidator) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProblemDraftValidator = [7]string{
+var jsonFieldsNameOfProblemDraftValidator = [8]string{
 	0: "name",
 	1: "language",
 	2: "source",
-	3: "adapter",
-	4: "args",
-	5: "groups",
-	6: "tests",
+	3: "files",
+	4: "adapter",
+	5: "args",
+	6: "groups",
+	7: "tests",
 }
 
 // Decode decodes ProblemDraftValidator from json.
@@ -20553,8 +20643,18 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
-		case "adapter":
+		case "files":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Files.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "adapter":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Adapter.Decode(d); err != nil {
 					return err
@@ -20564,7 +20664,7 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"adapter\"")
 			}
 		case "args":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Args = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -20584,7 +20684,7 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"args\"")
 			}
 		case "groups":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Groups = make([]uuid.UUID, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -20604,7 +20704,7 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
 		case "tests":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.Tests = make([]ProblemDraftValidatorTest, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -20631,7 +20731,7 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -87,6 +87,8 @@ type File struct {
 	System bool
 	// Pinned keeps the file's text even when it is an upstream copy of a system file.
 	Pinned bool
+	// Kept is a program's file the package gives it on purpose; another format's identical copies may merge into the library.
+	Kept bool
 }
 
 type Program struct {
@@ -95,6 +97,8 @@ type Program struct {
 	Language string
 	// Dependencies maps include names to library paths; nil exposes the whole library by file name.
 	Dependencies map[string]string
+	// Files compile only with this program, over the library files of the same names.
+	Files []File
 	// Standard checker sources remain in the package even when identified by testlib name.
 	Standard string
 	// Adapter names a system adapter that runs this checker, interactor or validator of another format.

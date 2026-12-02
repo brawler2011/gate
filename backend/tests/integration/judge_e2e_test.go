@@ -397,6 +397,36 @@ func TestAdaptedJuryE2E(t *testing.T) {
 	}
 }
 
+// A program's own file replaces the library file of its name in the build and in the judge; a solution's file is a module.
+func TestProgramFilesE2E(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping E2E test in short mode")
+	}
+	t.Parallel()
+	h := newJudgeHarness(t)
+	problem := h.publish(t, "program-files", func(d *problemsmodel.Draft) {
+		generator, solution, group := "gen", "main", uuid.New()
+		program := func(source string, files problemsmodel.DraftFiles) problemsmodel.DraftProgram {
+			return problemsmodel.DraftProgram{Language: "python3", Source: source, Files: files}
+		}
+		d.Library = problemsmodel.DraftFiles{"rule.py": {Content: "SHIFT = 0\n"}}
+		d.Checker = &problemsmodel.DraftChecker{DraftProgram: program("import sys, rule\ninp, out, ans = sys.argv[1:4]\n"+
+			"got = int(open(out).read())\nsys.exit(0 if got == int(open(ans).read()) and got % 2 == rule.SHIFT else 1)\n", problemsmodel.DraftFiles{"rule.py": {Content: "SHIFT = 1\n"}}),
+			DraftJury: problemsmodel.DraftJury{Args: []string{}}, Tests: []problemsmodel.DraftCheckerTest{}}
+		d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: program("import rule\nprint(5 + rule.SHIFT)\n", nil)}}
+		d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution,
+			DraftProgram: program("import twice\nprint(twice.of(int(input())) + 1)\n", problemsmodel.DraftFiles{"twice.py": {Content: "def of(x):\n    return 2 * x\n"}})}, Verdicts: []string{}}}
+		d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Print twice the number, plus one."}}
+		d.MainSolution = &solution
+		d.Testset = problemsmodel.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []problemsmodel.DraftGroup{{ID: group, Name: "All", Aggregate: "sum", Feedback: "complete"}}}
+		d.Tests = []problemsmodel.DraftTest{{ID: uuid.New(), Ordinal: 1, GroupID: group, Points: 100 * points.Unit,
+			Input:  problemsmodel.DraftInput{Mode: "generator", Steps: []problemsmodel.DraftStep{{Generator: generator}}},
+			Answer: problemsmodel.DraftAnswer{Mode: "generated", Solution: &solution}}}
+	})
+	assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problem, "python3", "print(2 * int(input()) + 1)").State)
+	assert.Equal(t, submissionsmodel.GotWA, h.submit(t, problem, "python3", "print(2 * int(input()))").State)
+}
+
 // Interactive verdicts may come from the interactor or from a checker comparing recorded dialogue.
 func TestInteractiveJudgingE2E(t *testing.T) {
 	if testing.Short() {

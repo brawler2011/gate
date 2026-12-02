@@ -28,6 +28,8 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	p := &spec.Problem{Title: manifest.Title, Type: manifest.Type, Grading: manifest.Grading, TimeLimitMs: manifest.Limits.TimeMs, MemoryLimitMb: manifest.Limits.MemoryMb, TimeRule: manifest.Limits.TimeRule,
 		InputFile: manifest.InputFile, OutputFile: manifest.OutputFile, Processes: manifest.Processes, Passes: manifest.Passes, SolutionName: manifest.SolutionName}
 	programs := map[string][]spec.Program{}
+	// owned holds files under a role folder's subfolders by the folder.
+	owned := map[string][]spec.File{}
 	statements := map[string]*spec.Statement{}
 	files := map[string]bool{}
 	err = fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
@@ -46,6 +48,9 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 			}
 			source := manifest.Sources[rel]
 			programs[folder] = append(programs[folder], spec.Program{File: spec.File{Name: name, Path: rel}, Language: source.Language, Dependencies: deps, Standard: source.Standard, Adapter: source.Adapter, Args: source.Args, Groups: source.Groups})
+		case folderRole(folder) != "" && strings.Count(name, "/") == 1:
+			auto := manifest.Sources[rel].AutoUpdate
+			owned[path.Dir(rel)] = append(owned[path.Dir(rel)], spec.File{Name: path.Base(rel), Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto, Kept: true})
 		case folder == LibraryFolder && name != "" && !strings.Contains(name, "/"):
 			auto := manifest.Sources[rel].AutoUpdate
 			p.Library = append(p.Library, spec.File{Name: name, Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto})
@@ -70,6 +75,16 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read package: %w", err)
+	}
+	for _, list := range programs {
+		for i := range list {
+			folder := ProgramFiles(list[i].Path)
+			list[i].Files = owned[folder]
+			delete(owned, folder)
+		}
+	}
+	for _, folder := range slices.Sorted(maps.Keys(owned)) {
+		return nil, spec.Fail(pkg.ErrPackageLayout, folder, "", "%s/ holds files of no program", folder)
 	}
 	for _, name := range manifest.SystemLibrary {
 		rel := LibraryFolder + "/" + name
