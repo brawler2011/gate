@@ -747,6 +747,19 @@ func TestEjudgeContest(t *testing.T) {
 	require.ErrorContains(t, err, "conf/serve.cfg describes 3 problems")
 }
 
+// A checker for a server with testlib.h installed compiles with Gate's.
+func TestEjudgeCheckerWithoutTestlib(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "problem.cfg", "[problem]\nshort_name = \"A\"\nuse_stdin\nuse_stdout\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\ncheck_cmd = \"check\"\n")
+	write(t, dir, "check.cpp", "#include \"testlib.h\"\n")
+	write(t, dir, "tests/001.dat", "1\n")
+	write(t, dir, "tests/001.ans", "1\n")
+	p, err := Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"testlib.h": "testlib.h"}, p.Checker.Dependencies)
+	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "testlib.h", System: true}}, p.Library)
+}
+
 // What ejudge does only through programs or settings Gate lacks fails the import, naming it.
 func TestEjudgeRejectsWhatGateLacks(t *testing.T) {
 	for want, files := range map[string]map[string]string{

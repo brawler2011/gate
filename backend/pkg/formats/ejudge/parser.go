@@ -292,8 +292,8 @@ func (p *problem) read() (*spec.Problem, error) {
 		}
 		for name, rel := range program.Dependencies {
 			if !slices.ContainsFunc(result.Library, func(f spec.File) bool { return f.Path == rel }) {
-				// A ported checker's testlib.h is Gate's own.
-				result.Library = append(result.Library, spec.File{Name: name, Path: rel, System: program.Text != ""})
+				// A dependency missing from the archive is Gate's own testlib.h.
+				result.Library = append(result.Library, spec.File{Name: name, Path: rel, System: !regular(p.c.fsys, rel)})
 			}
 		}
 	}
@@ -446,6 +446,10 @@ func (p *problem) judgeProgram(key, cmd string) (*spec.Program, error) {
 	}
 	if !strings.Contains(string(text), "testlib") {
 		return nil, p.fail(pkg.ErrUnsupported, program.Path, cmd, "%s does not use testlib: Gate cannot run programs written for ejudge's checker library or exit codes", program.Path)
+	}
+	// ejudge servers often have testlib.h installed instead of beside the checker.
+	if _, ok := program.Dependencies["testlib.h"]; !ok && strings.Contains(string(text), "testlib.h") {
+		program.Dependencies["testlib.h"] = "testlib.h"
 	}
 	return program, nil
 }
