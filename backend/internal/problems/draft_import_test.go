@@ -584,11 +584,11 @@ func TestImportShowsICPCInteraction(t *testing.T) {
 	require.Equal(t, "792\n999\n990\n995\n", *sample.StatementOutput)
 	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
 
-	plan, err = importDir(t, "../../pkg/testdata/icpc/guess", map[string]string{"data/sample/1.in": "1\n", "data/sample/1.interaction": "<3\n<1 2 3\n>6\n---\n<1\n>a\n>b\n"})
+	plan, err = importDir(t, "../../pkg/testdata/icpc/guess", map[string]string{"data/sample/1.in": "1\n", "data/sample/1.interaction": "<3\n<1 2 3\n>6\n---\n<1\n>a\n>b\n<\n"})
 	require.NoError(t, err)
 	defer plan.Close()
 	sample = plan.draft.Tests[0]
-	require.Equal(t, "3\n1 2 3\n---\n1\n", *sample.StatementInput)
+	require.Equal(t, "3\n1 2 3\n---\n1\n\n\n", *sample.StatementInput, "the last read is an empty line")
 	require.Equal(t, "6\n\n---\na\nb\n", *sample.StatementOutput)
 
 	_, err = importDir(t, "../../pkg/testdata/icpc/guess", map[string]string{"data/sample/1.in": "1\n", "data/sample/1.interaction": "?1\n"})

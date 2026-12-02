@@ -411,17 +411,19 @@ func (p *Problem) SetExamples(fsys fs.FS, dir string, files func(Test) (input, a
 func SplitInteraction(log string) (input, output string, err error) {
 	var in, out strings.Builder
 	var read, written []string
-	flush := func() {
-		for len(read) < len(written) {
+	flush := func(pad bool) {
+		for pad && len(read) < len(written) {
 			read = append(read, "")
 		}
-		for len(written) < len(read) {
+		for pad && len(written) < len(read) {
 			written = append(written, "")
 		}
-		for i := range read {
-			in.WriteString(read[i])
+		for _, line := range read {
+			in.WriteString(line)
 			in.WriteByte('\n')
-			out.WriteString(written[i])
+		}
+		for _, line := range written {
+			out.WriteString(line)
 			out.WriteByte('\n')
 		}
 		read, written = nil, nil
@@ -429,12 +431,12 @@ func SplitInteraction(log string) (input, output string, err error) {
 	for i, line := range strings.Split(strings.TrimSuffix(log, "\n"), "\n") {
 		switch {
 		case strings.TrimSpace(line) == "---":
-			flush()
+			flush(true)
 			in.WriteString("---\n")
 			out.WriteString("---\n")
 		case strings.HasPrefix(line, "<"):
 			if len(written) > 0 {
-				flush()
+				flush(true)
 			}
 			read = append(read, line[1:])
 		case strings.HasPrefix(line, ">"):
@@ -443,9 +445,8 @@ func SplitInteraction(log string) (input, output string, err error) {
 			return "", "", fmt.Errorf("line %d starts with neither < nor >", i+1)
 		}
 	}
-	flush()
-	trim := func(s string) string { return strings.TrimRight(s, "\n") + "\n" }
-	return trim(in.String()), trim(out.String()), nil
+	flush(false)
+	return in.String(), out.String(), nil
 }
 
 // ExampleDir is the first language folder in root holding example.01.
