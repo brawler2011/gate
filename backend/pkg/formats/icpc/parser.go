@@ -11,6 +11,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
@@ -44,6 +45,17 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", version.Version, "problem format version %s is not supported", version.Version)
 }
 
+// passes reads limits.validation_passes of a multi-pass problem, 2 by default.
+func passes(declared int) (int, error) {
+	if declared == 0 {
+		return 2, nil
+	}
+	if declared < 2 || declared > spec.MaxPasses {
+		return 0, spec.Fail(pkg.ErrUnsupported, "problem.yaml", strconv.Itoa(declared), "validation_passes must be from 2 to %d", spec.MaxPasses)
+	}
+	return declared, nil
+}
+
 // Each directory under data/ becomes a test group.
 func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	var prob *Problem
@@ -56,6 +68,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	p := &spec.Problem{Type: "standard", Grading: "pass-fail", MemoryLimitMb: defaultMemoryMb, TimeRule: &spec.TimeRule{AcceptedFactor: 5, TLEFactor: 2, ResolutionMs: 1000}}
 	validation := strings.Fields(prob.Validation)
 	interactive := slices.Contains(validation, "interactive")
+	multiPass := slices.Contains(validation, "multi-pass")
 	types := strings.Fields(prob.Type)
 	scoring := slices.Contains(types, "scoring")
 	if scoring {
@@ -65,16 +78,24 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	switch {
 	case customScore && !scoring:
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "score", "output validators that score need a scoring problem")
-	case slices.Contains(validation, "multi-pass"):
-		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "multi-pass", "multi-pass problems are not supported")
-	case slices.Contains(types, "submit-answer") && interactive:
-		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "submit-answer", "submit-answer problems cannot be interactive")
+	case slices.Contains(types, "submit-answer") && (interactive || multiPass):
+		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "submit-answer", "submit-answer problems cannot be interactive or multi-pass")
 	case slices.Contains(types, "submit-answer"):
 		p.Type = "output-only"
 	case interactive:
 		p.Type = "interactive"
 	}
 	custom := len(validation) > 0 && validation[0] == "custom"
+	var declared int
+	if prob.Limits != nil {
+		declared = prob.Limits.ValidationPasses
+	}
+	if multiPass {
+		var err error
+		if p.Passes, err = passes(declared); err != nil {
+			return nil, err
+		}
+	}
 	if prob.Limits != nil {
 		if prob.Limits.TimeMultiplier > 0 {
 			p.TimeRule.AcceptedFactor = prob.Limits.TimeMultiplier
@@ -98,13 +119,13 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	if (custom || interactive) && len(output) == 0 {
+	if (custom || interactive || multiPass) && len(output) == 0 {
 		return nil, spec.Fail(pkg.ErrPackageLayout, "output_validators", "", "problem.yaml asks for a custom output validator, but output_validators/ is missing or empty")
 	}
 	if len(output) > 1 {
 		return nil, spec.Fail(pkg.ErrPackageLayout, "output_validators", "", "package has %d output validators; Gate supports one", len(output))
 	}
-	if !custom && !interactive {
+	if !custom && !interactive && !multiPass {
 		output = []spec.Program{{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: DefaultValidator}}
 	}
 	if p.Validators, err = collect("input_validators"); err != nil {

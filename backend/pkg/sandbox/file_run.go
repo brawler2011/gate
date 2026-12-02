@@ -237,20 +237,26 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, output string) (*FileRunR
 	}, nil
 }
 
-func (s *Sandbox) CheckFiles(ctx context.Context, checker Jury, input, output, answer File, limits FileRunLimits) (*CheckerResult, error) {
+// CheckFiles checks a pass of a multi-pass test when pass is set; the checker's input is the pass's.
+func (s *Sandbox) CheckFiles(ctx context.Context, checker Jury, input, output, answer File, pass *Pass, limits FileRunLimits) (*CheckerResult, error) {
+	files := limits.Output
 	limits.Output = limits.Diagnostic
 	c, err := s.juryCommand(checker, File{}, []string{"/dev/fd/3", "/dev/fd/4", "/dev/fd/5"}, []File{input, output, answer}, limits)
 	if err != nil {
 		return nil, err
 	}
 	c.CopyOutCached = nil
+	if err := pass.files(c, files); err != nil {
+		return nil, err
+	}
 	results, err := s.client.run(ctx, request{Cmd: []cmd{*c}})
 	if err != nil {
 		return nil, fmt.Errorf("checker file execution: %w", err)
 	}
 	r := results[0]
 	status, score, message := checker.verdict(r, r.Files["stdout"])
-	return &CheckerResult{Status: status, ExitStatus: r.ExitStatus, Message: message, Score: score}, nil
+	next := s.next(pass, r, &status, &message)
+	return &CheckerResult{Status: status, ExitStatus: r.ExitStatus, Message: message, Score: score, Next: next}, nil
 }
 
 const interactorOutput = "output.txt"
@@ -258,7 +264,8 @@ const interactorOutput = "output.txt"
 // InteractFiles allows a zero answer; OutputID is a testlib interactor's file for the checker.
 // With processes > 0, the interactor manages that many solution copies as ProblemDraft.processes in the API contract describes.
 // The caller owns OutputID even on failure.
-func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, solutionLanguage string, interactor Jury, processes int, input, answer File, solutionLimits, interactorLimits FileRunLimits) (*InteractiveResult, error) {
+// With pass set, the interactor runs a pass of a multi-pass test and its input is the pass's.
+func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, solutionLanguage string, interactor Jury, processes int, input, answer File, pass *Pass, solutionLimits, interactorLimits FileRunLimits) (*InteractiveResult, error) {
 	copies := max(processes, 1)
 	cmds := make([]cmd, 0, copies+1)
 	for i := range copies {
@@ -303,6 +310,9 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 	// An interactor that writes no output still yields an empty one.
 	intr.CopyIn[interactorOutput] = *memoryFile("")
 	intr.CopyOutCached = []string{interactorOutput}
+	if err := pass.files(intr, interactorLimits.Output); err != nil {
+		return nil, err
+	}
 	results, err := s.client.run(ctx, request{Cmd: append(cmds, *intr), PipeMapping: pipes})
 	if err != nil {
 		return nil, fmt.Errorf("interactive file execution: %w", err)
@@ -310,13 +320,18 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 	b := results[m]
 	outputID := b.FileIDs[interactorOutput]
 	status, score, message := interactor.verdict(b, "")
+	next := s.next(pass, b, &status, &message)
 	sol := solutionRun(results[:m])
 	// As in DOMjudge, a rejection wins over the solution's failure only when the interactor exited first.
 	interactorRejected := status != StatusOK && status != StatusPoints && exitedBefore(b, results[:m])
 	if sol.Status != StatusOK && status != StatusFail && !interactorRejected {
 		status, score = sol.Status, nil
 	}
-	return &InteractiveResult{Status: status, Score: score, Message: message, OutputID: outputID, SolutionResult: sol,
+	if status != StatusOK && next != nil {
+		s.client.release(next.InputID, next.StateID)
+		next = nil
+	}
+	return &InteractiveResult{Status: status, Score: score, Message: message, OutputID: outputID, SolutionResult: sol, Next: next,
 		InteractorResult: RunResult{Status: statusToString(b.Status), ExitStatus: b.ExitStatus, Time: safeDuration(b.Time), Memory: safeInt64(b.Memory), Stderr: []byte(b.Files["stderr"])}}, nil
 }
 

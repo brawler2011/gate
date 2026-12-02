@@ -393,9 +393,13 @@ func TestICPCScoring(t *testing.T) {
 	require.Equal(t, [2]string{"interactive", "points"}, [2]string{p.Type, p.Grading})
 	require.NotNil(t, p.Interactor)
 	require.Equal(t, 30*points.Unit, p.Testset.Groups[1].Groups[0].Tests[0].Points, "an interactive problem keeps the scoring testset")
-	write(t, dir, "problem.yaml", "name: Scoring\ntype: scoring\nvalidation: custom multi-pass\n")
+	write(t, dir, "problem.yaml", "name: Scoring\ntype: scoring\nvalidation: custom interactive multi-pass\n")
+	p, err = Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, [2]any{"interactive", 2}, [2]any{p.Type, p.Passes}, "multi-pass problems run two passes unless limits say otherwise")
+	write(t, dir, "problem.yaml", "name: Scoring\ntype: scoring\nvalidation: custom multi-pass\nlimits:\n  validation_passes: 40\n")
 	_, err = Read(dir)
-	require.ErrorContains(t, err, "multi-pass problems are not supported")
+	require.ErrorContains(t, err, "validation_passes must be from 2 to 32")
 	write(t, dir, "problem.yaml", "name: Scoring\ntype: scoring\nvalidation: custom\ngrading:\n  on_reject: first_error\n")
 	p, err = Read(dir)
 	require.NoError(t, err)
@@ -509,7 +513,7 @@ func TestICPCCurrentScoring(t *testing.T) {
 	write(t, dir, "data/test_group.yaml", "")
 
 	for file, change := range map[string][2]string{
-		"problem.yaml":                              {"problem_format_version: 2025-09\nname: X\ntype: [pass-fail, multi-pass]\n", "multi-pass problems are not supported"},
+		"problem.yaml":                              {"problem_format_version: 2025-09\nname: X\ntype: [pass-fail, multi-pass]\n", "multi-pass problem needs an output validator"},
 		"data/secret/2-sum/test_group.yaml":         {"max_score: 70\nscore_aggregation: sum\nscore_mode: absolute\n", "score_mode absolute is not supported"},
 		"data/secret/1-easy/test_group.yaml":        {"score_aggregation: min\n", "unbounded max_score"},
 		"data/secret/2-sum/c.yaml":                  {"args: [x]\n", "args of a single test case are not supported"},
@@ -524,6 +528,12 @@ func TestICPCCurrentScoring(t *testing.T) {
 			require.ErrorContains(t, err, change[1])
 		})
 	}
+	write(t, dir, "output_validator/validate.py", "import sys\nsys.exit(42)\n")
+	write(t, dir, "problem.yaml", "problem_format_version: 2025-09\nname: X\ntype: [scoring, multi-pass]\nlimits:\n  validation_passes: 3\n")
+	p, err = Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, [2]string{"standard", "validate.py"}, [2]string{p.Type, p.Checker.Name})
+	require.Equal(t, 3, p.Passes)
 	write(t, dir, "problem.yaml", "problem_format_version: 2026-01\nname: X\n")
 	_, err = Read(dir)
 	require.ErrorContains(t, err, "problem format version 2026-01 is not supported")

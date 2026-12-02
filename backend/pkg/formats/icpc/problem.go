@@ -4,7 +4,7 @@ type Problem struct {
 	Type   string  `yaml:"type"` // "pass-fail" or "scoring", optionally with "submit-answer"
 	Name   names   `yaml:"name"`
 	Limits *Limits `yaml:"limits"`
-	// Validation accepts default or custom followed by optional score and interactive flags.
+	// Validation accepts default or custom followed by optional score, interactive and multi-pass flags.
 	Validation string `yaml:"validation"`
 	// ValidatorFlags are arguments of the output validator, the default one included.
 	ValidatorFlags string `yaml:"validator_flags"`
@@ -22,4 +22,5 @@ type Limits struct {
 	CompilationTime  float64 `yaml:"compilation_time"`
 	ValidationTime   float64 `yaml:"validation_time"`
 	ValidationOutput int     `yaml:"validation_output"`
+	ValidationPasses int     `yaml:"validation_passes"`
 }

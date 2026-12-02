@@ -47,6 +47,9 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
   const [inputFile, setInputFile] = useState(draft.input_file);
   const [outputFile, setOutputFile] = useState(draft.output_file);
   const [processes, setProcesses] = useState(draft.processes || 2);
+  const multiPassType = type === "standard" || type === "interactive";
+  const [passes, setPasses] = useState(draft.passes);
+  const [lastPasses, setLastPasses] = useState(draft.passes || 2);
 
   const changed =
     title !== draft.title ||
@@ -58,7 +61,8 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
     mainSolution !== draft.main_solution ||
     inputFile !== draft.input_file ||
     outputFile !== draft.output_file ||
-    (type === "communication" && processes !== draft.processes);
+    (type === "communication" && processes !== draft.processes) ||
+    (multiPassType ? passes : 0) !== draft.passes;
 
   const handleSave = async () => {
     const ok = await save((current) => ({
@@ -73,6 +77,7 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
       input_file: isInteractive(type) ? "" : inputFile.trim(),
       output_file: isInteractive(type) ? "" : outputFile.trim(),
       processes: type === "communication" ? processes : 0,
+      passes: multiPassType ? passes : 0,
     }));
     if (ok) {
       notifications.show({title: "Сохранено", message: "Черновик обновлён", color: "green"});
@@ -168,6 +173,32 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
                 min={1}
                 max={8}
               />
+            </Grid.Col>
+          )}
+          {multiPassType && (
+            <Grid.Col span={{base: 12, sm: 6}}>
+              <Stack gap="xs">
+                <Switch
+                  label="Несколько проходов"
+                  checked={passes > 0}
+                  onChange={(e) => setPasses(e.currentTarget.checked ? lastPasses : 0)}
+                />
+                {passes > 0 && (
+                  <NumberInput
+                    label="Наибольшее число проходов"
+                    description="Чекер или интерактор просит следующий проход, принимая ответ и записывая nextpass.in"
+                    value={passes}
+                    onChange={(value) => {
+                      if (typeof value === "number") {
+                        setPasses(value);
+                        setLastPasses(value);
+                      }
+                    }}
+                    min={2}
+                    max={32}
+                  />
+                )}
+              </Stack>
             </Grid.Col>
           )}
           {!isInteractive(type) && (

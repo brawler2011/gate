@@ -67,6 +67,8 @@ type CheckerResult struct {
 	ExitStatus int
 	Message    string
 	Score      *float64
+	// Next is set when a multi-pass test goes on to another pass.
+	Next *NextPass
 }
 
 type InteractiveResult struct {
@@ -76,6 +78,8 @@ type InteractiveResult struct {
 	OutputID         string // set only by InteractFiles
 	Message          string
 	Score            *float64
+	// Next is set when a multi-pass test goes on to another pass.
+	Next *NextPass
 }
 
 type Executable struct {

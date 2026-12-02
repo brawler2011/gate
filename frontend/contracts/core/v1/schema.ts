@@ -2036,6 +2036,11 @@ export interface components {
              * @description Solution copies a communication problem runs at once, 0 for other types. Copy i gets i as its only argument and talks over its standard streams to the manager, which reads it on fd 5+2i and writes to it on fd 6+2i; the manager otherwise is called as an interactor.
              */
             processes: number;
+            /**
+             * Format: int32
+             * @description Most runs of the solution on a test in a multi-pass standard or interactive problem, 0 for one run. The checker, or the interactor, asks for another pass by accepting and writing nextpass.in in its working directory: the next pass gives that file to both the solution and the jury as the input. A file state it writes there is in its working directory on the next pass.
+             */
+            passes: number;
             library: components["schemas"]["ProblemDraftLibraryFile"][];
             /** @description Files linked with every solution; only languages that compile one of them can be submitted. */
             graders: components["schemas"]["ProblemDraftFile"][];

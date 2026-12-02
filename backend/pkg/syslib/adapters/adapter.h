@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -67,4 +68,40 @@ inline int run(const std::vector<std::string> &args, const char *in, const char 
     if (share <= 0) quit(WA, message);
     fprintf(stderr, "points %.17g %s\n", share, message.c_str());
     exit(POINTS);
+}
+
+// An ICPC feedback directory lasts the whole multi-pass test, so Gate's state file carries it from pass to pass.
+
+// restore makes feedback/ and unpacks what the pass before saved in state.
+inline void restore() {
+    mkdir("feedback", 0700);
+    std::ifstream in("state", std::ios::binary);
+    std::string name;
+    size_t size;
+    while (std::getline(in, name) && in >> size && in.get() == '\n') {
+        std::string data(size, '\0');
+        if (name.find('/') != std::string::npos || !in.read(data.data(), size)) quit(FAIL, "adapter: broken state");
+        std::ofstream("feedback/" + name, std::ios::binary) << data;
+    }
+}
+
+// handoff gives Gate the validator's nextpass.in and saves the rest of feedback/ as state; only an accepting validator may ask
+// for another pass.
+inline bool handoff(int code) {
+    if (access("feedback/nextpass.in", F_OK) != 0) return false;
+    if (code != 42) quit(FAIL, "the validator wrote nextpass.in but exited with " + std::to_string(code));
+    if (rename("feedback/nextpass.in", "nextpass.in") != 0) quit(FAIL, "adapter: cannot move nextpass.in");
+    std::ofstream out("state", std::ios::binary);
+    DIR *dir = opendir("feedback");
+    for (dirent *e; dir && (e = readdir(dir));) {
+        std::string name = e->d_name, path = "feedback/" + name;
+        struct stat st;
+        if (name.find('\n') != std::string::npos || stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        std::ifstream f(path, std::ios::binary);
+        std::stringstream data;
+        data << f.rdbuf();
+        out << name << '\n' << data.str().size() << '\n' << data.str();
+    }
+    if (dir) closedir(dir);
+    return true;
 }

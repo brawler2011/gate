@@ -478,6 +478,68 @@ func TestInteractiveJudgingE2E(t *testing.T) {
 	})
 }
 
+// A multi-pass test encodes the number on the first pass and decodes it on the second, which the jury gives the first pass's
+// output as input; the jury keeps the number itself between passes, in Gate's state file or in an ICPC feedback directory.
+func TestMultiPassJudgingE2E(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping E2E test in short mode")
+	}
+	t.Parallel()
+	h := newJudgeHarness(t)
+	const (
+		checker = "import sys\nword, x = open(sys.argv[1]).read().split()\nout = open(sys.argv[2]).read().strip()\n" +
+			"if word == 'encode':\n    open('state', 'w').write(x)\n    open('nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(0)\n" +
+			"sys.exit(0 if out == open('state').read() else 1)\n"
+		icpc = "import sys\ninp, ans, fb = sys.argv[1:4]\nword, x = open(inp).read().split()\nout = sys.stdin.read().strip()\n" +
+			"if word == 'encode':\n    open(fb + 'secret', 'w').write(x)\n    open(fb + 'nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(42)\n" +
+			"sys.exit(42 if out == open(fb + 'secret').read() else 43)\n"
+		interactor = "import sys\nword, x = open(sys.argv[1]).read().split()\nprint(word, x, flush=True)\nout = input().strip()\nopen(sys.argv[2], 'w').write(out + '\\n')\n" +
+			"if word == 'encode':\n    open('state', 'w').write(x)\n    open('nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(0)\n" +
+			"sys.exit(0 if out == open('state').read() else 1)\n"
+		correct = "word, x = input().split()\nprint(int(x) + 7 if word == 'encode' else int(x) - 7, flush=True)"
+		forgets = "word, x = input().split()\nprint(int(x) + 7 if word == 'encode' else 0, flush=True)"
+	)
+	draft := func(passes int, jury problemsmodel.DraftJury, checkerSource, interactorSource string) func(*problemsmodel.Draft) {
+		return func(d *problemsmodel.Draft) {
+			generator, solution, group := "gen", "main", uuid.New()
+			d.Passes = passes
+			answer := problemsmodel.DraftAnswer{Mode: "generated", Solution: &solution}
+			if interactorSource != "" {
+				d.Type, answer = "interactive", problemsmodel.DraftAnswer{Mode: "interactive"}
+				d.Interactor = &problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: interactorSource}, DraftJury: jury}
+			} else {
+				d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: checkerSource}, DraftJury: jury, Tests: []problemsmodel.DraftCheckerTest{}}
+			}
+			d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint('encode', sys.argv[1])\n"}}}
+			d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: correct}}, Verdicts: []string{}}}
+			d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Encode the number, then decode it."}}
+			d.MainSolution = &solution
+			d.Testset = problemsmodel.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []problemsmodel.DraftGroup{{ID: group, Name: "All", Aggregate: "sum", Feedback: "complete"}}}
+			d.Tests = []problemsmodel.DraftTest{{ID: uuid.New(), Ordinal: 1, GroupID: group, Points: 100 * points.Unit,
+				Input:  problemsmodel.DraftInput{Mode: "generator", Steps: []problemsmodel.DraftStep{{Generator: generator, Args: []string{"5"}}}},
+				Answer: answer}}
+		}
+	}
+	for name, problemID := range map[string]uuid.UUID{
+		"Testlib":     h.publish(t, "multi-pass", draft(2, problemsmodel.DraftJury{}, checker, "")),
+		"ICPC":        h.publish(t, "icpc-multi-pass", draft(2, problemsmodel.DraftJury{Adapter: "icpc-checker", Args: []string{}}, icpc, "")),
+		"Interactive": h.publish(t, "interactive-multi-pass", draft(2, problemsmodel.DraftJury{}, "", interactor)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problemID, "python3", correct).State)
+			assert.Equal(t, submissionsmodel.GotWA, h.submit(t, problemID, "python3", forgets).State)
+		})
+	}
+	t.Run("JuryAskingTooManyPassesFailsBuild", func(t *testing.T) {
+		endless := "import sys\nopen('nextpass.in', 'w').write(open(sys.argv[1]).read())\nsys.exit(0)\n"
+		_, _, err := h.build(t, "endless-passes", draft(3, problemsmodel.DraftJury{}, endless, ""))
+		var failure *builder.Failure
+		require.ErrorAs(t, err, &failure)
+		assert.Equal(t, "check", failure.Stage)
+		assert.Contains(t, failure.Message, "more than 3 passes")
+	})
+}
+
 // A communication problem runs both copies of the solution against one manager, which relays copy 0's message to copy 1.
 func TestCommunicationJudgingE2E(t *testing.T) {
 	if testing.Short() {
