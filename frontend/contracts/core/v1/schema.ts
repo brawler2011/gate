@@ -240,6 +240,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/problems/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create problems from an archive
+         * @description Creates a problem for each problem of the archive: one for most packages, one per problem of an ejudge contest.
+         */
+        post: operations["ImportProblems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/problem-templates": {
         parameters: {
             query?: never;
@@ -6306,6 +6326,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreationResponseModel"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    ImportProblems: {
+        parameters: {
+            query?: {
+                /** @description UUID of the organization. */
+                organization_id?: components["parameters"]["OrganizationIDQuery"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Problem or contest archive (zip)
+                     */
+                    package: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created problems in archive order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        problems: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                    };
                 };
             };
             default: components["responses"]["Problem"];

@@ -49,7 +49,15 @@ func newImportUseCase(t *testing.T) *DraftUseCase {
 			Languages: testCatalog.Langs,
 		},
 		Languages: testCatalog,
+		Typeset:   latexTypesetter{},
 	}
+}
+
+// latexTypesetter keeps statement text as it is instead of converting it with pandoc.
+type latexTypesetter struct{ Typesetter }
+
+func (latexTypesetter) LaTeX(_ context.Context, _, text string) (string, []sandbox.PandocMessage, error) {
+	return text, nil, nil
 }
 
 // testCatalog has two configurations for .cpp; the extension suggests the first.
@@ -98,6 +106,9 @@ func TestAuthorPackagesImportIntoBuildableDrafts(t *testing.T) {
 	languages := newImportUseCase(t).BuildOptions.Languages
 	for _, dir := range packages {
 		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
+		if name == "ejudge/contest" {
+			continue // several problems, which TestEjudgeContestImport imports
+		}
 		t.Run(name, func(t *testing.T) {
 			plan, err := importDir(t, dir, nil)
 			require.NoError(t, err)

@@ -37,7 +37,11 @@ func TestExportRoundTrip(t *testing.T) {
 	packages, err := filepath.Glob("../../pkg/testdata/*/*")
 	require.NoError(t, err)
 	for _, dir := range packages {
-		archives[filepath.Base(filepath.Dir(dir))+"/"+filepath.Base(dir)] = zipDir(t, dir)
+		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
+		if name == "ejudge/contest" {
+			continue // several problems, which TestEjudgeContestImport imports
+		}
+		archives[name] = zipDir(t, dir)
 	}
 	uc := newImportUseCase(t)
 	for name, data := range archives {
@@ -61,6 +65,9 @@ func TestBuiltPackageImportsBackAsDraft(t *testing.T) {
 		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
 		if name == "pcms2/interactive-guess" {
 			continue // no interactor, so it cannot be built
+		}
+		if name == "ejudge/contest" {
+			continue // several problems, which TestEjudgeContestImport imports
 		}
 		t.Run(name, func(t *testing.T) {
 			plan, err := importDir(t, dir, nil)

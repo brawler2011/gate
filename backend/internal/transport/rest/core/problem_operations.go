@@ -57,6 +57,21 @@ func (h *CoreServer) ImportProblem(ctx context.Context, req *corev1.ImportProble
 	return draftResult(h.ProblemDrafts.Import(ctx, params.ID, params.ExpectedRevision, req.Package.File))
 }
 
+func (h *CoreServer) ImportProblems(ctx context.Context, req *corev1.ImportProblemsReq, params corev1.ImportProblemsParams) (*corev1.ImportProblemsOK, error) {
+	if req == nil || req.Package.File == nil {
+		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "expected 'package' field")
+	}
+	problems, err := h.ProblemDrafts.ImportProblems(ctx, params.OrganizationID.Or(uuid.Nil), req.Package.File)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]corev1.ImportProblemsOKProblemsItem, len(problems))
+	for i, p := range problems {
+		items[i] = corev1.ImportProblemsOKProblemsItem{ID: p.ID, Title: p.Title}
+	}
+	return &corev1.ImportProblemsOK{Problems: items}, nil
+}
+
 func (h *CoreServer) ListProblemPackages(ctx context.Context, params corev1.ListProblemPackagesParams) (*corev1.ListProblemPackagesOK, error) {
 	packages, err := h.Packages.ListPackages(ctx, params.ID, paging.Request{Page: params.Page.Or(1), PageSize: params.PageSize.Or(50)})
 	if err != nil {

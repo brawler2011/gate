@@ -48,46 +48,85 @@ type draftImport struct {
 }
 
 func (i *draftImport) Close() { _ = os.RemoveAll(i.root) }
+
+// parseImport reads an archive of one problem.
 func (uc *DraftUseCase) parseImport(ctx context.Context, reader io.Reader, id uuid.UUID, revision int64) (*draftImport, error) {
-	root, err := os.MkdirTemp(uc.TempDir, "import-")
+	root, packageRoot, err := uc.extractImport(ctx, reader)
 	if err != nil {
-		return nil, fmt.Errorf("mkdirtemp: %w", err)
+		return nil, err
 	}
-	result := &draftImport{root: root}
-	complete := false
+	problem, err := formats.Read(packageRoot)
+	if err != nil {
+		_ = os.RemoveAll(root)
+		return nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
+	}
+	result, err := uc.planImport(ctx, root, packageRoot, problem, id, revision)
+	if err != nil {
+		_ = os.RemoveAll(root)
+		return nil, err
+	}
+	return result, nil
+}
+
+// parseImports reads each problem of an archive into the first draft of a new problem; the plans share root, which the caller removes.
+func (uc *DraftUseCase) parseImports(ctx context.Context, reader io.Reader) (string, []*draftImport, error) {
+	root, packageRoot, err := uc.extractImport(ctx, reader)
+	if err != nil {
+		return "", nil, err
+	}
+	problems, err := formats.ReadAll(packageRoot)
+	if err != nil {
+		_ = os.RemoveAll(root)
+		return "", nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
+	}
+	plans := make([]*draftImport, len(problems))
+	for i, p := range problems {
+		if plans[i], err = uc.planImport(ctx, root, packageRoot, p, uuid.New(), 1); err != nil {
+			_ = os.RemoveAll(root)
+			return "", nil, err
+		}
+	}
+	return root, plans, nil
+}
+
+func (uc *DraftUseCase) extractImport(ctx context.Context, reader io.Reader) (root, packageRoot string, err error) {
+	root, err = os.MkdirTemp(uc.TempDir, "import-")
+	if err != nil {
+		return "", "", fmt.Errorf("mkdirtemp: %w", err)
+	}
 	defer func() {
-		if !complete {
-			result.Close()
+		if err != nil {
+			_ = os.RemoveAll(root)
 		}
 	}()
 	archive, err := uc.spool(ctx, root, "asset", reader)
 	if err != nil {
-		return nil, err
+		return "", "", err
 	}
 	defer archive.file.Close()
 	z, err := zip.NewReader(archive.file, archive.spec.Size)
 	if err != nil {
-		return nil, pkg.Wrap(pkg.ErrZipInvalid, err, "invalid import ZIP")
+		return "", "", pkg.Wrap(pkg.ErrZipInvalid, err, "invalid import ZIP")
 	}
 	tree := filepath.Join(root, "tree")
 	if err := ziputil.ExtractZipLimited(z, tree, int64(uc.BuildOptions.Limits.DiskBytes)-archive.spec.Size, uc.BuildOptions.Limits.FileCount); err != nil {
-		return nil, uncoded(err, pkg.ErrZipInvalid, "the archive cannot be extracted")
+		return "", "", uncoded(err, pkg.ErrZipInvalid, "the archive cannot be extracted")
 	}
-	packageRoot, err := detectImportRoot(tree)
+	packageRoot, err = detectImportRoot(tree)
 	if err != nil {
-		return nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
+		return "", "", uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
 	}
-	problem, err := formats.Read(packageRoot)
-	if err != nil {
-		return nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
-	}
+	return root, packageRoot, nil
+}
+
+func (uc *DraftUseCase) planImport(ctx context.Context, root, packageRoot string, problem *spec.Problem, id uuid.UUID, revision int64) (*draftImport, error) {
+	result := &draftImport{root: root}
 	if err := uc.convertImport(ctx, result, packageRoot, problem, id, revision); err != nil {
 		return nil, err
 	}
 	if err := result.draft.ComputeScores(); err != nil {
 		return nil, err
 	}
-	complete = true
 	return result, nil
 }
 func detectImportRoot(root string) (string, error) {
@@ -739,6 +778,14 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 				return err
 			}
 			sections[name] = fragment.LaTeX(tex)
+		}
+	case len(s.Fragments) > 0:
+		for name, fragment := range s.Fragments {
+			tex, err := c.pandoc(ctx, s.Language+" "+name, "html", fragment)
+			if err != nil {
+				return err
+			}
+			sections[name] = tex
 		}
 	case s.PDF != "":
 		sections["legend"] = fmt.Sprintf("\\includegraphics{%s}", s.PDF)

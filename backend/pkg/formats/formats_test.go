@@ -2,6 +2,7 @@ package formats
 
 import (
 	"cmp"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,6 +92,8 @@ func TestReadTestdataPackages(t *testing.T) {
 			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/2.00/0.00/0.00"}},
 		"icpc/guess": {Type: "interactive/pass-fail", Validators: []string{"validate.py"}, Interactor: "validate.cc", Main: "submissions/accepted/guess.cc", Statements: []string{"en"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "secret/sum/10.00/0.00/0.00"}},
+		"ejudge/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Main: "solution.cpp", Library: testlib, Statements: []string{"ru"},
+			Groups: []string{"/sum/3.00/1.00/0.00"}},
 		"pcms2/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/12.00/3.00/0.00"}},
 		"pcms2/classic-a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
@@ -704,6 +707,68 @@ func TestClassicPCMS2(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, want.Title, p.Title)
 	require.Len(t, p.Solutions, len(want.Solutions))
+}
+
+// A contest imports each judged problem with what it inherits from its abstract problem; quizzes stay out.
+func TestEjudgeContest(t *testing.T) {
+	dir := filepath.Join("..", "testdata", "ejudge", "contest")
+	problems, err := ReadAll(dir)
+	require.NoError(t, err)
+	require.Len(t, problems, 2)
+	sum, maximum := problems[0], problems[1]
+	require.Equal(t, [4]any{"Sum", 2000, 128, "points"}, [4]any{sum.Title, sum.TimeLimitMs, sum.MemoryLimitMb, sum.Grading})
+	require.Equal(t, [2]string{"", ""}, [2]string{sum.InputFile, sum.OutputFile})
+	require.Equal(t, "problems/sum/check.cpp", sum.Checker.Path)
+	require.Equal(t, "problems/sum/sum.cpp", sum.MainSolution)
+	test := func(n int, worth points.Value) spec.Test {
+		name := fmt.Sprintf("problems/sum/tests/%02d", n)
+		return spec.Test{Input: name, Answer: name + ".a", Ordinal: n, Points: worth * points.Unit}
+	}
+	require.Equal(t, spec.Group{Groups: []spec.Group{
+		{Name: "0", Aggregate: "sum", Tests: []spec.Test{test(1, 0)}},
+		{Name: "1", Aggregate: "min", StopOnFailure: true, Requires: []string{"0"}, Tests: []spec.Test{test(2, 40), test(3, 40)}},
+		{Name: "2", Aggregate: "min", StopOnFailure: true, Requires: []string{"1"}, Feedback: "none", Tests: []spec.Test{test(4, 60)}},
+	}}, sum.Testset)
+
+	require.Equal(t, [3]any{"Maximum", 3000, "ncmp"}, [3]any{maximum.Title, maximum.TimeLimitMs, maximum.Checker.Standard})
+	var worth []string
+	for _, t := range maximum.Testset.Tests {
+		worth = append(worth, t.Points.String())
+	}
+	require.Equal(t, []string{"0.00", "50.00", "50.00"}, worth)
+
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "conf/serve.cfg describes 2 problems")
+}
+
+// What ejudge does only through programs or settings Gate lacks fails the import, naming it.
+func TestEjudgeRejectsWhatGateLacks(t *testing.T) {
+	for want, files := range map[string]map[string]string{
+		"valuer_cmd valuer scores by a program":     {"problem.cfg": "valuer_cmd = \"valuer\"\n"},
+		"pass_if_count has no Gate counterpart":     {"problem.cfg": "valuer_cmd = \"../gvaluer\"\n", "valuer.cfg": "group 0 {\n tests 1;\n score 100;\n pass_if_count 1;\n}\n"},
+		"checker.c does not use testlib":            {"problem.cfg": "check_cmd = \"checker\"\n", "checker.c": "#include \"checker.h\"\n"},
+		"no memory limit":                           {"problem.cfg": "max_vm_size = \n"},
+		"cmp_double with EPS=1e-3":                  {"problem.cfg": "standard_checker = \"cmp_double\"\nchecker_env = \"EPS=1e-3\"\n"},
+		"answer tests/002.ans of test 2 is missing": {"tests/002.dat": "2\n"},
+	} {
+		t.Run(want, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, dir, "check.cpp", "#include \"testlib.h\"\n")
+			write(t, dir, "tests/001.dat", "1\n")
+			write(t, dir, "tests/001.ans", "1\n")
+			for name, content := range files {
+				if name == "problem.cfg" {
+					content = "[problem]\nshort_name = \"A\"\nuse_stdin\nuse_stdout\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\ncheck_cmd = \"check\"\n" + content
+				}
+				write(t, dir, name, content)
+			}
+			if _, ok := files["problem.cfg"]; !ok {
+				write(t, dir, "problem.cfg", "[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\ncheck_cmd = \"check\"\n")
+			}
+			_, err := ReadAll(dir)
+			require.ErrorContains(t, err, want)
+		})
+	}
 }
 
 func TestPCMS2ProgramHeaders(t *testing.T) {
