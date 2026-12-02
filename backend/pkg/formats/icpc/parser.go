@@ -65,6 +65,8 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	switch {
 	case customScore && !scoring:
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "score", "output validators that score need a scoring problem")
+	case slices.Contains(validation, "multi-pass"):
+		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "multi-pass", "multi-pass problems are not supported")
 	case slices.Contains(types, "submit-answer") && interactive:
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", "submit-answer", "submit-answer problems cannot be interactive")
 	case slices.Contains(types, "submit-answer"):
