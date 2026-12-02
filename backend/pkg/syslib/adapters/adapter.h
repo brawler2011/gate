@@ -80,9 +80,30 @@ inline void restore() {
     size_t size;
     while (std::getline(in, name) && in >> size && in.get() == '\n') {
         std::string data(size, '\0');
-        if (name.find('/') != std::string::npos || !in.read(data.data(), size)) quit(FAIL, "adapter: broken state");
+        if (name.empty() || name[0] == '/' || ("/" + name + "/").find("/../") != std::string::npos || !in.read(data.data(), size))
+            quit(FAIL, "adapter: broken state");
+        for (size_t i = name.find('/'); i != std::string::npos; i = name.find('/', i + 1)) mkdir(("feedback/" + name.substr(0, i)).c_str(), 0700);
         std::ofstream("feedback/" + name, std::ios::binary) << data;
     }
+}
+
+// pack appends the regular files under feedback/dir to out, named relative to feedback/.
+inline void pack(std::ofstream &out, const std::string &dir) {
+    DIR *d = opendir(("feedback/" + dir).c_str());
+    for (dirent *e; d && (e = readdir(d));) {
+        std::string name = dir + e->d_name, path = "feedback/" + name;
+        struct stat st;
+        if (std::string(e->d_name) == "." || std::string(e->d_name) == ".." || name.find('\n') != std::string::npos || lstat(path.c_str(), &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) {
+            pack(out, name + "/");
+        } else if (S_ISREG(st.st_mode)) {
+            std::ifstream f(path, std::ios::binary);
+            std::stringstream data;
+            data << f.rdbuf();
+            out << name << '\n' << data.str().size() << '\n' << data.str();
+        }
+    }
+    if (d) closedir(d);
 }
 
 // handoff gives Gate the validator's nextpass.in and saves the rest of feedback/ as state; only an accepting validator may ask
@@ -92,16 +113,6 @@ inline bool handoff(int code) {
     if (code != 42) quit(FAIL, "the validator wrote nextpass.in but exited with " + std::to_string(code));
     if (rename("feedback/nextpass.in", "nextpass.in") != 0) quit(FAIL, "adapter: cannot move nextpass.in");
     std::ofstream out("state", std::ios::binary);
-    DIR *dir = opendir("feedback");
-    for (dirent *e; dir && (e = readdir(dir));) {
-        std::string name = e->d_name, path = "feedback/" + name;
-        struct stat st;
-        if (name.find('\n') != std::string::npos || stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;
-        std::ifstream f(path, std::ios::binary);
-        std::stringstream data;
-        data << f.rdbuf();
-        out << name << '\n' << data.str().size() << '\n' << data.str();
-    }
-    if (dir) closedir(dir);
+    pack(out, "");
     return true;
 }

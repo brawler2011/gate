@@ -479,7 +479,7 @@ func TestInteractiveJudgingE2E(t *testing.T) {
 }
 
 // A multi-pass test encodes the number on the first pass and decodes it on the second, which the jury gives the first pass's
-// output as input; the jury keeps the number itself between passes, in Gate's state file or in an ICPC feedback directory.
+// output as input; the jury keeps the number itself between passes, in Gate's state file or under an ICPC feedback directory.
 func TestMultiPassJudgingE2E(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping E2E test in short mode")
@@ -490,9 +490,9 @@ func TestMultiPassJudgingE2E(t *testing.T) {
 		checker = "import sys\nword, x = open(sys.argv[1]).read().split()\nout = open(sys.argv[2]).read().strip()\n" +
 			"if word == 'encode':\n    open('state', 'w').write(x)\n    open('nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(0)\n" +
 			"sys.exit(0 if out == open('state').read() else 1)\n"
-		icpc = "import sys\ninp, ans, fb = sys.argv[1:4]\nword, x = open(inp).read().split()\nout = sys.stdin.read().strip()\n" +
-			"if word == 'encode':\n    open(fb + 'secret', 'w').write(x)\n    open(fb + 'nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(42)\n" +
-			"sys.exit(42 if out == open(fb + 'secret').read() else 43)\n"
+		icpc = "import os, sys\ninp, ans, fb = sys.argv[1:4]\nword, x = open(inp).read().split()\nout = sys.stdin.read().strip()\n" +
+			"if word == 'encode':\n    os.makedirs(fb + 'keep')\n    open(fb + 'keep/secret', 'w').write(x)\n    open(fb + 'nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(42)\n" +
+			"sys.exit(42 if out == open(fb + 'keep/secret').read() else 43)\n"
 		interactor = "import sys\nword, x = open(sys.argv[1]).read().split()\nprint(word, x, flush=True)\nout = input().strip()\nopen(sys.argv[2], 'w').write(out + '\\n')\n" +
 			"if word == 'encode':\n    open('state', 'w').write(x)\n    open('nextpass.in', 'w').write('decode ' + out + '\\n')\n    sys.exit(0)\n" +
 			"sys.exit(0 if out == open('state').read() else 1)\n"
