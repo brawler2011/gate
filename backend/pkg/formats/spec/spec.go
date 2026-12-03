@@ -76,6 +76,8 @@ type Problem struct {
 	Testset Group
 	// Empty names keep standard input and output.
 	InputFile, OutputFile string
+	// EitherStreams also lets solutions use the standard stream of a named file.
+	EitherStreams bool
 	// Text test line endings are normalized from CRLF to LF during import.
 	TextTests bool
 }

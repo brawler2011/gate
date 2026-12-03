@@ -266,17 +266,17 @@ func (p *problem) read() (*spec.Problem, error) {
 		return nil, err
 	}
 	// ejudge writes input_file even with use_stdin and sends use_stdout's output to output_file, so solutions may use either.
-	for _, io := range [][3]string{{"use_stdin", "input_file", "combined_stdin"}, {"use_stdout", "output_file", "combined_stdout"}} {
-		if p.on(io[2]) || p.on(io[0]) && p.str(io[1]) != "" {
-			return nil, p.fail(pkg.ErrUnsupported, p.c.config, io[1], "%s with %s %s lets solutions use either the stream or the file, but Gate gives a solution only one of them", io[0], io[1], p.str(io[1]))
+	file := func(stream, name, combined, fallback string) string {
+		switch {
+		case p.on(combined) || p.on(stream) && p.str(name) != "":
+			result.EitherStreams = true
+		case p.on(stream):
+			return ""
 		}
+		return cmpOr(p.str(name), fallback)
 	}
-	if !p.on("use_stdin") {
-		result.InputFile = cmpOr(p.str("input_file"), "input")
-	}
-	if !p.on("use_stdout") {
-		result.OutputFile = cmpOr(p.str("output_file"), "output")
-	}
+	result.InputFile = file("use_stdin", "input_file", "combined_stdin", "input")
+	result.OutputFile = file("use_stdout", "output_file", "combined_stdout", "output")
 	if result.Checker, err = p.checker(); err != nil {
 		return nil, err
 	}
@@ -284,7 +284,8 @@ func (p *problem) read() (*spec.Problem, error) {
 		if result.Interactor, err = p.judgeProgram("interactor_cmd", cmd); err != nil {
 			return nil, err
 		}
-		result.Type = "interactive"
+		// The solution talks to the interactor over pipes, whatever file settings it inherits.
+		result.Type, result.InputFile, result.OutputFile, result.EitherStreams = "interactive", "", "", false
 	}
 	for _, program := range []*spec.Program{result.Checker, result.Interactor} {
 		if program == nil {

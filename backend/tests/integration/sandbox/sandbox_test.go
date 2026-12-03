@@ -107,6 +107,7 @@ func TestIntegrationSandbox(t *testing.T) {
 	t.Run("solution files", func(t *testing.T) {
 		input := r.upload(t, []byte("1 2\n"))
 		both := sandbox.Streams{Input: "input.txt", Output: "output.txt"}
+		either := sandbox.Streams{Input: "input.txt", Output: "output.txt", Either: true}
 		for _, c := range []struct {
 			name, source string
 			streams      sandbox.Streams
@@ -117,6 +118,9 @@ func TestIntegrationSandbox(t *testing.T) {
 			{"standard streams", "import sys\nsys.stdout.write(sys.stdin.read() or 'stdin was empty')", both, ""},
 			{"input file only", "import sys\nsys.stdout.write(open('input.txt').read())", sandbox.Streams{Input: "input.txt"}, "1 2\n"},
 			{"output file only", "import sys\nopen('output.txt', 'w').write(sys.stdin.read())", sandbox.Streams{Output: "output.txt"}, "1 2\n"},
+			{"either through files", "open('output.txt', 'w').write(open('input.txt').read())", either, "1 2\n"},
+			{"either through streams", "import sys\nsys.stdout.write(sys.stdin.read())", either, "1 2\n"},
+			{"either prefers a written output file", "import sys\nsys.stdout.write('stdout')\nopen('output.txt', 'w')", either, ""},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				exe, err := sb.CompileWithLimits(ctx, []byte(c.source), "python3", nil, limits.Compile)

@@ -185,30 +185,36 @@ func (s *Sandbox) Generate(ctx context.Context, steps []GenerateStep, files, opt
 }
 
 // Streams name the files a solution reads and writes instead of standard input and output; empty keeps the stream.
-type Streams struct{ Input, Output string }
+// Either also lets the solution use the streams: stdin carries the input too, and a written output file wins over stdout.
+type Streams struct {
+	Input, Output string
+	Either        bool
+}
 
 // ValidSolutionFile excludes the stream collector names, which go-judge never copies out as files.
 func ValidSolutionFile(name string) bool {
 	return fs.ValidPath(name) && !strings.Contains(name, "/") && name != "stdout" && name != "stderr"
 }
 
-// RunSolution reads a missing output file as empty; the caller owns the returned output ID.
+// RunSolution reads a missing output file as empty, unless Either falls back to stdout; the caller owns the returned output ID.
 func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits) (*FileRunResult, error) {
 	stdin := input
-	if streams.Input != "" {
+	if streams.Input != "" && !streams.Either {
 		stdin = File{}
 	}
 	c, err := s.fileCommand(executable, language, stdin, nil, nil, limits)
 	if err != nil {
 		return nil, err
 	}
-	output := "stdout"
 	for name, f := range map[string]File{streams.Input: input, streams.Output: {}} {
 		if name == "" {
 			continue
 		}
 		if _, taken := c.CopyIn[name]; !ValidSolutionFile(name) || taken {
 			return nil, fmt.Errorf("solution file %q is invalid or clashes with the executable", name)
+		}
+		if name == streams.Output && streams.Either {
+			continue
 		}
 		r := memoryFile("")
 		if f != (File{}) {
@@ -218,14 +224,19 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 		}
 		c.CopyIn[name] = *r
 	}
-	if streams.Output != "" {
-		output = streams.Output
-		c.CopyOutCached = []string{output}
+	switch {
+	case streams.Output == "":
+		return s.runFile(ctx, c, "stdout")
+	case streams.Either:
+		c.CopyOutCached = []string{streams.Output + "?", "stdout"}
+		return s.runFile(ctx, c, streams.Output, "stdout")
 	}
-	return s.runFile(ctx, c, output)
+	c.CopyOutCached = []string{streams.Output}
+	return s.runFile(ctx, c, streams.Output)
 }
 
-func (s *Sandbox) runFile(ctx context.Context, c *cmd, output string) (*FileRunResult, error) {
+// runFile takes the first of outputs that the command wrote and releases the others.
+func (s *Sandbox) runFile(ctx context.Context, c *cmd, outputs ...string) (*FileRunResult, error) {
 	results, err := s.client.run(ctx, request{Cmd: []cmd{*c}})
 	if err != nil {
 		return nil, fmt.Errorf("execute sandbox files: %w", err)
@@ -235,8 +246,17 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, output string) (*FileRunR
 	if status == StatusOK && r.ExitStatus != 0 {
 		status = StatusRE
 	}
-	if slices.Contains(r.FileError, fileError{Name: output, Type: "CopyOutSizeExceeded"}) {
+	if slices.ContainsFunc(r.FileError, func(e fileError) bool { return e.Type == "CopyOutSizeExceeded" && slices.Contains(outputs, e.Name) }) {
 		status = StatusOLE
+	}
+	output := outputs[len(outputs)-1]
+	if i := slices.IndexFunc(outputs, func(name string) bool { return r.FileIDs[name] != "" }); i >= 0 {
+		output = outputs[i]
+	}
+	for _, name := range outputs {
+		if id := r.FileIDs[name]; name != output && id != "" {
+			s.client.release(id)
+		}
 	}
 	return &FileRunResult{
 		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Memory: safeInt64(r.Memory),

@@ -217,7 +217,7 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 		return TestResult{}, err //nolint:wrapcheck // names the path
 	}
 	trial := Trial{
-		Sandbox: sb, Release: j.release, Solution: sol, Language: lang, Streams: sandbox.Streams{Input: p.InputFile, Output: p.OutputFile},
+		Sandbox: sb, Release: j.release, Solution: sol, Language: lang, Streams: sandbox.Streams{Input: p.InputFile, Output: p.OutputFile, Either: p.EitherStreams},
 		Processes: p.Processes, Passes: p.Passes, Interactor: with(interactor, test.Group.CheckerArgs), Checker: with(checker, test.Group.CheckerArgs),
 		Input: input, Answer: answer, Limits: limits, Aux: j.Limits.Auxiliary, Points: test.Test.Points, Grading: p.Grading, Calibration: calib,
 	}

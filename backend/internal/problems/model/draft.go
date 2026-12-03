@@ -63,6 +63,8 @@ type DraftContent struct {
 	// Solutions read InputFile and write OutputFile instead of a standard stream when the name is set.
 	InputFile  string `json:"input_file"`
 	OutputFile string `json:"output_file"`
+	// EitherStreams also lets solutions use the standard stream of a named file.
+	EitherStreams bool `json:"either_streams"`
 	// Processes is the number of solution copies a communication problem runs at once; 0 for other types.
 	Processes int `json:"processes"`
 	// Passes is the most runs of a multi-pass problem's solution on a test; 0 for single-pass problems.
@@ -378,7 +380,7 @@ func (d *Draft) TrimStatements() {
 }
 
 func (d *Draft) Streams() sandbox.Streams {
-	return sandbox.Streams{Input: d.InputFile, Output: d.OutputFile}
+	return sandbox.Streams{Input: d.InputFile, Output: d.OutputFile, Either: d.EitherStreams}
 }
 
 func (d *Draft) Statement(language string) *DraftStatement {
@@ -933,6 +935,9 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 	}
 	if d.InputFile != "" && d.InputFile == d.OutputFile {
 		v.fail("/output_file", pkg.ErrInconsistent, with("/input_file"), "input and output files must differ")
+	}
+	if d.EitherStreams && d.InputFile == "" && d.OutputFile == "" {
+		v.fail("/either_streams", pkg.ErrInconsistent, with("/input_file"), "streams or files need a file name")
 	}
 
 	languages := make(map[string]bool)

@@ -9975,6 +9975,9 @@ type ProblemDraft struct {
 	InputFile string `json:"input_file"`
 	// File the solution writes instead of standard output; empty for standard output.
 	OutputFile string `json:"output_file"`
+	// Solutions may also use the standard stream of a named file; a written output file wins over standard
+	// output.
+	EitherStreams bool `json:"either_streams"`
 	// Solution copies a communication problem runs at once, 0 for other types. Copy i gets i as its only
 	// argument and talks over its standard streams to the manager, which reads it on fd 5+2i and writes to
 	// it on fd 6+2i; the manager otherwise is called as an interactor.
@@ -10086,6 +10089,11 @@ func (s *ProblemDraft) GetInputFile() string {
 // GetOutputFile returns the value of OutputFile.
 func (s *ProblemDraft) GetOutputFile() string {
 	return s.OutputFile
+}
+
+// GetEitherStreams returns the value of EitherStreams.
+func (s *ProblemDraft) GetEitherStreams() bool {
+	return s.EitherStreams
 }
 
 // GetProcesses returns the value of Processes.
@@ -10226,6 +10234,11 @@ func (s *ProblemDraft) SetInputFile(val string) {
 // SetOutputFile sets the value of OutputFile.
 func (s *ProblemDraft) SetOutputFile(val string) {
 	s.OutputFile = val
+}
+
+// SetEitherStreams sets the value of EitherStreams.
+func (s *ProblemDraft) SetEitherStreams(val bool) {
+	s.EitherStreams = val
 }
 
 // SetProcesses sets the value of Processes.

@@ -24,6 +24,8 @@ type Problem struct {
 	// Empty names keep standard input and output.
 	InputFile  string `yaml:"input_file,omitempty" json:"input_file,omitempty"`
 	OutputFile string `yaml:"output_file,omitempty" json:"output_file,omitempty"`
+	// EitherStreams also lets solutions use the standard stream of a named file.
+	EitherStreams bool `yaml:"either_streams,omitempty" json:"either_streams,omitempty"`
 	// Processes is the number of solution copies a communication problem runs at once.
 	Processes int `yaml:"processes,omitempty" json:"processes,omitempty"`
 	// Passes is the most runs of a multi-pass problem's solution on a test; the jury asks for each next one with nextpass.in.
