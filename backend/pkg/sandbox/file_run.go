@@ -48,7 +48,7 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 		}
 	}
 	// The pipe charges output page-cache memory to the trusted transport instead of the contestant.
-	files := []*cmdFile{stdin, collector("stdout", int64(limits.Output), true), collector("stderr", int64(limits.Diagnostic), false)}
+	files := []*cmdFile{stdin, collector("stdout", int64(limits.Output), true), collector("stderr", int64(limits.Diagnostic), true)}
 	for _, f := range extras {
 		r, err := f.request()
 		if err != nil {
@@ -116,9 +116,9 @@ type GenerateResult struct {
 const sigpipe = 13
 
 // Generate runs steps connected by pipes, each under limits. The output is the last step's standard output or, with files,
-// those of the files it wrote. A step killed by SIGPIPE does not fail, as in a shell pipeline, and the last failed step is
-// reported, since a reader that fails breaks the pipe of the writers before it.
-func (s *Sandbox) Generate(ctx context.Context, steps []GenerateStep, files []string, limits FileRunLimits) (*GenerateResult, error) {
+// those of the files it wrote; optional files are taken too when their names are free. A step killed by SIGPIPE does not fail,
+// as in a shell pipeline, and the last failed step is reported, since a reader that fails breaks the pipe of the writers before it.
+func (s *Sandbox) Generate(ctx context.Context, steps []GenerateStep, files, optional []string, limits FileRunLimits) (*GenerateResult, error) {
 	if len(steps) == 0 {
 		return nil, fmt.Errorf("no generator steps")
 	}
@@ -147,6 +147,12 @@ func (s *Sandbox) Generate(ctx context.Context, steps []GenerateStep, files []st
 				return nil, fmt.Errorf("generated file %q is invalid or clashes with the executable", name)
 			}
 			last.CopyOutCached = append(last.CopyOutCached, name+"?")
+		}
+		for _, name := range optional {
+			if _, taken := last.CopyIn[name]; ValidSolutionFile(name) && !taken && !slices.Contains(files, name) {
+				last.CopyOutCached = append(last.CopyOutCached, name+"?")
+				files = append(files, name)
+			}
 		}
 	}
 	results, err := s.client.run(ctx, request{Cmd: cmds, PipeMapping: pipes})

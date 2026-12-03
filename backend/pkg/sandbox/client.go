@@ -161,8 +161,9 @@ func (c *Client) run(ctx context.Context, req request) ([]result, error) {
 }
 
 // ignoreStderrOverflow undoes go-judge's output limit for stderr beyond its collector: judges keep only its start.
+// A nonzero exit, such as SIGXFSZ from a file past its limit, keeps the verdict.
 func ignoreStderrOverflow(r *result) {
-	if r.Status != resultOutputLimit || len(r.FileError) == 0 {
+	if r.Status != resultOutputLimit || r.ExitStatus != 0 || len(r.FileError) == 0 {
 		return
 	}
 	for _, e := range r.FileError {
@@ -171,9 +172,6 @@ func ignoreStderrOverflow(r *result) {
 		}
 	}
 	r.Status, r.Error = resultAccepted, ""
-	if r.ExitStatus != 0 {
-		r.Status = resultNonzeroExit
-	}
 }
 
 // upload stores trusted bytes that cannot travel as JSON text.

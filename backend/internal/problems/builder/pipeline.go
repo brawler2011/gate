@@ -582,7 +582,7 @@ func command(in model.DraftInput) string {
 func (e *execution) generate(ctx context.Context, test model.DraftTest) (string, error) {
 	path := e.tests[test.ID].Input
 	if test.Input.File == "" {
-		result, err := e.runGenerator(ctx, test.Input.Steps, nil)
+		result, err := e.runGenerator(ctx, test.Input.Steps, nil, nil)
 		if err != nil {
 			return "", fail("generate", test.Ordinal, "infrastructure", err)
 		}
@@ -622,18 +622,17 @@ func (e *execution) generate(ctx context.Context, test model.DraftTest) (string,
 // runShared runs a generator once for every test that takes a file from the same command, saving each test's file as its input.
 func (e *execution) runShared(ctx context.Context, key string, steps []model.DraftStep, run *generatorRun) error {
 	var tests []model.DraftTest
-	var names []string
+	var names, fallbacks []string
 	for _, t := range e.build.Snapshot.Draft.Tests {
 		if t.Input.Mode == "generator" && t.Input.File != "" && t.Input.ObjectID == nil && command(t.Input) == key {
 			tests = append(tests, t)
-			for _, name := range fromFile(t.Input.File) {
-				if !slices.Contains(names, name) {
-					names = append(names, name)
-				}
+			if !slices.Contains(names, t.Input.File) {
+				names = append(names, t.Input.File)
 			}
+			fallbacks = append(fallbacks, fromFile(t.Input.File)[1:]...)
 		}
 	}
-	result, err := e.runGenerator(ctx, steps, names)
+	result, err := e.runGenerator(ctx, steps, names, fallbacks)
 	if err != nil {
 		return fail("generate", tests[0].Ordinal, "infrastructure", err)
 	}
@@ -673,13 +672,13 @@ func fromFile(name string) []string {
 	return []string{name, "0" + name, "00" + name}
 }
 
-func (e *execution) runGenerator(ctx context.Context, steps []model.DraftStep, files []string) (*sandbox.GenerateResult, error) {
+func (e *execution) runGenerator(ctx context.Context, steps []model.DraftStep, files, optional []string) (*sandbox.GenerateResult, error) {
 	run := make([]sandbox.GenerateStep, len(steps))
 	for i, step := range steps {
 		gen := e.compiled[programKey("generator", step.Generator)]
 		run[i] = sandbox.GenerateStep{Executable: gen.executable, Language: gen.language, Args: step.Args}
 	}
-	return e.sandbox.Generate(ctx, run, files, e.build.Snapshot.Limits.Auxiliary)
+	return e.sandbox.Generate(ctx, run, files, optional, e.build.Snapshot.Limits.Auxiliary)
 }
 
 // generatorFailure names the step that failed, when the pipeline has several.

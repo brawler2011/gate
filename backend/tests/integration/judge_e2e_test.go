@@ -709,6 +709,13 @@ func TestRuntimeLimitsE2E(t *testing.T) {
 			"    byte[][] blocks = new byte[300][];\n    for (int i = 0; i < blocks.length; i++) { blocks[i] = new byte[1 << 20]; blocks[i][7] = 1; }\n    System.out.println(a + b);\n  }\n}\n"
 		assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problemID, "java", java).State)
 	})
+	t.Run("GeneratorFileNamedLikeAFallback", func(t *testing.T) {
+		_, _, err := h.build(t, "generator-own-01", func(d *problemsmodel.Draft) {
+			draft("open('1', 'w').write(open('01').read())\n", "1")(d)
+			d.Generators[0].Files = problemsmodel.DraftFiles{"01": {Content: "2 5\n"}}
+		})
+		require.NoError(t, err)
+	})
 	t.Run("SkippedSolutionsAreNotReported", func(t *testing.T) {
 		_, _, err := h.build(t, "time-rule-crash", func(d *problemsmodel.Draft) {
 			draft("print(2, 5)\n", "", solution("crash", "raise SystemExit(1)\n", "OK"), solution("wrong", "print(0)\n", "WA"))(d)

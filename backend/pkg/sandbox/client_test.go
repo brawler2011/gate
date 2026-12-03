@@ -13,7 +13,7 @@ import (
 func TestStderrOverflowKeepsTheVerdict(t *testing.T) {
 	for response, want := range map[string]string{
 		`[{"status":"Output Limit Exceeded","exitStatus":0,"fileError":[{"name":"stderr","type":"CollectSizeExceeded"}]}]`: resultAccepted,
-		`[{"status":"Output Limit Exceeded","exitStatus":3,"fileError":[{"name":"stderr","type":"CollectSizeExceeded"}]}]`: resultNonzeroExit,
+		`[{"status":"Output Limit Exceeded","exitStatus":25,"fileError":[{"name":"stderr","type":"CollectSizeExceeded"}]}]`: resultOutputLimit,
 		`[{"status":"Output Limit Exceeded","exitStatus":0,"fileError":[{"name":"stdout","type":"CollectSizeExceeded"}]}]`: resultOutputLimit,
 		`[{"status":"Output Limit Exceeded","exitStatus":0,"fileError":[{"name":"stdout","type":"CollectSizeExceeded"},{"name":"stderr","type":"CollectSizeExceeded"}]}]`: resultOutputLimit,
 	} {
