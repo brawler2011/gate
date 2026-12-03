@@ -802,16 +802,32 @@ func TestEjudgeCheckerWithoutTestlib(t *testing.T) {
 	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "testlib.h", System: true}}, p.Library)
 }
 
+// use_stdin with input_file writes the file too, so solutions may read either.
+func TestEjudgeStreamsOrFiles(t *testing.T) {
+	for cfg, want := range map[string][3]any{
+		"use_stdin\nuse_stdout\n":                             {"", "", false},
+		"use_stdin\ninput_file = \"input.txt\"\nuse_stdout\n": {"input.txt", "", true},
+		"output_file = \"out.txt\"\n":                         {"input", "out.txt", false},
+	} {
+		dir := t.TempDir()
+		write(t, dir, "problem.cfg", "[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\nstandard_checker = \"cmp_file\"\n"+cfg)
+		write(t, dir, "tests/001.dat", "1\n")
+		write(t, dir, "tests/001.ans", "1\n")
+		p, err := Read(dir)
+		require.NoError(t, err)
+		require.Equal(t, want, [3]any{p.InputFile, p.OutputFile, p.EitherStreams}, cfg)
+	}
+}
+
 // What ejudge does only through programs or settings Gate lacks fails the import, naming it.
 func TestEjudgeRejectsWhatGateLacks(t *testing.T) {
 	for want, files := range map[string]map[string]string{
-		"valuer_cmd valuer scores by a program":            {"problem.cfg": "valuer_cmd = \"valuer\"\n"},
-		"pass_if_count has no Gate counterpart":            {"problem.cfg": "valuer_cmd = \"../gvaluer\"\n", "valuer.cfg": "group 0 {\n tests 1;\n score 100;\n pass_if_count 1;\n}\n"},
-		"checker.c does not use testlib":                   {"problem.cfg": "check_cmd = \"checker\"\n", "checker.c": "#include \"checker.h\"\n"},
-		"no memory limit":                                  {"problem.cfg": "max_vm_size = \n"},
-		"lets solutions use either the stream or the file": {"problem.cfg": "input_file = \"input.txt\"\n"},
-		"no answers: without use_corr":                     {"problem.cfg": "use_corr = 0\n"},
-		"cmp_double needs checker_env EPS":                 {"problem.cfg": "standard_checker = \"cmp_double\"\n"},
+		"valuer_cmd valuer scores by a program": {"problem.cfg": "valuer_cmd = \"valuer\"\n"},
+		"pass_if_count has no Gate counterpart": {"problem.cfg": "valuer_cmd = \"../gvaluer\"\n", "valuer.cfg": "group 0 {\n tests 1;\n score 100;\n pass_if_count 1;\n}\n"},
+		"checker.c does not use testlib":        {"problem.cfg": "check_cmd = \"checker\"\n", "checker.c": "#include \"checker.h\"\n"},
+		"no memory limit":                       {"problem.cfg": "max_vm_size = \n"},
+		"no answers: without use_corr":          {"problem.cfg": "use_corr = 0\n"},
+		"cmp_double needs checker_env EPS":      {"problem.cfg": "standard_checker = \"cmp_double\"\n"},
 		"ejudge awards full_score 100": {
 			"conf/serve.cfg":           "score_system = kirov\nadvanced_layout\n[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\nstandard_checker = \"cmp_int\"\ntest_score = 10\n",
 			"problems/A/tests/001.dat": "1\n", "problems/A/tests/001.ans": "1\n",

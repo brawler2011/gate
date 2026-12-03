@@ -4028,6 +4028,7 @@ components:
       - main_solution
       - input_file
       - output_file
+      - either_streams
       - processes
       - passes
       - library
@@ -4098,6 +4099,9 @@ components:
         output_file:
           type: string
           description: File the solution writes instead of standard output; empty for standard output.
+        either_streams:
+          type: boolean
+          description: Solutions may also use the standard stream of a named file; a written output file wins over standard output.
         processes:
           type: integer
           format: int32

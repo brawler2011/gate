@@ -66,7 +66,7 @@ func ProgramPath(languages *sandbox.Config, role, name, language string) string 
 // Layout writes every test from objects, or, when built is set, from the files the build produced.
 func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltTest) (*Package, error) {
 	p := &Package{Manifest: &gfmt.Problem{FormatVersion: gfmt.FormatVersion, Title: d.Title, Type: d.Type, Grading: d.Grading, MaxScore: d.MaxScore,
-		Limits: gfmt.Limits{MemoryMb: d.MemoryLimitMb, TimeRule: d.TimeRule}, InputFile: d.InputFile, OutputFile: d.OutputFile, Processes: d.Processes, Passes: d.Passes, SolutionName: d.SolutionName,
+		Limits: gfmt.Limits{MemoryMb: d.MemoryLimitMb, TimeRule: d.TimeRule}, InputFile: d.InputFile, OutputFile: d.OutputFile, EitherStreams: d.EitherStreams, Processes: d.Processes, Passes: d.Passes, SolutionName: d.SolutionName,
 		Sources: map[string]gfmt.Source{}, Solutions: map[string]gfmt.Expectation{}}}
 	p.names = map[string]string{}
 	m := p.Manifest

@@ -2059,6 +2059,8 @@ export interface components {
             input_file: string;
             /** @description File the solution writes instead of standard output; empty for standard output. */
             output_file: string;
+            /** @description Solutions may also use the standard stream of a named file; a written output file wins over standard output. */
+            either_streams: boolean;
             /**
              * Format: int32
              * @description Solution copies a communication problem runs at once, 0 for other types. Copy i gets i as its only argument and talks over its standard streams to the manager, which reads it on fd 5+2i and writes to it on fd 6+2i; the manager otherwise is called as an interactor.
