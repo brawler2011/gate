@@ -45,6 +45,39 @@ compile = "/usr/bin/g++ -O2 -Wall -std=gnu++17 -o ${name} foo.cc ${graders}"
 compile_file = "solution"
 execute = "${dir}/${name}"
 
+[cpp14]
+name = "C++14 (GCC 15)"
+extensions = ["cpp", "cc", "cxx", "c++"]
+syntax = "cpp"
+package = "gcc15"
+type = "compiler"
+code_file = "foo.cc"
+compile = "/usr/bin/g++ -O2 -Wall -std=gnu++14 -o ${name} foo.cc ${graders}"
+compile_file = "solution"
+execute = "${dir}/${name}"
+
+[cpp11]
+name = "C++11 (GCC 15)"
+extensions = ["cpp", "cc", "cxx", "c++"]
+syntax = "cpp"
+package = "gcc15"
+type = "compiler"
+code_file = "foo.cc"
+compile = "/usr/bin/g++ -O2 -Wall -std=gnu++11 -o ${name} foo.cc ${graders}"
+compile_file = "solution"
+execute = "${dir}/${name}"
+
+[c11]
+name = "C11 (GCC 15)"
+extensions = ["c"]
+syntax = "c"
+package = "gcc15"
+type = "compiler"
+code_file = "foo.c"
+compile = "/usr/bin/gcc -O2 -Wall -std=gnu11 -o ${name} foo.c ${graders} -lm"
+compile_file = "solution"
+execute = "${dir}/${name}"
+
 [python3]
 name = "Python 3.14 (CPython)"
 extensions = ["py"]

@@ -173,19 +173,17 @@ var (
 	versionedType = regexp.MustCompile(`^(java|kotlin|scala|csharp|ruby|php)(?:\d+|\.(?:\d+|mono|dotnet\d*))?$`)
 )
 
-// C++11, C++14 and C++ without a standard build as C++17, which accepts nearly all of their code.
+// C++ without a standard builds as C++17, which accepts nearly all such code.
 func Language(sourceType string) (string, error) {
 	if m := gccType.FindStringSubmatch(sourceType); m != nil {
-		if m[1] == "11" || m[1] == "14" {
-			return "cpp17", nil
-		}
 		return "cpp" + m[1], nil
 	}
 	if m := versionedType.FindStringSubmatch(sourceType); m != nil {
 		return m[1], nil
 	}
+	// Polygon's GNU C is C11.
 	if strings.HasPrefix(sourceType, "c.gcc") {
-		return "c", nil
+		return "c11", nil
 	}
 	switch sourceType {
 	case "":

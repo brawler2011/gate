@@ -72,12 +72,15 @@ func TestFailedImportRemovesItsFiles(t *testing.T) {
 
 // testCatalog has two configurations for .cpp; the extension suggests the first.
 var testCatalog = &sandbox.Config{
-	Order:   []string{"c", "cpp17", "cpp20", "python3", "pypy3", "go", "java", "rust2021", "node"},
+	Order:   []string{"c", "cpp17", "cpp20", "cpp14", "cpp11", "c11", "python3", "pypy3", "go", "java", "rust2021", "node"},
 	Missing: map[string]sandbox.Language{"kotlin": {Name: "Kotlin", Extensions: []string{"kt"}}},
 	Langs: map[string]sandbox.Language{
 		"c":        {Extensions: []string{"c"}},
 		"cpp17":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
 		"cpp20":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"cpp14":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"cpp11":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
+		"c11":      {Extensions: []string{"c"}},
 		"python3":  {Extensions: []string{"py"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.py", Entry: "grader.py"}},
 		"pypy3":    {Extensions: []string{"py"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.py", Entry: "grader.py"}},
 		"go":       {Extensions: []string{"go"}},
@@ -804,7 +807,7 @@ func TestImportKeepsPolygonSourceTypes(t *testing.T) {
 	for _, s := range plan.draft.Solutions {
 		languages[s.Name] = s.Language
 	}
-	require.Equal(t, map[string]string{"main": "cpp20", "old": "cpp17", "plain": "cpp17", "script": "python3", "old14": "cpp17", "bare": "cpp17", "fast": "rust2021", "web": "node"}, languages)
+	require.Equal(t, map[string]string{"main": "cpp20", "old": "cpp17", "plain": "cpp17", "script": "python3", "old14": "cpp14", "bare": "cpp17", "fast": "rust2021", "web": "node", "legacy": "c11", "old11": "cpp11"}, languages)
 }
 
 func TestImportRejectsUnsupportedPolygonSourceTypes(t *testing.T) {
