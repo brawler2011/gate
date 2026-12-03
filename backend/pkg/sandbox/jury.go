@@ -39,7 +39,7 @@ func (s *Sandbox) juryCommand(j Jury, input File, args []string, extras []File, 
 	if err != nil || j.Wraps == nil {
 		return c, err
 	}
-	argv, files, err := s.program(j.Wraps.Executable, j.Wraps.Language, wrappedDir)
+	argv, files, err := s.program(j.Wraps.Executable, j.Wraps.Language, wrappedDir, limits.Memory)
 	if err != nil {
 		return nil, err
 	}
