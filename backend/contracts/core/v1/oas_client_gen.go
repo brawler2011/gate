@@ -531,6 +531,13 @@ type Invoker interface {
 	//
 	// POST /problems/{id}/import
 	ImportProblem(ctx context.Context, request *ImportProblemReq, params ImportProblemParams) (*ProblemDraft, error)
+	// ImportProblems invokes ImportProblems operation.
+	//
+	// Creates a problem for each problem of the archive: one for most packages, one per problem of an
+	// ejudge contest.
+	//
+	// POST /problems/import
+	ImportProblems(ctx context.Context, request *ImportProblemsReq, params ImportProblemsParams) (*ImportProblemsOK, error)
 	// InviteContestParticipant invokes InviteContestParticipant operation.
 	//
 	// Invite a user to take part in the contest.
@@ -6897,6 +6904,73 @@ func (c *Client) sendImportProblem(ctx context.Context, request *ImportProblemRe
 	}()
 
 	result, err := decodeImportProblemResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ImportProblems invokes ImportProblems operation.
+//
+// Creates a problem for each problem of the archive: one for most packages, one per problem of an
+// ejudge contest.
+//
+// POST /problems/import
+func (c *Client) ImportProblems(ctx context.Context, request *ImportProblemsReq, params ImportProblemsParams) (*ImportProblemsOK, error) {
+	res, err := c.sendImportProblems(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendImportProblems(ctx context.Context, request *ImportProblemsReq, params ImportProblemsParams) (res *ImportProblemsOK, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/problems/import"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "organization_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "organization_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.OrganizationID.Get(); ok {
+				return e.EncodeValue(conv.UUIDToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeImportProblemsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeImportProblemsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

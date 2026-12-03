@@ -69,6 +69,58 @@ func (uc *DraftUseCase) Import(ctx context.Context, id uuid.UUID, expected int64
 	}
 	return uc.Repo.FinalizeImport(ctx, id, expected, plan.draft, objects)
 }
+
+// creationOrg defaults to the user's first organization.
+func (uc *DraftUseCase) creationOrg(ctx context.Context, user, org uuid.UUID) (uuid.UUID, error) {
+	if org != uuid.Nil {
+		return org, nil
+	}
+	organizations, err := uc.Organizations.GetUserOrganizations(ctx, user)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if len(organizations) == 0 {
+		return uuid.Nil, pkg.Wrap(pkg.ErrNotOrgMember, nil, "user has no organization")
+	}
+	return organizations[0].ID, nil
+}
+
+// ImportProblems creates a problem for each problem of an archive, titled as the archive names it.
+func (uc *DraftUseCase) ImportProblems(ctx context.Context, org uuid.UUID, reader io.Reader) ([]model.ImportedProblem, error) {
+	user, err := accessmodel.RequireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if org, err = uc.creationOrg(ctx, user.Id, org); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, uc.UploadTTL)
+	defer cancel()
+	root, plans, err := uc.parseImports(ctx, reader)
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(root)
+	created := make([]model.CreatedDraft, len(plans))
+	result := make([]model.ImportedProblem, len(plans))
+	for i, plan := range plans {
+		plan.draft.ShortName = "problem-" + plan.draft.ProblemID.String()[:8]
+		if strings.TrimSpace(plan.draft.Title) == "" {
+			plan.draft.Title = plan.draft.ShortName
+		}
+		objects, err := uc.uploadImport(ctx, org, plan)
+		if err != nil {
+			return nil, err
+		}
+		created[i] = model.CreatedDraft{Draft: plan.draft, Objects: objects}
+		result[i] = model.ImportedProblem{ID: plan.draft.ProblemID, Title: plan.draft.Title}
+	}
+	if err := uc.Repo.FinalizeCreate(ctx, org, user.Id, created); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreateProblemInput) (uuid.UUID, error) {
 	user, err := accessmodel.RequireUser(ctx)
 	if err != nil {
@@ -77,16 +129,9 @@ func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreatePr
 	if input == nil || strings.TrimSpace(input.Title) == "" {
 		return uuid.Nil, pkg.AtField("/title", pkg.Invalid(pkg.ErrRequired, "title is required", nil))
 	}
-	org := input.OrganizationID
-	if org == uuid.Nil {
-		organizations, err := uc.Organizations.GetUserOrganizations(ctx, user.Id)
-		if err != nil {
-			return uuid.Nil, err
-		}
-		if len(organizations) == 0 {
-			return uuid.Nil, pkg.Wrap(pkg.ErrNotOrgMember, nil, "user has no organization")
-		}
-		org = organizations[0].ID
+	org, err := uc.creationOrg(ctx, user.Id, input.OrganizationID)
+	if err != nil {
+		return uuid.Nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, uc.UploadTTL)
 	defer cancel()
@@ -142,7 +187,7 @@ func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreatePr
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if err := uc.Repo.FinalizeCreate(ctx, org, user.Id, plan.draft, objects); err != nil {
+	if err := uc.Repo.FinalizeCreate(ctx, org, user.Id, []model.CreatedDraft{{Draft: plan.draft, Objects: objects}}); err != nil {
 		return uuid.Nil, err
 	}
 	return id, nil

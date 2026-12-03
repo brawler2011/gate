@@ -22,7 +22,7 @@ import (
 
 type DraftRepository interface {
 	FinalizeImport(context.Context, uuid.UUID, int64, model.Draft, []model.StoredObject) (model.Draft, error)
-	FinalizeCreate(ctx context.Context, org, user uuid.UUID, draft model.Draft, objects []model.StoredObject) error
+	FinalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft) error
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, model.Draft) (model.Draft, error)
 	EnqueueBuild(context.Context, uuid.UUID, int64, model.BuildOptions) (uuid.UUID, error)

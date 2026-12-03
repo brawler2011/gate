@@ -517,6 +517,13 @@ type Handler interface {
 	//
 	// POST /problems/{id}/import
 	ImportProblem(ctx context.Context, req *ImportProblemReq, params ImportProblemParams) (*ProblemDraft, error)
+	// ImportProblems implements ImportProblems operation.
+	//
+	// Creates a problem for each problem of the archive: one for most packages, one per problem of an
+	// ejudge contest.
+	//
+	// POST /problems/import
+	ImportProblems(ctx context.Context, req *ImportProblemsReq, params ImportProblemsParams) (*ImportProblemsOK, error)
 	// InviteContestParticipant implements InviteContestParticipant operation.
 	//
 	// Invite a user to take part in the contest.

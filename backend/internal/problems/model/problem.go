@@ -131,6 +131,17 @@ type ProblemPackage struct {
 	Files          bool
 }
 
+// CreatedDraft is the first draft of a new problem with the objects it uploaded.
+type CreatedDraft struct {
+	Draft   Draft
+	Objects []StoredObject
+}
+
+type ImportedProblem struct {
+	ID    uuid.UUID
+	Title string
+}
+
 type CreateProblemInput struct {
 	OrganizationID uuid.UUID
 	Title          string
