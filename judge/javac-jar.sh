@@ -17,4 +17,10 @@ rm -f classes/META-INF/MANIFEST.MF classes/META-INF/*.SF classes/META-INF/*.RSA 
 javac -cp "$cp:$TESTLIB4J" -d classes "$@"
 # testlib4j's CheckerFramework.main finds the checker class through Checker-Class.
 echo "Checker-Class: $main" > manifest.txt
-jar --create --file "$out" --main-class "$main" --manifest manifest.txt -C classes .
+entry=$main
+# Classic NEERC checkers implement ru.ifmo.testlib.Checker without a main, as testlib4j's runner starts them.
+sources=$(cat "$@")
+if [[ $sources != *"void main"* && $sources == *ru.ifmo.testlib* ]]; then
+  entry=ru.ifmo.testlib.CheckerFramework
+fi
+jar --create --file "$out" --main-class "$entry" --manifest manifest.txt -C classes .
