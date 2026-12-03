@@ -157,6 +157,9 @@ func LanguageCode(lang string) string {
 		return "en"
 	case "russian":
 		return "ru"
+	case "no":
+		// Gate writes Norwegian Bokmål, which ICPC packages also label "no".
+		return "nb"
 	default:
 		if len(lang) > 2 {
 			return lang[:2]

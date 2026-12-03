@@ -357,6 +357,11 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 				}
 			}
 			text, err := c.readText(f.Path, "")
+			// A PDF can keep its first NUL past the bytes binary looks at.
+			if list.draft == &c.draft.Attachments && errors.Is(err, pkg.ErrNotUTF8) {
+				slog.WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
+				continue
+			}
 			if err != nil {
 				return err
 			}

@@ -52,13 +52,13 @@ var prelude = "\\renewcommand{\\t}[1]{\\texttt{#1}}\n" +
 	layoutMacros
 
 // layoutMacros drop commands that only change layout. \quad stays out: pandoc expands macros in math too.
-// pandoc keeps an environment and a command under one name, so each size command is defined after its environment.
+// pandoc keeps an environment and a command under one name, so each command that is also an environment is defined after it.
 var layoutMacros = func() string {
 	var b strings.Builder
-	for _, c := range strings.Fields("noindent indent centering smallskip medskip bigskip hfil hfill vfil vfill newpage clearpage strut") {
+	for _, c := range strings.Fields("noindent indent smallskip medskip bigskip hfil hfill vfil vfill newpage clearpage strut") {
 		fmt.Fprintf(&b, "\\renewcommand{\\%s}{}\n", c)
 	}
-	for _, c := range strings.Fields("tiny scriptsize footnotesize small normalsize large Large LARGE huge Huge") {
+	for _, c := range strings.Fields("centering tiny scriptsize footnotesize small normalsize large Large LARGE huge Huge") {
 		fmt.Fprintf(&b, "\\renewenvironment{%s}{}{}\\renewcommand{\\%s}{}\n", c, c)
 	}
 	b.WriteString("\\renewcommand{\\setlength}[2]{}\\renewcommand{\\addtolength}[2]{}\n")

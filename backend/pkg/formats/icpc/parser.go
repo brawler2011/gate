@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -36,13 +37,31 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	}
 	// A problem.yaml that is not a mapping is reported by the legacy reader.
 	_ = yaml.Unmarshal(data, &version)
+	var p *spec.Problem
 	switch version.Version {
 	case "", "legacy", "legacy-icpc":
-		return readLegacy(fsys, data)
+		p, err = readLegacy(fsys, data)
 	case "2023-07-draft", "2025-09":
-		return readCurrent(fsys, data)
+		p, err = readCurrent(fsys, data)
+	default:
+		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", version.Version, "problem format version %s is not supported", version.Version)
 	}
-	return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", version.Version, "problem format version %s is not supported", version.Version)
+	if err != nil || p.TimeLimitMs != 0 {
+		return p, err
+	}
+	// problemtools and BAPCtools keep the limit they settled on in .timelimit.
+	if info, err := fs.Stat(fsys, ".timelimit"); err == nil && info.Mode().IsRegular() {
+		text, err := spec.ReadFile(fsys, ".timelimit")
+		if err != nil {
+			return nil, err
+		}
+		seconds, err := strconv.ParseFloat(strings.TrimSpace(string(text)), 64)
+		if err != nil || seconds <= 0 {
+			return nil, spec.Fail(pkg.ErrFormat, ".timelimit", strings.TrimSpace(string(text)), ".timelimit holds no time limit in seconds")
+		}
+		p.TimeLimitMs = int(math.Round(seconds * 1000))
+	}
+	return p, nil
 }
 
 // passes reads limits.validation_passes of a multi-pass problem, 2 by default.
