@@ -99,7 +99,7 @@ func (s *IntegrationTestSuite) TestSubmissions() {
 	s.Run("ContestLanguageRestriction", func() {
 		admin := withTestUser(s.ctx, admin.Id)
 		contest := corev1.UpdateContestParams{ContestID: contestID}
-		err := s.client.UpdateContest(admin, &corev1.UpdateContestRequestModel{Languages: []string{"cpp14"}}, contest)
+		err := s.client.UpdateContest(admin, &corev1.UpdateContestRequestModel{Languages: []string{"cpp98"}}, contest)
 		s.Equal(http.StatusBadRequest, s.getStatusCode(err))
 		s.Require().NoError(s.client.UpdateContest(admin, &corev1.UpdateContestRequestModel{Languages: []string{"cpp17"}}, contest))
 		got, err := s.client.GetContest(admin, corev1.GetContestParams{OrgLogin: contestOrg.Login, ContestLogin: "submission-contest"})
