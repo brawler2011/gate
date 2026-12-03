@@ -26,7 +26,7 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		return nil, spec.Fail(pkg.ErrPackageSyntax, "problem.yaml", "", "problem.yaml must contain a mapping")
 	}
 	p := &spec.Problem{Title: manifest.Title, Type: manifest.Type, Grading: manifest.Grading, TimeLimitMs: manifest.Limits.TimeMs, MemoryLimitMb: manifest.Limits.MemoryMb, TimeRule: manifest.Limits.TimeRule,
-		InputFile: manifest.InputFile, OutputFile: manifest.OutputFile, Processes: manifest.Processes, Passes: manifest.Passes, SolutionName: manifest.SolutionName}
+		InputFile: manifest.InputFile, OutputFile: manifest.OutputFile, EitherStreams: manifest.EitherStreams, Processes: manifest.Processes, Passes: manifest.Passes, SolutionName: manifest.SolutionName}
 	programs := map[string][]spec.Program{}
 	// owned holds files under a role folder's subfolders by the folder.
 	owned := map[string][]spec.File{}

@@ -46,6 +46,8 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
   const [mainSolution, setMainSolution] = useState(draft.main_solution);
   const [inputFile, setInputFile] = useState(draft.input_file);
   const [outputFile, setOutputFile] = useState(draft.output_file);
+  const [eitherStreams, setEitherStreams] = useState(draft.either_streams);
+  const namesFile = !isInteractive(type) && (inputFile.trim() !== "" || outputFile.trim() !== "");
   const [processes, setProcesses] = useState(draft.processes || 2);
   const multiPassType = type === "standard" || type === "interactive";
   const [passes, setPasses] = useState(draft.passes);
@@ -61,6 +63,7 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
     mainSolution !== draft.main_solution ||
     inputFile !== draft.input_file ||
     outputFile !== draft.output_file ||
+    (namesFile && eitherStreams) !== draft.either_streams ||
     (type === "communication" && processes !== draft.processes) ||
     (multiPassType ? passes : 0) !== draft.passes;
 
@@ -76,6 +79,7 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
       main_solution: mainSolution,
       input_file: isInteractive(type) ? "" : inputFile.trim(),
       output_file: isInteractive(type) ? "" : outputFile.trim(),
+      either_streams: namesFile && eitherStreams,
       processes: type === "communication" ? processes : 0,
       passes: multiPassType ? passes : 0,
     }));
@@ -219,6 +223,16 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
                   onChange={(e) => setOutputFile(e.currentTarget.value)}
                 />
               </Grid.Col>
+              {namesFile && (
+                <Grid.Col span={12}>
+                  <Switch
+                    label="Разрешить и стандартные потоки"
+                    description="Решение может читать стандартный ввод и писать в стандартный вывод вместо файлов; записанный выходной файл важнее вывода"
+                    checked={eitherStreams}
+                    onChange={(e) => setEitherStreams(e.currentTarget.checked)}
+                  />
+                </Grid.Col>
+              )}
             </>
           )}
         </Grid>
