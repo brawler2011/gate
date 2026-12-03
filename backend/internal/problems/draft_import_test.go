@@ -72,13 +72,14 @@ func TestFailedImportRemovesItsFiles(t *testing.T) {
 
 // testCatalog has two configurations for .cpp; the extension suggests the first.
 var testCatalog = &sandbox.Config{
-	Order:   []string{"c", "cpp17", "cpp20", "python3", "go", "java", "rust2021", "node"},
+	Order:   []string{"c", "cpp17", "cpp20", "python3", "pypy3", "go", "java", "rust2021", "node"},
 	Missing: map[string]sandbox.Language{"kotlin": {Name: "Kotlin", Extensions: []string{"kt"}}},
 	Langs: map[string]sandbox.Language{
 		"c":        {Extensions: []string{"c"}},
 		"cpp17":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
 		"cpp20":    {Extensions: []string{"cpp", "cc", "cxx"}, Compile: "g++ foo.cc ${graders}"},
 		"python3":  {Extensions: []string{"py"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.py", Entry: "grader.py"}},
+		"pypy3":    {Extensions: []string{"py"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.py", Entry: "grader.py"}},
 		"go":       {Extensions: []string{"go"}},
 		"java":     {Extensions: []string{"java"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.java", Compile: "javac ${graders}", Entry: "*.java"}},
 		"rust2021": {Extensions: []string{"rs"}, Graders: &sandbox.LanguageGraders{CodeFile: "${solution}.rs", Entry: "main.rs"}},
