@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -448,6 +449,46 @@ func TestICPCScoring(t *testing.T) {
 }
 
 // Legacy packages name problems per language and list authors, as Kattis accepts.
+// icpcAPlusB copies the ICPC A+B package with files changed; an empty text removes a file.
+func icpcAPlusB(t *testing.T, files map[string]string) string {
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "a-plus-b"))))
+	for name, text := range files {
+		if text == "" {
+			require.NoError(t, os.Remove(filepath.Join(dir, name)))
+			continue
+		}
+		write(t, dir, name, text)
+	}
+	return dir
+}
+
+// Without a limit in problem.yaml, the one problemtools and BAPCtools settled on in .timelimit applies.
+func TestICPCTimelimitFile(t *testing.T) {
+	p, err := Read(icpcAPlusB(t, map[string]string{"problem.yaml": "name: A+B\nvalidation: custom\n", ".timelimit": "2.5\n"}))
+	require.NoError(t, err)
+	require.Equal(t, 2500, p.TimeLimitMs)
+}
+
+// ICPC packages label Norwegian Bokmål statements "no".
+func TestICPCNorwegianStatement(t *testing.T) {
+	p, err := Read(icpcAPlusB(t, map[string]string{"problem_statement/problem.no.tex": "\\problemname{A+B}\nLegg sammen.\n"}))
+	require.NoError(t, err)
+	require.True(t, slices.ContainsFunc(p.Statements, func(s spec.Statement) bool { return s.Language == "nb" }))
+}
+
+// A checker that includes testlib.h without one beside it compiles with the package's copy from another folder, else with Gate's.
+func TestCheckerWithoutTestlibBesideIt(t *testing.T) {
+	p, err := Read(icpcAPlusB(t, map[string]string{"output_validators/testlib.h": ""}))
+	require.NoError(t, err)
+	require.Equal(t, "input_validators/testlib.h", p.Checker.Dependencies["testlib.h"])
+
+	p, err = Read(icpcAPlusB(t, map[string]string{"output_validators/testlib.h": "", "input_validators/testlib.h": "", "generators/testlib.h": ""}))
+	require.NoError(t, err)
+	require.Equal(t, "testlib.h", p.Checker.Dependencies["testlib.h"])
+	require.Contains(t, p.Library, spec.File{Name: "testlib.h", Path: "testlib.h", System: true})
+}
+
 func TestICPCLegacyMetadata(t *testing.T) {
 	dir := unpack(t, "icpc-scoring")
 	write(t, dir, "problem.yaml", "name:\n  sv: Multationer\n  en: Multations\nauthor:\n  - A\n  - B\ntype: scoring\nvalidation: custom\n")
