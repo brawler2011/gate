@@ -747,8 +747,8 @@ func (p *problem) statements(result *spec.Problem) error {
 			return p.fail(pkg.ErrPackageSyntax, full, "", "%s: %v", full, err)
 		}
 		result.Statements = append(result.Statements, spec.Statement{Language: "ru", Fragments: map[string]string{"legend": text}})
-		for _, m := range imageSource.FindAllStringSubmatch(text, -1) {
-			result.AddStatementFile(p.c.fsys, path.Base(m[1]), path.Join(path.Dir(full), m[1]))
+		for _, src := range images(text) {
+			result.AddStatementFile(p.c.fsys, path.Base(src), path.Join(path.Dir(full), src))
 		}
 		return nil
 	}

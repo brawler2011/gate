@@ -5,11 +5,12 @@ import (
 	"encoding/xml"
 	"io"
 	"io/fs"
-	"regexp"
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 	"golang.org/x/text/encoding/htmlindex"
 )
 
@@ -46,7 +47,25 @@ type parsedStatement struct {
 	images []string
 }
 
-var imageSource = regexp.MustCompile("<img[^>]*\\ssrc=\"([^\"]+)\"")
+// images are the sources of an HTML fragment's img tags.
+func images(fragment string) []string {
+	var sources []string
+	z := html.NewTokenizer(strings.NewReader(fragment))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return sources
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if t := z.Token(); t.DataAtom == atom.Img {
+				for _, a := range t.Attr {
+					if a.Key == "src" && a.Val != "" {
+						sources = append(sources, a.Val)
+					}
+				}
+			}
+		}
+	}
+}
 
 // readStatement reads an ejudge XML statement: HTML sections per language, and the examples' inputs.
 func readStatement(fsys fs.FS, name string) ([]parsedStatement, []string, error) {
@@ -72,9 +91,7 @@ func readStatement(fsys fs.FS, name string) ([]parsedStatement, []string, error)
 		for section, text := range map[string]string{"legend": s.Description.Text, "input": s.InputFormat.Text, "output": s.OutputFormat.Text, "notes": s.Notes.Text} {
 			if text = strings.TrimSpace(text); text != "" {
 				st.Fragments[section] = text
-				for _, m := range imageSource.FindAllStringSubmatch(text, -1) {
-					st.images = append(st.images, m[1])
-				}
+				st.images = append(st.images, images(text)...)
 			}
 		}
 		if len(st.Fragments) > 0 {

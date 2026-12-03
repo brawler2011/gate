@@ -739,6 +739,7 @@ func TestEjudgeContest(t *testing.T) {
 	}
 	require.Equal(t, []string{"0.00", "50.00", "50.00"}, worth)
 	require.Contains(t, maximum.Statements[0].Fragments["legend"], "наибольшее")
+	require.Equal(t, []spec.File{{Name: "max.png", Path: "statements/max.png"}}, maximum.Assets)
 
 	require.Equal(t, [2]string{"Half", "cmp_double.cpp"}, [2]string{half.Title, half.Checker.Name})
 	require.Contains(t, half.Checker.Text, "#define EJUDGE_EPS 1e-06\n")
