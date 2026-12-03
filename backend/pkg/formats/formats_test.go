@@ -768,6 +768,7 @@ func TestEjudgeRejectsWhatGateLacks(t *testing.T) {
 		"checker.c does not use testlib":                   {"problem.cfg": "check_cmd = \"checker\"\n", "checker.c": "#include \"checker.h\"\n"},
 		"no memory limit":                                  {"problem.cfg": "max_vm_size = \n"},
 		"lets solutions use either the stream or the file": {"problem.cfg": "input_file = \"input.txt\"\n"},
+		"no answers: without use_corr":                     {"problem.cfg": "use_corr = 0\n"},
 		"cmp_double needs checker_env EPS":                 {"problem.cfg": "standard_checker = \"cmp_double\"\n"},
 		"ejudge awards full_score 100": {
 			"conf/serve.cfg":           "score_system = kirov\nadvanced_layout\n[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\nstandard_checker = \"cmp_int\"\ntest_score = 10\n",

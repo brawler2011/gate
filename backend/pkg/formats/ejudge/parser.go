@@ -312,11 +312,8 @@ func (p *problem) read() (*spec.Problem, error) {
 	if result.Testset, err = p.tests(); err != nil {
 		return nil, err
 	}
-	// Without use_corr the checker reads no answer, so the input stands in when no solution makes one.
-	if !p.on("use_corr") && result.MainSolution == "" {
-		for i := range result.Testset.Tests {
-			result.Testset.Tests[i].Answer = result.Testset.Tests[i].Input
-		}
+	if !p.on("use_corr") && result.MainSolution == "" && result.Type != "interactive" {
+		return nil, p.fail(pkg.ErrRequired, p.c.config, "solution_cmd", "no answers: without use_corr Gate makes the answers with the main solution, so set solution_cmd to its source")
 	}
 	if err := p.scoring(result); err != nil {
 		return nil, err
