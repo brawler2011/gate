@@ -284,7 +284,8 @@ func (p *problem) read() (*spec.Problem, error) {
 		if result.Interactor, err = p.judgeProgram("interactor_cmd", cmd); err != nil {
 			return nil, err
 		}
-		result.Type = "interactive"
+		// The solution talks to the interactor over pipes, whatever file settings it inherits.
+		result.Type, result.InputFile, result.OutputFile, result.EitherStreams = "interactive", "", "", false
 	}
 	for _, program := range []*spec.Program{result.Checker, result.Interactor} {
 		if program == nil {

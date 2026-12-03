@@ -817,6 +817,15 @@ func TestEjudgeStreamsOrFiles(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, want, [3]any{p.InputFile, p.OutputFile, p.EitherStreams}, cfg)
 	}
+	// An interactive problem drops the file settings it inherits, as its solution talks over pipes.
+	dir := t.TempDir()
+	write(t, dir, "problem.cfg", "[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\nstandard_checker = \"cmp_file\"\nuse_stdin\ninput_file = \"input.txt\"\ninteractor_cmd = \"interactor\"\n")
+	write(t, dir, "interactor.cpp", "#include \"testlib.h\"\n")
+	write(t, dir, "tests/001.dat", "1\n")
+	write(t, dir, "tests/001.ans", "1\n")
+	p, err := Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, [4]any{"interactive", "", "", false}, [4]any{p.Type, p.InputFile, p.OutputFile, p.EitherStreams})
 }
 
 // What ejudge does only through programs or settings Gate lacks fails the import, naming it.
