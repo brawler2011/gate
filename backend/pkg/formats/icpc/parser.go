@@ -330,7 +330,7 @@ func directory(fsys fs.FS, dir string, skip func(string) bool, loose bool) ([]sp
 
 // own is a directory program, which brings its files and selects none from the library.
 func own(source string, files []string) spec.Program {
-	p := spec.Program{File: spec.File{Name: path.Base(source), Path: source}, Dependencies: map[string]string{}}
+	p := spec.Program{File: spec.File{Name: path.Base(source), Path: source}, Language: language(source), Dependencies: map[string]string{}}
 	for _, f := range files {
 		p.Files = append(p.Files, spec.File{Name: path.Base(f), Path: f})
 	}
@@ -357,7 +357,15 @@ func program(source string, headers []spec.File) spec.Program {
 	for _, h := range headers {
 		deps[h.Name] = h.Path
 	}
-	return spec.Program{File: spec.File{Name: path.Base(source), Path: source}, Dependencies: deps}
+	return spec.Program{File: spec.File{Name: path.Base(source), Path: source}, Language: language(source), Dependencies: deps}
+}
+
+// language runs Python on PyPy, as Kattis does; other extensions pick their configuration.
+func language(source string) string {
+	if strings.ToLower(path.Ext(source)) == ".py" {
+		return "pypy3"
+	}
+	return ""
 }
 
 // expectation is a submissions.yaml rule; the verdicts are AC, WA, TLE and RTE.
