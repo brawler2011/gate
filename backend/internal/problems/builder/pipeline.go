@@ -582,7 +582,7 @@ func command(in model.DraftInput) string {
 func (e *execution) generate(ctx context.Context, test model.DraftTest) (string, error) {
 	path := e.tests[test.ID].Input
 	if test.Input.File == "" {
-		result, err := e.runGenerator(ctx, test.Input.Steps, nil)
+		result, err := e.runGenerator(ctx, test.Input.Steps, nil, nil)
 		if err != nil {
 			return "", fail("generate", test.Ordinal, "infrastructure", err)
 		}
@@ -622,16 +622,17 @@ func (e *execution) generate(ctx context.Context, test model.DraftTest) (string,
 // runShared runs a generator once for every test that takes a file from the same command, saving each test's file as its input.
 func (e *execution) runShared(ctx context.Context, key string, steps []model.DraftStep, run *generatorRun) error {
 	var tests []model.DraftTest
-	var names []string
+	var names, fallbacks []string
 	for _, t := range e.build.Snapshot.Draft.Tests {
 		if t.Input.Mode == "generator" && t.Input.File != "" && t.Input.ObjectID == nil && command(t.Input) == key {
 			tests = append(tests, t)
 			if !slices.Contains(names, t.Input.File) {
 				names = append(names, t.Input.File)
 			}
+			fallbacks = append(fallbacks, fromFile(t.Input.File)[1:]...)
 		}
 	}
-	result, err := e.runGenerator(ctx, steps, names)
+	result, err := e.runGenerator(ctx, steps, names, fallbacks)
 	if err != nil {
 		return fail("generate", tests[0].Ordinal, "infrastructure", err)
 	}
@@ -646,8 +647,13 @@ func (e *execution) runShared(ctx context.Context, key string, steps []model.Dra
 	}
 	run.missing = map[uuid.UUID]bool{}
 	for _, t := range tests {
-		id, ok := result.FileIDs[t.Input.File]
-		if !ok {
+		var id string
+		for _, name := range fromFile(t.Input.File) {
+			if id = result.FileIDs[name]; id != "" {
+				break
+			}
+		}
+		if id == "" {
 			run.missing[t.ID] = true
 			continue
 		}
@@ -658,13 +664,21 @@ func (e *execution) runShared(ctx context.Context, key string, steps []model.Dra
 	return nil
 }
 
-func (e *execution) runGenerator(ctx context.Context, steps []model.DraftStep, files []string) (*sandbox.GenerateResult, error) {
+// fromFile lists the files a test's input may come from: Polygon takes 01 or 001 for the test numbered 1.
+func fromFile(name string) []string {
+	if name == "" || strings.Trim(name, "0123456789") != "" {
+		return []string{name}
+	}
+	return []string{name, "0" + name, "00" + name}
+}
+
+func (e *execution) runGenerator(ctx context.Context, steps []model.DraftStep, files, optional []string) (*sandbox.GenerateResult, error) {
 	run := make([]sandbox.GenerateStep, len(steps))
 	for i, step := range steps {
 		gen := e.compiled[programKey("generator", step.Generator)]
 		run[i] = sandbox.GenerateStep{Executable: gen.executable, Language: gen.language, Args: step.Args}
 	}
-	return e.sandbox.Generate(ctx, run, files, e.build.Snapshot.Limits.Auxiliary)
+	return e.sandbox.Generate(ctx, run, files, optional, e.build.Snapshot.Limits.Auxiliary)
 }
 
 // generatorFailure names the step that failed, when the pipeline has several.
@@ -1106,6 +1120,10 @@ func (e *execution) checkSolutions(ctx context.Context) error {
 			continue
 		}
 		tests := e.solutions[sol.Name]
+		// The rest do not run when accepted solutions fail under a time rule; only those failures count.
+		if len(tests) == 0 && !e.uncompiled[sol.Name] {
+			continue
+		}
 		result := model.SolutionResult{Name: sol.Name, Verdict: string(sandbox.StatusOK)}
 		verdicts := make([]model.TestVerdict, len(tests))
 		for i, t := range tests {
