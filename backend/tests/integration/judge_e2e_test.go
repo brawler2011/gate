@@ -28,6 +28,7 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/outputs"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
@@ -669,6 +670,55 @@ func TestStandardCheckerE2E(t *testing.T) {
 			assert.Equal(t, submissionsmodel.GotWA, h.submit(t, problemID, "python3", c.wrong).State)
 		})
 	}
+}
+
+// Solutions run as on other judges: stderr past its collector keeps the verdict, the JVM heap follows the memory limit,
+// a generator's 01 is the input of the test it names 1, and solutions the build skips are not reported as passing.
+func TestRuntimeLimitsE2E(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping E2E test in short mode")
+	}
+	t.Parallel()
+	h := newJudgeHarness(t)
+	const sum = "a, b = map(int, input().split())\nprint(a + b)\n"
+	solution := func(name, source string, verdicts ...string) problemsmodel.DraftSolution {
+		return problemsmodel.DraftSolution{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: name, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: source}}, Verdicts: append([]string{}, verdicts...)}
+	}
+	draft := func(generator string, file string, solutions ...problemsmodel.DraftSolution) func(*problemsmodel.Draft) {
+		return func(d *problemsmodel.Draft) {
+			main, group := "main", uuid.New()
+			d.MemoryLimitMb = 512
+			d.Checker = &problemsmodel.DraftChecker{DraftProgram: problemsmodel.DraftProgram{Language: "cpp17"}, DraftJury: problemsmodel.DraftJury{}, Standard: "wcmp"}
+			d.Generators = []problemsmodel.DraftNamedProgram{{Name: "gen", DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: generator}}}
+			d.Solutions = append([]problemsmodel.DraftSolution{solution(main, sum)}, solutions...)
+			d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Add."}}
+			d.MainSolution = &main
+			d.Testset = problemsmodel.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []problemsmodel.DraftGroup{{ID: group, Name: "All", Aggregate: "sum", Feedback: "complete"}}}
+			d.Tests = []problemsmodel.DraftTest{{ID: uuid.New(), Ordinal: 1, GroupID: group, Points: 100 * points.Unit,
+				Input:  problemsmodel.DraftInput{Mode: "generator", Steps: []problemsmodel.DraftStep{{Generator: "gen", Args: []string{}}}, File: file},
+				Answer: problemsmodel.DraftAnswer{Mode: "generated", Solution: &main}}}
+		}
+	}
+	problemID := h.publish(t, "polygon-from-file", draft("open('01', 'w').write('2 5\\n')\n", "1"))
+	t.Run("StderrPastItsCollector", func(t *testing.T) {
+		chatty := "import sys\n" + sum + "sys.stderr.write('debug\\n' * 200000)\n"
+		assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problemID, "python3", chatty).State)
+	})
+	t.Run("JavaHeapOfTheMemoryLimit", func(t *testing.T) {
+		java := "import java.util.Scanner;\npublic class Main {\n  public static void main(String[] args) {\n    Scanner in = new Scanner(System.in);\n    long a = in.nextLong(), b = in.nextLong();\n" +
+			"    byte[][] blocks = new byte[300][];\n    for (int i = 0; i < blocks.length; i++) { blocks[i] = new byte[1 << 20]; blocks[i][7] = 1; }\n    System.out.println(a + b);\n  }\n}\n"
+		assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problemID, "java", java).State)
+	})
+	t.Run("SkippedSolutionsAreNotReported", func(t *testing.T) {
+		_, _, err := h.build(t, "time-rule-crash", func(d *problemsmodel.Draft) {
+			draft("print(2, 5)\n", "", solution("crash", "raise SystemExit(1)\n", "OK"), solution("wrong", "print(0)\n", "WA"))(d)
+			d.TimeLimitMs, d.TimeRule = nil, &spec.TimeRule{AcceptedFactor: 2, TLEFactor: 1.5, ResolutionMs: 1000}
+		})
+		var failure *builder.Failure
+		require.ErrorAs(t, err, &failure)
+		assert.Contains(t, failure.Message, "solution crash: test 1: RE")
+		assert.NotContains(t, failure.Message, "wrong")
+	})
 }
 
 // Output-only judging checks each submitted output; a test without one is WA, and the others still score.

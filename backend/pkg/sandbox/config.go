@@ -61,7 +61,8 @@ type Language struct {
 	Compile     string `toml:"compile" json:"compile"`
 	CodeFile    string `toml:"code_file" json:"code_file"`
 	CompileFile string `toml:"compile_file" json:"compile_file"`
-	Execute     string `toml:"execute" json:"execute"`
+	// Execute may use ${dir}, ${name} and ${memory}, the run's memory limit in MiB.
+	Execute string `toml:"execute" json:"execute"`
 	// Graders is unset for languages that link graders through ${graders} in Compile alone.
 	Graders *LanguageGraders `toml:"graders" json:"graders,omitempty"`
 	// Variant names the only judge image that has the language; empty means every image.

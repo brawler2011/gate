@@ -626,8 +626,10 @@ func (e *execution) runShared(ctx context.Context, key string, steps []model.Dra
 	for _, t := range e.build.Snapshot.Draft.Tests {
 		if t.Input.Mode == "generator" && t.Input.File != "" && t.Input.ObjectID == nil && command(t.Input) == key {
 			tests = append(tests, t)
-			if !slices.Contains(names, t.Input.File) {
-				names = append(names, t.Input.File)
+			for _, name := range fromFile(t.Input.File) {
+				if !slices.Contains(names, name) {
+					names = append(names, name)
+				}
 			}
 		}
 	}
@@ -646,8 +648,13 @@ func (e *execution) runShared(ctx context.Context, key string, steps []model.Dra
 	}
 	run.missing = map[uuid.UUID]bool{}
 	for _, t := range tests {
-		id, ok := result.FileIDs[t.Input.File]
-		if !ok {
+		var id string
+		for _, name := range fromFile(t.Input.File) {
+			if id = result.FileIDs[name]; id != "" {
+				break
+			}
+		}
+		if id == "" {
 			run.missing[t.ID] = true
 			continue
 		}
@@ -656,6 +663,14 @@ func (e *execution) runShared(ctx context.Context, key string, steps []model.Dra
 		}
 	}
 	return nil
+}
+
+// fromFile lists the files a test's input may come from: Polygon takes 01 or 001 for the test numbered 1.
+func fromFile(name string) []string {
+	if name == "" || strings.Trim(name, "0123456789") != "" {
+		return []string{name}
+	}
+	return []string{name, "0" + name, "00" + name}
 }
 
 func (e *execution) runGenerator(ctx context.Context, steps []model.DraftStep, files []string) (*sandbox.GenerateResult, error) {
@@ -1106,6 +1121,10 @@ func (e *execution) checkSolutions(ctx context.Context) error {
 			continue
 		}
 		tests := e.solutions[sol.Name]
+		// The rest do not run when accepted solutions fail under a time rule; only those failures count.
+		if len(tests) == 0 && !e.uncompiled[sol.Name] {
+			continue
+		}
 		result := model.SolutionResult{Name: sol.Name, Verdict: string(sandbox.StatusOK)}
 		verdicts := make([]model.TestVerdict, len(tests))
 		for i, t := range tests {

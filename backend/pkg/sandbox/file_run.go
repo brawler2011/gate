@@ -36,7 +36,7 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 	if limits.CPU <= 0 || limits.Wall <= 0 || limits.Memory == 0 || limits.Processes == 0 || limits.Output <= 0 || limits.Diagnostic <= 0 || limits.Diagnostic > 64*1024 {
 		return nil, fmt.Errorf("invalid sandbox file execution limits")
 	}
-	argv, copyIn, err := s.program(executable, language, ".")
+	argv, copyIn, err := s.program(executable, language, ".", limits.Memory)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +65,8 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 	}, nil
 }
 
-// program lays out an executable under dir and returns its command line.
-func (s *Sandbox) program(executable Executable, language, dir string) ([]string, map[string]cmdFile, error) {
+// program lays out an executable under dir and returns its command line for a run with memory.
+func (s *Sandbox) program(executable Executable, language, dir string, memory bytesize.Size) ([]string, map[string]cmdFile, error) {
 	lang, err := s.config.Lookup(language)
 	if err != nil {
 		return nil, nil, err
@@ -85,7 +85,8 @@ func (s *Sandbox) program(executable Executable, language, dir string) ([]string
 		}
 		copyIn[path.Join(dir, file)] = *cachedFile(id)
 	}
-	return strings.Fields(strings.NewReplacer("${name}", name, "${dir}", dir).Replace(lang.Execute)), copyIn, nil
+	mib := strconv.FormatUint(memory.Uint64()/bytesize.MiB.Uint64(), 10)
+	return strings.Fields(strings.NewReplacer("${name}", name, "${dir}", dir, "${memory}", mib).Replace(lang.Execute)), copyIn, nil
 }
 
 // RunFiles exposes extra files as /dev/fd/3 onward without copying them into tmpfs.
