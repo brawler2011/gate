@@ -440,7 +440,8 @@ func unpack(t *testing.T, name string) string {
 
 // Solutions in languages the graders leave out are skipped, and the main solution moves to an accepted one that links.
 func TestImportSkipsSolutionsWithoutGraders(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/icpc/grader-sum", map[string]string{"submissions/accepted/0.go": "package main\n", "attachments/kit.zip": "PK\x03\x04\x00"})
+	plan, err := importDir(t, "../../pkg/testdata/icpc/grader-sum", map[string]string{"submissions/accepted/0.go": "package main\n", "attachments/kit.zip": "PK\x03\x04\x00",
+		"attachments/statement.pdf": "%PDF-1.4\n" + strings.Repeat("x", 9000) + "\x00"})
 	require.NoError(t, err)
 	defer plan.Close()
 	languages := map[string]string{}
