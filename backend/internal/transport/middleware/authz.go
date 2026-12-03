@@ -173,6 +173,7 @@ var endpointPolicies = map[string]level{
 	"UpdateProblem":                   authenticated,
 	"DeleteProblem":                   authenticated,
 	"ImportProblem":                   authenticated,
+	"ImportProblems":                  authenticated,
 	"DownloadProblemPackage":          authenticated,
 	"ListProblemPackages":             authenticated,
 	"ListProblemMembers":              authenticated,

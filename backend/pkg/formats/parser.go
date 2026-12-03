@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/formats/ejudge"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/formats/icpc"
 	"github.com/brawler2011/gate/backend/pkg/formats/pcms2"
@@ -44,6 +45,9 @@ func detect(fsys fs.FS) (string, error) {
 	if exists(fsys, "problem.json") && exists(fsys, "subtasks.json") {
 		return "tps", nil
 	}
+	if exists(fsys, ejudge.ContestConfig) || exists(fsys, ejudge.ProblemConfig) {
+		return "ejudge", nil
+	}
 	if exists(fsys, "task.yaml") && !exists(fsys, "problem.yaml") {
 		return "", spec.Fail(pkg.ErrUnsupported, "task.yaml", "", "This is a CMS task in the Italian format (task.yaml), which Gate does not import: its statements follow each organizer's own templates. Import the task's TPS, Polygon or ICPC package instead")
 	}
@@ -51,7 +55,7 @@ func detect(fsys fs.FS) (string, error) {
 		if _, err := fs.Stat(fsys, "problem.properties"); err == nil {
 			return "", spec.Fail(pkg.ErrUnsupported, "problem.properties", "", "The directory has only problem.properties, without problem.xml, tests or a statement: import the problem's Polygon or ICPC package instead")
 		}
-		return "", spec.Fail(pkg.ErrPackageLayout, "", "", "No problem.xml, problem.yaml or problem.json in the package root: Gate imports Polygon, PCMS2, ICPC, TPS and Gate packages")
+		return "", spec.Fail(pkg.ErrPackageLayout, "", "", "No problem.xml, problem.yaml, problem.json, problem.cfg or conf/serve.cfg in the package root: Gate imports Polygon, PCMS2, ICPC, TPS, ejudge and Gate packages")
 	}
 	data, err := spec.ReadFile(fsys, "problem.yaml")
 	if err != nil {
@@ -82,7 +86,35 @@ func Read(dir string) (*spec.Problem, error) {
 	if err != nil {
 		return nil, err
 	}
+	return read(fsys, format)
+}
+
+// ReadAll reads each problem of a package; only ejudge contests hold several.
+func ReadAll(dir string) ([]*spec.Problem, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open package: %w", err)
+	}
+	defer root.Close()
+	fsys := root.FS()
+	format, err := detect(fsys)
+	if err != nil {
+		return nil, err
+	}
+	if format == "ejudge" {
+		return ejudge.ReadAll(fsys)
+	}
+	p, err := read(fsys, format)
+	if err != nil {
+		return nil, err
+	}
+	return []*spec.Problem{p}, nil
+}
+
+func read(fsys fs.FS, format string) (*spec.Problem, error) {
 	switch format {
+	case "ejudge":
+		return ejudge.Read(fsys)
 	case "gfmt":
 		return gfmt.Read(fsys)
 	case "tps":

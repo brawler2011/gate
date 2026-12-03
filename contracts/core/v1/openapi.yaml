@@ -416,6 +416,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreationResponseModel"
+  /problems/import:
+    post:
+      summary: "Create problems from an archive"
+      description: "Creates a problem for each problem of the archive: one for most packages, one per problem of an ejudge contest."
+      tags: [problems]
+      operationId: ImportProblems
+      parameters:
+        - $ref: "#/components/parameters/OrganizationIDQuery"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - package
+              properties:
+                package:
+                  type: string
+                  format: binary
+                  description: Problem or contest archive (zip)
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Created problems in archive order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [problems]
+                properties:
+                  problems:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
   /problem-templates:
     get:
       summary: "List problem templates"

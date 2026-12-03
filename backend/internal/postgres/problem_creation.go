@@ -11,18 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
-func (r *ProblemDraftsRepo) FinalizeCreate(ctx context.Context, org, user uuid.UUID, draft model.Draft, objects []model.StoredObject) error {
-	if err := draft.ComputeScores(); err != nil {
-		return pkg.Wrap(pkg.ErrInvalid, err, "invalid weights")
+// FinalizeCreate creates the problems together, so an archive of several imports whole or not at all.
+func (r *ProblemDraftsRepo) FinalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft) error {
+	for i := range created {
+		if err := created[i].Draft.ComputeScores(); err != nil {
+			return pkg.Wrap(pkg.ErrInvalid, err, "invalid weights")
+		}
+		if err := created[i].Draft.Validate(r.quotas); err != nil {
+			return pkg.Wrap(pkg.ErrInvalid, err, "invalid template")
+		}
 	}
-	if err := draft.Validate(r.quotas); err != nil {
-		return pkg.Wrap(pkg.ErrInvalid, err, "invalid template")
-	}
-	_, err := serializableRetry(func() (struct{}, error) { return struct{}{}, r.finalizeCreate(ctx, org, user, draft, objects) })
+	_, err := serializableRetry(func() (struct{}, error) { return struct{}{}, r.finalizeCreate(ctx, org, user, created) })
 	return err
 }
 
-func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.UUID, draft model.Draft, objects []model.StoredObject) error {
+func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft) error {
 	tx, err := beginSerializable(ctx, r.pool)
 	if err != nil {
 		return err
@@ -33,17 +36,20 @@ func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.U
 		return err
 	}
 	repo := &ProblemsRepo{queries: q}
-	if err := repo.CreateProblem(ctx, &model.CreateProblemParams{ID: draft.ProblemID, OrganizationID: org, Title: draft.Title, ShortName: draft.ShortName, Visibility: model.ProblemVisibilityPrivate}); err != nil {
-		return err
-	}
-	if err := repo.CreateProblemMember(ctx, &model.CreateProblemMemberParams{ProblemID: draft.ProblemID, UserID: user, Role: accessmodel.ProblemOwner}); err != nil {
-		return err
-	}
-	if err := insertObjects(ctx, tx, objects); err != nil {
-		return err
-	}
-	if err := writeDraft(ctx, tx, draft, objectIDs(objects)); err != nil {
-		return err
+	for _, c := range created {
+		draft := c.Draft
+		if err := repo.CreateProblem(ctx, &model.CreateProblemParams{ID: draft.ProblemID, OrganizationID: org, Title: draft.Title, ShortName: draft.ShortName, Visibility: model.ProblemVisibilityPrivate}); err != nil {
+			return err
+		}
+		if err := repo.CreateProblemMember(ctx, &model.CreateProblemMemberParams{ProblemID: draft.ProblemID, UserID: user, Role: accessmodel.ProblemOwner}); err != nil {
+			return err
+		}
+		if err := insertObjects(ctx, tx, c.Objects); err != nil {
+			return err
+		}
+		if err := writeDraft(ctx, tx, draft, objectIDs(c.Objects)); err != nil {
+			return err
+		}
 	}
 	return commitTx(ctx, tx)
 }

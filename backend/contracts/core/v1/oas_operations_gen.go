@@ -90,6 +90,7 @@ const (
 	GetUserOperation                            OperationName = "GetUser"
 	GetUserAvatarOperation                      OperationName = "GetUserAvatar"
 	ImportProblemOperation                      OperationName = "ImportProblem"
+	ImportProblemsOperation                     OperationName = "ImportProblems"
 	InviteContestParticipantOperation           OperationName = "InviteContestParticipant"
 	InviteOrganizationMemberOperation           OperationName = "InviteOrganizationMember"
 	ListContestAnnouncementsOperation           OperationName = "ListContestAnnouncements"

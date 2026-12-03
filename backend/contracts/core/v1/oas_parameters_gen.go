@@ -7306,6 +7306,71 @@ func decodeImportProblemParams(args [1]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// ImportProblemsParams is parameters of ImportProblems operation.
+type ImportProblemsParams struct {
+	// UUID of the organization.
+	OrganizationID OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackImportProblemsParams(packed middleware.Parameters) (params ImportProblemsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "organization_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrganizationID = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeImportProblemsParams(args [0]string, argsEscaped bool, r *http.Request) (params ImportProblemsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: organization_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "organization_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrganizationIDVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrganizationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrganizationID.SetTo(paramsDotOrganizationIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "organization_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // InviteContestParticipantParams is parameters of InviteContestParticipant operation.
 type InviteContestParticipantParams struct {
 	// UUID of the contest.

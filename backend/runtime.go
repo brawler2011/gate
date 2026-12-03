@@ -448,7 +448,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 				switch operation {
 				case "SaveProblemDraft":
 					return int64(problemPolicy.RequestBytes)
-				case "ImportProblem":
+				case "ImportProblem", "ImportProblems":
 					return int64(problemPolicy.Limits.ObjectBytes + bytesize.MiB)
 				case "UploadProblemDraft":
 					return int64(2*problemPolicy.Limits.ObjectBytes + bytesize.MiB)

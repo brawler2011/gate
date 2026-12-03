@@ -24,6 +24,7 @@ type ProblemDraftUC interface {
 	CancelBuild(context.Context, uuid.UUID, uuid.UUID) error
 	Upload(context.Context, uuid.UUID, int64, model.UploadChange, map[string]io.Reader) (model.Draft, error)
 	Import(context.Context, uuid.UUID, int64, io.Reader) (model.Draft, error)
+	ImportProblems(context.Context, uuid.UUID, io.Reader) ([]model.ImportedProblem, error)
 	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, string, error)
 	Export(context.Context, uuid.UUID) (io.ReadCloser, error)
 	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (map[string]string, error)

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<problem package="ru.example" id="A" type="standard">
+  <statement language="ru_RU">
+    <title>A+B</title>
+    <description><p>Сложите числа <i>a</i> и <i>b</i>.</p></description>
+    <input_format><p>Два целых числа, по модулю не больше 10<sup>9</sup>.</p></input_format>
+    <output_format><p>Сумма чисел.</p></output_format>
+  </statement>
+  <examples>
+    <example>
+      <input>1 2
+</input>
+      <output>3
+</output>
+    </example>
+  </examples>
+</problem>

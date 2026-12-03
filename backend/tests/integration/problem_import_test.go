@@ -32,6 +32,9 @@ func (s *IntegrationTestSuite) TestAuthorPackagesImportAndBuild() {
 		if name == "gfmt/a-plus-b" {
 			continue // the builtin template, which TestBuiltinTemplatesBuildAndJudge builds
 		}
+		if name == "ejudge/contest" {
+			continue // several problems, which TestEjudgeContestImport builds
+		}
 		// Builds claim the next queued build, so each package gets its own database.
 		runIsolated(s.T(), name, func(s *IntegrationTestSuite) {
 			admin := s.createUser("admin_import", accessmodel.UserRoleAdmin)
@@ -65,6 +68,34 @@ func (s *IntegrationTestSuite) TestAuthorPackagesImportAndBuild() {
 				s.Zero(int64(built.Limits.TimeMs)%rule.ResolutionMs, "derived limit %d ms", built.Limits.TimeMs)
 			}
 		})
+	}
+}
+
+// An ejudge contest creates one problem per judged problem, with what each inherits from its abstract problem, and they build and judge.
+func (s *IntegrationTestSuite) TestEjudgeContestImport() {
+	admin := s.createUser("admin_ejudge", accessmodel.UserRoleAdmin)
+	org := s.createOrganization("ejudge-org", "Ejudge Organization", admin.Id)
+	ctx := withTestUser(s.ctx, admin.Id)
+	var archive bytes.Buffer
+	w := zip.NewWriter(&archive)
+	s.Require().NoError(w.AddFS(os.DirFS("../../pkg/testdata/ejudge/contest")))
+	s.Require().NoError(w.Close())
+	imported, err := s.client.ImportProblems(ctx, &corev1.ImportProblemsReq{Package: ht.MultipartFile{Name: "contest.zip", File: bytes.NewReader(archive.Bytes()), Size: int64(archive.Len())}},
+		corev1.ImportProblemsParams{OrganizationID: corev1.NewOptUUID(org.ID)})
+	s.Require().NoError(err)
+	s.Require().Len(imported.Problems, 3)
+	for i, want := range []struct {
+		title     string
+		timeLimit int64
+		maxScore  string
+	}{{"Sum", 2000, "100.00"}, {"Maximum", 3000, "100.00"}, {"Half", 2000, "100.00"}} {
+		problem := imported.Problems[i]
+		s.Equal(want.title, problem.Title)
+		draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem.ID})
+		s.Require().NoError(err)
+		s.Equal([3]any{want.timeLimit, int64(128), corev1.ProblemGradingPoints}, [3]any{draft.TimeLimitMs.Value, draft.MemoryLimitMB, draft.Grading})
+		built := s.loadPackage(s.buildPackage(admin.Id, problem.ID)).Format.Problem
+		s.Equal(want.maxScore, built.MaxScore.String())
 	}
 }
 

@@ -47,13 +47,15 @@ var prelude = "\\renewcommand{\\t}[1]{\\texttt{#1}}\n" +
 	"\\newcommand{\\texttrademark}{™}\n" +
 	// Kattis statements switch on plasTeX; Gate takes the LaTeX branch, as in the PDF.
 	"\\newif\\ifplastex\n" +
+	// pandoc writes HTML line breaks as \hfill\break or \strut\\.
+	"\\renewcommand{\\break}{\\\\}\n" +
 	layoutMacros
 
 // layoutMacros drop commands that only change layout. \quad stays out: pandoc expands macros in math too.
 // pandoc keeps an environment and a command under one name, so each size command is defined after its environment.
 var layoutMacros = func() string {
 	var b strings.Builder
-	for _, c := range strings.Fields("noindent indent centering smallskip medskip bigskip hfil hfill vfil vfill newpage clearpage") {
+	for _, c := range strings.Fields("noindent indent centering smallskip medskip bigskip hfil hfill vfil vfill newpage clearpage strut") {
 		fmt.Fprintf(&b, "\\renewcommand{\\%s}{}\n", c)
 	}
 	for _, c := range strings.Fields("tiny scriptsize footnotesize small normalsize large Large LARGE huge Huge") {

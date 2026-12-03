@@ -774,6 +774,16 @@ func (UnimplementedHandler) ImportProblem(ctx context.Context, req *ImportProble
 	return r, ht.ErrNotImplemented
 }
 
+// ImportProblems implements ImportProblems operation.
+//
+// Creates a problem for each problem of the archive: one for most packages, one per problem of an
+// ejudge contest.
+//
+// POST /problems/import
+func (UnimplementedHandler) ImportProblems(ctx context.Context, req *ImportProblemsReq, params ImportProblemsParams) (r *ImportProblemsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // InviteContestParticipant implements InviteContestParticipant operation.
 //
 // Invite a user to take part in the contest.

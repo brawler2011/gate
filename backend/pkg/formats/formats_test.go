@@ -2,6 +2,7 @@ package formats
 
 import (
 	"cmp"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,6 +92,8 @@ func TestReadTestdataPackages(t *testing.T) {
 			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/2.00/0.00/0.00"}},
 		"icpc/guess": {Type: "interactive/pass-fail", Validators: []string{"validate.py"}, Interactor: "validate.cc", Main: "submissions/accepted/guess.cc", Statements: []string{"en"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "secret/sum/10.00/0.00/0.00"}},
+		"ejudge/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Main: "solution.cpp", Library: testlib, Statements: []string{"ru"},
+			Groups: []string{"/sum/3.00/1.00/0.00"}},
 		"pcms2/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/12.00/3.00/0.00"}},
 		"pcms2/classic-a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
@@ -704,6 +707,94 @@ func TestClassicPCMS2(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, want.Title, p.Title)
 	require.Len(t, p.Solutions, len(want.Solutions))
+}
+
+// A contest imports each judged problem with what it inherits from its abstract problem; quizzes stay out.
+func TestEjudgeContest(t *testing.T) {
+	dir := filepath.Join("..", "testdata", "ejudge", "contest")
+	problems, err := ReadAll(dir)
+	require.NoError(t, err)
+	require.Len(t, problems, 3)
+	sum, maximum, half := problems[0], problems[1], problems[2]
+	require.Equal(t, [4]any{"Sum", 2000, 128, "points"}, [4]any{sum.Title, sum.TimeLimitMs, sum.MemoryLimitMb, sum.Grading})
+	require.Equal(t, [2]string{"", ""}, [2]string{sum.InputFile, sum.OutputFile})
+	require.Equal(t, "problems/sum/check.cpp", sum.Checker.Path)
+	require.Equal(t, "problems/sum/sum.cpp", sum.MainSolution)
+	test := func(n int, worth points.Value) spec.Test {
+		name := fmt.Sprintf("problems/sum/tests/%02d", n)
+		return spec.Test{Input: name, Answer: name + ".a", Ordinal: n, Points: worth * points.Unit}
+	}
+	sample := test(1, 0)
+	sample.Sample = true
+	require.Equal(t, spec.Group{Groups: []spec.Group{
+		{Name: "0", Aggregate: "sum", Tests: []spec.Test{sample}},
+		{Name: "1", Aggregate: "min", StopOnFailure: true, Requires: []string{"0"}, Tests: []spec.Test{test(2, 40), test(3, 40)}},
+		{Name: "2", Aggregate: "min", StopOnFailure: true, Requires: []string{"1"}, Feedback: "none", Tests: []spec.Test{test(4, 60)}},
+	}}, sum.Testset)
+
+	require.Equal(t, [3]any{"Maximum", 3000, "ncmp"}, [3]any{maximum.Title, maximum.TimeLimitMs, maximum.Checker.Standard})
+	var worth []string
+	for _, t := range maximum.Testset.Tests {
+		worth = append(worth, t.Points.String())
+	}
+	require.Equal(t, []string{"0.00", "50.00", "50.00"}, worth)
+	require.Contains(t, maximum.Statements[0].Fragments["legend"], "наибольшее")
+	require.Equal(t, []spec.File{{Name: "max.png", Path: "statements/max.png"}}, maximum.Assets)
+
+	require.Equal(t, [2]string{"Half", "cmp_double.cpp"}, [2]string{half.Title, half.Checker.Name})
+	require.Contains(t, half.Checker.Text, "#define EJUDGE_EPS 1e-06\n")
+
+	_, err = Read(dir)
+	require.ErrorContains(t, err, "conf/serve.cfg describes 3 problems")
+}
+
+// A checker for a server with testlib.h installed compiles with Gate's.
+func TestEjudgeCheckerWithoutTestlib(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "problem.cfg", "[problem]\nshort_name = \"A\"\nuse_stdin\nuse_stdout\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\ncheck_cmd = \"check\"\n")
+	write(t, dir, "check.cpp", "#include \"testlib.h\"\n")
+	write(t, dir, "tests/001.dat", "1\n")
+	write(t, dir, "tests/001.ans", "1\n")
+	p, err := Read(dir)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"testlib.h": "testlib.h"}, p.Checker.Dependencies)
+	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "testlib.h", System: true}}, p.Library)
+}
+
+// What ejudge does only through programs or settings Gate lacks fails the import, naming it.
+func TestEjudgeRejectsWhatGateLacks(t *testing.T) {
+	for want, files := range map[string]map[string]string{
+		"valuer_cmd valuer scores by a program":            {"problem.cfg": "valuer_cmd = \"valuer\"\n"},
+		"pass_if_count has no Gate counterpart":            {"problem.cfg": "valuer_cmd = \"../gvaluer\"\n", "valuer.cfg": "group 0 {\n tests 1;\n score 100;\n pass_if_count 1;\n}\n"},
+		"checker.c does not use testlib":                   {"problem.cfg": "check_cmd = \"checker\"\n", "checker.c": "#include \"checker.h\"\n"},
+		"no memory limit":                                  {"problem.cfg": "max_vm_size = \n"},
+		"lets solutions use either the stream or the file": {"problem.cfg": "input_file = \"input.txt\"\n"},
+		"no answers: without use_corr":                     {"problem.cfg": "use_corr = 0\n"},
+		"cmp_double needs checker_env EPS":                 {"problem.cfg": "standard_checker = \"cmp_double\"\n"},
+		"ejudge awards full_score 100": {
+			"conf/serve.cfg":           "score_system = kirov\nadvanced_layout\n[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\nstandard_checker = \"cmp_int\"\ntest_score = 10\n",
+			"problems/A/tests/001.dat": "1\n", "problems/A/tests/001.ans": "1\n",
+		},
+		"answer tests/002.ans of test 2 is missing": {"tests/002.dat": "2\n"},
+	} {
+		t.Run(want, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, dir, "check.cpp", "#include \"testlib.h\"\n")
+			write(t, dir, "tests/001.dat", "1\n")
+			write(t, dir, "tests/001.ans", "1\n")
+			for name, content := range files {
+				if name == "problem.cfg" {
+					content = "[problem]\nshort_name = \"A\"\nuse_stdin\nuse_stdout\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\ncheck_cmd = \"check\"\n" + content
+				}
+				write(t, dir, name, content)
+			}
+			if _, ok := files["problem.cfg"]; !ok && files["conf/serve.cfg"] == "" {
+				write(t, dir, "problem.cfg", "[problem]\nshort_name = \"A\"\nuse_corr\ntime_limit = 1\nmax_vm_size = 64M\ncheck_cmd = \"check\"\n")
+			}
+			_, err := ReadAll(dir)
+			require.ErrorContains(t, err, want)
+		})
+	}
 }
 
 func TestPCMS2ProgramHeaders(t *testing.T) {

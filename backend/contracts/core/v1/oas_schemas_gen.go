@@ -4842,6 +4842,60 @@ func (s *ImportProblemReq) SetPackage(val ht.MultipartFile) {
 	s.Package = val
 }
 
+type ImportProblemsOK struct {
+	Problems []ImportProblemsOKProblemsItem `json:"problems"`
+}
+
+// GetProblems returns the value of Problems.
+func (s *ImportProblemsOK) GetProblems() []ImportProblemsOKProblemsItem {
+	return s.Problems
+}
+
+// SetProblems sets the value of Problems.
+func (s *ImportProblemsOK) SetProblems(val []ImportProblemsOKProblemsItem) {
+	s.Problems = val
+}
+
+type ImportProblemsOKProblemsItem struct {
+	ID    uuid.UUID `json:"id"`
+	Title string    `json:"title"`
+}
+
+// GetID returns the value of ID.
+func (s *ImportProblemsOKProblemsItem) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *ImportProblemsOKProblemsItem) GetTitle() string {
+	return s.Title
+}
+
+// SetID sets the value of ID.
+func (s *ImportProblemsOKProblemsItem) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ImportProblemsOKProblemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ImportProblemsReq struct {
+	// Problem or contest archive (zip).
+	Package ht.MultipartFile `json:"package"`
+}
+
+// GetPackage returns the value of Package.
+func (s *ImportProblemsReq) GetPackage() ht.MultipartFile {
+	return s.Package
+}
+
+// SetPackage sets the value of Package.
+func (s *ImportProblemsReq) SetPackage(val ht.MultipartFile) {
+	s.Package = val
+}
+
 // What an invitation or join link leads to.
 // Ref: #/components/schemas/InvitationKind
 type InvitationKind string

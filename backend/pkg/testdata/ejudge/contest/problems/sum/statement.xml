@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<problem>
+  <statement language="ru_RU">
+    <title>Сумма</title>
+    <description><p>Выведите сумму двух чисел.</p></description>
+    <input_format><p>Два целых числа.</p></input_format>
+    <output_format><p>Их сумма.</p></output_format>
+  </statement>
+  <examples>
+    <example>
+      <input>1 2</input>
+      <output>3</output>
+    </example>
+  </examples>
+</problem>

@@ -139,6 +139,8 @@ type Statement struct {
 	TeX      string
 	Markdown string
 	HTML     string
+	// Fragments hold the HTML of each section that the reader takes out of a file of another kind, such as ejudge XML.
+	Fragments map[string]string
 	// PDF names an asset holding the whole statement.
 	PDF      string
 	Sections map[string]string
