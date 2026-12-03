@@ -1,6 +1,6 @@
 Polygon names each program's configuration in source.type: a GCC build with
-a standard selects that standard, whatever the extension suggests, with C++11,
-C++14 and no standard building as C++17; plain rust is the 2021 edition; a
+a standard selects that standard, whatever the extension suggests, with no
+standard building as C++17; GNU C is C11; plain rust is the 2021 edition; a
 source without a type gets the configuration its extension suggests.
 
 -- problem.xml --
@@ -19,6 +19,8 @@ source without a type gets the configuration its extension suggests.
     <solution tag="accepted"><source path="solutions/bare.cpp" type="cpp.g++"/></solution>
     <solution tag="accepted"><source path="solutions/fast.rs" type="rust"/></solution>
     <solution tag="accepted"><source path="solutions/web.js" type="javascript.node"/></solution>
+    <solution tag="accepted"><source path="solutions/legacy.c" type="c.gcc"/></solution>
+    <solution tag="accepted"><source path="solutions/old11.cpp" type="cpp.g++11"/></solution>
   </solutions></assets>
 </problem>
 -- solutions/main.cpp --
@@ -37,5 +39,9 @@ int main() {}
 fn main() {}
 -- solutions/web.js --
 console.log()
+-- solutions/legacy.c --
+main() {}
+-- solutions/old11.cpp --
+int main() {}
 -- tests/01 --
 1

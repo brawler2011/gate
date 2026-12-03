@@ -110,7 +110,7 @@ variant = "full"
 func TestGradedLanguagesOfRepositoryCatalog(t *testing.T) {
 	cfg, err := LoadConfig("../../../judge/langs.toml", VariantMinimal)
 	require.NoError(t, err)
-	cpp := []string{"cpp23", "cpp20", "cpp17"}
+	cpp := []string{"cpp23", "cpp20", "cpp17", "cpp14", "cpp11"}
 	all := []string{"grader.cpp", "grader.h", "grader.py", "grader.java"}
 	for _, tc := range []struct {
 		name     string

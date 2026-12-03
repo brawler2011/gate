@@ -248,7 +248,10 @@ public class Main {
 	t.Run("catalog configurations", func(t *testing.T) {
 		sources := map[string]string{
 			"c":       "#include <stdio.h>\n#include <math.h>\nint main(void){long long a,b;scanf(\"%lld %lld\",&a,&b);printf(\"%lld\\n\",a+b+(long long)sqrt(0.0));}",
+			"c11":     "#include <stdio.h>\n#include <math.h>\nint main(void){long long a,b;scanf(\"%lld %lld\",&a,&b);printf(\"%lld\\n\",a+b+(long long)sqrt(0.0));}",
 			"cpp17":   cppSum,
+			"cpp14":   cppSum,
+			"cpp11":   cppSum,
 			"cpp20":   cppSum,
 			"cpp23":   cppSum,
 			"python3": pythonSum,
