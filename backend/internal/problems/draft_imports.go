@@ -85,8 +85,12 @@ func (uc *DraftUseCase) runImport(ctx context.Context, p *importProgress, root s
 	defer os.RemoveAll(root)
 	defer archive.file.Close()
 	stop := uc.recordImport(ctx, p)
-	err := uc.importArchive(ctx, p, root, archive, title)
+	created, done, err := uc.importArchive(ctx, p, root, archive, title)
+	// The transaction creating the problems is the only writer of the done import.
 	stop()
+	if err == nil {
+		err = uc.Repo.FinalizeCreate(ctx, p.imp.OrganizationID, p.imp.UserID, created, &done)
+	}
 	if err == nil {
 		return
 	}
@@ -103,16 +107,16 @@ func (uc *DraftUseCase) runImport(ctx context.Context, p *importProgress, root s
 	}
 }
 
-func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, root string, archive spooledUpload, title string) error {
+func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, root string, archive spooledUpload, title string) ([]model.CreatedDraft, model.ProblemImport, error) {
 	p.begin(model.StageExtract)
 	packageRoot, err := uc.extractImport(root, archive)
 	if err != nil {
-		return err
+		return nil, model.ProblemImport{}, err
 	}
 	p.begin(model.StageRead)
 	problems, err := formats.ReadAll(packageRoot)
 	if err != nil {
-		return uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
+		return nil, model.ProblemImport{}, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
 	}
 	statements, tests := 0, 0
 	for _, problem := range problems {
@@ -126,7 +130,7 @@ func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, ro
 	files := 0
 	for i, problem := range problems {
 		if plans[i], err = uc.planImport(ctx, root, packageRoot, problem, uuid.New(), 1, p); err != nil {
-			return err
+			return nil, model.ProblemImport{}, err
 		}
 		files += len(plans[i].objects)
 	}
@@ -144,7 +148,7 @@ func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, ro
 		}
 		objects, err := uc.uploadImport(ctx, p.imp.OrganizationID, plan, p)
 		if err != nil {
-			return err
+			return nil, model.ProblemImport{}, err
 		}
 		if len(plan.converted) > 0 {
 			slog.InfoContext(ctx, "import converted text files to UTF-8", "problem_id", id, "files", plan.converted)
@@ -156,11 +160,10 @@ func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, ro
 		imported[i] = model.ImportedProblem{ID: id, Title: plan.draft.Title}
 	}
 	p.begin(model.StageSave)
-	done := p.finish(imported)
-	return uc.Repo.FinalizeCreate(ctx, p.imp.OrganizationID, p.imp.UserID, created, &done)
+	return created, p.finish(imported), nil
 }
 
-// recordImport writes changed progress and renews the lease until stop, which waits for the last write.
+// recordImport writes changed progress and renews the lease until stop, which writes what changed last.
 func (uc *DraftUseCase) recordImport(ctx context.Context, p *importProgress) (stop func()) {
 	done, finished := make(chan struct{}), make(chan struct{})
 	go func() {
@@ -168,14 +171,14 @@ func (uc *DraftUseCase) recordImport(ctx context.Context, p *importProgress) (st
 		ticker := time.NewTicker(importWriteInterval)
 		defer ticker.Stop()
 		renewed := time.Now()
-		for {
+		for stopped := false; !stopped; {
 			select {
 			case <-done:
-				return
+				stopped = true
 			case <-ticker.C:
 			}
 			imp, changed := p.snapshot()
-			if !changed && time.Since(renewed) < importLease/3 {
+			if !changed && (stopped || time.Since(renewed) < importLease/3) {
 				continue
 			}
 			if err := uc.Repo.UpdateImport(ctx, imp, time.Now().Add(importLease)); err != nil {
@@ -270,12 +273,17 @@ func (p *importProgress) copy() model.ProblemImport {
 	return imp
 }
 
-// finish returns the done import without recording it, which only the transaction creating its problems may do.
+// finish returns the done import and leaves the progress, which a failed save still shows, as it is.
 func (p *importProgress) finish(problems []model.ImportedProblem) model.ProblemImport {
-	p.begin("")
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	imp := p.copy()
+	now := time.Now()
+	for i := range imp.Stages {
+		if s := &imp.Stages[i]; s.StartedAt != nil && s.FinishedAt == nil {
+			s.FinishedAt = &now
+		}
+	}
 	imp.Status, imp.Problems = model.ImportDone, problems
 	return imp
 }

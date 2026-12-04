@@ -75,7 +75,10 @@ const ImportPage = (): ReactNode => {
   const {slug, import_id} = useParams() as {slug: string; import_id: string};
   const {user} = useSession();
   const navigate = useNavigate();
-  const query = api.useQuery("get", "/problem-imports/{id}", {params: {path: {id: import_id}}});
+  // Polling catches a running import whose server stopped, which no event reports.
+  const query = api.useQuery("get", "/problem-imports/{id}", {params: {path: {id: import_id}}}, {
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 10_000 : false),
+  });
   const imp = query.data;
   const running = imp?.status === "running";
   const {refetch} = query;
