@@ -10,13 +10,14 @@ import (
 // classArg in a language's code_file and compile stands for the source's public top-level Java class.
 const classArg = "${class}"
 
-// defaultClass keeps programs without a public top-level class building as before.
+// defaultClass names programs without a public top-level class or a top-level class with main.
 const defaultClass = "Main"
 
 // javac translates Unicode escapes before it reads tokens.
 var unicodeEscape = regexp.MustCompile(`\\u+([0-9a-fA-F]{4})`)
 
-// javaClass names the public top-level type, which javac requires to match the file name.
+// javaClass names the public top-level type, which javac requires to match the file name,
+// or else the first top-level type that declares main, since the jar runs it.
 func javaClass(source []byte) string {
 	source = unicodeEscape.ReplaceAllFunc(source, func(m []byte) []byte {
 		s, err := strconv.Unquote(`"\u` + string(m[len(m)-4:]) + `"`)
@@ -29,6 +30,7 @@ func javaClass(source []byte) string {
 		return j+2 < len(source) && source[j] == '"' && source[j+1] == '"' && source[j+2] == '"'
 	}
 	depth, parens, public, typeKeyword := 0, 0, false, false
+	var current, previous, withMain string
 	for i := 0; i < len(source); {
 		c := source[i]
 		switch {
@@ -80,16 +82,21 @@ func javaClass(source []byte) string {
 			for i < len(source) && (isIdentStart(source[i]) || source[i] >= '0' && source[i] <= '9') {
 				i++
 			}
+			word := string(source[start:i])
+			if depth == 1 && word == "main" && previous == "void" && withMain == "" {
+				withMain = current
+			}
+			previous = word
 			if depth != 0 {
 				continue
 			}
-			word := string(source[start:i])
 			switch {
 			case typeKeyword:
 				typeKeyword = false
 				if public && utf8.ValidString(word) {
 					return word
 				}
+				current = word
 			case word == "public":
 				public = true
 			case slices.Contains([]string{"class", "interface", "enum", "record"}, word):
@@ -98,6 +105,9 @@ func javaClass(source []byte) string {
 		default:
 			i++
 		}
+	}
+	if withMain != "" && utf8.ValidString(withMain) {
+		return withMain
 	}
 	return defaultClass
 }
