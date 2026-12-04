@@ -27,9 +27,9 @@ func NewOrganizationsRepo(db *pgxpool.Pool) *OrganizationsRepo {
 }
 
 func (r *OrganizationsRepo) CreateOrganization(ctx context.Context, input *organizationsmodel.CreateOrganizationInput) (*organizationsmodel.Organization, error) {
-	joinPolicy := string(input.JoinPolicy)
+	joinPolicy := input.JoinPolicy
 	if joinPolicy == "" {
-		joinPolicy = string(accessmodel.JoinByRequest)
+		joinPolicy = accessmodel.JoinByRequest
 	}
 
 	org, err := r.q.CreateOrganization(ctx, sqlc.CreateOrganizationParams{
@@ -38,7 +38,7 @@ func (r *OrganizationsRepo) CreateOrganization(ctx context.Context, input *organ
 		Name:        input.Name,
 		Description: input.Description,
 		AvatarUrl:   input.AvatarURL,
-		Column6:     joinPolicy,
+		JoinPolicy:  joinPolicy,
 	})
 	if err != nil {
 		return nil, dbError("create organization", err)
