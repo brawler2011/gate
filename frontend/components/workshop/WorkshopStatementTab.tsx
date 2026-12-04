@@ -6,6 +6,7 @@ import {IconCopy, IconPencil, IconTrash, IconUpload} from "@tabler/icons-react";
 import {useMutation, useQuery} from "@tanstack/react-query";
 import {useState} from "react";
 
+import {ProblemSamples} from "@/components/problems/ProblemSamples";
 import {StatementHtml} from "@/components/problems/StatementHtml";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap, type Problem} from "@/lib/api";
@@ -29,6 +30,10 @@ const SECTION_TITLES: Record<StatementSection, string> = {
   scoring: "Система оценки",
   tutorial: "Разбор",
 };
+
+// The contest page's order, where samples go between scoring and notes.
+const SITE_ORDER_BEFORE_SAMPLES: StatementSection[] = ["legend", "input", "output", "interaction", "scoring"];
+const SITE_ORDER_AFTER_SAMPLES: StatementSection[] = ["notes", "tutorial"];
 
 type StatementProps = {draft: ProblemDraft; problemId: string; statement: ProblemDraftStatement};
 
@@ -55,6 +60,16 @@ const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
     return asset && objectUrl(problemId, asset.object_id);
   };
   const error = html.error ?? pdf.error;
+  const section = (key: StatementSection): ReactNode => html.data?.html[key] && (
+    <Box key={key}>
+      {key !== "legend" && (
+        <Text fw={600} mb={4}>
+          {SECTION_TITLES[key]}
+        </Text>
+      )}
+      <StatementHtml html={html.data.html[key]} assetUrl={assetUrl} />
+    </Box>
+  );
   return (
     <Stack gap="md" className="problem-statement">
       <Group gap="xs">
@@ -71,16 +86,14 @@ const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
           <Text fw={700} size="xl">
             {statement.title.trim() || draft.title}
           </Text>
-          {STATEMENT_SECTIONS.filter((key) => html.data[key]).map((key) => (
-            <Box key={key}>
-              {key !== "legend" && (
-                <Text fw={600} mb={4}>
-                  {SECTION_TITLES[key]}
-                </Text>
-              )}
-              <StatementHtml html={html.data[key]} assetUrl={assetUrl} />
-            </Box>
-          ))}
+          {SITE_ORDER_BEFORE_SAMPLES.map(section)}
+          <ProblemSamples samples={html.data.samples} />
+          {html.data.pending_samples > 0 && (
+            <Text size="sm" c="dimmed">
+              Примеров, которые появятся после сборки: {html.data.pending_samples}
+            </Text>
+          )}
+          {SITE_ORDER_AFTER_SAMPLES.map(section)}
         </>
       )}
     </Stack>

@@ -1085,7 +1085,7 @@ func (UnimplementedHandler) PatchPostById(ctx context.Context, req OptPatchPostB
 // Fails with a format error that names the section and line pandoc cannot show.
 //
 // POST /problems/{id}/draft/statement-preview
-func (UnimplementedHandler) PreviewProblemDraftStatement(ctx context.Context, req *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (r StatementPreview, _ error) {
+func (UnimplementedHandler) PreviewProblemDraftStatement(ctx context.Context, req *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (r *StatementPreview, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

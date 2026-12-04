@@ -1618,7 +1618,7 @@ func encodePatchPostByIdResponse(response *PatchPostByIdOK, w http.ResponseWrite
 	return nil
 }
 
-func encodePreviewProblemDraftStatementResponse(response StatementPreview, w http.ResponseWriter) error {
+func encodePreviewProblemDraftStatementResponse(response *StatementPreview, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

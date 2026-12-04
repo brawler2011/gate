@@ -283,7 +283,7 @@ paths:
     post:
       tags: [problems]
       operationId: PreviewProblemDraftStatementPdf
-      summary: Typeset an edited draft statement as builds print it, without samples
+      summary: Typeset an edited draft statement as builds print it, with the samples known without a build
       description: "Fails with a format error that names the section and line of the LaTeX error."
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -3801,10 +3801,25 @@ components:
           nullable: true
           description: The stored bytes of a binary file, such as a jar Java programs get on their classpath; null for text.
     StatementPreview:
-      description: Sanitized HTML by section name; math is left as \(...\) and \[...\] for KaTeX, and images name their assets.
       type: object
-      additionalProperties:
-        type: string
+      required:
+      - html
+      - samples
+      - pending_samples
+      properties:
+        html:
+          description: Sanitized HTML by section name; math is left as \(...\) and \[...\] for KaTeX, and images name their assets.
+          type: object
+          additionalProperties:
+            type: string
+        samples:
+          description: Samples whose text is known without a build, in test order.
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemSampleModel'
+        pending_samples:
+          description: Samples whose input or answer only the build makes.
+          type: integer
     ProblemDraftStatement:
       description: The statement in one language as LaTeX sections, as in Polygon.
       type: object
@@ -4869,7 +4884,7 @@ components:
         - pass-fail
         - points
     ProblemStatementModel:
-      description: "Statement of the problem's latest package; absent until a package is built. Sections are HTML as in StatementPreview."
+      description: "Statement of the problem's latest package; absent until a package is built. Sections are HTML as in StatementPreview.html."
       type: object
       required:
         - title
@@ -4935,7 +4950,7 @@ components:
           additionalProperties:
             type: string
     ContestProblemModel:
-      description: "Contest problem data; statement sections are HTML as in StatementPreview."
+      description: "Contest problem data; statement sections are HTML as in StatementPreview.html."
       example:
         permissions: {submit: false, manage: false, edit_problem: false}
         problem_id: 123e4567-e89b-42d3-a456-426614174000
