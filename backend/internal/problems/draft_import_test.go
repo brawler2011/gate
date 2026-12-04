@@ -819,10 +819,21 @@ func TestImportRejectsUnsupportedPolygonSourceTypes(t *testing.T) {
 	require.ErrorContains(t, err, `solutions/main.pas: unsupported Polygon source type "pascal.fpc"`)
 }
 
-// The TPS site fills \subtasks with its subtask table, which Gate's own scoring replaces.
-func TestImportDropsTPSSubtaskTable(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/tps/sum", map[string]string{"statement/index.tex": "Print the sum.\n\\subtasks\n\\subtasksfoo\n"})
+// The TPS site fills \subtasks with its subtask table and \testfile with a sample, which Gate shows itself.
+func TestImportDropsTPSSiteCommands(t *testing.T) {
+	plan, err := importDir(t, "../../pkg/testdata/tps/sum", map[string]string{"statement/index.tex": "Print the sum.\n\\testfile{0-01.in}\n\\subtasks\n\\subtasksfoo\n"})
 	require.NoError(t, err)
 	defer plan.Close()
 	require.Equal(t, "Print the sum.\n\\subtasksfoo", plan.draft.Statement("en").Legend)
+}
+
+// stategen's Markdown sections replace the LaTeX template that only inputs what it generates from them.
+func TestImportTPSStategenSections(t *testing.T) {
+	plan, err := importDir(t, "../../pkg/testdata/tps/sum", map[string]string{
+		"statement/index.tex": "\\input{stategen.info.tex}\n", "statement/description.md": "Add.\n", "statement/input.md": "Two numbers.\n", "statement/output.md": "Their sum.\n",
+	})
+	require.NoError(t, err)
+	defer plan.Close()
+	st := plan.draft.Statement("en")
+	require.Equal(t, []string{"Add.", "Two numbers.", "Their sum."}, []string{st.Legend, st.Input, st.Output})
 }

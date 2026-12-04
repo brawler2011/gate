@@ -145,10 +145,11 @@ type Statement struct {
 	Fragments map[string]string
 	// PDF names an asset holding the whole statement.
 	PDF      string
+	// Sections maps a section to a LaTeX or Markdown file, told apart by extension.
 	Sections map[string]string
 	// Tutorial is a LaTeX or Markdown file, told apart by extension.
 	Tutorial string
-	// Drop names commands without arguments that the format's own site fills in; the import removes them.
+	// Drop names commands, with at most one argument, that the format's own site fills in; the import removes them.
 	Drop []string
 }
 

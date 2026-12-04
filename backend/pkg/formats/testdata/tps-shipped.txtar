@@ -40,7 +40,7 @@ b 2-01
 -- checker/checker.cpp --
 #include "testlib.h"
 -- checker/testlib.h --
-// CMS copy
+// Modified to be compatible with CMS
 -- grader/cpp/grader.cpp --
 #include "cup.h"
 -- grader/cpp/cup.h --

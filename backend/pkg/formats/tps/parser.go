@@ -128,14 +128,14 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 			p.SolutionName = prob.Name
 		}
 	}
-	unify(p)
+	unify(p, !upstreamTestlib(fsys))
 	p.Statements = statements(fsys, p)
 	p.Attachments, err = attachments(fsys, p.Type == "output-only")
 	return p, err
 }
 
 // unify points every program at one copy of each header, the checker's first: a draft has one library file of each name.
-func unify(p *spec.Problem) {
+func unify(p *spec.Problem, fork bool) {
 	var programs []*spec.Program
 	for _, program := range []*spec.Program{p.Checker, p.Interactor} {
 		if program != nil {
@@ -156,8 +156,8 @@ func unify(p *spec.Problem) {
 				continue
 			}
 			chosen[name] = program.Dependencies[name]
-			// The checker needs TPS's own fork of testlib.h, whose API differs from Gate's copy, so it is never swapped.
-			p.Library = append(p.Library, spec.File{Name: name, Path: program.Dependencies[name], Pinned: name == "testlib.h"})
+			// TPS's own fork of testlib.h has an API that differs from Gate's copy, so it is never swapped.
+			p.Library = append(p.Library, spec.File{Name: name, Path: program.Dependencies[name], Pinned: fork && name == "testlib.h"})
 		}
 	}
 }
@@ -328,10 +328,20 @@ func headers(fsys fs.FS, dir string) map[string]string {
 func checker(fsys fs.FS) *spec.Program {
 	for _, name := range []string{"checker.cpp", "checker.py"} {
 		if rel := path.Join("checker", name); regular(fsys, rel) {
-			return &spec.Program{File: spec.File{Name: name, Path: rel}, Dependencies: headers(fsys, "checker"), Adapter: "cms-checker"}
+			program := &spec.Program{File: spec.File{Name: name, Path: rel}, Dependencies: headers(fsys, "checker"), Adapter: "cms-checker"}
+			if upstreamTestlib(fsys) {
+				program.Adapter = ""
+			}
+			return program
 		}
 	}
 	return nil
+}
+
+// upstreamTestlib reports a checker beside upstream testlib.h rather than TPS's CMS fork; it speaks testlib's protocol.
+func upstreamTestlib(fsys fs.FS) bool {
+	text, err := fs.ReadFile(fsys, "checker/testlib.h")
+	return err == nil && !strings.Contains(string(text), "compatible with CMS")
 }
 
 // validators keeps global and subtask validators. A subtask-sensitive one takes the subtask as --group, as Gate passes it, or
@@ -451,27 +461,37 @@ func graders(fsys fs.FS) ([]spec.File, error) {
 	return result, nil
 }
 
-// statements reads index.md, which TPS renders like ICPC 2025-09 Markdown, or else a LaTeX file, with the images beside it.
+// stategen fills a LaTeX template, which only inputs what it generates, from these Markdown sections.
+var stategen = map[string]string{"description.md": "legend", "input.md": "input", "output.md": "output", "hints.md": "notes"}
+
+// statements reads index.md, which TPS renders like ICPC 2025-09 Markdown, stategen's sections, or else a LaTeX file,
+// with the images beside it.
 func statements(fsys fs.FS, p *spec.Problem) []spec.Statement {
 	entries, _ := fs.ReadDir(fsys, "statement")
 	var st spec.Statement
+	sections := map[string]string{}
 	for _, e := range entries {
 		rel := path.Join("statement", e.Name())
 		switch {
 		case !e.Type().IsRegular():
 		case e.Name() == "index.md":
 			st = spec.Statement{Language: "en", Markdown: rel}
+		case stategen[e.Name()] != "":
+			sections[stategen[e.Name()]] = rel
 		case path.Ext(e.Name()) == ".tex" && st.Markdown == "" && st.TeX == "":
 			st = spec.Statement{Language: "en", TeX: rel}
 		default:
 			p.AddStatementFile(fsys, e.Name(), rel)
 		}
 	}
-	if st.Markdown == "" && st.TeX == "" {
+	if st.Markdown == "" && sections["legend"] != "" {
+		st = spec.Statement{Language: "en", Sections: sections}
+	}
+	if st.Markdown == "" && st.TeX == "" && st.Sections == nil {
 		return nil
 	}
-	// The TPS site puts its subtask table there; Gate shows subtask points itself.
-	st.Drop = []string{"subtasks"}
+	// The TPS site puts its subtask table and sample files there; Gate shows subtask points and samples itself.
+	st.Drop = []string{"subtasks", "testfile"}
 	return []spec.Statement{st}
 }
 
