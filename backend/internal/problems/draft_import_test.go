@@ -27,18 +27,13 @@ import (
 var importQuotas = model.DraftQuotas{FileBytes: 1 << 20, TextBytes: 4 << 20, Files: 1000, Tests: 1000, Components: 100, Groups: 100}
 
 func TestImportPreservesGeneratedInputs(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/polygon/max-subarray", nil)
+	plan, err := importDir(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{"tests/04": "0 0\n"})
 	require.NoError(t, err)
 	defer plan.Close()
-	generated := 0
-	for _, test := range plan.draft.Tests {
-		if test.Input.Mode != "generator" {
-			continue
-		}
-		generated++
-		require.NotNil(t, test.Input.ObjectID, "a generation command must not discard the shipped input")
-	}
-	require.Positive(t, generated)
+	shipped, missing := plan.draft.Tests[3].Input, plan.draft.Tests[4].Input
+	require.Equal(t, [2]string{"generator", "generator"}, [2]string{shipped.Mode, missing.Mode})
+	require.NotNil(t, shipped.ObjectID, "a generation command must not discard the shipped input")
+	require.Nil(t, missing.ObjectID)
 }
 
 func newImportUseCase(t *testing.T) *DraftUseCase {
@@ -119,8 +114,6 @@ func TestAuthorPackagesImportIntoBuildableDrafts(t *testing.T) {
 	packages, err := filepath.Glob("../../pkg/testdata/*/*")
 	require.NoError(t, err)
 	require.NotEmpty(t, packages)
-	// PCMS2 lacks solution verdicts, so interactive imports need an explicit main solution.
-	buildErrors := map[string]string{"pcms2/interactive-guess": "/main_solution"}
 	languages := newImportUseCase(t).BuildOptions.Languages
 	for _, dir := range packages {
 		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
@@ -133,12 +126,6 @@ func TestAuthorPackagesImportIntoBuildableDrafts(t *testing.T) {
 			defer plan.Close()
 			d := plan.draft
 			require.NoError(t, d.Validate(importQuotas))
-			if want, ok := buildErrors[name]; ok {
-				var fields pkg.FieldErrors
-				require.ErrorAs(t, d.ValidateBuild(importQuotas, languages), &fields)
-				require.Equal(t, want, fields[0].Pointer)
-				return
-			}
 			require.NoError(t, d.ValidateBuild(importQuotas, languages))
 			require.NotEmpty(t, d.Statements)
 			for _, s := range d.Statements {
@@ -353,7 +340,7 @@ func TestImportKeepsDifferentProgramFilesOfOneName(t *testing.T) {
 
 // Upstream testlib copies become auto-updated references; modified copies retain their text.
 func TestImportRecognizesUpstreamTestlib(t *testing.T) {
-	const pkgDir = "../../pkg/testdata/polygon/subtasks-groups"
+	const pkgDir = "../../pkg/testdata/polygon/small-primes"
 	plan, err := importDir(t, pkgDir, nil)
 	require.NoError(t, err)
 	defer plan.Close()
@@ -371,7 +358,7 @@ func TestImportRecognizesUpstreamTestlib(t *testing.T) {
 
 // Unused upstream testlib variants must merge into one auto-updated library file.
 func TestImportMergesUpstreamTestlibVersions(t *testing.T) {
-	old, err := os.ReadFile("../../pkg/testdata/polygon/max-subarray/files/testlib.h")
+	old, err := os.ReadFile("../../pkg/testdata/polygon/a-plus-b/files/testlib.h")
 	require.NoError(t, err)
 	system, _ := syslib.Lookup("testlib.h")
 	require.NotEqual(t, system.Content, string(old))
@@ -396,7 +383,7 @@ func TestImportMergesUpstreamTestlibVersions(t *testing.T) {
 
 // An old upstream testlib shared with a generator still auto-updates: pre-2023 copies do not compile with GCC 13+.
 func TestImportUpdatesGeneratorTestlib(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/polygon/max-subarray", nil)
+	plan, err := importDir(t, "../../pkg/testdata/polygon/a-plus-b", nil)
 	require.NoError(t, err)
 	defer plan.Close()
 	require.Equal(t, model.DraftFiles{"testlib.h": {AutoUpdate: true}}, plan.draft.Library)
@@ -558,8 +545,8 @@ func TestImportKeepsSeveralValidators(t *testing.T) {
 	require.Equal(t, map[string][]string{"v": {}, "v2": {}},
 		validators(importDir(t, polygonDir, map[string]string{"problem.xml": xml, "files/v2.cpp": "int main() {}\n"})))
 
-	require.Equal(t, map[string][]string{"v": {}, "v2": {}},
-		validators(importDir(t, "../../pkg/testdata/icpc/a-plus-b", map[string]string{"input_validators/v2.cpp": "int main() {}\n"})))
+	require.Equal(t, map[string][]string{"validate": {}, "v2": {}},
+		validators(importDir(t, "../../pkg/testdata/icpc/icpc-protocol", map[string]string{"input_validators/v2.cpp": "int main() {}\n"})))
 }
 
 func TestImportRejectsUnknownSourceExtension(t *testing.T) {
@@ -583,16 +570,17 @@ func TestImportSplitsPolygonStatementIntoSections(t *testing.T) {
 
 // Statement examples differing from the sample files and tutorials survive the import and the export.
 func TestImportKeepsStatementExamplesAndTutorials(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/polygon/interactive-guess", map[string]string{
-		"statement-sections/english/example.01":   "? 5\r\n",
-		"statement-sections/english/example.01.a": "< 50\n",
+	plan, err := importDir(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
+		"statement-sections/english/example.01":   "2 2\r\n",
+		"statement-sections/english/example.01.a": "4\n",
+		"statement-sections/english/tutorial.tex": "Add them.\n",
 	})
 	require.NoError(t, err)
 	defer plan.Close()
 	sample := plan.draft.Tests[0]
-	require.True(t, sample.Sample, "an interactive sample stays a sample")
-	require.Equal(t, "? 5\n", *sample.StatementInput)
-	require.Equal(t, "< 50\n", *sample.StatementOutput)
+	require.True(t, sample.Sample)
+	require.Equal(t, "2 2\n", *sample.StatementInput)
+	require.Equal(t, "4\n", *sample.StatementOutput)
 	require.NotEmpty(t, plan.draft.Statement("en").Tutorial)
 	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
 
