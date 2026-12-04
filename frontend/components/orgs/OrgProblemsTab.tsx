@@ -1,11 +1,11 @@
 "use client";
 
-import {Button, Center, Group, SimpleGrid, Stack, Text, TextInput} from "@mantine/core";
+import {Button, Center, Group, Stack, Text, TextInput} from "@mantine/core";
 import {IconPlus, IconSearch} from "@tabler/icons-react";
 import {useMemo, useState} from "react";
 import {Link} from "react-router-dom";
 
-import {ProblemCard} from "@/components/problems/ProblemCard";
+import {ProblemsTable} from "@/components/problems/ProblemsTable";
 import {RoutePagination} from "@/components/shared/Pagination";
 
 import type {OrganizationModel, PaginationModel, ProblemsListItemModel} from "@/contracts/core/v1/schema";
@@ -62,18 +62,7 @@ export const OrgProblemsTab = ({
           <Text c="dimmed">Задачи не найдены</Text>
         </Center>
       ) : (
-        <SimpleGrid
-          cols={{base: 1, xs: 2, sm: 2, md: 3, lg: 4, xl: 4}}
-          spacing={{base: "xs", sm: "sm", md: "md"}}
-        >
-          {filteredProblems.map((problem) => (
-            <ProblemCard
-              key={problem.id}
-              problem={problem}
-              showEditButton={false}
-            />
-          ))}
-        </SimpleGrid>
+        <ProblemsTable problems={filteredProblems} />
       )}
 
       {pagination.total_pages > 1 && (

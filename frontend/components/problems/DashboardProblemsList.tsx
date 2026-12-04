@@ -24,16 +24,6 @@ export const DashboardProblemsList = ({problems}: DashboardProblemsListProps): R
     );
   }
 
-  const formatTimeLimit = (timeMs: number | null) => {
-    if (timeMs === null) {
-      return "по решениям";
-    }
-    if (timeMs % 1000 === 0) {
-      return `${timeMs / 1000}с`;
-    }
-    return `${timeMs}мс`;
-  };
-
   return (
     <Stack gap="sm">
       {problems.map((problem) => (
@@ -77,17 +67,7 @@ export const DashboardProblemsList = ({problems}: DashboardProblemsListProps): R
                 </Text>
                 <Title order={4} size="md" fw={600} lineClamp={1}>
                   {problem.title}
-                </Title>
-                <Group gap="xs" mt={2}>
-                  <Text size="xs" c="dimmed">
-                    ⏱️ {formatTimeLimit(problem.time_limit)}
-                  </Text>
-                  <Text size="xs" c="dimmed">|</Text>
-                  <Text size="xs" c="dimmed">
-                    💾 {problem.memory_limit} MB
-                  </Text>
-                </Group>
-              </Stack>
+                </Title>              </Stack>
             </Group>
 
             <ActionIcon
