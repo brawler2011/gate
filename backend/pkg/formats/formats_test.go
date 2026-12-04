@@ -287,6 +287,12 @@ func TestTPS(t *testing.T) {
 	require.Equal(t, []string{"validator.cpp", "sensitive.cpp", "a.cppa"}, validators)
 	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "checker/testlib.h", Pinned: true}}, p.Library, "one testlib.h, the checker's")
 	require.Equal(t, "checker/testlib.h", p.Validators[0].Dependencies["testlib.h"])
+	upstream := unpack(t, "tps-shipped")
+	write(t, upstream, "checker/testlib.h", "#define VERSION \"0.9.41\"\n")
+	q, err = Read(upstream)
+	require.NoError(t, err)
+	require.Empty(t, q.Checker.Adapter, "a checker on upstream testlib speaks its protocol")
+	require.Equal(t, []spec.File{{Name: "testlib.h", Path: "checker/testlib.h"}}, q.Library, "Gate's testlib.h replaces an upstream copy")
 	var graders, attachments []string
 	for _, g := range p.Graders {
 		graders = append(graders, g.Path)
