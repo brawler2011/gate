@@ -401,48 +401,6 @@ func encodeForgotPasswordRequest(
 	return nil
 }
 
-func encodeImportProblemRequest(
-	req *ImportProblemReq,
-	r *http.Request,
-) error {
-	const contentType = "multipart/form-data"
-	request := req
-
-	q := uri.NewFormEncoder(map[string]string{})
-	body, boundary := ht.CreateMultipartBody(func(w *multipart.Writer) error {
-		if err := request.Package.WriteMultipart("package", w); err != nil {
-			return errors.Wrap(err, "write \"package\"")
-		}
-		if err := q.WriteMultipart(w); err != nil {
-			return errors.Wrap(err, "write multipart")
-		}
-		return nil
-	})
-	ht.SetCloserBody(r, body, mime.FormatMediaType(contentType, map[string]string{"boundary": boundary}))
-	return nil
-}
-
-func encodeImportProblemsRequest(
-	req *ImportProblemsReq,
-	r *http.Request,
-) error {
-	const contentType = "multipart/form-data"
-	request := req
-
-	q := uri.NewFormEncoder(map[string]string{})
-	body, boundary := ht.CreateMultipartBody(func(w *multipart.Writer) error {
-		if err := request.Package.WriteMultipart("package", w); err != nil {
-			return errors.Wrap(err, "write \"package\"")
-		}
-		if err := q.WriteMultipart(w); err != nil {
-			return errors.Wrap(err, "write multipart")
-		}
-		return nil
-	})
-	ht.SetCloserBody(r, body, mime.FormatMediaType(contentType, map[string]string{"boundary": boundary}))
-	return nil
-}
-
 func encodeInviteContestParticipantRequest(
 	req *InviteContestParticipantRequestModel,
 	r *http.Request,
@@ -731,6 +689,43 @@ func encodeSaveProblemDraftRequest(
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeStartProblemImportRequest(
+	req *StartProblemImportReq,
+	r *http.Request,
+) error {
+	const contentType = "multipart/form-data"
+	request := req
+
+	q := uri.NewFormEncoder(map[string]string{})
+	{
+		// Encode "title" form field.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "title",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := request.Title.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return errors.Wrap(err, "encode query")
+		}
+	}
+	body, boundary := ht.CreateMultipartBody(func(w *multipart.Writer) error {
+		if err := request.Package.WriteMultipart("package", w); err != nil {
+			return errors.Wrap(err, "write \"package\"")
+		}
+		if err := q.WriteMultipart(w); err != nil {
+			return errors.Wrap(err, "write multipart")
+		}
+		return nil
+	})
+	ht.SetCloserBody(r, body, mime.FormatMediaType(contentType, map[string]string{"boundary": boundary}))
 	return nil
 }
 

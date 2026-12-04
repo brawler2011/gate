@@ -495,7 +495,7 @@ func (UnimplementedHandler) DownloadSubmissionOutputs(ctx context.Context, param
 
 // ExportProblemDraft implements ExportProblemDraft operation.
 //
-// The archive imports back through ImportProblem.
+// The archive imports back through StartProblemImport.
 //
 // GET /problems/{id}/draft/export
 func (UnimplementedHandler) ExportProblemDraft(ctx context.Context, params ExportProblemDraftParams) (r ExportProblemDraftOK, _ error) {
@@ -693,6 +693,15 @@ func (UnimplementedHandler) GetProblemDraftObject(ctx context.Context, params Ge
 	return r, ht.ErrNotImplemented
 }
 
+// GetProblemImport implements GetProblemImport operation.
+//
+// Get an import started by the current user.
+//
+// GET /problem-imports/{id}
+func (UnimplementedHandler) GetProblemImport(ctx context.Context, params GetProblemImportParams) (r *ProblemImport, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetStatementLanguages implements GetStatementLanguages operation.
 //
 // Get the languages statements can be written in.
@@ -762,25 +771,6 @@ func (UnimplementedHandler) GetUser(ctx context.Context, params GetUserParams) (
 //
 // GET /users/{username}/avatar
 func (UnimplementedHandler) GetUserAvatar(ctx context.Context, params GetUserAvatarParams) (r GetUserAvatarRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportProblem implements ImportProblem operation.
-//
-// Replace the draft with the contents of a problem archive.
-//
-// POST /problems/{id}/import
-func (UnimplementedHandler) ImportProblem(ctx context.Context, req *ImportProblemReq, params ImportProblemParams) (r *ProblemDraft, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportProblems implements ImportProblems operation.
-//
-// Creates a problem for each problem of the archive: one for most packages, one per problem of an
-// ejudge contest.
-//
-// POST /problems/import
-func (UnimplementedHandler) ImportProblems(ctx context.Context, req *ImportProblemsReq, params ImportProblemsParams) (r *ImportProblemsOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1231,6 +1221,16 @@ func (UnimplementedHandler) RespondInvitation(ctx context.Context, req *RespondI
 //
 // PUT /problems/{id}/draft
 func (UnimplementedHandler) SaveProblemDraft(ctx context.Context, req *ProblemDraft, params SaveProblemDraftParams) (r *ProblemDraft, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// StartProblemImport implements StartProblemImport operation.
+//
+// Converts the archive in the background into a problem for each problem it holds: one for most
+// packages, one per problem of an ejudge contest. The problems appear when the import is done.
+//
+// POST /problem-imports
+func (UnimplementedHandler) StartProblemImport(ctx context.Context, req *StartProblemImportReq, params StartProblemImportParams) (r *ProblemImport, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

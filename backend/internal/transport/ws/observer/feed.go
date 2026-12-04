@@ -9,6 +9,7 @@ import (
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
+	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	sm "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/google/uuid"
@@ -25,6 +26,7 @@ type Records interface {
 type Feed struct {
 	Hub      *Hub
 	Contests *ContestsHub
+	Imports  *ImportsHub
 	Records  Records
 }
 
@@ -32,6 +34,7 @@ type Feed struct {
 func (f *Feed) Resync() {
 	f.Hub.closeAll("resync")
 	f.Contests.closeAll("resync")
+	f.Imports.closeAll("resync")
 }
 
 func (f *Feed) Handle(ctx context.Context, payload string) {
@@ -65,6 +68,8 @@ func publish(ctx context.Context, h eventHandler, eventType string, event any) e
 
 func (f *Feed) deliver(ctx context.Context, n eventdata.Notice) error {
 	switch n.Type {
+	case problemsmodel.ProblemImportUpdated:
+		return f.Imports.publish(n.ID)
 	case contestsmodel.ContestEventAnnouncementCreated:
 		a, err := f.Records.GetAnnouncementByID(ctx, n.ID)
 		if err != nil {

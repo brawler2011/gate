@@ -76,6 +76,29 @@ channels:
       including scoreboard messages, has a 10-second write timeout.
       Incoming WebSocket messages are limited to 1024 bytes (1 KiB), including
       fragmented messages; exceeding the limit closes the connection.
+  imports:
+    address: /ws/imports
+    messages:
+      event:
+        payload:
+          $ref: "#/components/schemas/ProblemImportUpdatedMessage"
+    bindings:
+      ws:
+        method: GET
+        query:
+          type: object
+          properties:
+            importId:
+              type: string
+              format: uuid
+          required:
+            - importId
+        bindingVersion: 0.1.0
+    servers:
+      - $ref: "#/servers/observer"
+    description: >-
+      Changes of the required importId, admitted only to the user who started it.
+      An event names the import; the client reads its state from GET /problem-imports/{id}.
 operations:
   sendSubmissions:
     action: send
@@ -85,6 +108,10 @@ operations:
     action: send
     channel:
       $ref: "#/channels/contests"
+  sendImports:
+    action: send
+    channel:
+      $ref: "#/channels/imports"
 components:
   schemas:
     SubmissionEventMeta:
@@ -228,6 +255,28 @@ components:
                 - integer
                 - "null"
               format: int32
+    ProblemImportUpdatedMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - event_type
+        - payload
+      properties:
+        event_type:
+          title: ProblemImportUpdatedMessageEventType
+          type: string
+          const: problem_import.updated
+        payload:
+          $ref: "#/components/schemas/MessageProblemImportUpdated"
+    MessageProblemImportUpdated:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+      additionalProperties: false
     ContestMessage:
       oneOf:
         - $ref: "#/components/schemas/ContestAnnouncementCreatedMessage"

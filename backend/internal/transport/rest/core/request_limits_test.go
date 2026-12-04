@@ -113,7 +113,7 @@ func TestProtectedRequestsRejectBeforeReading(t *testing.T) {
 		{path: "/admin/users/alice/set-password", user: accessmodel.Guest, want: http.StatusUnauthorized},
 		{path: "/admin/users/alice/set-password", user: accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}, want: http.StatusForbidden},
 		{path: "/users/alice/avatar", user: accessmodel.Guest, want: http.StatusUnauthorized},
-		{path: "/problems/" + uuid.NewString() + "/import", user: accessmodel.Guest, want: http.StatusUnauthorized},
+		{path: "/problem-imports", user: accessmodel.Guest, want: http.StatusUnauthorized},
 	} {
 		t.Run(fmt.Sprintf("%s/%d", tc.path, tc.want), func(t *testing.T) {
 			stub := &bodyLimitHandler{}

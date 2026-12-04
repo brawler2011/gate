@@ -392,12 +392,13 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 
 	observerHub := wsobserver.NewHub(contestsRepo, contestsUC)
 	contestsObserverHub := wsobserver.NewContestsHub()
-	feed := &wsobserver.Feed{Hub: observerHub, Contests: contestsObserverHub, Records: struct {
+	importsObserverHub := wsobserver.NewImportsHub()
+	feed := &wsobserver.Feed{Hub: observerHub, Contests: contestsObserverHub, Imports: importsObserverHub, Records: struct {
 		*pgstore.SubmissionsRepo
 		*pgstore.AnnouncementsRepo
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
-	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, newObserverMiddleware(usersRepo, authUC, logger), authUC, accessLoader, contestsRepo)
+	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, newObserverMiddleware(usersRepo, authUC, logger), authUC, accessLoader, contestsRepo, draftUC)
 
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())
@@ -448,7 +449,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 				switch operation {
 				case "SaveProblemDraft":
 					return int64(problemPolicy.RequestBytes)
-				case "ImportProblem", "ImportProblems":
+				case "StartProblemImport":
 					return int64(problemPolicy.Limits.ObjectBytes + bytesize.MiB)
 				case "UploadProblemDraft":
 					return int64(2*problemPolicy.Limits.ObjectBytes + bytesize.MiB)

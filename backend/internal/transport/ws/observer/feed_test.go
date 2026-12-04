@@ -28,7 +28,7 @@ func TestFeedDropsProgressOfFinishedSubmission(t *testing.T) {
 	sub := hub.subscribe(&SubmissionsFilter{})
 	id := uuid.New()
 	records := &feedRecords{submission: sm.Submission{ID: id, State: sm.Disqualified, Revision: 3}}
-	feed := &Feed{Hub: hub, Contests: NewContestsHub(), Records: records}
+	feed := &Feed{Hub: hub, Contests: NewContestsHub(), Imports: NewImportsHub(), Records: records}
 	notice := `{"type":"submissions.test_started","id":"` + id.String() + `","number":4}`
 	feed.Handle(context.Background(), notice)
 	require.Empty(t, sub.outbox, "a late notice after the verdict must not show testing again")

@@ -345,7 +345,7 @@ type Invoker interface {
 	DownloadSubmissionOutputs(ctx context.Context, params DownloadSubmissionOutputsParams) (DownloadSubmissionOutputsOK, error)
 	// ExportProblemDraft invokes ExportProblemDraft operation.
 	//
-	// The archive imports back through ImportProblem.
+	// The archive imports back through StartProblemImport.
 	//
 	// GET /problems/{id}/draft/export
 	ExportProblemDraft(ctx context.Context, params ExportProblemDraftParams) (ExportProblemDraftOK, error)
@@ -477,6 +477,12 @@ type Invoker interface {
 	//
 	// GET /problems/{id}/draft/objects/{objectId}
 	GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (GetProblemDraftObjectOK, error)
+	// GetProblemImport invokes GetProblemImport operation.
+	//
+	// Get an import started by the current user.
+	//
+	// GET /problem-imports/{id}
+	GetProblemImport(ctx context.Context, params GetProblemImportParams) (*ProblemImport, error)
 	// GetStatementLanguages invokes GetStatementLanguages operation.
 	//
 	// Get the languages statements can be written in.
@@ -525,19 +531,6 @@ type Invoker interface {
 	//
 	// GET /users/{username}/avatar
 	GetUserAvatar(ctx context.Context, params GetUserAvatarParams) (GetUserAvatarRes, error)
-	// ImportProblem invokes ImportProblem operation.
-	//
-	// Replace the draft with the contents of a problem archive.
-	//
-	// POST /problems/{id}/import
-	ImportProblem(ctx context.Context, request *ImportProblemReq, params ImportProblemParams) (*ProblemDraft, error)
-	// ImportProblems invokes ImportProblems operation.
-	//
-	// Creates a problem for each problem of the archive: one for most packages, one per problem of an
-	// ejudge contest.
-	//
-	// POST /problems/import
-	ImportProblems(ctx context.Context, request *ImportProblemsReq, params ImportProblemsParams) (*ImportProblemsOK, error)
 	// InviteContestParticipant invokes InviteContestParticipant operation.
 	//
 	// Invite a user to take part in the contest.
@@ -838,6 +831,13 @@ type Invoker interface {
 	//
 	// PUT /problems/{id}/draft
 	SaveProblemDraft(ctx context.Context, request *ProblemDraft, params SaveProblemDraftParams) (*ProblemDraft, error)
+	// StartProblemImport invokes StartProblemImport operation.
+	//
+	// Converts the archive in the background into a problem for each problem it holds: one for most
+	// packages, one per problem of an ejudge contest. The problems appear when the import is done.
+	//
+	// POST /problem-imports
+	StartProblemImport(ctx context.Context, request *StartProblemImportReq, params StartProblemImportParams) (*ProblemImport, error)
 	// StartVirtualRun invokes StartVirtualRun operation.
 	//
 	// Start a virtual run of a finished contest.
@@ -4870,7 +4870,7 @@ func (c *Client) sendDownloadSubmissionOutputs(ctx context.Context, params Downl
 
 // ExportProblemDraft invokes ExportProblemDraft operation.
 //
-// The archive imports back through ImportProblem.
+// The archive imports back through StartProblemImport.
 //
 // GET /problems/{id}/draft/export
 func (c *Client) ExportProblemDraft(ctx context.Context, params ExportProblemDraftParams) (ExportProblemDraftOK, error) {
@@ -6377,6 +6377,67 @@ func (c *Client) sendGetProblemDraftObject(ctx context.Context, params GetProble
 	return result, nil
 }
 
+// GetProblemImport invokes GetProblemImport operation.
+//
+// Get an import started by the current user.
+//
+// GET /problem-imports/{id}
+func (c *Client) GetProblemImport(ctx context.Context, params GetProblemImportParams) (*ProblemImport, error) {
+	res, err := c.sendGetProblemImport(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetProblemImport(ctx context.Context, params GetProblemImportParams) (res *ProblemImport, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/problem-imports/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGetProblemImportResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetStatementLanguages invokes GetStatementLanguages operation.
 //
 // Get the languages statements can be written in.
@@ -6822,155 +6883,6 @@ func (c *Client) sendGetUserAvatar(ctx context.Context, params GetUserAvatarPara
 	}()
 
 	result, err := decodeGetUserAvatarResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ImportProblem invokes ImportProblem operation.
-//
-// Replace the draft with the contents of a problem archive.
-//
-// POST /problems/{id}/import
-func (c *Client) ImportProblem(ctx context.Context, request *ImportProblemReq, params ImportProblemParams) (*ProblemDraft, error) {
-	res, err := c.sendImportProblem(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendImportProblem(ctx context.Context, request *ImportProblemReq, params ImportProblemParams) (res *ProblemDraft, err error) {
-
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/problems/"
-	{
-		// Encode "id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/import"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "expected_revision" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "expected_revision",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.Int64ToString(params.ExpectedRevision))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeImportProblemRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	result, err := decodeImportProblemResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ImportProblems invokes ImportProblems operation.
-//
-// Creates a problem for each problem of the archive: one for most packages, one per problem of an
-// ejudge contest.
-//
-// POST /problems/import
-func (c *Client) ImportProblems(ctx context.Context, request *ImportProblemsReq, params ImportProblemsParams) (*ImportProblemsOK, error) {
-	res, err := c.sendImportProblems(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendImportProblems(ctx context.Context, request *ImportProblemsReq, params ImportProblemsParams) (res *ImportProblemsOK, err error) {
-
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/problems/import"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "organization_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "organization_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeImportProblemsRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	result, err := decodeImportProblemsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -11195,6 +11107,73 @@ func (c *Client) sendSaveProblemDraft(ctx context.Context, request *ProblemDraft
 	}()
 
 	result, err := decodeSaveProblemDraftResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// StartProblemImport invokes StartProblemImport operation.
+//
+// Converts the archive in the background into a problem for each problem it holds: one for most
+// packages, one per problem of an ejudge contest. The problems appear when the import is done.
+//
+// POST /problem-imports
+func (c *Client) StartProblemImport(ctx context.Context, request *StartProblemImportReq, params StartProblemImportParams) (*ProblemImport, error) {
+	res, err := c.sendStartProblemImport(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendStartProblemImport(ctx context.Context, request *StartProblemImportReq, params StartProblemImportParams) (res *ProblemImport, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/problem-imports"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "organization_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "organization_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.OrganizationID.Get(); ok {
+				return e.EncodeValue(conv.UUIDToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeStartProblemImportRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeStartProblemImportResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"time"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -11,8 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// FinalizeCreate creates the problems together, so an archive of several imports whole or not at all.
-func (r *ProblemDraftsRepo) FinalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft) error {
+// FinalizeCreate creates the problems together, so an archive of several imports whole or not at all; imp, if any, records them.
+func (r *ProblemDraftsRepo) FinalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft, imp *model.ProblemImport) error {
 	for i := range created {
 		if err := created[i].Draft.ComputeScores(); err != nil {
 			return pkg.Wrap(pkg.ErrInvalid, err, "invalid weights")
@@ -21,11 +22,11 @@ func (r *ProblemDraftsRepo) FinalizeCreate(ctx context.Context, org, user uuid.U
 			return pkg.Wrap(pkg.ErrInvalid, err, "invalid template")
 		}
 	}
-	_, err := serializableRetry(func() (struct{}, error) { return struct{}{}, r.finalizeCreate(ctx, org, user, created) })
+	_, err := serializableRetry(func() (struct{}, error) { return struct{}{}, r.finalizeCreate(ctx, org, user, created, imp) })
 	return err
 }
 
-func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft) error {
+func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft, imp *model.ProblemImport) error {
 	tx, err := beginSerializable(ctx, r.pool)
 	if err != nil {
 		return err
@@ -48,6 +49,11 @@ func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.U
 			return err
 		}
 		if err := writeDraft(ctx, tx, draft, objectIDs(c.Objects)); err != nil {
+			return err
+		}
+	}
+	if imp != nil {
+		if err := updateImport(ctx, q, *imp, time.Now()); err != nil {
 			return err
 		}
 	}
