@@ -232,6 +232,13 @@ paths:
           $ref: "#/components/responses/Problem"
         '200':
           description: Success
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
           content:
             application/octet-stream:
               schema:

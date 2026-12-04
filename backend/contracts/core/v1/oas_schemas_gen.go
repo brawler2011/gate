@@ -4655,6 +4655,43 @@ func (s GetProblemDraftObjectOK) Read(p []byte) (n int, err error) {
 	return s.Data.Read(p)
 }
 
+// GetProblemDraftObjectOKHeaders wraps GetProblemDraftObjectOK with response headers.
+type GetProblemDraftObjectOKHeaders struct {
+	CacheControl OptString
+	ETag         OptString
+	Response     GetProblemDraftObjectOK
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *GetProblemDraftObjectOKHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetETag returns the value of ETag.
+func (s *GetProblemDraftObjectOKHeaders) GetETag() OptString {
+	return s.ETag
+}
+
+// GetResponse returns the value of Response.
+func (s *GetProblemDraftObjectOKHeaders) GetResponse() GetProblemDraftObjectOK {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *GetProblemDraftObjectOKHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetETag sets the value of ETag.
+func (s *GetProblemDraftObjectOKHeaders) SetETag(val OptString) {
+	s.ETag = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetProblemDraftObjectOKHeaders) SetResponse(val GetProblemDraftObjectOK) {
+	s.Response = val
+}
+
 // Result of get problem.
 // Ref: #/components/schemas/GetProblemResponseModel
 type GetProblemResponseModel struct {

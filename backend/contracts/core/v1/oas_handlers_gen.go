@@ -7537,7 +7537,7 @@ func (s *Server) handleGetProblemDraftObjectRequest(args [2]string, argsEscaped 
 
 	var rawBody []byte
 
-	var response GetProblemDraftObjectOK
+	var response *GetProblemDraftObjectOKHeaders
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
@@ -7562,7 +7562,7 @@ func (s *Server) handleGetProblemDraftObjectRequest(args [2]string, argsEscaped 
 		type (
 			Request  = struct{}
 			Params   = GetProblemDraftObjectParams
-			Response = GetProblemDraftObjectOK
+			Response = *GetProblemDraftObjectOKHeaders
 		)
 		response, err = middleware.HookMiddleware[
 			Request,

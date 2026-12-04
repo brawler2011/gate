@@ -140,12 +140,17 @@ func (h *CoreServer) ExportProblemDraft(ctx context.Context, p corev1.ExportProb
 	return corev1.ExportProblemDraftOK{Data: reader}, nil
 }
 
-func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProblemDraftObjectParams) (corev1.GetProblemDraftObjectOK, error) {
-	reader, _, err := h.ProblemDrafts.DownloadObject(ctx, p.ID, p.ObjectId)
+func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProblemDraftObjectParams) (*corev1.GetProblemDraftObjectOKHeaders, error) {
+	reader, sha256, err := h.ProblemDrafts.DownloadObject(ctx, p.ID, p.ObjectId)
 	if err != nil {
-		return corev1.GetProblemDraftObjectOK{}, err
+		return nil, err
 	}
-	return corev1.GetProblemDraftObjectOK{Data: reader}, nil
+	// An object's bytes never change under its id.
+	return &corev1.GetProblemDraftObjectOKHeaders{
+		CacheControl: corev1.NewOptString("private, max-age=31536000, immutable"),
+		ETag:         corev1.NewOptString(`"` + sha256 + `"`),
+		Response:     corev1.GetProblemDraftObjectOK{Data: reader},
+	}, nil
 }
 
 func (h *CoreServer) PreviewProblemDraftStatement(ctx context.Context, req *corev1.ProblemDraftStatement, p corev1.PreviewProblemDraftStatementParams) (*corev1.StatementPreview, error) {
