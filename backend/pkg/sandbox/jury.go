@@ -58,7 +58,7 @@ func (s *Sandbox) juryCommand(j Jury, input File, args []string, extras []File, 
 func (j Jury) verdict(r result, stdout string) (Status, *float64, string) {
 	message := r.Files["stderr"]
 	if r.Status != resultAccepted && r.Status != resultNonzeroExit {
-		return StatusFail, nil, message
+		return StatusFail, nil, strings.TrimSpace(fmt.Sprintf("%s: %s", r.Status, message))
 	}
 	status, score := parseTestlibVerdict(r.ExitStatus, stdout, message)
 	return status, score, message
