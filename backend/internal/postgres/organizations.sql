@@ -1,7 +1,7 @@
 
 -- name: CreateOrganization :one
 INSERT INTO organizations (id, login, name, description, avatar_url, join_policy)
-VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'by_request'))
+VALUES ($1, $2, $3, $4, $5, sqlc.arg(join_policy)::join_policy)
 RETURNING *;
 
 -- name: GetOrganizationByID :one
