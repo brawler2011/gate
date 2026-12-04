@@ -63,9 +63,6 @@ func TestBuiltPackageImportsBackAsDraft(t *testing.T) {
 	require.NoError(t, err)
 	for _, dir := range packages {
 		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
-		if name == "pcms2/interactive-guess" {
-			continue // no interactor, so it cannot be built
-		}
 		if name == "ejudge/contest" {
 			continue // several problems, which TestEjudgeContestImport imports
 		}

@@ -29,9 +29,6 @@ func (s *IntegrationTestSuite) TestAuthorPackagesImportAndBuild() {
 	s.Require().NotEmpty(packages)
 	for _, dir := range packages {
 		name := filepath.Base(filepath.Dir(dir)) + "/" + filepath.Base(dir)
-		if name == "pcms2/interactive-guess" {
-			continue // no main solution to interact with; see the draft import test
-		}
 		if name == "gfmt/a-plus-b" {
 			continue // the builtin template, which TestBuiltinTemplatesBuildAndJudge builds
 		}

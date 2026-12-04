@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<problem revision="2" short-name="smallprimes" url="https://polygon.codeforces.com/p3q5xB1/cstuart/smallprimes">
+    <names>
+        <name language="english" value="smallprimes"/>
+    </names>
+    <statements>
+        <statement charset="UTF-8" language="english" mathjax="true" path="statements/english/problem.tex" type="application/x-tex"/>
+        <statement language="english" path="statements/.pdf/english/problem.pdf" type="application/pdf"/>
+    </statements>
+    <judging cpu-name="Intel(R) Core(TM) i3-8100 CPU @ 3.60GHz" cpu-speed="3600" input-file="" output-file="">
+        <testset name="tests">
+            <time-limit>1000</time-limit>
+            <memory-limit>268435456</memory-limit>
+            <test-count>14</test-count>
+            <input-path-pattern>tests/%02d</input-path-pattern>
+            <answer-path-pattern>tests/%02d.a</answer-path-pattern>
+            <tests>
+                <test group="sample" method="manual" points="0.0" sample="true"/>
+                <test description="File &quot;xyz.txt&quot;" group="st1" method="manual" points="9.0"/>
+                <test description="File &quot;xyz.txt&quot;" group="st1" method="manual" points="0.0"/>
+                <test cmd="generator 1 uwu" group="st1" method="generated" points="0.0"/>
+                <test cmd="generator 1 owo" group="st1" method="generated" points="0.0"/>
+                <test cmd="generator 1 orz" group="st1" method="generated" points="0.0"/>
+                <test cmd="generator 2 uwu" group="st2" method="generated" points="27.0"/>
+                <test cmd="generator 2 owo" group="st2" method="generated" points="0.0"/>
+                <test cmd="generator 2 orz" group="st2" method="generated" points="0.0"/>
+                <test cmd="generator 3 uwu" group="st3" method="generated" points="64.0"/>
+                <test cmd="generator 3 owo" group="st3" method="generated" points="0.0"/>
+                <test cmd="generator 3 orz" group="st3" method="generated" points="0.0"/>
+                <test cmd="generator 3 bread" group="st3" method="generated" points="0.0"/>
+                <test cmd="generator 3 stars" group="st3" method="generated" points="0.0"/>
+            </tests>
+            <groups>
+                <group feedback-policy="icpc" name="sample" points="0.0" points-policy="complete-group"/>
+                <group feedback-policy="icpc" name="st1" points="9.0" points-policy="complete-group"/>
+                <group feedback-policy="icpc" name="st2" points="27.0" points-policy="complete-group">
+                    <dependencies>
+                        <dependency group="st1"/>
+                    </dependencies>
+                </group>
+                <group feedback-policy="icpc" name="st3" points="64.0" points-policy="complete-group">
+                    <dependencies>
+                        <dependency group="sample"/>
+                        <dependency group="st1"/>
+                        <dependency group="st2"/>
+                    </dependencies>
+                </group>
+            </groups>
+        </testset>
+    </judging>
+    <files>
+        <resources>
+            <file path="files/olymp.sty"/>
+            <file path="files/problem.tex"/>
+            <file path="files/statements.ftl"/>
+            <file path="files/testlib.h" type="h.g++"/>
+        </resources>
+        <executables>
+            <executable>
+                <source path="files/generator.cpp" type="cpp.g++14"/>
+                <binary path="files/generator.exe" type="exe.win32"/>
+            </executable>
+            <executable>
+                <source path="files/validator.cpp" type="cpp.g++14"/>
+                <binary path="files/validator.exe" type="exe.win32"/>
+            </executable>
+        </executables>
+    </files>
+    <assets>
+        <checker name="std::ncmp.cpp" type="testlib">
+            <source path="files/check.cpp" type="cpp.g++17"/>
+            <binary path="check.exe" type="exe.win32"/>
+            <copy path="check.cpp"/>
+            <testset>
+                <test-count>0</test-count>
+                <input-path-pattern>files/tests/checker-tests/%02d</input-path-pattern>
+                <output-path-pattern>files/tests/checker-tests/%02d.o</output-path-pattern>
+                <answer-path-pattern>files/tests/checker-tests/%02d.a</answer-path-pattern>
+                <tests/>
+            </testset>
+        </checker>
+        <validators>
+            <validator>
+                <source path="files/validator.cpp" type="cpp.g++14"/>
+                <binary path="files/validator.exe" type="exe.win32"/>
+                <testset>
+                    <test-count>0</test-count>
+                    <input-path-pattern>files/tests/validator-tests/%02d</input-path-pattern>
+                    <tests/>
+                </testset>
+            </validator>
+        </validators>
+        <solutions>
+            <solution tag="wrong-answer">
+                <source path="solutions/dumb.cpp" type="cpp.g++14"/>
+                <binary path="solutions/dumb.exe" type="exe.win32"/>
+                <extra-tags>
+                    <extra-tag group="st2" tag="wrong-answer"/>
+                    <extra-tag group="st1" tag="wrong-answer"/>
+                    <extra-tag group="st3" tag="wrong-answer"/>
+                    <extra-tag group="sample" tag="wrong-answer"/>
+                </extra-tags>
+            </solution>
+            <solution tag="main">
+                <source path="solutions/sol_ac.cpp" type="cpp.g++14"/>
+                <binary path="solutions/sol_ac.exe" type="exe.win32"/>
+                <extra-tags>
+                    <extra-tag group="st2" tag="accepted"/>
+                    <extra-tag group="st1" tag="accepted"/>
+                    <extra-tag group="st3" tag="accepted"/>
+                    <extra-tag group="sample" tag="accepted"/>
+                </extra-tags>
+            </solution>
+            <solution tag="time-limit-exceeded-or-accepted">
+                <source path="solutions/sol_st1.cpp" type="cpp.g++14"/>
+                <binary path="solutions/sol_st1.exe" type="exe.win32"/>
+                <extra-tags>
+                    <extra-tag group="st2" tag="time-limit-exceeded"/>
+                    <extra-tag group="st1" tag="accepted"/>
+                    <extra-tag group="st3" tag="time-limit-exceeded"/>
+                    <extra-tag group="sample" tag="time-limit-exceeded"/>
+                </extra-tags>
+            </solution>
+            <solution tag="rejected">
+                <source path="solutions/sol_st2.cpp" type="cpp.g++14"/>
+                <binary path="solutions/sol_st2.exe" type="exe.win32"/>
+                <extra-tags>
+                    <extra-tag group="st2" tag="accepted"/>
+                    <extra-tag group="st1" tag="accepted"/>
+                    <extra-tag group="st3" tag="rejected"/>
+                    <extra-tag group="sample" tag="rejected"/>
+                </extra-tags>
+            </solution>
+        </solutions>
+    </assets>
+    <properties>
+        <property name="tests-wellformed" value="true"/>
+    </properties>
+    <stresses>
+        <stress-count>0</stress-count>
+        <stress-path-pattern>stresses/%03d</stress-path-pattern>
+        <list/>
+    </stresses>
+    <tags>
+        <tag value="binary search"/>
+        <tag value="data structures"/>
+    </tags>
+</problem>
