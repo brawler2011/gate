@@ -802,7 +802,7 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 		}
 	}
 	for name, path := range s.Sections {
-		text, err := c.readText(path, s.Charset)
+		text, err := c.latex(ctx, path, s.Charset)
 		if err != nil {
 			return err
 		}
@@ -811,7 +811,7 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 	}
 	for name, text := range sections {
 		for _, command := range s.Drop {
-			text = regexp.MustCompile(`\\`+regexp.QuoteMeta(command)+`\b[ \t]*\n?`).ReplaceAllString(text, "")
+			text = regexp.MustCompile(`\\`+regexp.QuoteMeta(command)+`\b(\{[^{}]*\})?[ \t]*\n?`).ReplaceAllString(text, "")
 		}
 		section := st.Section(name)
 		if section == nil {
