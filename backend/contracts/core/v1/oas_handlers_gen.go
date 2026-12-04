@@ -11969,7 +11969,7 @@ func (s *Server) handlePreviewProblemDraftStatementRequest(args [1]string, argsE
 		}
 	}()
 
-	var response StatementPreview
+	var response *StatementPreview
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
@@ -11990,7 +11990,7 @@ func (s *Server) handlePreviewProblemDraftStatementRequest(args [1]string, argsE
 		type (
 			Request  = *ProblemDraftStatement
 			Params   = PreviewProblemDraftStatementParams
-			Response = StatementPreview
+			Response = *StatementPreview
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -12084,7 +12084,7 @@ func (s *Server) handlePreviewProblemDraftStatementPdfRequest(args [1]string, ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PreviewProblemDraftStatementPdfOperation,
-			OperationSummary: "Typeset an edited draft statement as builds print it, without samples",
+			OperationSummary: "Typeset an edited draft statement as builds print it, with the samples known without a build",
 			OperationID:      "PreviewProblemDraftStatementPdf",
 			Body:             request,
 			RawBody:          rawBody,
