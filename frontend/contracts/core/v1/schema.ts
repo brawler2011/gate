@@ -158,7 +158,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Typeset an edited draft statement as builds print it, without samples
+         * Typeset an edited draft statement as builds print it, with the samples known without a build
          * @description Fails with a format error that names the section and line of the LaTeX error.
          */
         post: operations["PreviewProblemDraftStatementPdf"];
@@ -1945,9 +1945,15 @@ export interface components {
              */
             object_id: string | null;
         };
-        /** @description Sanitized HTML by section name; math is left as \(...\) and \[...\] for KaTeX, and images name their assets. */
         StatementPreview: {
-            [key: string]: string;
+            /** @description Sanitized HTML by section name; math is left as \(...\) and \[...\] for KaTeX, and images name their assets. */
+            html: {
+                [key: string]: string;
+            };
+            /** @description Samples whose text is known without a build, in test order. */
+            samples: components["schemas"]["ProblemSampleModel"][];
+            /** @description Samples whose input or answer only the build makes. */
+            pending_samples: number;
         };
         /** @description The statement in one language as LaTeX sections, as in Polygon. */
         ProblemDraftStatement: {
@@ -2552,7 +2558,7 @@ export interface components {
          * @enum {string}
          */
         ProblemGrading: "pass-fail" | "points";
-        /** @description Statement of the problem's latest package; absent until a package is built. Sections are HTML as in StatementPreview. */
+        /** @description Statement of the problem's latest package; absent until a package is built. Sections are HTML as in StatementPreview.html. */
         ProblemStatementModel: {
             title: string;
             type: components["schemas"]["ProblemType"];
@@ -2581,7 +2587,7 @@ export interface components {
             };
         };
         /**
-         * @description Contest problem data; statement sections are HTML as in StatementPreview.
+         * @description Contest problem data; statement sections are HTML as in StatementPreview.html.
          * @example {
          *       "permissions": {
          *         "submit": false,

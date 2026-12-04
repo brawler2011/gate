@@ -14,18 +14,26 @@ import (
 )
 
 // PreviewStatement typesets an edited statement of the draft as the site shows it.
-func (uc *DraftUseCase) PreviewStatement(ctx context.Context, id uuid.UUID, s model.DraftStatement) (map[string]string, error) {
+func (uc *DraftUseCase) PreviewStatement(ctx context.Context, id uuid.UUID, s model.DraftStatement) (model.StatementPreview, error) {
+	d, err := uc.preview(ctx, id, s)
+	if err != nil {
+		return model.StatementPreview{}, err
+	}
+	html, err := statement.HTML(ctx, uc.Typeset, s.SiteSections(), d.HasAsset)
+	if err != nil {
+		return model.StatementPreview{}, previewError(err)
+	}
+	samples, pending, err := uc.previewSamples(ctx, d)
+	return model.StatementPreview{HTML: html, Samples: samples, PendingSamples: pending}, err
+}
+
+// PreviewStatementPDF typesets an edited statement of the draft as builds print it, with the samples known before a build.
+func (uc *DraftUseCase) PreviewStatementPDF(ctx context.Context, id uuid.UUID, s model.DraftStatement) ([]byte, error) {
 	d, err := uc.preview(ctx, id, s)
 	if err != nil {
 		return nil, err
 	}
-	html, err := statement.HTML(ctx, uc.Typeset, s.SiteSections(), d.HasAsset)
-	return html, previewError(err)
-}
-
-// PreviewStatementPDF typesets an edited statement of the draft as builds print it, without samples, which only builds make.
-func (uc *DraftUseCase) PreviewStatementPDF(ctx context.Context, id uuid.UUID, s model.DraftStatement) ([]byte, error) {
-	d, err := uc.preview(ctx, id, s)
+	samples, _, err := uc.previewSamples(ctx, d)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +44,7 @@ func (uc *DraftUseCase) PreviewStatementPDF(ctx context.Context, id uuid.UUID, s
 		}
 	}
 	limits := model.PrintedLimits{TimeLimitMs: d.TimeLimitMs, MemoryLimitMb: d.MemoryLimitMb, InputFile: d.InputFile, OutputFile: d.OutputFile}
-	doc := statement.NewDocument(statement.Contest{Title: d.Title, Language: s.Language, Problems: []statement.Problem{model.PrintedProblem(d.Title, limits, s, nil)}})
+	doc := statement.NewDocument(statement.Contest{Title: d.Title, Language: s.Language, Problems: []statement.Problem{model.PrintedProblem(d.Title, limits, s, samples)}})
 	pdf, err := uc.Typeset.PDF(ctx, doc.Source, files)
 	return pdf, previewError(doc.Explain(err))
 }
@@ -56,17 +64,49 @@ func (uc *DraftUseCase) preview(ctx context.Context, id uuid.UUID, s model.Draft
 	return uc.Repo.GetDraft(ctx, id)
 }
 
-func (uc *DraftUseCase) readObject(ctx context.Context, id uuid.UUID) ([]byte, error) {
+// previewSamples are the draft's samples whose files exist without a build; pending counts the others.
+func (uc *DraftUseCase) previewSamples(ctx context.Context, d model.Draft) ([]model.Sample, int, error) {
+	samples, pending := []model.Sample{}, 0
+	for _, t := range d.Tests {
+		sample, err := d.StatementSample(t, func(answer bool) (io.ReadCloser, error) {
+			id := t.Input.ObjectID
+			if answer {
+				id = t.Answer.ObjectID
+			}
+			if id == nil {
+				return nil, model.ErrSampleNotBuilt
+			}
+			r, _, err := uc.openObject(ctx, *id)
+			return r, err
+		})
+		switch {
+		case errors.Is(err, model.ErrSampleNotBuilt):
+			pending++
+		case err != nil:
+			return nil, 0, err
+		case sample != nil:
+			samples = append(samples, *sample)
+		}
+	}
+	return samples, pending, nil
+}
+
+func (uc *DraftUseCase) openObject(ctx context.Context, id uuid.UUID) (io.ReadCloser, int64, error) {
 	o, err := uc.Repo.GetObject(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	r, _, err := uc.Store.DownloadFile(ctx, uc.Bucket, o.Key, nil)
+	return r, o.Size, err
+}
+
+func (uc *DraftUseCase) readObject(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	r, size, err := uc.openObject(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
-	data, err := io.ReadAll(io.LimitReader(r, o.Size))
+	data, err := io.ReadAll(io.LimitReader(r, size))
 	if err != nil {
 		return nil, fmt.Errorf("read object %s: %w", id, err)
 	}

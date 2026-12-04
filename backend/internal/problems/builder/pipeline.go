@@ -1027,28 +1027,17 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		}
 		tr.solutions[sol.Name] = result
 	}
-	// Interactive and multi-pass test files are jury data, not what the participant sees.
-	interactive := spec.Interactive(s.Draft.Type) || s.Draft.Passes > 0
-	if test.Sample && (!interactive || test.StatementInput != nil) {
-		input, answer := files.Input, files.Answer
-		if test.StatementInput != nil {
-			input = ""
+	sample, err := s.Draft.StatementSample(test, func(answer bool) (io.ReadCloser, error) {
+		path := files.Input
+		if answer {
+			path = files.Answer
 		}
-		if test.StatementOutput != nil || interactive {
-			answer = ""
-		}
-		sample, err := e.sample(input, answer)
-		if err != nil {
-			return tr, fail("sample", test.Ordinal, "infrastructure", err)
-		}
-		if test.StatementInput != nil {
-			sample.Input = *test.StatementInput
-		}
-		if test.StatementOutput != nil {
-			sample.Output = *test.StatementOutput
-		}
-		tr.sample = &sample
+		return os.Open(filepath.Join(e.dir.root, path))
+	})
+	if err != nil {
+		return tr, fail("sample", test.Ordinal, "infrastructure", err)
 	}
+	tr.sample = sample
 	return tr, nil
 }
 
@@ -1237,40 +1226,6 @@ func (e *execution) checkPrograms(ctx context.Context) error {
 		return fail("program-tests", 0, "author", errors.New(strings.Join(mismatches, "\n")))
 	}
 	return nil
-}
-
-const maxSampleBytes = 128 * 1024
-
-// Generated samples become available only after materialization.
-func (e *execution) sample(inputPath, answerPath string) (model.Sample, error) {
-	input, err := e.readSample(inputPath)
-	if err != nil {
-		return model.Sample{}, err
-	}
-	answer, err := e.readSample(answerPath)
-	if err != nil {
-		return model.Sample{}, err
-	}
-	return model.Sample{Input: input, Output: answer}, nil
-}
-func (e *execution) readSample(path string) (string, error) {
-	if path == "" {
-		return "", nil
-	}
-	f, err := os.Open(filepath.Join(e.dir.root, path))
-	if err != nil {
-		return "", fmt.Errorf("open: %w", err)
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxSampleBytes+1))
-	if err != nil {
-		return "", fmt.Errorf("read: %w", err)
-	}
-	if len(data) > maxSampleBytes {
-		data = append(data[:maxSampleBytes], []byte("\n…")...)
-	}
-	// PostgreSQL JSON text holds neither NUL nor invalid UTF-8.
-	return strings.ReplaceAll(strings.ToValidUTF8(string(data), "�"), "\x00", "�"), nil
 }
 
 func diagnostic(err error) json.RawMessage {

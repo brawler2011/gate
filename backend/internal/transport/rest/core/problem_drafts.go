@@ -27,7 +27,7 @@ type ProblemDraftUC interface {
 	GetImport(context.Context, uuid.UUID) (model.ProblemImport, error)
 	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, string, error)
 	Export(context.Context, uuid.UUID) (io.ReadCloser, error)
-	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (map[string]string, error)
+	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (model.StatementPreview, error)
 	PreviewStatementPDF(context.Context, uuid.UUID, model.DraftStatement) ([]byte, error)
 }
 
@@ -148,13 +148,16 @@ func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProb
 	return corev1.GetProblemDraftObjectOK{Data: reader}, nil
 }
 
-func (h *CoreServer) PreviewProblemDraftStatement(ctx context.Context, req *corev1.ProblemDraftStatement, p corev1.PreviewProblemDraftStatementParams) (corev1.StatementPreview, error) {
+func (h *CoreServer) PreviewProblemDraftStatement(ctx context.Context, req *corev1.ProblemDraftStatement, p corev1.PreviewProblemDraftStatementParams) (*corev1.StatementPreview, error) {
 	s, err := draftContract[model.DraftStatement](req)
 	if err != nil {
 		return nil, err
 	}
-	html, err := h.ProblemDrafts.PreviewStatement(ctx, p.ID, *s)
-	return corev1.StatementPreview(html), err
+	preview, err := h.ProblemDrafts.PreviewStatement(ctx, p.ID, *s)
+	if err != nil {
+		return nil, err
+	}
+	return &corev1.StatementPreview{HTML: corev1.StatementPreviewHTML(preview.HTML), Samples: SamplesDTO(preview.Samples), PendingSamples: preview.PendingSamples}, nil
 }
 
 func (h *CoreServer) PreviewProblemDraftStatementPdf(ctx context.Context, req *corev1.ProblemDraftStatement, p corev1.PreviewProblemDraftStatementPdfParams) (corev1.PreviewProblemDraftStatementPdfOK, error) {

@@ -726,7 +726,7 @@ type Handler interface {
 	// Fails with a format error that names the section and line pandoc cannot show.
 	//
 	// POST /problems/{id}/draft/statement-preview
-	PreviewProblemDraftStatement(ctx context.Context, req *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (StatementPreview, error)
+	PreviewProblemDraftStatement(ctx context.Context, req *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (*StatementPreview, error)
 	// PreviewProblemDraftStatementPdf implements PreviewProblemDraftStatementPdf operation.
 	//
 	// Fails with a format error that names the section and line of the LaTeX error.

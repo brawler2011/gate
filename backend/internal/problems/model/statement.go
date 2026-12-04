@@ -12,6 +12,14 @@ type BuiltStatement struct {
 	HTML map[string]string `json:"html"`
 }
 
+// StatementPreview is an edited statement as the site shows it, with the samples known before a build.
+type StatementPreview struct {
+	HTML    map[string]string
+	Samples []Sample
+	// PendingSamples need files only the build makes.
+	PendingSamples int
+}
+
 // StatementPDF is a statement compiled for print, stored as its own object.
 type StatementPDF struct {
 	Language string

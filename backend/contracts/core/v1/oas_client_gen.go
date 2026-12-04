@@ -740,7 +740,7 @@ type Invoker interface {
 	// Fails with a format error that names the section and line pandoc cannot show.
 	//
 	// POST /problems/{id}/draft/statement-preview
-	PreviewProblemDraftStatement(ctx context.Context, request *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (StatementPreview, error)
+	PreviewProblemDraftStatement(ctx context.Context, request *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (*StatementPreview, error)
 	// PreviewProblemDraftStatementPdf invokes PreviewProblemDraftStatementPdf operation.
 	//
 	// Fails with a format error that names the section and line of the LaTeX error.
@@ -10081,12 +10081,12 @@ func (c *Client) sendPatchPostById(ctx context.Context, request OptPatchPostById
 // Fails with a format error that names the section and line pandoc cannot show.
 //
 // POST /problems/{id}/draft/statement-preview
-func (c *Client) PreviewProblemDraftStatement(ctx context.Context, request *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (StatementPreview, error) {
+func (c *Client) PreviewProblemDraftStatement(ctx context.Context, request *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (*StatementPreview, error) {
 	res, err := c.sendPreviewProblemDraftStatement(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPreviewProblemDraftStatement(ctx context.Context, request *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (res StatementPreview, err error) {
+func (c *Client) sendPreviewProblemDraftStatement(ctx context.Context, request *ProblemDraftStatement, params PreviewProblemDraftStatementParams) (res *StatementPreview, err error) {
 
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [3]string

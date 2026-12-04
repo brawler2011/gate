@@ -15077,7 +15077,7 @@ func decodePatchPostByIdResponse(resp *http.Response) (res *PatchPostByIdOK, _ e
 	return res, errors.Wrap(defRes, "error")
 }
 
-func decodePreviewProblemDraftStatementResponse(resp *http.Response) (res StatementPreview, _ error) {
+func decodePreviewProblemDraftStatementResponse(resp *http.Response) (res *StatementPreview, _ error) {
 	switch resp.StatusCode {
 	case 200:
 		// Code 200.
@@ -15110,7 +15110,16 @@ func decodePreviewProblemDraftStatementResponse(resp *http.Response) (res Statem
 				}
 				return res, err
 			}
-			return response, nil
+			// Validate response.
+			if err := func() error {
+				if err := response.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return res, errors.Wrap(err, "validate")
+			}
+			return &response, nil
 		default:
 			return res, validate.InvalidContentType(ct)
 		}

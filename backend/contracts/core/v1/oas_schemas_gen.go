@@ -2184,7 +2184,7 @@ func (s *ContestProblemListItemModel) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-// Contest problem data; statement sections are HTML as in StatementPreview.
+// Contest problem data; statement sections are HTML as in StatementPreview.html.
 // Ref: #/components/schemas/ContestProblemModel
 type ContestProblemModel struct {
 	Permissions ContestProblemPermissionsModel `json:"permissions"`
@@ -12643,7 +12643,7 @@ func (s *ProblemSolutionVerdict) UnmarshalText(data []byte) error {
 }
 
 // Statement of the problem's latest package; absent until a package is built. Sections are HTML as in
-// StatementPreview.
+// StatementPreview.html.
 // Ref: #/components/schemas/ProblemStatementModel
 type ProblemStatementModel struct {
 	Title       string         `json:"title"`
@@ -14101,12 +14101,52 @@ func (s *StatementLanguagesResponse) SetLanguages(val []string) {
 	s.Languages = val
 }
 
+// Ref: #/components/schemas/StatementPreview
+type StatementPreview struct {
+	// Sanitized HTML by section name; math is left as \(...\) and \[...\] for KaTeX, and images name their
+	// assets.
+	HTML StatementPreviewHTML `json:"html"`
+	// Samples whose text is known without a build, in test order.
+	Samples []ProblemSampleModel `json:"samples"`
+	// Samples whose input or answer only the build makes.
+	PendingSamples int `json:"pending_samples"`
+}
+
+// GetHTML returns the value of HTML.
+func (s *StatementPreview) GetHTML() StatementPreviewHTML {
+	return s.HTML
+}
+
+// GetSamples returns the value of Samples.
+func (s *StatementPreview) GetSamples() []ProblemSampleModel {
+	return s.Samples
+}
+
+// GetPendingSamples returns the value of PendingSamples.
+func (s *StatementPreview) GetPendingSamples() int {
+	return s.PendingSamples
+}
+
+// SetHTML sets the value of HTML.
+func (s *StatementPreview) SetHTML(val StatementPreviewHTML) {
+	s.HTML = val
+}
+
+// SetSamples sets the value of Samples.
+func (s *StatementPreview) SetSamples(val []ProblemSampleModel) {
+	s.Samples = val
+}
+
+// SetPendingSamples sets the value of PendingSamples.
+func (s *StatementPreview) SetPendingSamples(val int) {
+	s.PendingSamples = val
+}
+
 // Sanitized HTML by section name; math is left as \(...\) and \[...\] for KaTeX, and images name their
 // assets.
-// Ref: #/components/schemas/StatementPreview
-type StatementPreview map[string]string
+type StatementPreviewHTML map[string]string
 
-func (s *StatementPreview) init() StatementPreview {
+func (s *StatementPreviewHTML) init() StatementPreviewHTML {
 	m := *s
 	if m == nil {
 		m = map[string]string{}

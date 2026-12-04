@@ -37,7 +37,7 @@ describe("workshop statement tab", () => {
         return Response.json(draft);
       }
       previewed = JSON.parse(String(init?.body));
-      return Response.json({legend: '<p><img src="график.png" alt="граф"/></p>'});
+      return Response.json({html: {legend: '<p><img src="график.png" alt="граф"/></p>'}, samples: [], pending_samples: 0});
     });
     const view = renderWithProviders(<WorkshopStatementTab problemId="problem" />);
     (await view.findByRole("button", {name: "Обновить предпросмотр"})).click();

@@ -6501,7 +6501,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "POST":
 														r.name = PreviewProblemDraftStatementPdfOperation
-														r.summary = "Typeset an edited draft statement as builds print it, without samples"
+														r.summary = "Typeset an edited draft statement as builds print it, with the samples known without a build"
 														r.operationID = "PreviewProblemDraftStatementPdf"
 														r.operationGroup = ""
 														r.pathPattern = "/problems/{id}/draft/statement-preview.pdf"
