@@ -90,6 +90,13 @@ describe("Problem Component DOM baseline test", () => {
     expect(html).toContain("2 2");
   });
 
+  it("renders statement math once when the page rerenders", () => {
+    const problem = {...sampleProblem, legend: '<p><span class="math inline">\\(x^2\\)</span></p><p class="image"><img src="a.jpg"/></p>'};
+    const view = renderWithProviders(<React.StrictMode><Problem problem={problem} assetUrl={() => "/a"} /></React.StrictMode>);
+    view.rerender(<React.StrictMode><Problem problem={problem} assetUrl={() => "/a"} /></React.StrictMode>);
+    expect(view.container.querySelector("annotation")?.textContent).toBe("x^2");
+  });
+
   it("renders and replaces statement math after client updates", () => {
     const view = renderWithProviders(<Problem problem={{...sampleProblem, legend: '<p><span class="math inline">\\(x^2\\)</span></p>'}} />);
     expect(view.container.querySelector(".katex")).toBeTruthy();
