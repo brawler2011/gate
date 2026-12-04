@@ -48,7 +48,7 @@ func Files(lang string) map[string][]byte {
 }
 
 // Version keys stored booklets: bump it whenever NewDocument, olymp.sty or a language file print differently.
-const Version = 3
+const Version = 4
 
 // Order is the order of sections in a statement; macros a section defines apply in the sections after it.
 var Order = []string{"legend", "input", "output", "interaction", "scoring", "notes"}

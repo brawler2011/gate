@@ -3,8 +3,11 @@
 package sandbox_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"image"
+	"image/png"
 	"maps"
 	"slices"
 	"strings"
@@ -78,6 +81,16 @@ func TestTypesetStatements(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, strings.HasPrefix(string(pdf), "%PDF"))
 		require.NotContains(t, string(pdf), "/Type3", "Cyrillic text falls back to bitmap fonts")
+	})
+
+	t.Run("PDF shrinks a large image to fit the page", func(t *testing.T) {
+		var buf bytes.Buffer
+		require.NoError(t, png.Encode(&buf, image.NewGray(image.Rect(0, 0, 4000, 2500))))
+		doc := statement.NewDocument(problem("\\sbox0{\\includegraphics{big.png}}\\ifdim\\wd0>\\linewidth\\errmessage{wider than the line}\\fi"))
+		files := statement.Files("ru")
+		files["assets/big.png"] = buf.Bytes()
+		_, err := ts.PDF(ctx, doc.Source, files)
+		require.NoError(t, doc.Explain(err))
 	})
 
 	t.Run("PDF prints samples with TeX special characters", func(t *testing.T) {
