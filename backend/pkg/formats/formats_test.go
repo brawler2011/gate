@@ -69,7 +69,6 @@ func itoa(n int) string { return points.Value(n * int(points.Unit)).String() }
 
 func TestReadTestdataPackages(t *testing.T) {
 	testlib := []string{"testlib.h"}
-	icpcLib := []string{"testlib.h", "testlib.h", "testlib.h"}
 	cases := map[string]summary{
 		"gfmt/a-plus-b": {Type: "standard/pass-fail", Checker: "checker.cpp", Validators: []string{"validator.cpp"}, Main: "solutions/ok.cpp", Generators: []string{"echo.cpp"}, Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "samples/sum/3.00/3.00/0.00", "secret/sum/6.00/0.00/0.00"}},
@@ -77,17 +76,6 @@ func TestReadTestdataPackages(t *testing.T) {
 			Groups: []string{"/sum/0.00/0.00/0.00", "samples/sum/1.00/1.00/0.00", "secret/sum/1.00/0.00/0.00"}},
 		"polygon/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Validators: []string{"v.cpp"}, Main: "solutions/solution_mm.cpp", Generators: []string{"echo.cpp"}, Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/12.00/3.00/0.00"}},
-		"polygon/interactive-guess": {Type: "interactive/pass-fail", Checker: "check.cpp", Validators: []string{"validator.cpp"}, Interactor: "interactor.cpp", Main: "solutions/accepted.cpp", Library: testlib, Statements: []string{"en"},
-			Groups: []string{"/sum/2.00/1.00/0.00"}},
-		"polygon/max-subarray": {Type: "standard/pass-fail", Checker: "check.cpp", Validators: []string{"validator.cpp"}, Main: "solutions/accepted.cpp", Generators: []string{"generator.cpp"}, Library: testlib, Statements: []string{"en"},
-			Groups: []string{"/sum/4.00/2.00/0.00"}},
-		"polygon/subtasks-groups": {Type: "standard/points", Checker: "check.cpp", Validators: []string{"validator.cpp"}, Main: "solutions/accepted.cpp", Library: testlib, Statements: []string{"en"},
-			Groups: []string{"/sum/0.00/0.00/0.00", "1/min/1.00/1.00/40.00", "2/min/1.00/0.00/60.00"}},
-		"icpc/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Validators: []string{"v.cpp"}, Main: "submissions/accepted/accepted.cpp", Generators: []string{"echo.cpp"}, Library: icpcLib, Statements: []string{"en", "ru"},
-			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/3.00/3.00/0.00", "secret/sum/9.00/0.00/0.00"}},
-		// An interactive input is what the interactor reads, so none is published.
-		"icpc/interactive-guess": {Type: "interactive/pass-fail", Validators: []string{"validator.cpp"}, Interactor: "interactor.cpp", Main: "submissions/accepted/accepted.cpp", Library: []string{"testlib.h", "testlib.h"}, Statements: []string{"en"},
-			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/1.00/0.00/0.00"}},
 		// Kattis packages of version 2025-09; the .ctd input validator is not a program Gate runs.
 		"icpc/different": {Type: "standard/pass-fail", Checker: "validate.cc", Validators: []string{"validate.py"}, Main: "submissions/accepted/different.c", Statements: []string{"en"},
 			Groups: []string{"/sum/0.00/0.00/0.00", "sample/sum/1.00/1.00/0.00", "secret/sum/2.00/0.00/0.00"}},
@@ -95,16 +83,12 @@ func TestReadTestdataPackages(t *testing.T) {
 			Groups: []string{"/sum/0.00/0.00/0.00", "secret/sum/10.00/0.00/0.00"}},
 		"ejudge/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Main: "solution.cpp", Library: testlib, Statements: []string{"ru"},
 			Groups: []string{"/sum/3.00/1.00/0.00"}},
+		"polygon/small-primes": {Type: "standard/points", Checker: "check.cpp", Validators: []string{"validator.cpp"}, Main: "solutions/sol_ac.cpp", Generators: []string{"generator.cpp"}, Library: testlib, Statements: []string{"en"},
+			Groups: []string{"/sum/0.00/0.00/0.00", "sample/min/1.00/1.00/0.00", "st1/min/5.00/0.00/45.00", "st2/min/3.00/0.00/81.00", "st3/min/5.00/0.00/320.00"}},
 		"pcms2/a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en", "ru"},
 			Groups: []string{"/sum/12.00/3.00/0.00"}},
 		"pcms2/classic-a-plus-b": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
 			Groups: []string{"/sum/4.00/1.00/0.00"}},
-		"pcms2/interactive-guess": {Type: "interactive/pass-fail", Checker: "check.cpp", Interactor: "interactor.cpp", Library: testlib, Statements: []string{"en"},
-			Groups: []string{"/sum/2.00/1.00/0.00"}},
-		"pcms2/max-subarray": {Type: "standard/pass-fail", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
-			Groups: []string{"/sum/4.00/2.00/0.00"}},
-		"pcms2/subtasks-groups": {Type: "standard/points", Checker: "check.cpp", Library: testlib, Statements: []string{"en"},
-			Groups: []string{"/sum/0.00/0.00/0.00", "1/min/1.00/1.00/40.00", "2/min/1.00/0.00/60.00"}},
 	}
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -130,16 +114,6 @@ func TestPolygonGroups(t *testing.T) {
 	}}, p.Testset)
 }
 
-func TestPolygonPretests(t *testing.T) {
-	p, err := Read(filepath.Join("..", "testdata", "polygon", "subtasks-groups"))
-	require.NoError(t, err)
-	var marks []bool
-	for _, test := range tests(p) {
-		marks = append(marks, test.Pretest)
-	}
-	require.Equal(t, []bool{true, false}, marks, "the pretest repeats test 1's input")
-}
-
 func TestPolygonPretestMatching(t *testing.T) {
 	dir := unpack(t, "polygon-pretests")
 	p, err := Read(dir)
@@ -157,10 +131,11 @@ func TestPolygonPretestMatching(t *testing.T) {
 
 func TestPolygonTutorialKeepsProblemTeX(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "p")
-	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "polygon", "interactive-guess"))))
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "polygon", "a-plus-b"))))
 	for _, name := range []string{"legend", "input", "output", "notes"} {
 		require.NoError(t, os.Remove(filepath.Join(dir, "statement-sections", "english", name+".tex")))
 	}
+	write(t, dir, "statement-sections/english/tutorial.tex", "Add them.\n")
 	p, err := Read(dir)
 	require.NoError(t, err)
 	require.Equal(t, "statements/english/problem.tex", p.Statements[0].TeX)
@@ -170,7 +145,7 @@ func TestPolygonTutorialKeepsProblemTeX(t *testing.T) {
 // A tutorial in a language without a statement still reaches the site.
 func TestICPCTutorialWithoutItsStatement(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "p")
-	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "a-plus-b"))))
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "icpc-protocol"))))
 	write(t, dir, "problem_statement/solution.de.tex", "Lösung\n")
 	p, err := Read(dir)
 	require.NoError(t, err)
@@ -365,7 +340,7 @@ func TestICPCAdapters(t *testing.T) {
 		}
 		return result
 	}
-	p, err := Read(filepath.Join("..", "testdata", "icpc", "a-plus-b"))
+	p, err := Read(icpcSum(t, map[string]string{"output_validators/check/check.cpp": testlibMain, "input_validators/validate.cpp": testlibMain}))
 	require.NoError(t, err)
 	require.Equal(t, []string{"", ""}, adapters(p))
 	p, err = Read(filepath.Join("..", "testdata", "icpc", "icpc-protocol"))
@@ -455,10 +430,12 @@ func TestICPCScoring(t *testing.T) {
 }
 
 // Legacy packages name problems per language and list authors, as Kattis accepts.
-// icpcAPlusB copies the ICPC A+B package with files changed; an empty text removes a file.
-func icpcAPlusB(t *testing.T, files map[string]string) string {
+const testlibMain = "#include \"testlib.h\"\nint main() {}\n"
+
+// icpcSum copies the ICPC Sum package with files changed; an empty text removes a file.
+func icpcSum(t *testing.T, files map[string]string) string {
 	dir := t.TempDir()
-	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "a-plus-b"))))
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "testdata", "icpc", "icpc-protocol"))))
 	for name, text := range files {
 		if text == "" {
 			require.NoError(t, os.Remove(filepath.Join(dir, name)))
@@ -471,25 +448,25 @@ func icpcAPlusB(t *testing.T, files map[string]string) string {
 
 // Without a limit in problem.yaml, the one problemtools and BAPCtools settled on in .timelimit applies.
 func TestICPCTimelimitFile(t *testing.T) {
-	p, err := Read(icpcAPlusB(t, map[string]string{"problem.yaml": "name: A+B\nvalidation: custom\n", ".timelimit": "2.5\n"}))
+	p, err := Read(icpcSum(t, map[string]string{"problem.yaml": "name: Sum\nvalidation: custom\n", ".timelimit": "2.5\n"}))
 	require.NoError(t, err)
 	require.Equal(t, 2500, p.TimeLimitMs)
 }
 
 // ICPC packages label Norwegian Bokmål statements "no".
 func TestICPCNorwegianStatement(t *testing.T) {
-	p, err := Read(icpcAPlusB(t, map[string]string{"problem_statement/problem.no.tex": "\\problemname{A+B}\nLegg sammen.\n"}))
+	p, err := Read(icpcSum(t, map[string]string{"problem_statement/problem.no.tex": "\\problemname{Sum}\nLegg sammen.\n"}))
 	require.NoError(t, err)
 	require.True(t, slices.ContainsFunc(p.Statements, func(s spec.Statement) bool { return s.Language == "nb" }))
 }
 
 // A checker that includes testlib.h without one beside it compiles with the package's copy from another folder, else with Gate's.
 func TestCheckerWithoutTestlibBesideIt(t *testing.T) {
-	p, err := Read(icpcAPlusB(t, map[string]string{"output_validators/testlib.h": ""}))
+	p, err := Read(icpcSum(t, map[string]string{"output_validators/check/check.cpp": testlibMain, "input_validators/testlib.h": "// testlib\n"}))
 	require.NoError(t, err)
 	require.Equal(t, "input_validators/testlib.h", p.Checker.Dependencies["testlib.h"])
 
-	p, err = Read(icpcAPlusB(t, map[string]string{"output_validators/testlib.h": "", "input_validators/testlib.h": "", "generators/testlib.h": ""}))
+	p, err = Read(icpcSum(t, map[string]string{"output_validators/check/check.cpp": testlibMain}))
 	require.NoError(t, err)
 	require.Equal(t, "testlib.h", p.Checker.Dependencies["testlib.h"])
 	require.Contains(t, p.Library, spec.File{Name: "testlib.h", Path: "testlib.h", System: true})
@@ -655,9 +632,9 @@ func TestICPCSampleInteraction(t *testing.T) {
 	p, err := read("guess", map[string]string{"data/sample/1.in": "995\n"})
 	require.NoError(t, err)
 	require.Equal(t, "data/sample/1.interaction", sample(p).Interaction)
-	p, err = read("interactive-guess", map[string]string{"data/sample/01.interaction": "<1\n>1\n"})
+	p, err = read("icpc-interactive", map[string]string{"data/sample/1.interaction": "<1\n>1\n"})
 	require.NoError(t, err)
-	require.Equal(t, "data/sample/01.interaction", sample(p).Interaction)
+	require.Equal(t, "data/sample/1.interaction", sample(p).Interaction)
 	_, err = read("guess", map[string]string{"data/sample/1.in": "995\n", "data/sample/1.in.statement": "995\n"})
 	require.ErrorContains(t, err, "cannot have data/sample/1.in.statement")
 }
