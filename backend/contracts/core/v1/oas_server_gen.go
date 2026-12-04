@@ -462,7 +462,7 @@ type Handler interface {
 	// Download a binary referenced by this draft.
 	//
 	// GET /problems/{id}/draft/objects/{objectId}
-	GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (GetProblemDraftObjectOK, error)
+	GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (*GetProblemDraftObjectOKHeaders, error)
 	// GetProblemImport implements GetProblemImport operation.
 	//
 	// Get an import started by the current user.
