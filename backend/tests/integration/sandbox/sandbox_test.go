@@ -227,22 +227,32 @@ public class Main {
 	})
 
 	// Polygon packages rely on ru.ifmo.testlib being there for Java checkers; classic NEERC ones have no main.
-	t.Run("java testlib4j checker", func(t *testing.T) {
-		checker := "import ru.ifmo.testlib.*;\npublic class Check implements Checker { public Outcome test(InStream inf, InStream ouf, InStream ans) { return ouf.nextInt() == ans.nextInt() ? new Outcome(Outcome.Type.OK, \"\") : new Outcome(Outcome.Type.WA, \"differs\"); }"
-		for _, source := range []string{checker + " public static void main(String[] args) { CheckerFramework.main(args); } }", checker + " }"} {
-			executable, err := sb.CompileWithLimits(ctx, []byte(source), "java", nil, limits.Compile)
-			if err != nil {
-				t.Fatalf("failed to compile: %v", err)
+	t.Run("testlib4j checkers", func(t *testing.T) {
+		java := "import ru.ifmo.testlib.*;\npublic class Check implements Checker { public Outcome test(InStream inf, InStream ouf, InStream ans) { return ouf.nextInt() == ans.nextInt() ? new Outcome(Outcome.Type.OK, \"\") : new Outcome(Outcome.Type.WA, \"differs\"); }"
+		kotlin := "import ru.ifmo.testlib.*\nclass Check : Checker { override fun test(inf: InStream, ouf: InStream, ans: InStream): Outcome = if (ouf.nextInt() == ans.nextInt()) Outcome(Outcome.Type.OK, \"\") else Outcome(Outcome.Type.WA, \"differs\") }\n"
+		checkers := map[string][]string{
+			"java":   {java + " public static void main(String[] args) { CheckerFramework.main(args); } }", java + " }"},
+			"kotlin": {kotlin + "fun main(args: Array<String>) = CheckerFramework.main(args)", kotlin + "fun main(args: Array<String>) = CheckerFramework.runChecker(Check::class.java, args)"},
+		}
+		for language, sources := range checkers {
+			if _, ok := cfg.Langs[language]; !ok {
+				continue
 			}
-			checker := sandbox.Jury{Executable: executable, Language: "java"}
-			input, answer := r.upload(t, []byte("1\n")), r.upload(t, []byte("3\n"))
-			for output, want := range map[string]sandbox.Status{"3\n": sandbox.StatusOK, "2\n": sandbox.StatusWA} {
-				res, err := sb.CheckFiles(ctx, checker, input, r.upload(t, []byte(output)), answer, nil, solutionLimits(limits, 5000, 256))
+			for _, source := range sources {
+				executable, err := sb.CompileWithLimits(ctx, []byte(source), language, nil, limits.Compile)
 				if err != nil {
-					t.Fatalf("check: %v", err)
+					t.Fatalf("%s: failed to compile: %v", language, err)
 				}
-				if res.Status != want {
-					t.Fatalf("output %q: got %s (%q), want %s", output, res.Status, res.Message, want)
+				checker := sandbox.Jury{Executable: executable, Language: language}
+				input, answer := r.upload(t, []byte("1\n")), r.upload(t, []byte("3\n"))
+				for output, want := range map[string]sandbox.Status{"3\n": sandbox.StatusOK, "2\n": sandbox.StatusWA} {
+					res, err := sb.CheckFiles(ctx, checker, input, r.upload(t, []byte(output)), answer, nil, solutionLimits(limits, 5000, 256))
+					if err != nil {
+						t.Fatalf("%s: check: %v", language, err)
+					}
+					if res.Status != want {
+						t.Fatalf("%s output %q: got %s (%q), want %s", language, output, res.Status, res.Message, want)
+					}
 				}
 			}
 		}

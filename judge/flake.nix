@@ -104,6 +104,11 @@
         ${builtins.readFile ./javac-jar.sh}
       '';
 
+      kotlincJar = pkgs.writeShellScriptBin "kotlinc-jar" ''
+        export TESTLIB4J=${testlib4j}/testlib4j.jar
+        ${builtins.readFile ./kotlinc-jar.sh}
+      '';
+
       # Polygon puts ITMO's checker library, ru.ifmo.testlib, on the classpath of Java programs.
       testlib4j =
         pkgs.runCommand "testlib4j"
@@ -146,6 +151,7 @@
               pkgs.bash
               pkgs.coreutils
               javacJar
+              kotlincJar
             ]
             ++ builtins.attrValues langPackages;
           };

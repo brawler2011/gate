@@ -181,7 +181,7 @@ package = "kotlin"
 variant = "full"
 type = "compiler"
 code_file = "foo.kt"
-compile = "/usr/bin/kotlinc -J-XX:ActiveProcessorCount=1 -nowarn -include-runtime -d ${name} foo.kt"
+compile = "/usr/bin/kotlinc-jar ${name} foo.kt"
 compile_file = "Main.jar"
 execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -jar ${dir}/Main.jar"
 
