@@ -46,10 +46,10 @@ func TestExportRoundTrip(t *testing.T) {
 	uc := newImportUseCase(t)
 	for name, data := range archives {
 		t.Run(name, func(t *testing.T) {
-			first, err := uc.parseImport(context.Background(), bytes.NewReader(data), uuid.New(), 1)
+			first, err := uc.parseImport(context.Background(), bytes.NewReader(data), uuid.New())
 			require.NoError(t, err)
 			defer first.Close()
-			second, err := uc.parseImport(context.Background(), bytes.NewReader(writeArchive(t, first, nil)), uuid.New(), 1)
+			second, err := uc.parseImport(context.Background(), bytes.NewReader(writeArchive(t, first, nil)), uuid.New())
 			require.NoError(t, err)
 			defer second.Close()
 			require.Equal(t, normalized(first), normalized(second))
@@ -103,7 +103,7 @@ func TestBuiltPackageImportsBackAsDraft(t *testing.T) {
 			require.NoError(t, ziputil.ExtractZipLimited(z, tree, 1<<30, 10000))
 			_, err = gfmt.OpenBuilt(tree)
 			require.NoError(t, err)
-			again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(data), uuid.New(), 1)
+			again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(data), uuid.New())
 			require.NoError(t, err)
 			defer again.Close()
 			expected, actual := normalized(plan), normalized(again)
@@ -182,7 +182,7 @@ func TestArchiveWritesSharedTestFilesOnce(t *testing.T) {
 					require.True(t, referenced[f], "%s is written but no test refers to it", f)
 				}
 			}
-			again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(data), uuid.New(), 1)
+			again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(data), uuid.New())
 			require.NoError(t, err)
 			defer again.Close()
 			require.Equal(t, *again.draft.Tests[manual[0]].Input.ObjectID, *again.draft.Tests[manual[1]].Input.ObjectID)
@@ -280,7 +280,7 @@ func writeArchive(t *testing.T, plan *draftImport, built map[uuid.UUID]archive.B
 
 func exportAndImport(t *testing.T, plan *draftImport) *draftImport {
 	t.Helper()
-	again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(writeArchive(t, plan, nil)), uuid.New(), 1)
+	again, err := newImportUseCase(t).parseImport(context.Background(), bytes.NewReader(writeArchive(t, plan, nil)), uuid.New())
 	require.NoError(t, err)
 	t.Cleanup(again.Close)
 	return again
@@ -304,7 +304,7 @@ func TestExportRespectsImportLimits(t *testing.T) {
 	require.NoError(t, err)
 	// Find the smallest file count the import accepts.
 	for uc.BuildOptions.Limits.FileCount = 1; ; uc.BuildOptions.Limits.FileCount++ {
-		again, err := uc.parseImport(context.Background(), bytes.NewReader(archive), uuid.New(), 1)
+		again, err := uc.parseImport(context.Background(), bytes.NewReader(archive), uuid.New())
 		if err == nil {
 			again.Close()
 			break

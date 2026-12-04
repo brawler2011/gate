@@ -63,7 +63,7 @@ func (latexTypesetter) LaTeX(_ context.Context, _, text string) (string, []sandb
 // A failed import leaves nothing in the temporary directory.
 func TestFailedImportRemovesItsFiles(t *testing.T) {
 	uc := newImportUseCase(t)
-	_, _, err := uc.parseImports(context.Background(), strings.NewReader("not a zip"))
+	_, err := uc.parseImport(context.Background(), strings.NewReader("not a zip"), uuid.New())
 	require.Error(t, err)
 	entries, err := os.ReadDir(uc.TempDir)
 	require.NoError(t, err)
@@ -90,7 +90,7 @@ var testCatalog = &sandbox.Config{
 	},
 }
 
-// Built-in templates must import into valid drafts for new problems.
+// Built-in templates must import into valid drafts for new problems; all but the empty one build.
 func TestBuiltinTemplatesImportIntoValidDrafts(t *testing.T) {
 	uc := newImportUseCase(t)
 	for _, template := range templates.ListBuiltinTemplates() {
@@ -99,10 +99,14 @@ func TestBuiltinTemplatesImportIntoValidDrafts(t *testing.T) {
 			data, err := templates.GetBuiltinTemplateZip(id)
 			require.NoError(t, err)
 			problem := uuid.New()
-			plan, err := uc.parseImport(context.Background(), bytes.NewReader(data), problem, 1)
+			plan, err := uc.parseImport(context.Background(), bytes.NewReader(data), problem)
 			require.NoError(t, err)
 			defer plan.Close()
 			plan.draft.ProblemID, plan.draft.Revision = problem, 1
+			if id == "builtin:empty" {
+				require.NoError(t, plan.draft.Validate(importQuotas))
+				return
+			}
 			require.NoError(t, plan.draft.ValidateBuild(importQuotas, uc.BuildOptions.Languages))
 			require.NotEmpty(t, plan.draft.Tests)
 			require.NotEmpty(t, plan.draft.Solutions)
@@ -460,7 +464,7 @@ func TestImportSkipsSolutionsWithoutGraders(t *testing.T) {
 }
 
 func importDir(t *testing.T, source string, extra map[string]string) (*draftImport, error) {
-	return newImportUseCase(t).parseImport(context.Background(), packageArchive(t, source, extra), uuid.New(), 1)
+	return newImportUseCase(t).parseImport(context.Background(), packageArchive(t, source, extra), uuid.New())
 }
 
 func packageArchive(t *testing.T, source string, extra map[string]string) *bytes.Buffer {
@@ -656,7 +660,7 @@ func TestImportConvertsPostScriptPictures(t *testing.T) {
 		"statement-sections/english/map.eps":    "%!PS",
 		"statement-sections/english/map.svg":    "<svg/>",
 	})
-	plan, err := uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	plan, err := uc.parseImport(context.Background(), archive, uuid.New())
 	require.NoError(t, err)
 	defer plan.Close()
 	require.Equal(t, "\\includegraphics{pic-1.svg} \\includegraphics[width=2cm]{pic-2.svg} \\illustration{.3}{photo}{photo} \\texttt{pic-1.eps} \\includegraphics{map.eps.svg}", plan.draft.Statement("en").Legend,
@@ -676,7 +680,7 @@ func TestImportConvertsPostScriptPictures(t *testing.T) {
 		"statement-sections/english/photo.png":  "png",
 		"statement-sections/english/part.tex":   "\\begin{tikzpicture}\\end{tikzpicture}",
 	})
-	plan, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	plan, err = uc.parseImport(context.Background(), archive, uuid.New())
 	require.NoError(t, err)
 	defer plan.Close()
 	require.Equal(t, "\\includegraphics{fig.svg} \\includegraphics{fig.svg} \\includegraphics{photo}", plan.draft.Statement("en").Legend,
@@ -690,14 +694,14 @@ func TestImportConvertsPostScriptPictures(t *testing.T) {
 	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
 		"statement-sections/english/legend.tex": "\\begin{tikzpicture}\\draw (0,0)--(1,1);\\end{tikzpicture}",
 	})
-	_, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	_, err = uc.parseImport(context.Background(), archive, uuid.New())
 	require.ErrorContains(t, err, "the legend section of the en statement draws with TikZ")
 
 	archive = packageArchive(t, "../../pkg/testdata/polygon/a-plus-b", map[string]string{
 		"statement-sections/english/legend.tex": "% \\includegraphics{old}\n\\includegraphics{pic-1} \\newcommand{\\img}[1]{\\includegraphics{#1}}\n\\includegraphics{pic-3}",
 		"statement-sections/english/pic.mp":     "beginfig(1); endfig; end",
 	})
-	_, err = uc.parseImport(context.Background(), archive, uuid.New(), 1)
+	_, err = uc.parseImport(context.Background(), archive, uuid.New())
 	require.ErrorContains(t, err, "the legend section of the en statement shows pic-3, which no package file or converted figure provides")
 }
 

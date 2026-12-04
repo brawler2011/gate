@@ -26,6 +26,11 @@ func NewProblem(ctx context.Context, err error) *corev1.ProblemStatusCodeWithHea
 	return newProblem(ctx, err)
 }
 
+// ProblemBody is the response body err would get, for errors reported later than their request.
+func ProblemBody(ctx context.Context, err error) corev1.Problem {
+	return newProblem(ctx, err).Response
+}
+
 func newProblem(ctx context.Context, err error) *corev1.ProblemStatusCodeWithHeaders {
 	code := pkg.CodeOf(err)
 	status := pkg.HTTPStatus(code)

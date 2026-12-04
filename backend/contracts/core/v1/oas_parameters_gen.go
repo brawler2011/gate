@@ -6795,6 +6795,71 @@ func decodeGetProblemDraftObjectParams(args [2]string, argsEscaped bool, r *http
 	return params, nil
 }
 
+// GetProblemImportParams is parameters of GetProblemImport operation.
+type GetProblemImportParams struct {
+	ID uuid.UUID
+}
+
+func unpackGetProblemImportParams(packed middleware.Parameters) (params GetProblemImportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetProblemImportParams(args [1]string, argsEscaped bool, r *http.Request) (params GetProblemImportParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetSubmissionParams is parameters of GetSubmission operation.
 type GetSubmissionParams struct {
 	// UUID of the submission.
@@ -7170,201 +7235,6 @@ func decodeGetUserAvatarParams(args [1]string, argsEscaped bool, r *http.Request
 		return params, &ogenerrors.DecodeParamError{
 			Name: "username",
 			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ImportProblemParams is parameters of ImportProblem operation.
-type ImportProblemParams struct {
-	// UUID of the problem.
-	ID uuid.UUID
-	// Revision last read by the author. A different current revision returns 409.
-	ExpectedRevision int64
-}
-
-func unpackImportProblemParams(packed middleware.Parameters) (params ImportProblemParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "id",
-			In:   "path",
-		}
-		params.ID = packed[key].(uuid.UUID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "expected_revision",
-			In:   "query",
-		}
-		params.ExpectedRevision = packed[key].(int64)
-	}
-	return params
-}
-
-func decodeImportProblemParams(args [1]string, argsEscaped bool, r *http.Request) (params ImportProblemParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToUUID(val)
-				if err != nil {
-					return err
-				}
-
-				params.ID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode query: expected_revision.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "expected_revision",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToInt64(val)
-				if err != nil {
-					return err
-				}
-
-				params.ExpectedRevision = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.Int{
-					MinSet:        true,
-					Min:           1,
-					MaxSet:        false,
-					Max:           0,
-					MinExclusive:  false,
-					MaxExclusive:  false,
-					MultipleOfSet: false,
-					MultipleOf:    0,
-					Pattern:       nil,
-				}).Validate(int64(params.ExpectedRevision)); err != nil {
-					return errors.Wrap(err, "int")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "expected_revision",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ImportProblemsParams is parameters of ImportProblems operation.
-type ImportProblemsParams struct {
-	// UUID of the organization.
-	OrganizationID OptUUID `json:",omitempty,omitzero"`
-}
-
-func unpackImportProblemsParams(packed middleware.Parameters) (params ImportProblemsParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "organization_id",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.OrganizationID = v.(OptUUID)
-		}
-	}
-	return params
-}
-
-func decodeImportProblemsParams(args [0]string, argsEscaped bool, r *http.Request) (params ImportProblemsParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode query: organization_id.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "organization_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOrganizationIDVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOrganizationIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.OrganizationID.SetTo(paramsDotOrganizationIDVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "organization_id",
-			In:   "query",
 			Err:  err,
 		}
 	}
@@ -14872,6 +14742,71 @@ func decodeSaveProblemDraftParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "expected_revision",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// StartProblemImportParams is parameters of StartProblemImport operation.
+type StartProblemImportParams struct {
+	// UUID of the organization.
+	OrganizationID OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackStartProblemImportParams(packed middleware.Parameters) (params StartProblemImportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "organization_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrganizationID = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeStartProblemImportParams(args [0]string, argsEscaped bool, r *http.Request) (params StartProblemImportParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: organization_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "organization_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrganizationIDVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrganizationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrganizationID.SetTo(paramsDotOrganizationIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "organization_id",
 			In:   "query",
 			Err:  err,
 		}

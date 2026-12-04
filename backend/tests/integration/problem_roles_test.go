@@ -4,7 +4,6 @@
 package integration
 
 import (
-	"bytes"
 	"io"
 	"log/slog"
 	"strings"
@@ -19,7 +18,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/google/uuid"
-	ht "github.com/ogen-go/ogen/http"
 )
 
 func (s *IntegrationTestSuite) loadBuiltPackage(id uuid.UUID) *gfmt.Problem {
@@ -39,6 +37,9 @@ func (s *IntegrationTestSuite) loadPackage(id uuid.UUID) *judging.LoadedPackage 
 // Exported builtin templates import back, publish their checker/interactor sources and accept the main solution.
 func (s *IntegrationTestSuite) TestBuiltinTemplatesBuildAndJudge() {
 	for _, template := range templates.ListBuiltinTemplates() {
+		if template.ID == "builtin:empty" {
+			continue // no solution to judge
+		}
 		// Builds claim the next queued build, so each template gets its own database.
 		runIsolated(s.T(), template.ID, func(s *IntegrationTestSuite) {
 			admin := s.createUser("admin_roles", accessmodel.UserRoleAdmin)
@@ -56,14 +57,10 @@ func (s *IntegrationTestSuite) TestBuiltinTemplatesBuildAndJudge() {
 			s.Require().NoError(err)
 			s.Require().Equal(before.Revision, after.Revision, "export must not change the draft")
 
-			problem, err := s.client.CreateProblem(ctx, corev1.CreateProblemParams{Title: template.ID, OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
+			problem := s.importProblem(admin.Id, org.ID, archive)
+			draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem})
 			s.Require().NoError(err)
-			current, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem.ID})
-			s.Require().NoError(err)
-			draft, err := s.client.ImportProblem(ctx, &corev1.ImportProblemReq{Package: ht.MultipartFile{Name: "draft.zip", File: bytes.NewReader(archive), Size: int64(len(archive))}},
-				corev1.ImportProblemParams{ID: problem.ID, ExpectedRevision: current.Revision})
-			s.Require().NoError(err)
-			pkg := s.loadPackage(s.buildPackage(admin.Id, problem.ID))
+			pkg := s.loadPackage(s.buildPackage(admin.Id, problem))
 			languages := map[string]string{}
 			if checker, ok := draft.Checker.Get(); ok {
 				languages["checker"] = checker.Language

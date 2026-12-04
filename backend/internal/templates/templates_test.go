@@ -10,7 +10,7 @@ import (
 
 func TestBuiltinTemplates(t *testing.T) {
 	list := ListBuiltinTemplates()
-	require.Len(t, list, 3)
+	require.Len(t, list, 4)
 
 	for _, tmpl := range list {
 		t.Run(tmpl.ID, func(t *testing.T) {

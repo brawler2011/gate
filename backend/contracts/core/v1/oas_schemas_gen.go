@@ -4827,75 +4827,6 @@ func (s *GroupResultModel) SetPoints(val OptFloat64) {
 	s.Points = val
 }
 
-type ImportProblemReq struct {
-	// Problem package archive (zip).
-	Package ht.MultipartFile `json:"package"`
-}
-
-// GetPackage returns the value of Package.
-func (s *ImportProblemReq) GetPackage() ht.MultipartFile {
-	return s.Package
-}
-
-// SetPackage sets the value of Package.
-func (s *ImportProblemReq) SetPackage(val ht.MultipartFile) {
-	s.Package = val
-}
-
-type ImportProblemsOK struct {
-	Problems []ImportProblemsOKProblemsItem `json:"problems"`
-}
-
-// GetProblems returns the value of Problems.
-func (s *ImportProblemsOK) GetProblems() []ImportProblemsOKProblemsItem {
-	return s.Problems
-}
-
-// SetProblems sets the value of Problems.
-func (s *ImportProblemsOK) SetProblems(val []ImportProblemsOKProblemsItem) {
-	s.Problems = val
-}
-
-type ImportProblemsOKProblemsItem struct {
-	ID    uuid.UUID `json:"id"`
-	Title string    `json:"title"`
-}
-
-// GetID returns the value of ID.
-func (s *ImportProblemsOKProblemsItem) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetTitle returns the value of Title.
-func (s *ImportProblemsOKProblemsItem) GetTitle() string {
-	return s.Title
-}
-
-// SetID sets the value of ID.
-func (s *ImportProblemsOKProblemsItem) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetTitle sets the value of Title.
-func (s *ImportProblemsOKProblemsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-type ImportProblemsReq struct {
-	// Problem or contest archive (zip).
-	Package ht.MultipartFile `json:"package"`
-}
-
-// GetPackage returns the value of Package.
-func (s *ImportProblemsReq) GetPackage() ht.MultipartFile {
-	return s.Package
-}
-
-// SetPackage sets the value of Package.
-func (s *ImportProblemsReq) SetPackage(val ht.MultipartFile) {
-	s.Package = val
-}
-
 // What an invitation or join link leads to.
 // Ref: #/components/schemas/InvitationKind
 type InvitationKind string
@@ -7905,6 +7836,52 @@ func (o OptPatchPostByIdReq) Get() (v PatchPostByIdReq, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPatchPostByIdReq) Or(d PatchPostByIdReq) PatchPostByIdReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProblem returns new OptProblem with value set to v.
+func NewOptProblem(v Problem) OptProblem {
+	return OptProblem{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProblem is optional Problem.
+type OptProblem struct {
+	Value Problem
+	Set   bool
+}
+
+// IsSet returns true if OptProblem was set.
+func (o OptProblem) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProblem) Reset() {
+	var v Problem
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProblem) SetTo(v Problem) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProblem) Get() (v Problem, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProblem) Or(d Problem) Problem {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -11685,6 +11662,387 @@ func (s *ProblemGrading) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/ProblemImport
+type ProblemImport struct {
+	ID             uuid.UUID `json:"id"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	ArchiveName    string    `json:"archive_name"`
+	// Interrupted: the server stopped while the import ran.
+	Status ProblemImportStatus `json:"status"`
+	// Every stage in order; a failed import's failed stage is started but not finished.
+	Stages []ProblemImportStage `json:"stages"`
+	Error  OptProblem           `json:"error"`
+	// Created problems in archive order, once the import is done.
+	Problems   []ProblemImportProblemsItem `json:"problems"`
+	CreatedAt  time.Time                   `json:"created_at"`
+	FinishedAt OptDateTime                 `json:"finished_at"`
+}
+
+// GetID returns the value of ID.
+func (s *ProblemImport) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrganizationID returns the value of OrganizationID.
+func (s *ProblemImport) GetOrganizationID() uuid.UUID {
+	return s.OrganizationID
+}
+
+// GetArchiveName returns the value of ArchiveName.
+func (s *ProblemImport) GetArchiveName() string {
+	return s.ArchiveName
+}
+
+// GetStatus returns the value of Status.
+func (s *ProblemImport) GetStatus() ProblemImportStatus {
+	return s.Status
+}
+
+// GetStages returns the value of Stages.
+func (s *ProblemImport) GetStages() []ProblemImportStage {
+	return s.Stages
+}
+
+// GetError returns the value of Error.
+func (s *ProblemImport) GetError() OptProblem {
+	return s.Error
+}
+
+// GetProblems returns the value of Problems.
+func (s *ProblemImport) GetProblems() []ProblemImportProblemsItem {
+	return s.Problems
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ProblemImport) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetFinishedAt returns the value of FinishedAt.
+func (s *ProblemImport) GetFinishedAt() OptDateTime {
+	return s.FinishedAt
+}
+
+// SetID sets the value of ID.
+func (s *ProblemImport) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrganizationID sets the value of OrganizationID.
+func (s *ProblemImport) SetOrganizationID(val uuid.UUID) {
+	s.OrganizationID = val
+}
+
+// SetArchiveName sets the value of ArchiveName.
+func (s *ProblemImport) SetArchiveName(val string) {
+	s.ArchiveName = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ProblemImport) SetStatus(val ProblemImportStatus) {
+	s.Status = val
+}
+
+// SetStages sets the value of Stages.
+func (s *ProblemImport) SetStages(val []ProblemImportStage) {
+	s.Stages = val
+}
+
+// SetError sets the value of Error.
+func (s *ProblemImport) SetError(val OptProblem) {
+	s.Error = val
+}
+
+// SetProblems sets the value of Problems.
+func (s *ProblemImport) SetProblems(val []ProblemImportProblemsItem) {
+	s.Problems = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ProblemImport) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetFinishedAt sets the value of FinishedAt.
+func (s *ProblemImport) SetFinishedAt(val OptDateTime) {
+	s.FinishedAt = val
+}
+
+type ProblemImportProblemsItem struct {
+	ID    uuid.UUID `json:"id"`
+	Title string    `json:"title"`
+}
+
+// GetID returns the value of ID.
+func (s *ProblemImportProblemsItem) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *ProblemImportProblemsItem) GetTitle() string {
+	return s.Title
+}
+
+// SetID sets the value of ID.
+func (s *ProblemImportProblemsItem) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ProblemImportProblemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// Ref: #/components/schemas/ProblemImportStage
+type ProblemImportStage struct {
+	Name       ProblemImportStageName           `json:"name"`
+	StartedAt  OptDateTime                      `json:"started_at"`
+	FinishedAt OptDateTime                      `json:"finished_at"`
+	Counters   []ProblemImportStageCountersItem `json:"counters"`
+}
+
+// GetName returns the value of Name.
+func (s *ProblemImportStage) GetName() ProblemImportStageName {
+	return s.Name
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *ProblemImportStage) GetStartedAt() OptDateTime {
+	return s.StartedAt
+}
+
+// GetFinishedAt returns the value of FinishedAt.
+func (s *ProblemImportStage) GetFinishedAt() OptDateTime {
+	return s.FinishedAt
+}
+
+// GetCounters returns the value of Counters.
+func (s *ProblemImportStage) GetCounters() []ProblemImportStageCountersItem {
+	return s.Counters
+}
+
+// SetName sets the value of Name.
+func (s *ProblemImportStage) SetName(val ProblemImportStageName) {
+	s.Name = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *ProblemImportStage) SetStartedAt(val OptDateTime) {
+	s.StartedAt = val
+}
+
+// SetFinishedAt sets the value of FinishedAt.
+func (s *ProblemImportStage) SetFinishedAt(val OptDateTime) {
+	s.FinishedAt = val
+}
+
+// SetCounters sets the value of Counters.
+func (s *ProblemImportStage) SetCounters(val []ProblemImportStageCountersItem) {
+	s.Counters = val
+}
+
+type ProblemImportStageCountersItem struct {
+	Name  ProblemImportStageCountersItemName `json:"name"`
+	Done  int                                `json:"done"`
+	Total int                                `json:"total"`
+}
+
+// GetName returns the value of Name.
+func (s *ProblemImportStageCountersItem) GetName() ProblemImportStageCountersItemName {
+	return s.Name
+}
+
+// GetDone returns the value of Done.
+func (s *ProblemImportStageCountersItem) GetDone() int {
+	return s.Done
+}
+
+// GetTotal returns the value of Total.
+func (s *ProblemImportStageCountersItem) GetTotal() int {
+	return s.Total
+}
+
+// SetName sets the value of Name.
+func (s *ProblemImportStageCountersItem) SetName(val ProblemImportStageCountersItemName) {
+	s.Name = val
+}
+
+// SetDone sets the value of Done.
+func (s *ProblemImportStageCountersItem) SetDone(val int) {
+	s.Done = val
+}
+
+// SetTotal sets the value of Total.
+func (s *ProblemImportStageCountersItem) SetTotal(val int) {
+	s.Total = val
+}
+
+type ProblemImportStageCountersItemName string
+
+const (
+	ProblemImportStageCountersItemNameStatements ProblemImportStageCountersItemName = "statements"
+	ProblemImportStageCountersItemNameTests      ProblemImportStageCountersItemName = "tests"
+	ProblemImportStageCountersItemNameFiles      ProblemImportStageCountersItemName = "files"
+)
+
+// AllValues returns all ProblemImportStageCountersItemName values.
+func (ProblemImportStageCountersItemName) AllValues() []ProblemImportStageCountersItemName {
+	return []ProblemImportStageCountersItemName{
+		ProblemImportStageCountersItemNameStatements,
+		ProblemImportStageCountersItemNameTests,
+		ProblemImportStageCountersItemNameFiles,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProblemImportStageCountersItemName) MarshalText() ([]byte, error) {
+	switch s {
+	case ProblemImportStageCountersItemNameStatements:
+		return []byte(s), nil
+	case ProblemImportStageCountersItemNameTests:
+		return []byte(s), nil
+	case ProblemImportStageCountersItemNameFiles:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProblemImportStageCountersItemName) UnmarshalText(data []byte) error {
+	switch ProblemImportStageCountersItemName(data) {
+	case ProblemImportStageCountersItemNameStatements:
+		*s = ProblemImportStageCountersItemNameStatements
+		return nil
+	case ProblemImportStageCountersItemNameTests:
+		*s = ProblemImportStageCountersItemNameTests
+		return nil
+	case ProblemImportStageCountersItemNameFiles:
+		*s = ProblemImportStageCountersItemNameFiles
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ProblemImportStageName string
+
+const (
+	ProblemImportStageNameExtract ProblemImportStageName = "extract"
+	ProblemImportStageNameRead    ProblemImportStageName = "read"
+	ProblemImportStageNameConvert ProblemImportStageName = "convert"
+	ProblemImportStageNameUpload  ProblemImportStageName = "upload"
+	ProblemImportStageNameSave    ProblemImportStageName = "save"
+)
+
+// AllValues returns all ProblemImportStageName values.
+func (ProblemImportStageName) AllValues() []ProblemImportStageName {
+	return []ProblemImportStageName{
+		ProblemImportStageNameExtract,
+		ProblemImportStageNameRead,
+		ProblemImportStageNameConvert,
+		ProblemImportStageNameUpload,
+		ProblemImportStageNameSave,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProblemImportStageName) MarshalText() ([]byte, error) {
+	switch s {
+	case ProblemImportStageNameExtract:
+		return []byte(s), nil
+	case ProblemImportStageNameRead:
+		return []byte(s), nil
+	case ProblemImportStageNameConvert:
+		return []byte(s), nil
+	case ProblemImportStageNameUpload:
+		return []byte(s), nil
+	case ProblemImportStageNameSave:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProblemImportStageName) UnmarshalText(data []byte) error {
+	switch ProblemImportStageName(data) {
+	case ProblemImportStageNameExtract:
+		*s = ProblemImportStageNameExtract
+		return nil
+	case ProblemImportStageNameRead:
+		*s = ProblemImportStageNameRead
+		return nil
+	case ProblemImportStageNameConvert:
+		*s = ProblemImportStageNameConvert
+		return nil
+	case ProblemImportStageNameUpload:
+		*s = ProblemImportStageNameUpload
+		return nil
+	case ProblemImportStageNameSave:
+		*s = ProblemImportStageNameSave
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Interrupted: the server stopped while the import ran.
+type ProblemImportStatus string
+
+const (
+	ProblemImportStatusRunning     ProblemImportStatus = "running"
+	ProblemImportStatusDone        ProblemImportStatus = "done"
+	ProblemImportStatusFailed      ProblemImportStatus = "failed"
+	ProblemImportStatusInterrupted ProblemImportStatus = "interrupted"
+)
+
+// AllValues returns all ProblemImportStatus values.
+func (ProblemImportStatus) AllValues() []ProblemImportStatus {
+	return []ProblemImportStatus{
+		ProblemImportStatusRunning,
+		ProblemImportStatusDone,
+		ProblemImportStatusFailed,
+		ProblemImportStatusInterrupted,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProblemImportStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ProblemImportStatusRunning:
+		return []byte(s), nil
+	case ProblemImportStatusDone:
+		return []byte(s), nil
+	case ProblemImportStatusFailed:
+		return []byte(s), nil
+	case ProblemImportStatusInterrupted:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProblemImportStatus) UnmarshalText(data []byte) error {
+	switch ProblemImportStatus(data) {
+	case ProblemImportStatusRunning:
+		*s = ProblemImportStatusRunning
+		return nil
+	case ProblemImportStatusDone:
+		*s = ProblemImportStatusDone
+		return nil
+	case ProblemImportStatusFailed:
+		*s = ProblemImportStatusFailed
+		return nil
+	case ProblemImportStatusInterrupted:
+		*s = ProblemImportStatusInterrupted
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Problem member data.
 // Ref: #/components/schemas/ProblemMemberModel
 type ProblemMemberModel struct {
@@ -13698,6 +14056,33 @@ func (s *SortByQuery) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type StartProblemImportReq struct {
+	// Problem or contest archive (zip).
+	Package ht.MultipartFile `json:"package"`
+	// Title of the problem when the archive holds one; empty keeps the package's title.
+	Title OptString `json:"title"`
+}
+
+// GetPackage returns the value of Package.
+func (s *StartProblemImportReq) GetPackage() ht.MultipartFile {
+	return s.Package
+}
+
+// GetTitle returns the value of Title.
+func (s *StartProblemImportReq) GetTitle() OptString {
+	return s.Title
+}
+
+// SetPackage sets the value of Package.
+func (s *StartProblemImportReq) SetPackage(val ht.MultipartFile) {
+	s.Package = val
+}
+
+// SetTitle sets the value of Title.
+func (s *StartProblemImportReq) SetTitle(val OptString) {
+	s.Title = val
 }
 
 // Codes of the languages statements can be written in, sorted.

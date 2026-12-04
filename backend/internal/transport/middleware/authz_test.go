@@ -43,7 +43,7 @@ func TestResourceAuthorizationIsDelegatedToHandlers(t *testing.T) {
 		"AddOrganizationMember", "ListOrganizationInvitations", "ResolveOrganizationJoinRequest",
 		"InviteContestParticipant", "UpdateContestMember", "DeleteContestMember",
 		"CreateContestTeam", "UpdateContestTeam", "DeleteContestTeam", "ListContestJoinRequests",
-		"UpdateProblem", "DeleteProblem", "ImportProblem", "BuildProblemPackage", "SaveProblemDraft",
+		"UpdateProblem", "DeleteProblem", "BuildProblemPackage", "SaveProblemDraft",
 		"DownloadProblemPackage", "CreateProblemMember",
 		"ListUserSubmissions",
 	} {

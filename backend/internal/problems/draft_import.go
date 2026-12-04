@@ -50,49 +50,10 @@ type draftImport struct {
 func (i *draftImport) Close() { _ = os.RemoveAll(i.root) }
 
 // parseImport reads an archive of one problem.
-func (uc *DraftUseCase) parseImport(ctx context.Context, reader io.Reader, id uuid.UUID, revision int64) (*draftImport, error) {
-	root, packageRoot, err := uc.extractImport(ctx, reader)
-	if err != nil {
-		return nil, err
-	}
-	problem, err := formats.Read(packageRoot)
-	if err != nil {
-		_ = os.RemoveAll(root)
-		return nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
-	}
-	result, err := uc.planImport(ctx, root, packageRoot, problem, id, revision)
-	if err != nil {
-		_ = os.RemoveAll(root)
-		return nil, err
-	}
-	return result, nil
-}
-
-// parseImports reads each problem of an archive into the first draft of a new problem; the plans share root, which the caller removes.
-func (uc *DraftUseCase) parseImports(ctx context.Context, reader io.Reader) (string, []*draftImport, error) {
-	root, packageRoot, err := uc.extractImport(ctx, reader)
-	if err != nil {
-		return "", nil, err
-	}
-	problems, err := formats.ReadAll(packageRoot)
-	if err != nil {
-		_ = os.RemoveAll(root)
-		return "", nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
-	}
-	plans := make([]*draftImport, len(problems))
-	for i, p := range problems {
-		if plans[i], err = uc.planImport(ctx, root, packageRoot, p, uuid.New(), 1); err != nil {
-			_ = os.RemoveAll(root)
-			return "", nil, err
-		}
-	}
-	return root, plans, nil
-}
-
-func (uc *DraftUseCase) extractImport(ctx context.Context, reader io.Reader) (_, packageRoot string, err error) {
+func (uc *DraftUseCase) parseImport(ctx context.Context, reader io.Reader, id uuid.UUID) (_ *draftImport, err error) {
 	root, err := os.MkdirTemp(uc.TempDir, "import-")
 	if err != nil {
-		return "", "", fmt.Errorf("mkdirtemp: %w", err)
+		return nil, fmt.Errorf("mkdirtemp: %w", err)
 	}
 	defer func() {
 		if err != nil {
@@ -101,27 +62,39 @@ func (uc *DraftUseCase) extractImport(ctx context.Context, reader io.Reader) (_,
 	}()
 	archive, err := uc.spool(ctx, root, "asset", reader)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	defer archive.file.Close()
+	packageRoot, err := uc.extractImport(root, archive)
+	if err != nil {
+		return nil, err
+	}
+	problem, err := formats.Read(packageRoot)
+	if err != nil {
+		return nil, uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
+	}
+	return uc.planImport(ctx, root, packageRoot, problem, id, 1, nil)
+}
+
+func (uc *DraftUseCase) extractImport(root string, archive spooledUpload) (string, error) {
 	z, err := zip.NewReader(archive.file, archive.spec.Size)
 	if err != nil {
-		return "", "", pkg.Wrap(pkg.ErrZipInvalid, err, "invalid import ZIP")
+		return "", pkg.Wrap(pkg.ErrZipInvalid, err, "invalid import ZIP")
 	}
 	tree := filepath.Join(root, "tree")
 	if err := ziputil.ExtractZipLimited(z, tree, int64(uc.BuildOptions.Limits.DiskBytes)-archive.spec.Size, uc.BuildOptions.Limits.FileCount); err != nil {
-		return "", "", uncoded(err, pkg.ErrZipInvalid, "the archive cannot be extracted")
+		return "", uncoded(err, pkg.ErrZipInvalid, "the archive cannot be extracted")
 	}
-	packageRoot, err = detectImportRoot(tree)
+	packageRoot, err := detectImportRoot(tree)
 	if err != nil {
-		return "", "", uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
+		return "", uncoded(err, pkg.ErrPackageLayout, "the package cannot be read")
 	}
-	return root, packageRoot, nil
+	return packageRoot, nil
 }
 
-func (uc *DraftUseCase) planImport(ctx context.Context, root, packageRoot string, problem *spec.Problem, id uuid.UUID, revision int64) (*draftImport, error) {
+func (uc *DraftUseCase) planImport(ctx context.Context, root, packageRoot string, problem *spec.Problem, id uuid.UUID, revision int64, progress *importProgress) (*draftImport, error) {
 	result := &draftImport{root: root}
-	if err := uc.convertImport(ctx, result, packageRoot, problem, id, revision); err != nil {
+	if err := uc.convertImport(ctx, result, packageRoot, problem, id, revision, progress); err != nil {
 		return nil, err
 	}
 	if err := result.draft.ComputeScores(); err != nil {
@@ -188,8 +161,8 @@ func (uc *DraftUseCase) importObject(path, purpose string, id uuid.UUID) (import
 	return importObject{temporaryID: id, path: path, spec: model.UploadSpec{Purpose: purpose, SHA256: hex.EncodeToString(h.Sum(nil)), Size: n}}, nil
 }
 
-func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, root string, p *spec.Problem, id uuid.UUID, revision int64) error {
-	c := &importConverter{uc: uc, result: result, root: root, textTests: p.TextTests, objects: map[string]uuid.UUID{}}
+func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, root string, p *spec.Problem, id uuid.UUID, revision int64, progress *importProgress) error {
+	c := &importConverter{uc: uc, result: result, root: root, textTests: p.TextTests, objects: map[string]uuid.UUID{}, progress: progress}
 	c.draft = model.Draft{ProblemID: id, Revision: revision, Title: p.Title, ShortName: "problem-" + id.String()[:8], Type: p.Type, Grading: p.Grading, MemoryLimitMb: p.MemoryLimitMb,
 		DraftContent: model.DraftContent{TimeRule: p.TimeRule, InputFile: p.InputFile, OutputFile: p.OutputFile, EitherStreams: p.EitherStreams, Processes: p.Processes, Passes: p.Passes, SolutionName: p.SolutionName, Validators: []model.DraftValidator{}, Generators: []model.DraftNamedProgram{}, Solutions: []model.DraftSolution{},
 			Library: model.DraftFiles{}, Graders: []model.DraftFile{}, Attachments: []model.DraftFile{}, Statements: []model.DraftStatement{}, Assets: []model.DraftAsset{}, Tests: []model.DraftTest{}}}
@@ -222,6 +195,7 @@ func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, 
 type importConverter struct {
 	uc        *DraftUseCase
 	result    *draftImport
+	progress  *importProgress
 	root      string
 	draft     model.Draft
 	textTests bool
@@ -336,6 +310,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 		if err := c.addStatement(ctx, s); err != nil {
 			return err
 		}
+		c.progress.add(model.CounterStatements)
 	}
 	if err := c.checkImages(); err != nil {
 		return err
@@ -971,6 +946,7 @@ func (c *importConverter) addGroups(root spec.Group, generators, solutions map[s
 			}
 			c.draft.Tests = append(c.draft.Tests, t)
 			ordinals = append(ordinals, test.Ordinal)
+			c.progress.add(model.CounterTests)
 		}
 		for _, child := range g.Groups {
 			converted, err := convert(child)
