@@ -23,6 +23,14 @@ type BuiltinTemplate struct {
 
 var builtinTemplates = []BuiltinTemplate{
 	{
+		ID:          "builtin:empty",
+		Title:       "Пустая задача",
+		Description: "Без условия, тестов и решений; чекер сравнивает ответы по словам",
+		ProblemType: "standard",
+		Grading:     "pass-fail",
+		DirName:     "empty",
+	},
+	{
 		ID:          "builtin:a-plus-b",
 		Title:       "Стандартная задача (A+B)",
 		Description: "Классическая задача со стандартным вводом-выводом, чекером на testlib.h и валидатором тестов",

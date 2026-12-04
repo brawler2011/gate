@@ -15,7 +15,6 @@ const TABS: Array<{key: string; label: string}> = [
   {key: "interactors", label: "Интерактор"},
   {key: "lib", label: "Библиотека"},
   {key: "packages", label: "Пакеты"},
-  {key: "import", label: "Импорт"},
   {key: "access", label: "Доступ"},
 ];
 

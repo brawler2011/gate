@@ -20,24 +20,29 @@ type Observer struct {
 	handler     http.Handler
 	hub         *Hub
 	contestsHub *ContestsHub
+	importsHub  *ImportsHub
+	imports     ImportReader
 	auth        AuthUC
 	access      access.Loader
 	contests    ContestReader
 }
 
-func NewObserver(hub *Hub, contestsHub *ContestsHub, middleware func(http.Handler) http.Handler, auth AuthUC, loader access.Loader, contests ContestReader) *Observer {
+func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, auth AuthUC, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
 	mux := http.NewServeMux()
 
 	observer := &Observer{
 		upgrader:    &websocket.Upgrader{},
 		hub:         hub,
 		contestsHub: contestsHub,
+		importsHub:  importsHub,
+		imports:     imports,
 		auth:        auth,
 		access:      loader,
 		contests:    contests,
 	}
 	mux.HandleFunc("/ws/submissions", observer.HandleSubmissions)
 	mux.HandleFunc("/ws/contests", observer.HandleContests)
+	mux.HandleFunc("/ws/imports", observer.HandleImports)
 	observer.handler = middleware(mux)
 
 	return observer

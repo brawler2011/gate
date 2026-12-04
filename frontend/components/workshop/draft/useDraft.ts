@@ -14,7 +14,7 @@ import type {
   ProblemDraftValidatorTest,
 } from "@/contracts/core/v1/schema";
 
-export const draftKey = (problemId: string): readonly ["problem-draft", string] => ["problem-draft", problemId];
+const draftKey = (problemId: string): readonly ["problem-draft", string] => ["problem-draft", problemId];
 
 type DraftError = Error & Partial<Problem>;
 

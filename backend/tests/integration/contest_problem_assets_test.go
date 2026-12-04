@@ -21,9 +21,8 @@ import (
 	ht "github.com/ogen-go/ogen/http"
 )
 
-func (s *IntegrationTestSuite) importWithImage(userID, problemID uuid.UUID, image []byte) {
+func (s *IntegrationTestSuite) importWithImage(userID, orgID uuid.UUID, image []byte) uuid.UUID {
 	s.T().Helper()
-	ctx := withTestUser(s.ctx, userID)
 	var archive bytes.Buffer
 	w := zip.NewWriter(&archive)
 	root := os.DirFS("../../pkg/testdata/gfmt/a-plus-b")
@@ -54,12 +53,7 @@ func (s *IntegrationTestSuite) importWithImage(userID, problemID uuid.UUID, imag
 	_, err = f.Write(image)
 	s.Require().NoError(err)
 	s.Require().NoError(w.Close())
-
-	draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problemID})
-	s.Require().NoError(err)
-	_, err = s.client.ImportProblem(ctx, &corev1.ImportProblemReq{Package: ht.MultipartFile{Name: "package.zip", File: bytes.NewReader(archive.Bytes()), Size: int64(archive.Len())}},
-		corev1.ImportProblemParams{ID: problemID, ExpectedRevision: draft.Revision})
-	s.Require().NoError(err)
+	return s.importProblem(userID, orgID, archive.Bytes())
 }
 
 // Removing the archive exposes any statement read that still depends on it.
@@ -81,13 +75,8 @@ func (s *IntegrationTestSuite) TestContestProblemAssetServesPackageImage() {
 	org := s.createOrganization("asset-org", "Asset Organization", owner.Id)
 	ctx := withTestUser(s.ctx, owner.Id)
 
-	created, err := s.client.CreateProblem(ctx, corev1.CreateProblemParams{
-		Title: "Asset problem", OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
-	s.Require().NoError(err)
-	problemID := created.ID
-
 	image := []byte("\x89PNG\r\n\x1a\nstatement image")
-	s.importWithImage(owner.Id, problemID, image)
+	problemID := s.importWithImage(owner.Id, org.ID, image)
 	s.onlyMainSolution(owner.Id, problemID)
 	packageID := s.buildPackage(owner.Id, problemID)
 	s.removePackageArchive(packageID)
@@ -138,7 +127,12 @@ func (s *IntegrationTestSuite) TestContestProblemAssetServesPackageImage() {
 
 	// Switching packages changes the image URL and rejects the previous hash.
 	changed := []byte("\x89PNG\r\n\x1a\nchanged image")
-	s.importWithImage(owner.Id, problemID, changed)
+	draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problemID})
+	s.Require().NoError(err)
+	_, err = s.client.UploadProblemDraft(ctx, &corev1.UploadProblemDraftReq{Metadata: `{"asset_name":"pic.png"}`,
+		Asset: corev1.NewOptMultipartFile(ht.MultipartFile{Name: "pic.png", File: bytes.NewReader(changed), Size: int64(len(changed))})},
+		corev1.UploadProblemDraftParams{ID: problemID, ExpectedRevision: draft.Revision})
+	s.Require().NoError(err)
 	s.onlyMainSolution(owner.Id, problemID)
 	next := s.buildPackage(owner.Id, problemID)
 	s.removePackageArchive(next)

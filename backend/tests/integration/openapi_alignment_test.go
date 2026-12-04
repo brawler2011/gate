@@ -146,20 +146,12 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		s.Equal(http.StatusBadRequest, rec.Code, "missing multipart required fields must return 400")
 
 		// Imports without a package return Bad Request.
-		org := s.createOrganization("import_prob_org", "Import Prob Org", admin.Id)
-		problemResp, err := s.client.CreateProblem(withTestUser(s.ctx, admin.Id), corev1.CreateProblemParams{
-			Title:          "Import Problem",
-			OrganizationID: corev1.NewOptUUID(org.ID),
-			TemplateID:     "builtin:a-plus-b",
-		})
-		s.Require().NoError(err)
-
 		impBody := &bytes.Buffer{}
 		impWriter := multipart.NewWriter(impBody)
 		_ = impWriter.WriteField("dummy", "value")
 		_ = impWriter.Close()
 
-		impReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/problems/%s/import", problemResp.ID), impBody)
+		impReq := httptest.NewRequest(http.MethodPost, "/problem-imports", impBody)
 		impReq.Header.Set("Content-Type", impWriter.FormDataContentType())
 		impReq.Header.Set("X-Test-User-ID", admin.Id.String())
 		impReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})

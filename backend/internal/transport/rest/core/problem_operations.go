@@ -7,6 +7,7 @@ import (
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/google/uuid"
 )
@@ -50,26 +51,53 @@ func (h *CoreServer) GetProblemAsset(ctx context.Context, params corev1.GetProbl
 	}, nil
 }
 
-func (h *CoreServer) ImportProblem(ctx context.Context, req *corev1.ImportProblemReq, params corev1.ImportProblemParams) (*corev1.ProblemDraft, error) {
+func (h *CoreServer) StartProblemImport(ctx context.Context, req *corev1.StartProblemImportReq, params corev1.StartProblemImportParams) (*corev1.ProblemImport, error) {
 	if req == nil || req.Package.File == nil {
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "expected 'package' field")
 	}
-	return draftResult(h.ProblemDrafts.Import(ctx, params.ID, params.ExpectedRevision, req.Package.File))
-}
-
-func (h *CoreServer) ImportProblems(ctx context.Context, req *corev1.ImportProblemsReq, params corev1.ImportProblemsParams) (*corev1.ImportProblemsOK, error) {
-	if req == nil || req.Package.File == nil {
-		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "expected 'package' field")
-	}
-	problems, err := h.ProblemDrafts.ImportProblems(ctx, params.OrganizationID.Or(uuid.Nil), req.Package.File)
+	imp, err := h.ProblemDrafts.StartImport(ctx, params.OrganizationID.Or(uuid.Nil), req.Title.Or(""), req.Package.Name, req.Package.File)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]corev1.ImportProblemsOKProblemsItem, len(problems))
-	for i, p := range problems {
-		items[i] = corev1.ImportProblemsOKProblemsItem{ID: p.ID, Title: p.Title}
+	return problemImport(ctx, imp), nil
+}
+
+func (h *CoreServer) GetProblemImport(ctx context.Context, params corev1.GetProblemImportParams) (*corev1.ProblemImport, error) {
+	imp, err := h.ProblemDrafts.GetImport(ctx, params.ID)
+	if err != nil {
+		return nil, err
 	}
-	return &corev1.ImportProblemsOK{Problems: items}, nil
+	return problemImport(ctx, imp), nil
+}
+
+func problemImport(ctx context.Context, imp problemsmodel.ProblemImport) *corev1.ProblemImport {
+	res := &corev1.ProblemImport{ID: imp.ID, OrganizationID: imp.OrganizationID, ArchiveName: imp.ArchiveName, Status: corev1.ProblemImportStatus(imp.Status),
+		Stages: make([]corev1.ProblemImportStage, len(imp.Stages)), Problems: make([]corev1.ProblemImportProblemsItem, len(imp.Problems)), CreatedAt: imp.CreatedAt}
+	if imp.FinishedAt != nil {
+		res.FinishedAt = corev1.NewOptDateTime(*imp.FinishedAt)
+	}
+	for i, s := range imp.Stages {
+		stage := corev1.ProblemImportStage{Name: corev1.ProblemImportStageName(s.Name), Counters: make([]corev1.ProblemImportStageCountersItem, len(s.Counters))}
+		if s.StartedAt != nil {
+			stage.StartedAt = corev1.NewOptDateTime(*s.StartedAt)
+		}
+		if s.FinishedAt != nil {
+			stage.FinishedAt = corev1.NewOptDateTime(*s.FinishedAt)
+		}
+		for j, c := range s.Counters {
+			stage.Counters[j] = corev1.ProblemImportStageCountersItem{Name: corev1.ProblemImportStageCountersItemName(c.Name), Done: c.Done, Total: c.Total}
+		}
+		res.Stages[i] = stage
+	}
+	for i, p := range imp.Problems {
+		res.Problems[i] = corev1.ProblemImportProblemsItem{ID: p.ID, Title: p.Title}
+	}
+	if e := imp.Error; e != nil {
+		problem := middleware.ProblemBody(ctx, &pkg.Error{Code: pkg.Code(e.Code), Message: e.Detail, Params: e.Params})
+		problem.RequestID = ""
+		res.Error = corev1.NewOptProblem(problem)
+	}
+	return res
 }
 
 func (h *CoreServer) ListProblemPackages(ctx context.Context, params corev1.ListProblemPackagesParams) (*corev1.ListProblemPackagesOK, error) {

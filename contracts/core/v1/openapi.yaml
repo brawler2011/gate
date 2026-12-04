@@ -243,7 +243,7 @@ paths:
       - problems
       operationId: ExportProblemDraft
       summary: Download the draft as a Gate author package
-      description: The archive imports back through ImportProblem.
+      description: The archive imports back through StartProblemImport.
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
       responses:
@@ -416,12 +416,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreationResponseModel"
-  /problems/import:
+  /problem-imports:
     post:
-      summary: "Create problems from an archive"
-      description: "Creates a problem for each problem of the archive: one for most packages, one per problem of an ejudge contest."
+      summary: "Start an archive import"
+      description: "Converts the archive in the background into a problem for each problem it holds: one for most packages, one per problem of an ejudge contest. The problems appear when the import is done."
       tags: [problems]
-      operationId: ImportProblems
+      operationId: StartProblemImport
       parameters:
         - $ref: "#/components/parameters/OrganizationIDQuery"
       requestBody:
@@ -437,28 +437,39 @@ paths:
                   type: string
                   format: binary
                   description: Problem or contest archive (zip)
+                title:
+                  type: string
+                  description: Title of the problem when the archive holds one; empty keeps the package's title
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "202":
+          description: Import started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemImport"
+  /problem-imports/{id}:
+    get:
+      summary: "Get an import started by the current user"
+      tags: [problems]
+      operationId: GetProblemImport
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         default:
           $ref: "#/components/responses/Problem"
         "200":
-          description: Created problems in archive order
+          description: OK
           content:
             application/json:
               schema:
-                type: object
-                required: [problems]
-                properties:
-                  problems:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, title]
-                      properties:
-                        id:
-                          type: string
-                          format: uuid
-                        title:
-                          type: string
+                $ref: "#/components/schemas/ProblemImport"
   /problem-templates:
     get:
       summary: "List problem templates"
@@ -1997,36 +2008,6 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: OK
-  /problems/{id}/import:
-    post:
-      tags: [problems]
-      operationId: ImportProblem
-      summary: Replace the draft with the contents of a problem archive
-      parameters:
-        - $ref: '#/components/parameters/ProblemIDPath'
-        - $ref: '#/components/parameters/ExpectedRevisionQuery'
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-                - package
-              properties:
-                package:
-                  type: string
-                  format: binary
-                  description: Problem package archive (zip)
-      responses:
-        default:
-          $ref: "#/components/responses/Problem"
-        "200":
-          description: Draft after the import
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProblemDraft"
   /problems/{id}/packages:
     get:
       tags: [problems]
@@ -4450,6 +4431,73 @@ components:
           type: string
         output:
           type: string
+    ProblemImport:
+      type: object
+      required: [id, organization_id, archive_name, status, stages, problems, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        archive_name:
+          type: string
+        status:
+          type: string
+          enum: [running, done, failed, interrupted]
+          description: "interrupted: the server stopped while the import ran"
+        stages:
+          type: array
+          description: Every stage in order; a failed import's failed stage is started but not finished.
+          items:
+            $ref: "#/components/schemas/ProblemImportStage"
+        error:
+          $ref: "#/components/schemas/Problem"
+        problems:
+          type: array
+          description: Created problems in archive order, once the import is done
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type: string
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+    ProblemImportStage:
+      type: object
+      required: [name, counters]
+      properties:
+        name:
+          type: string
+          enum: [extract, read, convert, upload, save]
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        counters:
+          type: array
+          items:
+            type: object
+            required: [name, done, total]
+            properties:
+              name:
+                type: string
+                enum: [statements, tests, files]
+              done:
+                type: integer
+              total:
+                type: integer
     ProblemTemplateModel:
       description: "Problem template data."
       example:

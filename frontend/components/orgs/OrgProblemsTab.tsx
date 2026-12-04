@@ -1,13 +1,12 @@
 "use client";
 
 import {Button, Center, Group, SimpleGrid, Stack, Text, TextInput} from "@mantine/core";
-import {IconPlus, IconSearch, IconUpload} from "@tabler/icons-react";
+import {IconPlus, IconSearch} from "@tabler/icons-react";
 import {useMemo, useState} from "react";
+import {Link} from "react-router-dom";
 
 import {ProblemCard} from "@/components/problems/ProblemCard";
 import {RoutePagination} from "@/components/shared/Pagination";
-import {CreateProblemModal} from "@/components/workshop/CreateProblemModal";
-import {ImportProblemsModal} from "@/components/workshop/ImportProblemsModal";
 
 import type {OrganizationModel, PaginationModel, ProblemsListItemModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -24,8 +23,6 @@ export const OrgProblemsTab = ({
   org,
 }: Props): ReactNode => {
   const [searchValue, setSearchValue] = useState("");
-  const [createOpened, setCreateOpened] = useState(false);
-  const [importOpened, setImportOpened] = useState(false);
 
   const filteredProblems = useMemo(
     () =>
@@ -48,27 +45,15 @@ export const OrgProblemsTab = ({
           style={{flex: 1}}
         />
         {org.permissions.create && (
-          <>
-            <Button
-              title="Создать задачи из архива"
-              onClick={() => setImportOpened(true)}
-              size="md"
-              variant="light"
-              leftSection={<IconUpload size={18} />}
-              radius="md"
-            >
-              Импорт архива
-            </Button>
-            <Button
-              title="Создать новую задачу"
-              onClick={() => setCreateOpened(true)}
-              size="md"
-              leftSection={<IconPlus size={18} />}
-              radius="md"
-            >
-              Создать задачу
-            </Button>
-          </>
+          <Button
+            component={Link}
+            to={`/${org.login}/problems/new`}
+            size="md"
+            leftSection={<IconPlus size={18} />}
+            radius="md"
+          >
+            Новая задача
+          </Button>
         )}
       </Group>
 
@@ -99,19 +84,6 @@ export const OrgProblemsTab = ({
           />
         </Stack>
       )}
-
-      <CreateProblemModal
-        opened={createOpened}
-        onClose={() => setCreateOpened(false)}
-        orgs={[org]}
-        defaultOrgId={org.id}
-        lockOrganization
-      />
-      <ImportProblemsModal
-        opened={importOpened}
-        onClose={() => setImportOpened(false)}
-        org={org}
-      />
     </Stack>
   );
 };

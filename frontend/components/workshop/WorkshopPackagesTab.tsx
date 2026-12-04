@@ -2,6 +2,7 @@
 
 import {Alert, Anchor, Badge, Box, Button, Code, Group, List, Loader, Pagination, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
+import {IconDownload} from "@tabler/icons-react";
 import {useMutation, useQuery, useQueryClient, type UseQueryResult} from "@tanstack/react-query";
 import {useEffect, useState} from "react";
 
@@ -162,6 +163,16 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
                 Собрать пакет
               </Button>
               {draft.data && <Text size="sm" c="dimmed">Ревизия черновика: {draft.data.revision}</Text>}
+              <Button
+                component="a"
+                href={`/api/problems/${problemId}/draft/export`}
+                download={`problem-${problemId}.zip`}
+                variant="light"
+                leftSection={<IconDownload size={16} />}
+                ml="auto"
+              >
+                Скачать черновик
+              </Button>
             </Group>
           </Stack>
         </SectionPaper>

@@ -523,13 +523,18 @@ func TestPublicationReimportsPackage(t *testing.T) {
 	}
 	require.NoError(t, w.Close())
 
-	current, err := h.repo.GetDraft(h.ctx, h.draft.ProblemID)
+	imp, err := h.uploads.StartImport(h.ctx, h.org, "", "package.zip", &archive)
 	require.NoError(t, err)
-	_, err = h.uploads.Import(h.ctx, current.ProblemID, current.Revision, &archive)
+	for deadline := time.Now().Add(time.Minute); imp.Status == model.ImportRunning; time.Sleep(50 * time.Millisecond) {
+		require.True(t, time.Now().Before(deadline), "import still runs")
+		imp, err = h.uploads.GetImport(h.ctx, imp.ID)
+		require.NoError(t, err)
+	}
+	require.Equal(t, model.ImportDone, imp.Status, "%+v", imp.Error)
+	require.Len(t, imp.Problems, 1)
+	imported, err := h.repo.GetDraft(h.ctx, imp.Problems[0].ID)
 	require.NoError(t, err)
-	imported, err := h.repo.GetDraft(h.ctx, h.draft.ProblemID)
-	require.NoError(t, err)
-	require.Greater(t, imported.Revision, current.Revision)
+	h.draft = imported
 	require.NoError(t, imported.ValidateBuild(h.uploads.DraftQuotas, h.options.Languages))
 	require.Equal(t, published.Draft.Checker, imported.Checker)
 	require.Equal(t, published.Draft.Library, imported.Library)

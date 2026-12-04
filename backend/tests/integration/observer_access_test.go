@@ -41,7 +41,7 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	contests := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
 	hub := observer.NewHub(s.contestsRepo, contests)
 	contestHub := observer.NewContestsHub()
-	server := httptest.NewServer(observer.NewObserver(hub, contestHub, middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, s.contestsRepo).Handler())
+	server := httptest.NewServer(observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, s.contestsRepo, nil).Handler())
 	defer server.Close()
 	team, err := s.teamsRepo.CreateTeam(s.ctx, &organizationsmodel.CreateTeamInput{OrganizationID: org.ID, Name: "WS team", Slug: "ws-" + suffix})
 	s.Require().NoError(err)

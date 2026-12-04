@@ -9,13 +9,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
+	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 )
 
@@ -44,14 +47,10 @@ func (s *IntegrationTestSuite) TestAuthorPackagesImportAndBuild() {
 			w := zip.NewWriter(&archive)
 			s.Require().NoError(w.AddFS(os.DirFS(dir)))
 			s.Require().NoError(w.Close())
-			problem, err := s.client.CreateProblem(ctx, corev1.CreateProblemParams{Title: name, OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
+			problem := s.importProblem(admin.Id, org.ID, archive.Bytes())
+			draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem})
 			s.Require().NoError(err)
-			current, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem.ID})
-			s.Require().NoError(err)
-			draft, err := s.client.ImportProblem(ctx, &corev1.ImportProblemReq{Package: ht.MultipartFile{Name: "package.zip", File: bytes.NewReader(archive.Bytes()), Size: int64(archive.Len())}},
-				corev1.ImportProblemParams{ID: problem.ID, ExpectedRevision: current.Revision})
-			s.Require().NoError(err)
-			pkg := s.loadPackage(s.buildPackage(admin.Id, problem.ID))
+			pkg := s.loadPackage(s.buildPackage(admin.Id, problem))
 			built := pkg.Format.Problem
 			if filepath.Base(filepath.Dir(dir)) == "polygon" {
 				s.requirePolygonInputs(dir, pkg.Format)
@@ -80,9 +79,8 @@ func (s *IntegrationTestSuite) TestEjudgeContestImport() {
 	w := zip.NewWriter(&archive)
 	s.Require().NoError(w.AddFS(os.DirFS("../../pkg/testdata/ejudge/contest")))
 	s.Require().NoError(w.Close())
-	imported, err := s.client.ImportProblems(ctx, &corev1.ImportProblemsReq{Package: ht.MultipartFile{Name: "contest.zip", File: bytes.NewReader(archive.Bytes()), Size: int64(archive.Len())}},
-		corev1.ImportProblemsParams{OrganizationID: corev1.NewOptUUID(org.ID)})
-	s.Require().NoError(err)
+	imported := s.importArchive(admin.Id, org.ID, archive.Bytes(), "")
+	s.Require().Equal(corev1.ProblemImportStatusDone, imported.Status, "%+v", imported.Error)
 	s.Require().Len(imported.Problems, 3)
 	for i, want := range []struct {
 		title     string
@@ -97,6 +95,66 @@ func (s *IntegrationTestSuite) TestEjudgeContestImport() {
 		built := s.loadPackage(s.buildPackage(admin.Id, problem.ID)).Format.Problem
 		s.Equal(want.maxScore, built.MaxScore.String())
 	}
+}
+
+// An import reports its stages, takes the title given for a single problem, and records why it failed.
+func (s *IntegrationTestSuite) TestImportRecordsProgressAndFailure() {
+	admin := s.createUser("admin_progress", accessmodel.UserRoleAdmin)
+	org := s.createOrganization("progress-org", "Progress Organization", admin.Id)
+	var archive bytes.Buffer
+	w := zip.NewWriter(&archive)
+	s.Require().NoError(w.AddFS(os.DirFS("../../pkg/testdata/gfmt/a-plus-b")))
+	s.Require().NoError(w.Close())
+
+	done := s.importArchive(admin.Id, org.ID, archive.Bytes(), "Renamed")
+	s.Require().Equal(corev1.ProblemImportStatusDone, done.Status, "%+v", done.Error)
+	s.Require().Len(done.Problems, 1)
+	s.Equal("Renamed", done.Problems[0].Title)
+	for _, stage := range done.Stages {
+		s.True(stage.FinishedAt.Set, "stage %s finished", stage.Name)
+		for _, c := range stage.Counters {
+			s.Equal(c.Total, c.Done, "%s counter of stage %s", c.Name, stage.Name)
+		}
+	}
+
+	failed := s.importArchive(admin.Id, org.ID, []byte("not a zip"), "")
+	s.Require().Equal(corev1.ProblemImportStatusFailed, failed.Status)
+	s.Equal(corev1.ErrorCode("zip_invalid"), failed.Error.Value.Code)
+	s.Empty(failed.Problems)
+	extract := failed.Stages[0]
+	s.Equal(corev1.ProblemImportStageNameExtract, extract.Name)
+	s.True(extract.StartedAt.Set && !extract.FinishedAt.Set, "the failed stage is started but not finished")
+
+	_, err := s.client.GetProblemImport(withTestUser(s.ctx, s.createUser("other_progress", accessmodel.UserRoleUser).Id), corev1.GetProblemImportParams{ID: done.ID})
+	s.Equal(http.StatusNotFound, s.getStatusCode(err), "only the user who started an import sees it")
+}
+
+// importArchive starts an import through the API and waits for it to end.
+func (s *IntegrationTestSuite) importArchive(userID, orgID uuid.UUID, archive []byte, title string) *corev1.ProblemImport {
+	s.T().Helper()
+	ctx := withTestUser(s.ctx, userID)
+	req := &corev1.StartProblemImportReq{Package: ht.MultipartFile{Name: "package.zip", File: bytes.NewReader(archive), Size: int64(len(archive))}}
+	if title != "" {
+		req.Title = corev1.NewOptString(title)
+	}
+	imp, err := s.client.StartProblemImport(ctx, req, corev1.StartProblemImportParams{OrganizationID: corev1.NewOptUUID(orgID)})
+	s.Require().NoError(err)
+	for deadline := time.Now().Add(3 * time.Minute); imp.Status == corev1.ProblemImportStatusRunning; {
+		s.Require().True(time.Now().Before(deadline), "import %s still runs", imp.ID)
+		time.Sleep(50 * time.Millisecond)
+		imp, err = s.client.GetProblemImport(ctx, corev1.GetProblemImportParams{ID: imp.ID})
+		s.Require().NoError(err)
+	}
+	return imp
+}
+
+// importProblem imports an archive of one problem and returns the problem.
+func (s *IntegrationTestSuite) importProblem(userID, orgID uuid.UUID, archive []byte) uuid.UUID {
+	s.T().Helper()
+	imp := s.importArchive(userID, orgID, archive, "")
+	s.Require().Equal(corev1.ProblemImportStatusDone, imp.Status, "%+v", imp.Error)
+	s.Require().Len(imp.Problems, 1)
+	return imp.Problems[0].ID
 }
 
 // Built inputs match the Polygon package, including generated tests.

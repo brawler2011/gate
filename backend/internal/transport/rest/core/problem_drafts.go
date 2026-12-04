@@ -23,8 +23,8 @@ type ProblemDraftUC interface {
 	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuild, error)
 	CancelBuild(context.Context, uuid.UUID, uuid.UUID) error
 	Upload(context.Context, uuid.UUID, int64, model.UploadChange, map[string]io.Reader) (model.Draft, error)
-	Import(context.Context, uuid.UUID, int64, io.Reader) (model.Draft, error)
-	ImportProblems(context.Context, uuid.UUID, io.Reader) ([]model.ImportedProblem, error)
+	StartImport(ctx context.Context, org uuid.UUID, title, name string, archive io.Reader) (model.ProblemImport, error)
+	GetImport(context.Context, uuid.UUID) (model.ProblemImport, error)
 	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, string, error)
 	Export(context.Context, uuid.UUID) (io.ReadCloser, error)
 	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (map[string]string, error)

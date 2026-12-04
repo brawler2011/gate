@@ -117,7 +117,7 @@ export interface paths {
         };
         /**
          * Download the draft as a Gate author package
-         * @description The archive imports back through ImportProblem.
+         * @description The archive imports back through StartProblemImport.
          */
         get: operations["ExportProblemDraft"];
         put?: never;
@@ -240,7 +240,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/problems/import": {
+    "/problem-imports": {
         parameters: {
             query?: never;
             header?: never;
@@ -250,10 +250,27 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create problems from an archive
-         * @description Creates a problem for each problem of the archive: one for most packages, one per problem of an ejudge contest.
+         * Start an archive import
+         * @description Converts the archive in the background into a problem for each problem it holds: one for most packages, one per problem of an ejudge contest. The problems appear when the import is done.
          */
-        post: operations["ImportProblems"];
+        post: operations["StartProblemImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/problem-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an import started by the current user */
+        get: operations["GetProblemImport"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1142,23 +1159,6 @@ export interface paths {
         head?: never;
         /** Update problem member */
         patch: operations["UpdateProblemMember"];
-        trace?: never;
-    };
-    "/problems/{id}/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Replace the draft with the contents of a problem archive */
-        post: operations["ImportProblem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/problems/{id}/packages": {
@@ -2243,6 +2243,45 @@ export interface components {
         ProblemSampleModel: {
             input: string;
             output: string;
+        };
+        ProblemImport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            archive_name: string;
+            /**
+             * @description interrupted: the server stopped while the import ran
+             * @enum {string}
+             */
+            status: "running" | "done" | "failed" | "interrupted";
+            /** @description Every stage in order; a failed import's failed stage is started but not finished. */
+            stages: components["schemas"]["ProblemImportStage"][];
+            error?: components["schemas"]["Problem"];
+            /** @description Created problems in archive order, once the import is done */
+            problems: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+            }[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        ProblemImportStage: {
+            /** @enum {string} */
+            name: "extract" | "read" | "convert" | "upload" | "save";
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+            counters: {
+                /** @enum {string} */
+                name: "statements" | "tests" | "files";
+                done: number;
+                total: number;
+            }[];
         };
         /**
          * @description Problem template data.
@@ -5682,6 +5721,8 @@ export type CreationResponseModel = components['schemas']['CreationResponseModel
 export type UpdateUserRequestModel = components['schemas']['UpdateUserRequestModel'];
 export type PaginationModel = components['schemas']['PaginationModel'];
 export type ProblemSampleModel = components['schemas']['ProblemSampleModel'];
+export type ProblemImport = components['schemas']['ProblemImport'];
+export type ProblemImportStage = components['schemas']['ProblemImportStage'];
 export type ProblemTemplateModel = components['schemas']['ProblemTemplateModel'];
 export type OrganizationPermissionsModel = components['schemas']['OrganizationPermissionsModel'];
 export type TeamPermissionsModel = components['schemas']['TeamPermissionsModel'];
@@ -6333,7 +6374,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    ImportProblems: {
+    StartProblemImport: {
         parameters: {
             query?: {
                 /** @description UUID of the organization. */
@@ -6351,23 +6392,42 @@ export interface operations {
                      * @description Problem or contest archive (zip)
                      */
                     package: string;
+                    /** @description Title of the problem when the archive holds one; empty keeps the package's title */
+                    title?: string;
                 };
             };
         };
         responses: {
-            /** @description Created problems in archive order */
+            /** @description Import started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemImport"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    GetProblemImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        problems: {
-                            /** Format: uuid */
-                            id: string;
-                            title: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ProblemImport"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -8587,43 +8647,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    ImportProblem: {
-        parameters: {
-            query: {
-                /** @description Revision last read by the author. A different current revision returns 409. */
-                expected_revision: components["parameters"]["ExpectedRevisionQuery"];
-            };
-            header?: never;
-            path: {
-                /** @description UUID of the problem. */
-                id: components["parameters"]["ProblemIDPath"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description Problem package archive (zip)
-                     */
-                    package: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Draft after the import */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProblemDraft"];
-                };
             };
             default: components["responses"]["Problem"];
         };

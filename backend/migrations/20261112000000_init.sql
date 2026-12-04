@@ -293,6 +293,28 @@ CREATE INDEX problem_members_user_id_idx ON problem_members USING btree (user_id
 
 CREATE TRIGGER on_problems_update BEFORE UPDATE ON problems FOR EACH ROW EXECUTE FUNCTION updated_at_update();
 
+-- An archive import converting in the background; it creates its problems only when it finishes.
+CREATE TABLE problem_imports (
+    id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    archive_name text NOT NULL,
+    status text DEFAULT 'running'::text NOT NULL,
+    stages jsonb NOT NULL,
+    error jsonb,
+    problem_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    -- A running import whose process stopped renewing its lease was interrupted.
+    lease_until timestamptz NOT NULL,
+    created_at timestamptz DEFAULT now() NOT NULL,
+    finished_at timestamptz,
+    CONSTRAINT problem_imports_pkey PRIMARY KEY (id),
+    CONSTRAINT problem_imports_status_check CHECK ((status = ANY (ARRAY['running'::text, 'done'::text, 'failed'::text]))),
+    CONSTRAINT problem_imports_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    CONSTRAINT problem_imports_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX problem_imports_organization_id_idx ON problem_imports USING btree (organization_id);
+CREATE INDEX problem_imports_user_id_idx ON problem_imports USING btree (user_id);
+
 
 CREATE TABLE problem_drafts (
     problem_id uuid NOT NULL,

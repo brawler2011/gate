@@ -918,6 +918,20 @@ type ProblemDraft struct {
 	ObjectIds      []uuid.UUID   `json:"object_ids"`
 }
 
+type ProblemImport struct {
+	ID             uuid.UUID   `json:"id"`
+	OrganizationID uuid.UUID   `json:"organization_id"`
+	UserID         uuid.UUID   `json:"user_id"`
+	ArchiveName    string      `json:"archive_name"`
+	Status         string      `json:"status"`
+	Stages         []byte      `json:"stages"`
+	Error          []byte      `json:"error"`
+	ProblemIds     []uuid.UUID `json:"problem_ids"`
+	LeaseUntil     time.Time   `json:"lease_until"`
+	CreatedAt      time.Time   `json:"created_at"`
+	FinishedAt     *time.Time  `json:"finished_at"`
+}
+
 type ProblemMember struct {
 	ProblemID uuid.UUID               `json:"problem_id"`
 	UserID    uuid.UUID               `json:"user_id"`
