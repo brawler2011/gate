@@ -277,10 +277,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run every language in the full image
+      - name: Run every language and testlib4j checkers in the full image
         run: |
           task judge:image VARIANT=full
-          go test -v -timeout 15m -tags=integration ./backend/tests/integration/sandbox -run 'TestIntegrationSandbox/catalog_configurations' -args -variant=full
+          go test -v -timeout 15m -tags=integration ./backend/tests/integration/sandbox -run 'TestIntegrationSandbox/(catalog_configurations|testlib4j_checkers)' -args -variant=full
 
   deploy-lint:
     name: Deploy Lint
