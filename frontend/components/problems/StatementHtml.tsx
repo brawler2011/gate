@@ -34,9 +34,11 @@ const delimiters = /^\\[([]|\\[)\]]$/g;
 export const StatementHtml = ({html, assetUrl}: {html: string; assetUrl?: AssetUrl}): ReactNode => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    ref.current?.querySelectorAll("span.math").forEach((element) => {
+    ref.current?.querySelectorAll<HTMLElement>("span.math").forEach((element) => {
+      // Effects can replay on already rendered math, so keep the source.
+      element.dataset.tex ??= (element.textContent ?? "").replace(delimiters, "");
       // renderToString, unlike render, also works in quirks-mode documents.
-      element.innerHTML = katex.renderToString((element.textContent ?? "").replace(delimiters, ""), {
+      element.innerHTML = katex.renderToString(element.dataset.tex, {
         throwOnError: false,
         displayMode: element.classList.contains("display"),
       });

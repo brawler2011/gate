@@ -74,10 +74,6 @@ const Task = ({
           display: "flex",
           gap: "16px",
           alignItems: "flex-start",
-          paddingTop: "var(--mantine-spacing-md)",
-          paddingBottom: "var(--mantine-spacing-md)",
-          paddingLeft: "var(--mantine-spacing-md)",
-          paddingRight: "var(--mantine-spacing-md)",
         }}
       >
         <Box style={{width: CONTEST_SIDEBAR_LEFT_WIDTH}} visibleFrom="sm">
@@ -88,10 +84,10 @@ const Task = ({
             withBorder
             bg="var(--mantine-color-gray-light)"
             style={{
-              maxHeight: "calc(100vh - 120px)",
+              maxHeight: "calc(100vh - 32px)",
               overflowY: "auto",
               position: "sticky",
-              top: "80px",
+              top: "16px",
             }}
           >
             <Stack gap="sm">
@@ -138,7 +134,7 @@ const Task = ({
 
         <Box style={{flex: 1}}>
           <Container size="lg" px={0} mx={0} style={{maxWidth: "100%"}}>
-            <Box pt="md">
+            <Box>
               <Problem
                 problem={task}
                 letter={numberToLetters(task.position)}

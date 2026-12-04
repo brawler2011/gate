@@ -1,5 +1,5 @@
 import {ActionIcon, Group, Stack, Title, Tooltip} from "@mantine/core";
-import {IconEdit} from "@tabler/icons-react";
+import {IconEdit, IconFileTypePdf, IconFileZip} from "@tabler/icons-react";
 import React, {type ReactNode} from "react";
 
 import {ProblemLimits} from "./ProblemLimits";
@@ -14,6 +14,8 @@ export interface ProblemHeaderProps {
   isManager?: boolean;
   problemId?: string;
   orgLogin?: string;
+  pdfUrl?: string;
+  filesUrl?: string;
 }
 
 export const ProblemHeader = ({
@@ -26,6 +28,8 @@ export const ProblemHeader = ({
   isManager,
   problemId,
   orgLogin,
+  pdfUrl,
+  filesUrl,
 }: ProblemHeaderProps): ReactNode => {
   return (
     <Stack align="center" gap={0} w="fit-content" mx="auto" mb="sm">
@@ -33,6 +37,20 @@ export const ProblemHeader = ({
         <Title order={2}>
           {letter && `${letter}. `}{title}
         </Title>
+        {pdfUrl && (
+          <Tooltip label="Условие в PDF" withArrow>
+            <ActionIcon component="a" href={pdfUrl} target="_blank" rel="noreferrer" variant="subtle" color="gray" size="md" aria-label="Условие в PDF">
+              <IconFileTypePdf size={18} />
+            </ActionIcon>
+          </Tooltip>
+        )}
+        {filesUrl && (
+          <Tooltip label="Файлы задачи" withArrow>
+            <ActionIcon component="a" href={filesUrl} download variant="subtle" color="gray" size="md" aria-label="Файлы задачи">
+              <IconFileZip size={18} />
+            </ActionIcon>
+          </Tooltip>
+        )}
         {isManager && problemId && (
           <Tooltip label="Редактировать задачу" withArrow>
             <ActionIcon

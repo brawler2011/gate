@@ -1,7 +1,7 @@
 "use client";
 
-import {Alert, Anchor, Group, Stack, Title} from "@mantine/core";
-import {IconEyeOff, IconFileTypePdf, IconFileZip} from "@tabler/icons-react";
+import {Alert, Stack, Title} from "@mantine/core";
+import {IconEyeOff} from "@tabler/icons-react";
 import {type ReactNode} from "react";
 
 import {ProblemCopyableBlock} from "./ProblemCopyableBlock";
@@ -84,6 +84,8 @@ const ProblemComponent = ({
         isManager={Boolean(problem.permissions?.edit_problem)}
         problemId={activeProblemId}
         orgLogin={org}
+        pdfUrl={hideStatements && !isManager ? undefined : pdfUrl}
+        filesUrl={hideStatements && !isManager ? undefined : filesUrl}
       />
 
       {hideStatements && !isManager ? (
@@ -99,26 +101,6 @@ const ProblemComponent = ({
         </Alert>
       ) : (
         <>
-          {(pdfUrl || filesUrl) && (
-            <Group justify="flex-end">
-              {filesUrl && (
-                <Anchor href={filesUrl} download size="sm">
-                  <Group gap={4}>
-                    <IconFileZip size={16} />
-                    Файлы задачи
-                  </Group>
-                </Anchor>
-              )}
-              {pdfUrl && (
-                <Anchor href={pdfUrl} target="_blank" rel="noreferrer" size="sm">
-                  <Group gap={4}>
-                    <IconFileTypePdf size={16} />
-                    PDF
-                  </Group>
-                </Anchor>
-              )}
-            </Group>
-          )}
           {problem.legend && <StatementHtml html={problem.legend} assetUrl={assetUrl} />}
           <Section title="Входные данные" html={problem.input_format} assetUrl={assetUrl} />
           <Section title="Выходные данные" html={problem.output_format} assetUrl={assetUrl} />

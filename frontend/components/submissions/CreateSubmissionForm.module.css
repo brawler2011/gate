@@ -1,6 +1,6 @@
 .input {
-    min-height: 245px;
-    height: 245px;
+    min-height: 180px;
+    height: 180px;
     padding: var(--mantine-spacing-sm);
     border: none;
     resize: none;
@@ -9,8 +9,8 @@
 }
 
 .editorContainer {
-    min-height: 245px;
-    height: 245px;
+    min-height: 180px;
+    height: 180px;
     width: 100%;
     box-sizing: border-box;
     overflow-y: auto; /* Container handles scrolling */
@@ -48,7 +48,7 @@
 
 .dropZone {
     position: relative;
-    height: 253px; /* Фиксированная высота */
+    height: 188px; /* Фиксированная высота */
     border: 1px solid #3c3c3c; /* VS Code border color */
     border-radius: var(--mantine-radius-default);
     background-color: #252526; /* VS Code sidebar background - slightly lighter */
@@ -71,7 +71,7 @@
 
 .fileAttached {
     padding: var(--mantine-spacing-sm);
-    height: 245px;
+    height: 180px;
     display: flex;
     flex-direction: column;
     justify-content: center;
