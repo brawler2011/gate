@@ -499,6 +499,24 @@
 \fi
 % -- end of "shortitems" and "shortnums" declaration --
 
+% An \includegraphics without options shrinks to fit the line and the page, like pandoc's \pandocbounded
+\RequirePackage{graphicx}
+\newsavebox\olymp@image
+\NewCommandCopy\olymp@includegraphics\includegraphics
+\RenewDocumentCommand\includegraphics{s o o m}{%
+    \IfNoValueTF{#2}{%
+        \sbox\olymp@image{\olymp@includegraphics{#4}}%
+        \Gscale@div\@tempa{\textheight}{\dimexpr\ht\olymp@image+\dp\olymp@image\relax}%
+        \Gscale@div\@tempb{\linewidth}{\wd\olymp@image}%
+        \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+        \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\olymp@image}\else\usebox\olymp@image\fi
+    }{%
+        \IfBooleanTF{#1}%
+            {\IfNoValueTF{#3}{\olymp@includegraphics*[#2]{#4}}{\olymp@includegraphics*[#2][#3]{#4}}}%
+            {\IfNoValueTF{#3}{\olymp@includegraphics[#2]{#4}}{\olymp@includegraphics[#2][#3]{#4}}}%
+    }%
+}
+
 % Kattis \illustration{width}{file}{caption}: a picture floating right, wrapped by text
 \RequirePackage{wrapfig}
 \newcommand{\illustration}[3]{%
