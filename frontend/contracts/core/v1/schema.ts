@@ -6152,6 +6152,8 @@ export interface operations {
             /** @description Success */
             200: {
                 headers: {
+                    "Cache-Control"?: string;
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {

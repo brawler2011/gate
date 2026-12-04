@@ -689,7 +689,7 @@ func (UnimplementedHandler) GetProblemDraft(ctx context.Context, params GetProbl
 // Download a binary referenced by this draft.
 //
 // GET /problems/{id}/draft/objects/{objectId}
-func (UnimplementedHandler) GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (r GetProblemDraftObjectOK, _ error) {
+func (UnimplementedHandler) GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (r *GetProblemDraftObjectOKHeaders, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

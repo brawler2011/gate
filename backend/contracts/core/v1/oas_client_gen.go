@@ -476,7 +476,7 @@ type Invoker interface {
 	// Download a binary referenced by this draft.
 	//
 	// GET /problems/{id}/draft/objects/{objectId}
-	GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (GetProblemDraftObjectOK, error)
+	GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (*GetProblemDraftObjectOKHeaders, error)
 	// GetProblemImport invokes GetProblemImport operation.
 	//
 	// Get an import started by the current user.
@@ -6302,12 +6302,12 @@ func (c *Client) sendGetProblemDraft(ctx context.Context, params GetProblemDraft
 // Download a binary referenced by this draft.
 //
 // GET /problems/{id}/draft/objects/{objectId}
-func (c *Client) GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (GetProblemDraftObjectOK, error) {
+func (c *Client) GetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (*GetProblemDraftObjectOKHeaders, error) {
 	res, err := c.sendGetProblemDraftObject(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendGetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (res GetProblemDraftObjectOK, err error) {
+func (c *Client) sendGetProblemDraftObject(ctx context.Context, params GetProblemDraftObjectParams) (res *GetProblemDraftObjectOKHeaders, err error) {
 
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [4]string
