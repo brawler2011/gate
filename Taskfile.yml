@@ -11,6 +11,8 @@ vars:
   HELM: helm --kube-context gate
   # Judge image for local runs: minimal or full (task infra:up VARIANT=full).
   VARIANT: minimal
+  # NodePort of deploy/local/registry.yaml.
+  REGISTRY: localhost:30500
 
 tasks:
   default:
@@ -258,6 +260,22 @@ tasks:
     cmds:
       - "{{.KUBECTL}} apply -f deploy/k3s/"
 
+  registry:up:
+    internal: true
+    cmds:
+      - "{{.KUBECTL}} apply -f deploy/local/registry.yaml"
+      - "{{.KUBECTL}} rollout status -n registry deployment/registry --timeout 5m"
+
+  registry:push:
+    internal: true
+    requires:
+      vars: [IMAGE]
+    vars:
+      LOCAL: '{{.REGISTRY}}/{{trimPrefix "ghcr.io/" .IMAGE}}'
+    cmds:
+      - docker tag {{.IMAGE}} {{.LOCAL}}
+      - docker push -q {{.LOCAL}}
+
   k3s:secrets:
     internal: true
     requires:
@@ -270,7 +288,7 @@ tasks:
 
   infra:up:
     desc: Deploy PostgreSQL, SeaweedFS, go-judge and typeset for task dev to local k3s (namespace gate-dev)
-    deps: [k3s:up, judge:image, typeset:image]
+    deps: [k3s:up, registry:up, judge:image, typeset:image]
     vars:
       JUDGE_IMAGE:
         sh: go run ./tools/judgeimage {{.VARIANT}}
@@ -278,16 +296,15 @@ tasks:
         sh: go run ./tools/judgeimage typeset
     cmds:
       - mkdir -p backend/data/problem-work
-      - |
-        for image in '{{.JUDGE_IMAGE}}' '{{.TYPESET_IMAGE}}'; do
-          {{.KUBECTL}} get nodes -o jsonpath='{.items[*].status.images[*].names[*]}' | tr ' ' '\n' | grep -qxF "$image" \
-            || docker save "$image" | sudo k3s ctr images import -
-        done
+      - for: [JUDGE_IMAGE, TYPESET_IMAGE]
+        task: registry:push
+        vars: {IMAGE: '{{get . .ITEM}}'}
       - task: k3s:secrets
         vars: {NAMESPACE: gate-dev}
       - >-
         {{.HELM}} upgrade --install gate-infra deploy/charts/gate-infra -n gate-dev -f deploy/local/gate-infra.yaml
-        --set judge.image={{.JUDGE_IMAGE}} --set judge.problemWork={{.ROOT_DIR}}/backend/data/problem-work --set typeset.image={{.TYPESET_IMAGE}}
+        --set judge.image={{.REGISTRY}}/{{trimPrefix "ghcr.io/" .JUDGE_IMAGE}} --set judge.problemWork={{.ROOT_DIR}}/backend/data/problem-work
+        --set typeset.image={{.REGISTRY}}/{{trimPrefix "ghcr.io/" .TYPESET_IMAGE}}
         --wait --timeout 5m
 
   infra:down:
@@ -297,21 +314,20 @@ tasks:
 
   cluster:deploy:
     desc: Build the images and deploy both charts to local k3s (namespace gate) at https://gate.localhost:30443
-    deps: [k3s:up, judge:image, typeset:image]
+    deps: [k3s:up, registry:up, judge:image, typeset:image]
     vars:
       TAG:
         sh: echo "local-$(date +%s)"
-      JUDGE_REPO: ghcr.io/brawler2011/gate-go-judge{{if eq .VARIANT "full"}}-full{{end}}
+      JUDGE_REPO: '{{.REGISTRY}}/brawler2011/gate-go-judge{{if eq .VARIANT "full"}}-full{{end}}'
     cmds:
-      - docker build -t ghcr.io/brawler2011/gate-backend:{{.TAG}} .
+      - docker build -t {{.REGISTRY}}/brawler2011/gate-backend:{{.TAG}} .
       - docker tag "$(go run ./tools/judgeimage {{.VARIANT}})" {{.JUDGE_REPO}}:{{.TAG}}
-      - docker tag "$(go run ./tools/judgeimage typeset)" ghcr.io/brawler2011/gate-typeset:{{.TAG}}
-      # The k3s containerd socket is root-only.
-      - docker save ghcr.io/brawler2011/gate-backend:{{.TAG}} {{.JUDGE_REPO}}:{{.TAG}} ghcr.io/brawler2011/gate-typeset:{{.TAG}} | sudo k3s ctr images import -
+      - docker tag "$(go run ./tools/judgeimage typeset)" {{.REGISTRY}}/brawler2011/gate-typeset:{{.TAG}}
+      - for image in {{.REGISTRY}}/brawler2011/gate-backend {{.JUDGE_REPO}} {{.REGISTRY}}/brawler2011/gate-typeset; do docker push -q "$image:{{.TAG}}"; done
       - task: k3s:secrets
         vars: {NAMESPACE: gate}
       - "{{.HELM}} upgrade --install gate-infra deploy/charts/gate-infra -n gate -f deploy/cluster/gate-infra.yaml --wait --timeout 5m"
-      - "{{.HELM}} upgrade --install gate deploy/charts/gate -n gate -f deploy/cluster/gate.yaml --set-file backend.config=deploy/cluster/config.yaml --set imageTag={{.TAG}} --set goJudge.image={{.JUDGE_REPO}} --rollback-on-failure --timeout 5m {{.CLI_ARGS}}"
+      - "{{.HELM}} upgrade --install gate deploy/charts/gate -n gate -f deploy/cluster/gate.yaml --set-file backend.config=deploy/cluster/config.yaml --set imageTag={{.TAG}} --set backend.image={{.REGISTRY}}/brawler2011/gate-backend --set goJudge.image={{.JUDGE_REPO}} --set typeset.image={{.REGISTRY}}/brawler2011/gate-typeset --rollback-on-failure --timeout 5m {{.CLI_ARGS}}"
 
   cluster:down:
     desc: Delete the task cluster:deploy releases and their data

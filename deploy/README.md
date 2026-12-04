@@ -84,8 +84,8 @@ sudo sh deploy/k3s/install.sh "$USER"
 It replaces `~/.kube/config` with a context named `gate`, which every local
 `kubectl`/`helm` call names. Swap and AppArmor setup are skipped when the host
 already has swap or runs without AppArmor. Docker keeps working beside k3s:
-k3s has its own containerd, so local images reach it through
-`sudo k3s ctr images import`, and the tasks below ask for sudo when they do.
+the tasks below push local images to a registry in k3s (`local/registry.yaml`,
+`localhost:30500`), from which k3s pulls only the changed layers.
 NodePorts listen only on loopback. A VPN that captures all traffic must exclude
 the pod and service networks (10.42.0.0/16, 10.43.0.0/16), or cluster DNS breaks.
 
