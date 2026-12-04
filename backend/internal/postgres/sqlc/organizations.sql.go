@@ -57,17 +57,17 @@ func (q *Queries) CountOrganizations(ctx context.Context, dollar_1 string) (int6
 
 const createOrganization = `-- name: CreateOrganization :one
 INSERT INTO organizations (id, login, name, description, avatar_url, join_policy)
-VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'by_request'))
+VALUES ($1, $2, $3, $4, $5, $6::join_policy)
 RETURNING id, login, name, description, avatar_url, created_at, updated_at, join_policy, time_zone
 `
 
 type CreateOrganizationParams struct {
-	ID          uuid.UUID   `json:"id"`
-	Login       string      `json:"login"`
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	AvatarUrl   *string     `json:"avatar_url"`
-	Column6     interface{} `json:"column_6"`
+	ID          uuid.UUID              `json:"id"`
+	Login       string                 `json:"login"`
+	Name        string                 `json:"name"`
+	Description string                 `json:"description"`
+	AvatarUrl   *string                `json:"avatar_url"`
+	JoinPolicy  accessmodel.JoinPolicy `json:"join_policy"`
 }
 
 func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganizationParams) (Organization, error) {
@@ -77,7 +77,7 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 		arg.Name,
 		arg.Description,
 		arg.AvatarUrl,
-		arg.Column6,
+		arg.JoinPolicy,
 	)
 	var i Organization
 	err := row.Scan(
