@@ -1,10 +1,11 @@
-import {Button, Select, Stack, TextInput, Textarea} from '@mantine/core';
+import {Group, Select, Stack, Text, TextInput, Textarea} from '@mantine/core';
 import {useForm} from '@mantine/form';
 import {notifications} from '@mantine/notifications';
 import {useQueryClient} from "@tanstack/react-query";
 import {useState, type ReactNode} from 'react';
 import {useRevalidator, useNavigate} from "react-router-dom";
 
+import {SaveActions} from '@/components/shared/SaveActions';
 import {type UpdateOrganizationRequestModel, type OrganizationModel} from '@/contracts/core/v1/schema';
 import {api} from '@/lib/api';
 import {problemMessage} from "@/lib/problemText";
@@ -76,6 +77,7 @@ export const OrgSettingsForm = ({org}: Props): ReactNode => {
       return;
     }
     notifications.show({title: 'Готово', message: 'Настройки обновлены', color: 'green'});
+    form.setInitialValues(values);
     form.resetDirty(values);
     if (trimmedLogin !== org.login) {
       navigate(`/${trimmedLogin}/settings`);
@@ -92,6 +94,10 @@ export const OrgSettingsForm = ({org}: Props): ReactNode => {
   return (
     <form onSubmit={form.onSubmit(handleSave)}>
       <Stack gap="md">
+        <Group justify="space-between" wrap="nowrap">
+          <Text fw={500}>Настройки организации</Text>
+          <SaveActions dirty={form.isDirty()} saving={saving} onReset={form.reset} />
+        </Group>
         <TextInput label="Название" required {...form.getInputProps('name')} />
         <TextInput label="Логин (URL)" required {...form.getInputProps('login')} />
         <Select
@@ -108,11 +114,7 @@ export const OrgSettingsForm = ({org}: Props): ReactNode => {
           allowDeselect={false}
           {...form.getInputProps('time_zone')}
         />
-        <Textarea label="Описание" autosize minRows={2} {...form.getInputProps('description')} />
-        <Button type="submit" loading={saving} disabled={!form.isDirty()} w="fit-content">
-          Сохранить
-        </Button>
-      </Stack>
+        <Textarea label="Описание" autosize minRows={2} {...form.getInputProps('description')} />      </Stack>
     </form>
   );
 };

@@ -8,6 +8,7 @@ import {useState} from "react";
 
 import {ProblemSamples} from "@/components/problems/ProblemSamples";
 import {StatementHtml} from "@/components/problems/StatementHtml";
+import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap, type Problem} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
@@ -189,7 +190,17 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
         </Stack>
       </Grid.Col>
       <Grid.Col span={{base: 12, md: 9}}>
-        <SectionPaper>
+        <SectionPaper
+          title="Текст условия"
+          actions={
+            <SaveActions
+              dirty={changed}
+              saving={isSaving}
+              onSave={() => void save((current) => setStatement(current, statement))}
+              onReset={() => setLocal(stored)}
+            />
+          }
+        >
           <SimpleGrid cols={{base: 1, lg: 2}} spacing="lg">
             <Stack gap="sm">
               <TextInput
@@ -209,17 +220,7 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
                   maxRows={30}
                   styles={{input: {fontFamily: "var(--mantine-font-family-monospace)"}}}
                 />
-              ))}
-              <Group justify="flex-end">
-                <Button
-                  disabled={!changed}
-                  loading={isSaving}
-                  onClick={() => void save((current) => setStatement(current, statement))}
-                >
-                  Сохранить условие
-                </Button>
-              </Group>
-            </Stack>
+              ))}            </Stack>
             <Preview draft={draft} problemId={problemId} statement={statement} />
           </SimpleGrid>
         </SectionPaper>

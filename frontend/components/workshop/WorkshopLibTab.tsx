@@ -58,8 +58,9 @@ const SolutionName = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
   const {save, isSaving} = useSaveDraft(problemId);
   const [value, setValue] = useState(draft.solution_name);
   return (
-    <Stack gap="xs">
+    <Group gap="xs" align="flex-end" wrap="nowrap">
       <TextInput
+        style={{flex: 1}}
         label="Имя решения"
         description="Под этим именем грейдер на Python, Java или Rust импортирует решение (import aplusb, класс aplusb, mod aplusb); точка входа — grader.py, единственный .java-файл грейдера или main.rs. Без имени эти языки недоступны."
         placeholder="aplusb"
@@ -74,7 +75,7 @@ const SolutionName = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
       >
         Сохранить имя
       </Button>
-    </Stack>
+    </Group>
   );
 };
 
