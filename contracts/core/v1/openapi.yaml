@@ -4635,6 +4635,7 @@ components:
         - manage
         - delete
         - start_virtual
+        - download_pdfs
       properties:
         view_problems:
           type: boolean
@@ -4653,6 +4654,8 @@ components:
         delete:
           type: boolean
         start_virtual:
+          type: boolean
+        download_pdfs:
           type: boolean
     ContestProblemPermissionsModel:
       description: What the caller may do with the contest problem.
@@ -5146,7 +5149,7 @@ components:
     ContestModel:
       description: "Contest data."
       example:
-        permissions: {view_problems: false, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false}
+        permissions: {view_problems: false, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false, download_pdfs: false}
         id: 123e4567-e89b-42d3-a456-426614174000
         login: contest-1
         organization_id: 123e4567-e89b-42d3-a456-426614174000
@@ -5164,6 +5167,7 @@ components:
         reports_after: moderator
         tutorials_during: moderator
         tutorials_after: participant
+        pdfs: public
         feedback_during: verdict
         feedback_after: full
         freeze_status: auto
@@ -5198,6 +5202,7 @@ components:
         - reports_after
         - tutorials_during
         - tutorials_after
+        - pdfs
         - feedback_during
         - feedback_after
         - freeze_status
@@ -5257,6 +5262,8 @@ components:
         tutorials_during:
           $ref: "#/components/schemas/ContestScope"
         tutorials_after:
+          $ref: "#/components/schemas/ContestScope"
+        pdfs:
           $ref: "#/components/schemas/ContestScope"
         feedback_during:
           $ref: "#/components/schemas/FeedbackLevel"
@@ -5329,7 +5336,7 @@ components:
       description: "Paginated collection of contests."
       example:
         contests:
-        - permissions: {view_problems: false, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false}
+        - permissions: {view_problems: false, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false, download_pdfs: false}
           id: 123e4567-e89b-42d3-a456-426614174000
           login: contest-1
           organization_id: 123e4567-e89b-42d3-a456-426614174000
@@ -5457,7 +5464,7 @@ components:
       description: "Result of get contest."
       example:
         contest:
-          permissions: {view_problems: false, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false}
+          permissions: {view_problems: false, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false, download_pdfs: false}
           id: 123e4567-e89b-42d3-a456-426614174000
           login: contest-1
           organization_id: 123e4567-e89b-42d3-a456-426614174000
@@ -5568,6 +5575,7 @@ components:
         reports_after: moderator
         tutorials_during: moderator
         tutorials_after: participant
+        pdfs: public
         feedback_during: verdict
         feedback_after: full
         freeze_duration_minutes: 1
@@ -5614,6 +5622,8 @@ components:
         tutorials_during:
           $ref: "#/components/schemas/ContestScope"
         tutorials_after:
+          $ref: "#/components/schemas/ContestScope"
+        pdfs:
           $ref: "#/components/schemas/ContestScope"
         feedback_during:
           $ref: "#/components/schemas/FeedbackLevel"

@@ -168,6 +168,7 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
     reports_after: corev1.ContestScope;
     tutorials_during: corev1.ContestScope;
     tutorials_after: corev1.ContestScope;
+    pdfs: corev1.ContestScope;
     feedback_during: corev1.FeedbackLevel;
     feedback_after: corev1.FeedbackLevel;
     freeze_hides_attempts: boolean;
@@ -211,6 +212,7 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
       reports_after: contest.reports_after,
       tutorials_during: contest.tutorials_during,
       tutorials_after: contest.tutorials_after,
+      pdfs: contest.pdfs,
       feedback_during: contest.feedback_during,
       feedback_after: contest.feedback_after,
       freeze_hides_attempts: contest.freeze_hides_attempts,
@@ -501,6 +503,13 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
             />
           </Group>
           <BookletDiagnostics contestId={contest.id} />
+          <CustomSelect
+            label="Кто может скачивать PDF"
+            description="Буклет и PDF отдельных задач; модераторы могут всегда"
+            value={form.values.pdfs}
+            onChange={(value) => form.setFieldValue("pdfs", value as corev1.ContestScope)}
+            options={SCOPE_OPTIONS}
+          />
 
           <Divider my="sm" />
 

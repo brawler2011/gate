@@ -187,6 +187,7 @@ func (h *CoreServer) UpdateContest(ctx context.Context, req *corev1.UpdateContes
 		ReportsAfter:        optScope(req.ReportsAfter),
 		TutorialsDuring:     optScope(req.TutorialsDuring),
 		TutorialsAfter:      optScope(req.TutorialsAfter),
+		PDFs:                optScope(req.Pdfs),
 		FeedbackDuring:      optFeedback(req.FeedbackDuring),
 		FeedbackAfter:       optFeedback(req.FeedbackAfter),
 		FreezeHidesAttempts: optBool(req.FreezeHidesAttempts),

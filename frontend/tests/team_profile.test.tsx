@@ -19,11 +19,12 @@ const contest = (id: string, schedule: Partial<ContestModel> = {}): ContestModel
   permissions: {
     view_problems: false, submit: false, list_own_submissions: false, list_submissions: false,
     view_submission_details: false, view_scoreboard: false, manage: false, delete: false, start_virtual: false,
+    download_pdfs: false,
   },
   id, login: id, organization_id: "org", organization_login: "school", title: id, place: "",
   description: "", visibility: "public", scoreboard_during: "public", scoreboard_after: "public",
   submissions_during: "public", submissions_after: "public", sources_during: "public", sources_after: "public",
-  reports_during: "public", reports_after: "public", tutorials_during: "public", tutorials_after: "public", feedback_during: "full", feedback_after: "full",
+  reports_during: "public", reports_after: "public", tutorials_during: "public", tutorials_after: "public", pdfs: "public", feedback_during: "full", feedback_after: "full",
   freeze_hides_attempts: false, freeze_status: "auto" as ContestModel["freeze_status"], ranking: "icpc", tie_break: "shared",
   hide_statements: false,
   enable_drafts: true,

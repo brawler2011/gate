@@ -300,6 +300,7 @@ type ContestSettings struct {
 	Sources               Phased[ContestScope]
 	Reports               Phased[ContestScope]
 	Tutorials             Phased[ContestScope]
+	PDFs                  ContestScope
 	Feedback              Phased[FeedbackLevel]
 	FreezeStatus          FreezeStatus
 	FreezeDurationMinutes *int32
@@ -330,6 +331,7 @@ type ContestSettingsPatch struct {
 	ReportsAfter          *ContestScope
 	TutorialsDuring       *ContestScope
 	TutorialsAfter        *ContestScope
+	PDFs                  *ContestScope
 	FeedbackDuring        *FeedbackLevel
 	FeedbackAfter         *FeedbackLevel
 	FreezeStatus          *FreezeStatus
