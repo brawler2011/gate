@@ -1,4 +1,4 @@
-import {Button, Stack, TextInput, NumberInput, Badge, Combobox, useCombobox, InputBase, Input, MultiSelect, Text, Divider, Switch, Group} from "@mantine/core";
+import {Stack, TextInput, NumberInput, Badge, Combobox, useCombobox, InputBase, Input, MultiSelect, Text, Divider, Switch, Group} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
 import {useQueryClient} from "@tanstack/react-query";
@@ -6,11 +6,13 @@ import {useState} from "react";
 import {useRevalidator, useNavigate} from "react-router-dom";
 
 import {BookletDiagnostics, DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
+import {SaveActions} from "@/components/shared/SaveActions";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {api} from "@/lib/api";
 import {useLanguages} from "@/lib/languages";
 import {problemMessage} from "@/lib/problemText";
-import {APP_COLORS} from "@/lib/theme/colors";
+
+import classes from "./SettingsSection.module.css";
 
 import type * as corev1 from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -291,6 +293,8 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
       type: "success",
       message: "Настройки контеста обновлены",
     });
+    form.setInitialValues(values);
+    form.resetDirty(values);
     void queryClient.invalidateQueries({queryKey: api.queryOptions("get", "/contests/{contest_id}/booklets", {params: {path: {contest_id: contest.id}}}).queryKey});
 
     if (newLogin && newLogin !== contest.login) {
@@ -318,6 +322,10 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
     <>
       <form onSubmit={form.onSubmit(handleSave)}>
         <Stack gap="md">
+          <Group justify="space-between" wrap="nowrap" className={classes.saveBar}>
+            <Text fw={500}>Настройки контеста</Text>
+            <SaveActions dirty={form.isDirty()} saving={saving} onReset={form.reset} />
+          </Group>
           <TextInput
             label="Название"
             placeholder="Введите название контеста"
@@ -535,10 +543,6 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
               options={FEEDBACK_OPTIONS}
             />
           </Group>
-
-          <Button type="submit" loading={saving} fullWidth color={APP_COLORS.contests}>
-            Сохранить изменения
-          </Button>
         </Stack>
       </form>
 
