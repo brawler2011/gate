@@ -1,5 +1,5 @@
 import {Button, Group, Text} from "@mantine/core";
-import {IconDeviceFloppy} from "@tabler/icons-react";
+import {IconCheck} from "@tabler/icons-react";
 
 import type {ReactNode} from "react";
 
@@ -29,7 +29,7 @@ export const SaveActions = ({dirty, saving, disabled, label = "Сохранит�
       type={onSave ? "button" : "submit"}
       disabled={!dirty || disabled}
       loading={saving}
-      leftSection={<IconDeviceFloppy size={16} />}
+      leftSection={<IconCheck size={16} />}
       onClick={onSave}
     >
       {label}
