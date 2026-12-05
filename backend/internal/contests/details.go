@@ -126,14 +126,17 @@ func (r *DetailsReader) OpenProblemFiles(ctx context.Context, contestID, id uuid
 	return r.statements.OpenFiles(ctx, link.PackageID)
 }
 
-// OpenProblemPDF opens the statement PDF of the package the contest uses; it has the statement's visibility.
+// OpenProblemPDF opens the statement PDF of the package the contest uses.
 func (r *DetailsReader) OpenProblemPDF(ctx context.Context, contestID, id uuid.UUID, language string) (io.ReadCloser, error) {
-	link, statementVisible, err := r.contestProblem(ctx, contestID, id)
+	link, a, err := r.problemAccess(ctx, contestID, id)
 	if err != nil {
 		return nil, err
 	}
-	if !statementVisible {
+	if !a.Can(accessmodel.ContestViewStatements) {
 		return nil, pkg.Wrap(pkg.ErrStatementsHidden, nil, "statements are hidden for this contest")
+	}
+	if !a.Can(accessmodel.ContestDownloadPdfs) {
+		return nil, pkg.ErrForbidden
 	}
 	return r.statements.OpenPDF(ctx, link.ProblemID, link.PackageID, language)
 }

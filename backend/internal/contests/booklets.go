@@ -59,8 +59,12 @@ func (b *Booklets) List(ctx context.Context, contestID uuid.UUID) ([]BookletStat
 
 // Open serves only a booklet built from the contest's current inputs.
 func (b *Booklets) Open(ctx context.Context, contestID uuid.UUID, language string) (io.ReadCloser, error) {
-	if _, err := statementsAccess(ctx, b.Access, contestID); err != nil {
+	a, err := statementsAccess(ctx, b.Access, contestID)
+	if err != nil {
 		return nil, err
+	}
+	if !a.Can(accessmodel.ContestDownloadPdfs) {
+		return nil, pkg.ErrForbidden
 	}
 	booklets, err := b.Store.ListBooklets(ctx, contestID)
 	if err != nil {

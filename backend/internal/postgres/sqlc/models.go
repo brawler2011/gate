@@ -648,6 +648,7 @@ type Contest struct {
 	ReportsAfter          contestsmodel.ContestScope      `json:"reports_after"`
 	TutorialsDuring       contestsmodel.ContestScope      `json:"tutorials_during"`
 	TutorialsAfter        contestsmodel.ContestScope      `json:"tutorials_after"`
+	Pdfs                  contestsmodel.ContestScope      `json:"pdfs"`
 	FeedbackDuring        contestsmodel.FeedbackLevel     `json:"feedback_during"`
 	FeedbackAfter         contestsmodel.FeedbackLevel     `json:"feedback_after"`
 	FreezeStatus          contestsmodel.FreezeStatus      `json:"freeze_status"`

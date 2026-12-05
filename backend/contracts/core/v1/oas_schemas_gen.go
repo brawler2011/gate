@@ -1426,6 +1426,7 @@ type ContestModel struct {
 	ReportsAfter      ContestScope  `json:"reports_after"`
 	TutorialsDuring   ContestScope  `json:"tutorials_during"`
 	TutorialsAfter    ContestScope  `json:"tutorials_after"`
+	Pdfs              ContestScope  `json:"pdfs"`
 	FeedbackDuring    FeedbackLevel `json:"feedback_during"`
 	FeedbackAfter     FeedbackLevel `json:"feedback_after"`
 	// Hide attempts made after the freeze instead of showing them as pending.
@@ -1547,6 +1548,11 @@ func (s *ContestModel) GetTutorialsDuring() ContestScope {
 // GetTutorialsAfter returns the value of TutorialsAfter.
 func (s *ContestModel) GetTutorialsAfter() ContestScope {
 	return s.TutorialsAfter
+}
+
+// GetPdfs returns the value of Pdfs.
+func (s *ContestModel) GetPdfs() ContestScope {
+	return s.Pdfs
 }
 
 // GetFeedbackDuring returns the value of FeedbackDuring.
@@ -1742,6 +1748,11 @@ func (s *ContestModel) SetTutorialsDuring(val ContestScope) {
 // SetTutorialsAfter sets the value of TutorialsAfter.
 func (s *ContestModel) SetTutorialsAfter(val ContestScope) {
 	s.TutorialsAfter = val
+}
+
+// SetPdfs sets the value of Pdfs.
+func (s *ContestModel) SetPdfs(val ContestScope) {
+	s.Pdfs = val
 }
 
 // SetFeedbackDuring sets the value of FeedbackDuring.
@@ -1953,6 +1964,7 @@ type ContestPermissionsModel struct {
 	Manage                bool `json:"manage"`
 	Delete                bool `json:"delete"`
 	StartVirtual          bool `json:"start_virtual"`
+	DownloadPdfs          bool `json:"download_pdfs"`
 }
 
 // GetViewProblems returns the value of ViewProblems.
@@ -2000,6 +2012,11 @@ func (s *ContestPermissionsModel) GetStartVirtual() bool {
 	return s.StartVirtual
 }
 
+// GetDownloadPdfs returns the value of DownloadPdfs.
+func (s *ContestPermissionsModel) GetDownloadPdfs() bool {
+	return s.DownloadPdfs
+}
+
 // SetViewProblems sets the value of ViewProblems.
 func (s *ContestPermissionsModel) SetViewProblems(val bool) {
 	s.ViewProblems = val
@@ -2043,6 +2060,11 @@ func (s *ContestPermissionsModel) SetDelete(val bool) {
 // SetStartVirtual sets the value of StartVirtual.
 func (s *ContestPermissionsModel) SetStartVirtual(val bool) {
 	s.StartVirtual = val
+}
+
+// SetDownloadPdfs sets the value of DownloadPdfs.
+func (s *ContestPermissionsModel) SetDownloadPdfs(val bool) {
+	s.DownloadPdfs = val
 }
 
 // Contest problem list item data.
@@ -15505,6 +15527,7 @@ type UpdateContestRequestModel struct {
 	ReportsAfter      OptContestScope  `json:"reports_after"`
 	TutorialsDuring   OptContestScope  `json:"tutorials_during"`
 	TutorialsAfter    OptContestScope  `json:"tutorials_after"`
+	Pdfs              OptContestScope  `json:"pdfs"`
 	FeedbackDuring    OptFeedbackLevel `json:"feedback_during"`
 	FeedbackAfter     OptFeedbackLevel `json:"feedback_after"`
 	// Hide attempts made after the freeze instead of showing them as pending.
@@ -15605,6 +15628,11 @@ func (s *UpdateContestRequestModel) GetTutorialsDuring() OptContestScope {
 // GetTutorialsAfter returns the value of TutorialsAfter.
 func (s *UpdateContestRequestModel) GetTutorialsAfter() OptContestScope {
 	return s.TutorialsAfter
+}
+
+// GetPdfs returns the value of Pdfs.
+func (s *UpdateContestRequestModel) GetPdfs() OptContestScope {
+	return s.Pdfs
 }
 
 // GetFeedbackDuring returns the value of FeedbackDuring.
@@ -15770,6 +15798,11 @@ func (s *UpdateContestRequestModel) SetTutorialsDuring(val OptContestScope) {
 // SetTutorialsAfter sets the value of TutorialsAfter.
 func (s *UpdateContestRequestModel) SetTutorialsAfter(val OptContestScope) {
 	s.TutorialsAfter = val
+}
+
+// SetPdfs sets the value of Pdfs.
+func (s *UpdateContestRequestModel) SetPdfs(val OptContestScope) {
+	s.Pdfs = val
 }
 
 // SetFeedbackDuring sets the value of FeedbackDuring.

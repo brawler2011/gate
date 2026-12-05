@@ -49,4 +49,5 @@ const (
 	ContestListOwnSubmissions ContestAction = "list_own_submissions"
 	ContestSubmit             ContestAction = "submit"
 	ContestStartVirtual       ContestAction = "start_virtual"
+	ContestDownloadPdfs       ContestAction = "download_pdfs"
 )

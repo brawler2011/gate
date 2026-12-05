@@ -17,7 +17,7 @@ type ContestProblemsTableProps = {
   orgLogin: string;
   problems: Array<ContestProblemListItemModel>;
   isManager?: boolean;
-  hideStatements?: boolean;
+  canDownloadPdfs: boolean;
 };
 
 const formatTimeLimit = (timeMs: number) => {
@@ -37,13 +37,13 @@ export const ContestProblemsTable = ({
   orgLogin,
   problems,
   isManager,
-  hideStatements,
+  canDownloadPdfs,
 }: ContestProblemsTableProps): ReactNode => {
   const navigate = useNavigate();
 
   return (
     <Box style={{width: "100%", maxWidth: CONTEST_CONTENT_MAX_WIDTH, margin: "0 auto"}}>
-      {(!hideStatements || isManager) && (
+      {canDownloadPdfs && (
         <Group justify="flex-end" mb="sm">
           <DownloadStatementsButton
             contestId={contestId}

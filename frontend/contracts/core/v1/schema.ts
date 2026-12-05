@@ -2351,6 +2351,7 @@ export interface components {
             manage: boolean;
             delete: boolean;
             start_virtual: boolean;
+            download_pdfs: boolean;
         };
         /** @description What the caller may do with the contest problem. */
         ContestProblemPermissionsModel: {
@@ -2728,7 +2729,8 @@ export interface components {
          *         "view_scoreboard": false,
          *         "manage": false,
          *         "delete": false,
-         *         "start_virtual": false
+         *         "start_virtual": false,
+         *         "download_pdfs": false
          *       },
          *       "id": "123e4567-e89b-42d3-a456-426614174000",
          *       "login": "contest-1",
@@ -2747,6 +2749,7 @@ export interface components {
          *       "reports_after": "moderator",
          *       "tutorials_during": "moderator",
          *       "tutorials_after": "participant",
+         *       "pdfs": "public",
          *       "feedback_during": "verdict",
          *       "feedback_after": "full",
          *       "freeze_status": "auto",
@@ -2787,6 +2790,7 @@ export interface components {
             reports_after: components["schemas"]["ContestScope"];
             tutorials_during: components["schemas"]["ContestScope"];
             tutorials_after: components["schemas"]["ContestScope"];
+            pdfs: components["schemas"]["ContestScope"];
             feedback_during: components["schemas"]["FeedbackLevel"];
             feedback_after: components["schemas"]["FeedbackLevel"];
             /** @description Hide attempts made after the freeze instead of showing them as pending. */
@@ -2842,7 +2846,8 @@ export interface components {
          *             "view_scoreboard": false,
          *             "manage": false,
          *             "delete": false,
-         *             "start_virtual": false
+         *             "start_virtual": false,
+         *             "download_pdfs": false
          *           },
          *           "id": "123e4567-e89b-42d3-a456-426614174000",
          *           "login": "contest-1",
@@ -2965,7 +2970,8 @@ export interface components {
          *           "view_scoreboard": false,
          *           "manage": false,
          *           "delete": false,
-         *           "start_virtual": false
+         *           "start_virtual": false,
+         *           "download_pdfs": false
          *         },
          *         "id": "123e4567-e89b-42d3-a456-426614174000",
          *         "login": "contest-1",
@@ -3070,6 +3076,7 @@ export interface components {
          *       "reports_after": "moderator",
          *       "tutorials_during": "moderator",
          *       "tutorials_after": "participant",
+         *       "pdfs": "public",
          *       "feedback_during": "verdict",
          *       "feedback_after": "full",
          *       "freeze_duration_minutes": 1,
@@ -3103,6 +3110,7 @@ export interface components {
             reports_after?: components["schemas"]["ContestScope"];
             tutorials_during?: components["schemas"]["ContestScope"];
             tutorials_after?: components["schemas"]["ContestScope"];
+            pdfs?: components["schemas"]["ContestScope"];
             feedback_during?: components["schemas"]["FeedbackLevel"];
             feedback_after?: components["schemas"]["FeedbackLevel"];
             /** @description Hide attempts made after the freeze instead of showing them as pending. */

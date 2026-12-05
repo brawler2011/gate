@@ -3618,6 +3618,10 @@ func (s *ContestModel) encodeFields(e *jx.Encoder) {
 		s.TutorialsAfter.Encode(e)
 	}
 	{
+		e.FieldStart("pdfs")
+		s.Pdfs.Encode(e)
+	}
+	{
 		e.FieldStart("feedback_during")
 		s.FeedbackDuring.Encode(e)
 	}
@@ -3711,7 +3715,7 @@ func (s *ContestModel) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfContestModel = [39]string{
+var jsonFieldsNameOfContestModel = [40]string{
 	0:  "permissions",
 	1:  "id",
 	2:  "login",
@@ -3731,26 +3735,27 @@ var jsonFieldsNameOfContestModel = [39]string{
 	16: "reports_after",
 	17: "tutorials_during",
 	18: "tutorials_after",
-	19: "feedback_during",
-	20: "feedback_after",
-	21: "freeze_hides_attempts",
-	22: "unfreeze_time",
-	23: "freeze_duration_minutes",
-	24: "freeze_status",
-	25: "created_at",
-	26: "updated_at",
-	27: "start_time",
-	28: "end_time",
-	29: "enable_drafts",
-	30: "allow_clarifications",
-	31: "enable_upsolving",
-	32: "allow_virtual",
-	33: "pretests",
-	34: "ranking",
-	35: "tie_break",
-	36: "join_policy",
-	37: "hide_statements",
-	38: "languages",
+	19: "pdfs",
+	20: "feedback_during",
+	21: "feedback_after",
+	22: "freeze_hides_attempts",
+	23: "unfreeze_time",
+	24: "freeze_duration_minutes",
+	25: "freeze_status",
+	26: "created_at",
+	27: "updated_at",
+	28: "start_time",
+	29: "end_time",
+	30: "enable_drafts",
+	31: "allow_clarifications",
+	32: "enable_upsolving",
+	33: "allow_virtual",
+	34: "pretests",
+	35: "ranking",
+	36: "tie_break",
+	37: "join_policy",
+	38: "hide_statements",
+	39: "languages",
 }
 
 // Decode decodes ContestModel from json.
@@ -3968,8 +3973,18 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"tutorials_after\"")
 			}
-		case "feedback_during":
+		case "pdfs":
 			requiredBitSet[2] |= 1 << 3
+			if err := func() error {
+				if err := s.Pdfs.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pdfs\"")
+			}
+		case "feedback_during":
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.FeedbackDuring.Decode(d); err != nil {
 					return err
@@ -3979,7 +3994,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"feedback_during\"")
 			}
 		case "feedback_after":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				if err := s.FeedbackAfter.Decode(d); err != nil {
 					return err
@@ -3989,7 +4004,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"feedback_after\"")
 			}
 		case "freeze_hides_attempts":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.FreezeHidesAttempts = bool(v)
@@ -4021,7 +4036,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"freeze_duration_minutes\"")
 			}
 		case "freeze_status":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				if err := s.FreezeStatus.Decode(d); err != nil {
 					return err
@@ -4031,7 +4046,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"freeze_status\"")
 			}
 		case "created_at":
-			requiredBitSet[3] |= 1 << 1
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -4043,7 +4058,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "updated_at":
-			requiredBitSet[3] |= 1 << 2
+			requiredBitSet[3] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -4075,7 +4090,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"end_time\"")
 			}
 		case "enable_drafts":
-			requiredBitSet[3] |= 1 << 5
+			requiredBitSet[3] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.EnableDrafts = bool(v)
@@ -4087,7 +4102,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"enable_drafts\"")
 			}
 		case "allow_clarifications":
-			requiredBitSet[3] |= 1 << 6
+			requiredBitSet[3] |= 1 << 7
 			if err := func() error {
 				v, err := d.Bool()
 				s.AllowClarifications = bool(v)
@@ -4099,7 +4114,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"allow_clarifications\"")
 			}
 		case "enable_upsolving":
-			requiredBitSet[3] |= 1 << 7
+			requiredBitSet[4] |= 1 << 0
 			if err := func() error {
 				v, err := d.Bool()
 				s.EnableUpsolving = bool(v)
@@ -4111,7 +4126,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"enable_upsolving\"")
 			}
 		case "allow_virtual":
-			requiredBitSet[4] |= 1 << 0
+			requiredBitSet[4] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.AllowVirtual = bool(v)
@@ -4123,7 +4138,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"allow_virtual\"")
 			}
 		case "pretests":
-			requiredBitSet[4] |= 1 << 1
+			requiredBitSet[4] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Pretests = bool(v)
@@ -4135,7 +4150,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pretests\"")
 			}
 		case "ranking":
-			requiredBitSet[4] |= 1 << 2
+			requiredBitSet[4] |= 1 << 3
 			if err := func() error {
 				if err := s.Ranking.Decode(d); err != nil {
 					return err
@@ -4145,7 +4160,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ranking\"")
 			}
 		case "tie_break":
-			requiredBitSet[4] |= 1 << 3
+			requiredBitSet[4] |= 1 << 4
 			if err := func() error {
 				if err := s.TieBreak.Decode(d); err != nil {
 					return err
@@ -4155,7 +4170,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tie_break\"")
 			}
 		case "join_policy":
-			requiredBitSet[4] |= 1 << 4
+			requiredBitSet[4] |= 1 << 5
 			if err := func() error {
 				if err := s.JoinPolicy.Decode(d); err != nil {
 					return err
@@ -4165,7 +4180,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"join_policy\"")
 			}
 		case "hide_statements":
-			requiredBitSet[4] |= 1 << 5
+			requiredBitSet[4] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.HideStatements = bool(v)
@@ -4177,7 +4192,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"hide_statements\"")
 			}
 		case "languages":
-			requiredBitSet[4] |= 1 << 6
+			requiredBitSet[4] |= 1 << 7
 			if err := func() error {
 				s.Languages = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -4208,9 +4223,9 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 	for i, mask := range [5]uint8{
 		0b11111111,
 		0b11111111,
-		0b00111111,
-		0b11100111,
 		0b01111111,
+		0b11001110,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -4385,9 +4400,13 @@ func (s *ContestPermissionsModel) encodeFields(e *jx.Encoder) {
 		e.FieldStart("start_virtual")
 		e.Bool(s.StartVirtual)
 	}
+	{
+		e.FieldStart("download_pdfs")
+		e.Bool(s.DownloadPdfs)
+	}
 }
 
-var jsonFieldsNameOfContestPermissionsModel = [9]string{
+var jsonFieldsNameOfContestPermissionsModel = [10]string{
 	0: "view_problems",
 	1: "submit",
 	2: "list_own_submissions",
@@ -4397,6 +4416,7 @@ var jsonFieldsNameOfContestPermissionsModel = [9]string{
 	6: "manage",
 	7: "delete",
 	8: "start_virtual",
+	9: "download_pdfs",
 }
 
 // Decode decodes ContestPermissionsModel from json.
@@ -4516,6 +4536,18 @@ func (s *ContestPermissionsModel) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"start_virtual\"")
 			}
+		case "download_pdfs":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.DownloadPdfs = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"download_pdfs\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -4527,7 +4559,7 @@ func (s *ContestPermissionsModel) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -29160,6 +29192,12 @@ func (s *UpdateContestRequestModel) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Pdfs.Set {
+			e.FieldStart("pdfs")
+			s.Pdfs.Encode(e)
+		}
+	}
+	{
 		if s.FeedbackDuring.Set {
 			e.FieldStart("feedback_during")
 			s.FeedbackDuring.Encode(e)
@@ -29273,7 +29311,7 @@ func (s *UpdateContestRequestModel) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUpdateContestRequestModel = [33]string{
+var jsonFieldsNameOfUpdateContestRequestModel = [34]string{
 	0:  "login",
 	1:  "title",
 	2:  "place",
@@ -29289,24 +29327,25 @@ var jsonFieldsNameOfUpdateContestRequestModel = [33]string{
 	12: "reports_after",
 	13: "tutorials_during",
 	14: "tutorials_after",
-	15: "feedback_during",
-	16: "feedback_after",
-	17: "freeze_hides_attempts",
-	18: "unfreeze_time",
-	19: "freeze_duration_minutes",
-	20: "freeze_status",
-	21: "start_time",
-	22: "end_time",
-	23: "enable_drafts",
-	24: "allow_clarifications",
-	25: "allow_virtual",
-	26: "pretests",
-	27: "ranking",
-	28: "tie_break",
-	29: "enable_upsolving",
-	30: "join_policy",
-	31: "hide_statements",
-	32: "languages",
+	15: "pdfs",
+	16: "feedback_during",
+	17: "feedback_after",
+	18: "freeze_hides_attempts",
+	19: "unfreeze_time",
+	20: "freeze_duration_minutes",
+	21: "freeze_status",
+	22: "start_time",
+	23: "end_time",
+	24: "enable_drafts",
+	25: "allow_clarifications",
+	26: "allow_virtual",
+	27: "pretests",
+	28: "ranking",
+	29: "tie_break",
+	30: "enable_upsolving",
+	31: "join_policy",
+	32: "hide_statements",
+	33: "languages",
 }
 
 // Decode decodes UpdateContestRequestModel from json.
@@ -29466,6 +29505,16 @@ func (s *UpdateContestRequestModel) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"tutorials_after\"")
+			}
+		case "pdfs":
+			if err := func() error {
+				s.Pdfs.Reset()
+				if err := s.Pdfs.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pdfs\"")
 			}
 		case "feedback_during":
 			if err := func() error {

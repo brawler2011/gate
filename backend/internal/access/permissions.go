@@ -19,7 +19,7 @@ type TeamPermissions struct{ Manage, Delete, Leave bool }
 type ProblemPermissions struct{ Use, Read, Edit, Manage, Delete bool }
 
 type ContestPermissions struct {
-	ViewProblems, Submit, ListOwnSubmissions, ListSubmissions, ViewSubmissionDetails, ViewScoreboard, Manage, Delete, StartVirtual bool
+	ViewProblems, Submit, ListOwnSubmissions, ListSubmissions, ViewSubmissionDetails, ViewScoreboard, Manage, Delete, StartVirtual, DownloadPdfs bool
 }
 
 type ContestProblemPermissions struct{ Submit, Manage, EditProblem bool }
@@ -153,6 +153,7 @@ func (s *PermissionSet) Contest(id uuid.UUID) (ContestPermissions, error) {
 		Manage:                a.Can(m.ContestManage),
 		Delete:                a.Can(m.ContestDelete),
 		StartVirtual:          a.Can(m.ContestStartVirtual),
+		DownloadPdfs:          a.Can(m.ContestDownloadPdfs),
 	}, nil
 }
 

@@ -142,6 +142,8 @@ func ContestAllows(actor m.User, f ContestFacts, action m.ContestAction) bool {
 		return s.manager || s.view && s.started && !settings.HideStatements
 	case m.ContestViewTutorials:
 		return ContestAllows(actor, f, m.ContestViewStatements) && s.audience(settings.Tutorials)
+	case m.ContestDownloadPdfs:
+		return ContestAllows(actor, f, m.ContestViewStatements) && s.audience(contestsmodel.Same(settings.PDFs))
 	case m.ContestManage:
 		return s.manager
 	case m.ContestDelete:
