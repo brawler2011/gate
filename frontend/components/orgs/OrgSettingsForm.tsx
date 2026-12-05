@@ -114,7 +114,8 @@ export const OrgSettingsForm = ({org}: Props): ReactNode => {
           allowDeselect={false}
           {...form.getInputProps('time_zone')}
         />
-        <Textarea label="Описание" autosize minRows={2} {...form.getInputProps('description')} />      </Stack>
+        <Textarea label="Описание" autosize minRows={2} {...form.getInputProps('description')} />
+      </Stack>
     </form>
   );
 };

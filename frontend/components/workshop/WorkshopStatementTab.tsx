@@ -220,7 +220,8 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
                   maxRows={30}
                   styles={{input: {fontFamily: "var(--mantine-font-family-monospace)"}}}
                 />
-              ))}            </Stack>
+              ))}
+            </Stack>
             <Preview draft={draft} problemId={problemId} statement={statement} />
           </SimpleGrid>
         </SectionPaper>

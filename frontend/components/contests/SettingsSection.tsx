@@ -542,7 +542,8 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
               onChange={(value) => form.setFieldValue("feedback_after", value as corev1.FeedbackLevel)}
               options={FEEDBACK_OPTIONS}
             />
-          </Group>        </Stack>
+          </Group>
+        </Stack>
       </form>
 
       <StatusMessage
