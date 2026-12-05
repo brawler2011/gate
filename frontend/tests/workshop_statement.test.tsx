@@ -40,7 +40,6 @@ describe("workshop statement tab", () => {
       return Response.json({html: {legend: '<p><img src="график.png" alt="граф"/></p>'}, samples: [], pending_samples: 0});
     });
     const view = renderWithProviders(<WorkshopStatementTab problemId="problem" />);
-    (await view.findByRole("button", {name: "Обновить предпросмотр"})).click();
     const image = await waitFor(() => view.container.querySelector("img[alt='граф']") ?? Promise.reject(new Error("no image")));
     expect(image.getAttribute("src")).toBe("/api/problems/problem/draft/objects/graph");
     expect(previewed).toEqual(draft.statements[0]);
@@ -51,7 +50,6 @@ describe("workshop statement tab", () => {
       ? Response.json({type: "about:blank", title: "Bad Request", status: 400, code: "format", request_id: "r", detail: "legend section, line 2: \\foo is not supported on the site"}, {status: 400})
       : Response.json(draft));
     const view = renderWithProviders(<WorkshopStatementTab problemId="problem" />);
-    (await view.findByRole("button", {name: "Обновить предпросмотр"})).click();
     expect(await view.findByText("legend section, line 2: \\foo is not supported on the site")).toBeTruthy();
   });
 });

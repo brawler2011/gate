@@ -1,9 +1,9 @@
 "use client";
 
-import {ActionIcon, Alert, Anchor, Box, Button, FileInput, Group, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Tooltip} from "@mantine/core";
-import {useClipboard} from "@mantine/hooks";
-import {IconCopy, IconPencil, IconTrash, IconUpload} from "@tabler/icons-react";
-import {useMutation, useQuery} from "@tanstack/react-query";
+import {ActionIcon, Alert, Anchor, Box, Button, FileInput, Grid, Group, Loader, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Tooltip} from "@mantine/core";
+import {useClipboard, useDebouncedValue} from "@mantine/hooks";
+import {IconCopy, IconDownload, IconPencil, IconTrash, IconUpload} from "@tabler/icons-react";
+import {keepPreviousData, useMutation, useQuery} from "@tanstack/react-query";
 import {useState} from "react";
 
 import {ProblemSamples} from "@/components/problems/ProblemSamples";
@@ -43,159 +43,201 @@ const previewError = (error: unknown): string => {
   return problem.code === "format" && problem.detail ? problem.detail : problemMessage(error, "Не удалось построить предпросмотр");
 };
 
+const previewPath = (problemId: string, statement: ProblemDraftStatement) => ({
+  params: {path: {id: problemId}},
+  body: statement,
+});
+
+// Typing an unfinished command must not blank the preview, so the last good one stays until the next.
 const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
-  const path = {params: {path: {id: problemId}}, body: statement};
-  const html = useMutation({mutationFn: () => unwrap(api.POST("/problems/{id}/draft/statement-preview", path))});
-  const pdf = useMutation({
-    mutationFn: () => unwrap(api.POST("/problems/{id}/draft/statement-preview.pdf", {...path, parseAs: "blob"})),
-    onSuccess: (blob) => {
-      const link = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: `statement-${statement.language}.pdf`});
-      link.click();
-      URL.revokeObjectURL(link.href);
-    },
+  const [debounced] = useDebouncedValue(statement, 600);
+  const query = useQuery({
+    queryKey: ["statement-preview", problemId, draft.revision, debounced],
+    queryFn: ({signal}) =>
+      unwrap(api.POST("/problems/{id}/draft/statement-preview", {...previewPath(problemId, debounced), signal})),
+    placeholderData: keepPreviousData,
+    retry: false,
   });
+  const [shown, setShown] = useState(query.data);
+  if (query.data && query.data !== shown) {
+    setShown(query.data);
+  }
   // Sections refer to assets by name, read as participants' statements read them.
   const assetUrl = (name: string): string | undefined => {
     const asset = draft.assets.find((a) => a.name === name);
     return asset && objectUrl(problemId, asset.object_id);
   };
-  const error = html.error ?? pdf.error;
-  const section = (key: StatementSection): ReactNode => html.data?.html[key] && (
+  const section = (key: StatementSection): ReactNode => shown?.html[key] && (
     <Box key={key}>
       {key !== "legend" && (
         <Text fw={600} mb={4}>
           {SECTION_TITLES[key]}
         </Text>
       )}
-      <StatementHtml html={html.data.html[key]} assetUrl={assetUrl} />
+      <StatementHtml html={shown.html[key]} assetUrl={assetUrl} />
     </Box>
   );
   return (
     <Stack gap="md" className="problem-statement">
-      <Group gap="xs">
-        <Button size="xs" variant="light" loading={html.isPending} onClick={() => html.mutate()}>
-          Обновить предпросмотр
-        </Button>
-        <Button size="xs" variant="default" loading={pdf.isPending} onClick={() => pdf.mutate()}>
-          Скачать PDF
-        </Button>
+      <Group gap="xs" h={22}>
+        <Text size="sm" fw={500}>
+          Предпросмотр
+        </Text>
+        {(query.isFetching || statement !== debounced) && <Loader size="xs" />}
       </Group>
-      {error && <Alert color="red" style={{whiteSpace: "pre-wrap"}}>{previewError(error)}</Alert>}
-      {html.data && (
-        <>
+      {query.error && <Alert color="red" style={{whiteSpace: "pre-wrap"}}>{previewError(query.error)}</Alert>}
+      {shown && (
+        <Stack gap="md" opacity={query.error ? 0.5 : 1}>
           <Text fw={700} size="xl">
             {statement.title.trim() || draft.title}
           </Text>
           {SITE_ORDER_BEFORE_SAMPLES.map(section)}
-          <ProblemSamples samples={html.data.samples} />
-          {html.data.pending_samples > 0 && (
+          <ProblemSamples samples={shown.samples} />
+          {shown.pending_samples > 0 && (
             <Text size="sm" c="dimmed">
-              Примеров, которые появятся после сборки: {html.data.pending_samples}
+              Примеров, которые появятся после сборки: {shown.pending_samples}
             </Text>
           )}
           {SITE_ORDER_AFTER_SAMPLES.map(section)}
-        </>
+        </Stack>
       )}
     </Stack>
   );
 };
 
-const StatementForm = ({draft, problemId, statement: stored}: StatementProps): ReactNode => {
-  const {save, isSaving} = useSaveDraft(problemId);
-  const [statement, setLocal] = useState(stored);
-  const changed = statement.title !== stored.title || STATEMENT_SECTIONS.some((key) => statement[key] !== stored[key]);
-  const sections = STATEMENT_SECTIONS.filter((key) => key !== "interaction" || isInteractive(draft.type) || stored.interaction !== "");
+const PdfButton = ({problemId, statement}: {problemId: string; statement: ProblemDraftStatement}): ReactNode => {
+  const pdf = useMutation({
+    mutationFn: () => unwrap(api.POST("/problems/{id}/draft/statement-preview.pdf", {...previewPath(problemId, statement), parseAs: "blob"})),
+    onSuccess: (blob) => {
+      const link = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: `statement-${statement.language}.pdf`});
+      link.click();
+      URL.revokeObjectURL(link.href);
+    },
+  });
   return (
-    <Stack gap="md">
-      <SimpleGrid cols={{base: 1, md: 2}} spacing="md">
-        <Stack gap="sm">
-          <TextInput
-            label="Название"
-            placeholder={draft.title}
-            value={statement.title}
-            onChange={(e) => setLocal({...statement, title: e.currentTarget.value})}
-          />
-          {sections.map((key) => (
-            <Textarea
-              key={key}
-              label={SECTION_TITLES[key]}
-              value={statement[key]}
-              onChange={(e) => setLocal({...statement, [key]: e.currentTarget.value})}
-              autosize
-              minRows={key === "legend" ? 8 : 3}
-              maxRows={30}
-              styles={{input: {fontFamily: "var(--mantine-font-family-monospace)"}}}
-            />
-          ))}
-        </Stack>
-        <Box>
-          <Text size="sm" fw={500} mb={4}>
-            Предпросмотр
-          </Text>
-          <Preview draft={draft} problemId={problemId} statement={statement} />
-        </Box>
-      </SimpleGrid>
-      <Group justify="flex-end">
-        <Button
-          disabled={!changed}
-          loading={isSaving}
-          onClick={() => void save((current) => setStatement(current, statement))}
-        >
-          Сохранить условие
-        </Button>
-      </Group>
+    <Stack gap="xs">
+      <Button
+        variant="default"
+        fullWidth
+        leftSection={<IconDownload size={16} />}
+        loading={pdf.isPending}
+        onClick={() => pdf.mutate()}
+      >
+        Скачать PDF
+      </Button>
+      {pdf.error && <Alert color="red" style={{whiteSpace: "pre-wrap"}}>{previewError(pdf.error)}</Alert>}
     </Stack>
   );
 };
 
-const StatementEditor = ({draft, problemId}: {draft: ProblemDraft; problemId: string}): ReactNode => {
-  const {save} = useSaveDraft(problemId);
+type LanguageProps = {
+  draft: ProblemDraft;
+  problemId: string;
+  language: string;
+  onLanguage: (language: string) => void;
+};
+
+const LanguagePicker = ({draft, problemId, language, onLanguage}: LanguageProps): ReactNode => {
+  const {save, isSaving} = useSaveDraft(problemId);
   const languages = draft.statements.map((s) => s.language);
-  const [language, setLanguage] = useState<string>(languages[0] ?? "ru");
-  const [newLanguage, setNewLanguage] = useState<string | null>(null);
   const {data: available = []} = useQuery({
     queryKey: ["statement-languages"],
     queryFn: async () => (await unwrap(api.GET("/statement-languages"))).languages,
     staleTime: Infinity,
   });
-  const stored = draft.statements.find((s) => s.language === language) ?? emptyStatement(language);
   const addable = available
     .filter((code) => !languages.includes(code))
     .map((code) => ({value: code, label: code.toUpperCase()}));
-
-  const addLanguage = async (code: string) => {
-    if (!languages.includes(code) && !(await save((current) => setStatement(current, emptyStatement(code))))) {
-      return;
-    }
-    setNewLanguage(null);
-    setLanguage(code);
-  };
-
   const options = [...new Set([...languages, language])].map((value) => ({value, label: value.toUpperCase()}));
 
+  const addLanguage = async (code: string | null) => {
+    if (code && (await save((current) => setStatement(current, emptyStatement(code))))) {
+      onLanguage(code);
+    }
+  };
+
   return (
-    <SectionPaper title="Условие">
-      <Stack gap="md">
-        <Group align="flex-end" wrap="wrap">
-          <Select label="Язык" data={options} value={language} allowDeselect={false} onChange={(value) => value && setLanguage(value)} w={120} />
-          <Select
-            label="Новый язык"
-            data={addable}
-            value={newLanguage}
-            onChange={setNewLanguage}
-            searchable
-            w={120}
-          />
-          <Button variant="light" disabled={newLanguage === null} onClick={() => newLanguage && void addLanguage(newLanguage)}>
-            Добавить
-          </Button>
-        </Group>
-        <Text size="xs" c="dimmed">
-          Разделы пишутся на LaTeX, как в Polygon; пустое название — название задачи. Изображения подключаются по имени ресурса: <code>{"\\includegraphics{pic.png}"}</code>. Разбор не печатается; участникам его показывают по настройкам контеста.
-        </Text>
-        <StatementForm key={language} draft={draft} problemId={problemId} statement={stored} />
-      </Stack>
-    </SectionPaper>
+    <Stack gap="xs">
+      <Select label="Язык" data={options} value={language} allowDeselect={false} onChange={(value) => value && onLanguage(value)} />
+      <Select
+        placeholder="Добавить язык…"
+        data={addable}
+        value={null}
+        onChange={(code) => void addLanguage(code)}
+        disabled={isSaving || addable.length === 0}
+        searchable
+      />
+    </Stack>
+  );
+};
+
+const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguageProps): ReactNode => {
+  const {save, isSaving} = useSaveDraft(problemId);
+  const stored = draft.statements.find((s) => s.language === language) ?? emptyStatement(language);
+  const [statement, setLocal] = useState(stored);
+  const changed = statement.title !== stored.title || STATEMENT_SECTIONS.some((key) => statement[key] !== stored[key]);
+  const sections = STATEMENT_SECTIONS.filter((key) => key !== "interaction" || isInteractive(draft.type) || stored.interaction !== "");
+  return (
+    <Grid gutter="lg">
+      <Grid.Col span={{base: 12, md: 3}}>
+        <Stack gap="lg">
+          <SectionPaper title="Условие">
+            <LanguagePicker draft={draft} problemId={problemId} language={language} onLanguage={onLanguage} />
+            <PdfButton problemId={problemId} statement={statement} />
+          </SectionPaper>
+          <AssetsSection draft={draft} problemId={problemId} />
+        </Stack>
+      </Grid.Col>
+      <Grid.Col span={{base: 12, md: 9}}>
+        <SectionPaper>
+          <SimpleGrid cols={{base: 1, lg: 2}} spacing="lg">
+            <Stack gap="sm">
+              <TextInput
+                label={`Название (${language.toUpperCase()})`}
+                placeholder={draft.title}
+                value={statement.title}
+                onChange={(e) => setLocal({...statement, title: e.currentTarget.value})}
+              />
+              {sections.map((key) => (
+                <Textarea
+                  key={key}
+                  label={SECTION_TITLES[key]}
+                  value={statement[key]}
+                  onChange={(e) => setLocal({...statement, [key]: e.currentTarget.value})}
+                  autosize
+                  minRows={key === "legend" ? 8 : 3}
+                  maxRows={30}
+                  styles={{input: {fontFamily: "var(--mantine-font-family-monospace)"}}}
+                />
+              ))}
+              <Group justify="flex-end">
+                <Button
+                  disabled={!changed}
+                  loading={isSaving}
+                  onClick={() => void save((current) => setStatement(current, statement))}
+                >
+                  Сохранить условие
+                </Button>
+              </Group>
+            </Stack>
+            <Preview draft={draft} problemId={problemId} statement={statement} />
+          </SimpleGrid>
+        </SectionPaper>
+      </Grid.Col>
+    </Grid>
+  );
+};
+
+const StatementTab = ({draft, problemId}: {draft: ProblemDraft; problemId: string}): ReactNode => {
+  const [language, setLanguage] = useState<string>(draft.statements[0]?.language ?? "ru");
+  return (
+    <StatementWorkspace
+      key={language}
+      draft={draft}
+      problemId={problemId}
+      language={language}
+      onLanguage={setLanguage}
+    />
   );
 };
 
@@ -227,41 +269,42 @@ const AssetsSection = ({draft, problemId}: {draft: ProblemDraft; problemId: stri
   };
 
   return (
-    <SectionPaper title="Ресурсы условия">
+    <SectionPaper title="Ресурсы">
       <Stack gap="sm">
-        <Group align="flex-end" wrap="wrap">
-          <FileInput label="Файл" value={file} onChange={setFile} placeholder="Изображение, PDF…" style={{minWidth: 240}} />
+        <FileInput value={file} onChange={setFile} placeholder="Изображение, PDF…" />
+        {file && (
           <TextInput
             label="Имя ресурса"
-            placeholder={file?.name ?? "pic.png"}
+            placeholder={file.name}
             value={assetName}
             onChange={(e) => setAssetName(e.currentTarget.value)}
-            style={{minWidth: 240}}
           />
-          <Button
-            leftSection={<IconUpload size={16} />}
-            disabled={!file}
-            loading={isUploading}
-            onClick={() => void handleUpload()}
-          >
-            Загрузить
-          </Button>
-        </Group>
+        )}
+        <Button
+          variant="light"
+          fullWidth
+          leftSection={<IconUpload size={16} />}
+          disabled={!file}
+          loading={isUploading}
+          onClick={() => void handleUpload()}
+        >
+          Загрузить
+        </Button>
         {draft.assets.length === 0 ? (
           <Text size="sm" c="dimmed">
             Ресурсов нет.
           </Text>
         ) : (
-          <Table withTableBorder>
+          <Table>
             <Table.Tbody>
               {draft.assets.map((asset) => (
                 <Table.Tr key={asset.name}>
-                  <Table.Td>
+                  <Table.Td px={0} style={{wordBreak: "break-all"}}>
                     <Anchor href={objectUrl(problemId, asset.object_id)} target="_blank" rel="noreferrer" size="sm">
                       {asset.name}
                     </Anchor>
                   </Table.Td>
-                  <Table.Td w={120}>
+                  <Table.Td px={0} w={1}>
                     <Group gap={4} wrap="nowrap">
                       <Tooltip label="Копировать команду LaTeX">
                         <ActionIcon variant="subtle" aria-label={`Копировать ссылку на ${asset.name}`} onClick={() => clipboard.copy(`\\includegraphics{${asset.name}}`)}>
@@ -301,16 +344,7 @@ type Props = {
 };
 
 export const WorkshopStatementTab = ({problemId}: Props): ReactNode => (
-  <Box p="lg">
-    <Stack gap="lg" maw={1200} mx="auto">
-      <DraftGate problemId={problemId}>
-        {(draft) => (
-          <>
-            <StatementEditor draft={draft} problemId={problemId} />
-            <AssetsSection draft={draft} problemId={problemId} />
-          </>
-        )}
-      </DraftGate>
-    </Stack>
+  <Box p="lg" maw={1600} mx="auto" w="100%">
+    <DraftGate problemId={problemId}>{(draft) => <StatementTab draft={draft} problemId={problemId} />}</DraftGate>
   </Box>
 );
