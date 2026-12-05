@@ -366,6 +366,17 @@ func (s *ContestModel) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Pdfs.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pdfs",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.FeedbackDuring.Validate(); err != nil {
 			return err
 		}
@@ -4918,6 +4929,24 @@ func (s *UpdateContestRequestModel) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "tutorials_after",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Pdfs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pdfs",
 			Error: err,
 		})
 	}

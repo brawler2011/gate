@@ -2,6 +2,7 @@ package contests
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -90,12 +91,15 @@ func TestContestDetailsApplyStatementVisibility(t *testing.T) {
 	for _, tc := range []struct {
 		name                string
 		hidden, beforeStart bool
+		moderatorPDFs       bool
 		role                accessmodel.ContestRole
 		problem             error
 		statement           bool
 		booklet             error
 	}{
 		{name: "participant", role: accessmodel.ContestParticipant, statement: true},
+		{name: "participant without pdfs", moderatorPDFs: true, role: accessmodel.ContestParticipant, statement: true, booklet: pkg.ErrForbidden},
+		{name: "moderator with moderator pdfs", moderatorPDFs: true, role: accessmodel.ContestModerator, statement: true},
 		{name: "hidden participant", hidden: true, role: accessmodel.ContestParticipant, booklet: pkg.ErrStatementsHidden},
 		{name: "hidden moderator", hidden: true, role: accessmodel.ContestModerator, statement: true},
 		{name: "before start", beforeStart: true, role: accessmodel.ContestParticipant, problem: pkg.ErrForbidden, booklet: pkg.ErrContestNotStarted},
@@ -106,7 +110,10 @@ func TestContestDetailsApplyStatementVisibility(t *testing.T) {
 			if tc.beforeStart {
 				start = time.Now().Add(time.Hour)
 			}
-			contest := contestsmodel.Contest{ID: uuid.New(), Visibility: contestsmodel.ContestVisibilityPrivate, StartTime: &start, Settings: contestsmodel.ContestSettings{HideStatements: tc.hidden}}
+			contest := contestsmodel.Contest{ID: uuid.New(), Visibility: contestsmodel.ContestVisibilityPrivate, StartTime: &start, Settings: contestsmodel.ContestSettings{HideStatements: tc.hidden, PDFs: contestsmodel.ScopePublic}}
+			if tc.moderatorPDFs {
+				contest.Settings.PDFs = contestsmodel.ScopeModerator
+			}
 			store := &detailStore{contest: contest, link: contestsmodel.ContestProblem{ProblemID: uuid.New(), Ordinal: 1}}
 			statements, stored := &detailStatements{}, &detailBooklets{}
 			actor := accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}
@@ -134,9 +141,10 @@ func TestContestDetailsApplyStatementVisibility(t *testing.T) {
 				require.Zero(t, statements.fileCalls)
 			}
 
+			pdf := tc.statement && !errors.Is(tc.booklet, pkg.ErrForbidden)
 			_, err = reader.OpenProblemPDF(ctx, contest.ID, store.link.ProblemID, "")
-			require.Equal(t, tc.statement, err == nil)
-			require.Equal(t, tc.statement, statements.pdfCalls == 1)
+			require.Equal(t, pdf, err == nil)
+			require.Equal(t, pdf, statements.pdfCalls == 1)
 
 			_, err = booklets.Open(ctx, contest.ID, "ru")
 			require.ErrorIs(t, err, tc.booklet)

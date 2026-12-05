@@ -54,7 +54,7 @@ const Contest = ({contest, orgLogin, problems, isManager, isAuthenticated, hasAc
           orgLogin={orgLogin}
           problems={problems}
           isManager={isManager}
-          hideStatements={contest.hide_statements}
+          canDownloadPdfs={contest.permissions.download_pdfs}
         />
       )}
     </Container>

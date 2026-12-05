@@ -164,6 +164,9 @@ func hidden(c *cm.Contest)    { c.Settings.HideStatements = true }
 func monitor(s cm.ContestScope) func(*cm.Contest) {
 	return func(c *cm.Contest) { c.Settings.Scoreboard = cm.Same(s) }
 }
+func pdfs(s cm.ContestScope) func(*cm.Contest) {
+	return func(c *cm.Contest) { c.Settings.PDFs = s }
+}
 func feedback(during cm.FeedbackLevel) func(*cm.Contest) {
 	return func(c *cm.Contest) { c.Settings.Feedback.During = during }
 }
@@ -191,6 +194,10 @@ func TestContestPolicy(t *testing.T) {
 		{"hidden statements keep the list", m.ContestViewProblems, running, hidden, "001111"},
 		{"hidden statements", m.ContestViewStatements, running, hidden, "000111"},
 		{"shown statements", m.ContestViewStatements, running, nil, "001111"},
+		{"public pdfs", m.ContestDownloadPdfs, running, both(public, pdfs(cm.ScopePublic)), "111111"},
+		{"participant pdfs", m.ContestDownloadPdfs, running, both(public, pdfs(cm.ScopeParticipant)), "001111"},
+		{"moderator pdfs", m.ContestDownloadPdfs, running, both(public, pdfs(cm.ScopeModerator)), "000111"},
+		{"pdfs of hidden statements", m.ContestDownloadPdfs, running, both(hidden, pdfs(cm.ScopePublic)), "000111"},
 		{"", m.ContestManage, running, nil, "000111"},
 		{"", m.ContestDelete, running, nil, "000011"},
 		{"moderator scope", m.ContestViewScoreboard, running, public, "000111"},

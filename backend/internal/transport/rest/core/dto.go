@@ -211,6 +211,7 @@ func ContestDTO(c contestsmodel.Contest) corev1.ContestModel {
 		ReportsAfter:          corev1.ContestScope(s.Reports.After),
 		TutorialsDuring:       corev1.ContestScope(s.Tutorials.During),
 		TutorialsAfter:        corev1.ContestScope(s.Tutorials.After),
+		Pdfs:                  corev1.ContestScope(s.PDFs),
 		FeedbackDuring:        corev1.FeedbackLevel(s.Feedback.During),
 		FeedbackAfter:         corev1.FeedbackLevel(s.Feedback.After),
 		FreezeHidesAttempts:   s.FreezeHidesAttempts,

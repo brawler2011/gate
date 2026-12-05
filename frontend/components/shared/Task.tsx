@@ -146,7 +146,7 @@ const Task = ({
                   const hash = task.assets[path];
                   return hash && `/api/contests/${contest.id}/problems/${task.problem_id}/assets/${hash}`;
                 }}
-                pdfUrl={`/api/contests/${contest.id}/problems/${task.problem_id}/statement.pdf`}
+                pdfUrl={contest.permissions.download_pdfs ? `/api/contests/${contest.id}/problems/${task.problem_id}/statement.pdf` : undefined}
                 filesUrl={task.files ? `/api/contests/${contest.id}/problems/${task.problem_id}/files.zip` : undefined}
               />
             </Box>
