@@ -1,5 +1,5 @@
-import {ActionIcon, Group, Loader, Menu, MenuDropdown, MenuItem, MenuTarget, Table, TableScrollContainer, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Tooltip, Transition} from "@mantine/core";
-import {IconBan, IconDots, IconLockOpen, IconRefresh} from "@tabler/icons-react";
+import {ActionIcon, Anchor, Group, Loader, Menu, MenuDropdown, MenuItem, MenuTarget, Table, TableScrollContainer, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Tooltip, Transition} from "@mantine/core";
+import {IconBan, IconDots, IconEye, IconLockOpen, IconRefresh} from "@tabler/icons-react";
 import React, {useEffect, useState, type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
@@ -13,24 +13,22 @@ import styles from "./SubmissionsList.module.css";
 
 import type {SubmissionWithProgress} from "@/lib/submissions";
 
+const stop = (e: React.MouseEvent) => e.stopPropagation();
+
 interface SubmissionsListProps {
   submissions: SubmissionWithProgress[];
   highlightedIds?: Set<string>;
   canRejudge?: boolean;
   onRejudgeSubmission?: (submissionId: string) => Promise<void>;
   rejudgingId?: string | null;
+  showUser?: boolean;
 }
 
-interface VerdictCellProps {
-    submission: SubmissionWithProgress;
-    onOpenDetails?: () => void;
-}
-
-const VerdictCell = ({submission, onOpenDetails}: VerdictCellProps) => {
+const VerdictCell = ({submission}: {submission: SubmissionWithProgress}) => {
   const {state, progress, failed_test, pretests} = submission;
 
   if (submission.result_hidden) {
-    return <Text c="dimmed">Скрыто</Text>;
+    return <Text span size="sm" c="dimmed">Скрыто</Text>;
   }
 
   if (state === 1 && !progress) {
@@ -61,12 +59,7 @@ const VerdictCell = ({submission, onOpenDetails}: VerdictCellProps) => {
 
   return (
     <Tooltip label={fullVerdict} withArrow>
-      <Text
-        c={StateColor(state)}
-        fw={600}
-        style={{cursor: onOpenDetails ? "pointer" : "default"}}
-        onClick={onOpenDetails}
-      >
+      <Text span size="sm" c={StateColor(state)} fw={600}>
         {shortVerdict}
       </Text>
     </Tooltip>
@@ -80,6 +73,7 @@ interface SubmissionRowProps {
   canRejudge?: boolean;
   onRejudgeSubmission?: (submissionId: string) => Promise<void>;
   rejudgingId?: string | null;
+  showUser: boolean;
   onOpenDetails: (submissionId: string) => void;
   onOpenSanctionModal?: (action: SanctionActionType, sub: SubmissionWithProgress) => void;
 }
@@ -91,6 +85,7 @@ const SubmissionRow = ({
   canRejudge,
   onRejudgeSubmission,
   rejudgingId,
+  showUser,
   onOpenDetails,
   onOpenSanctionModal,
 }: SubmissionRowProps) => {
@@ -104,7 +99,10 @@ const SubmissionRow = ({
     }
   }, [isNew]);
 
+  const language = languageName(languages, submission.language);
+  const problemTitle = ProblemTitle(submission.position, submission.problem_title);
   const rowClasses = [
+    styles.row,
     isHighlighted ? styles.rowHighlight : '',
     isNew && mounted ? styles.rowNew : '',
   ].filter(Boolean).join(' ');
@@ -120,54 +118,59 @@ const SubmissionRow = ({
         <TableTr
           className={rowClasses}
           style={isNew ? transitionStyles : undefined}
+          onClick={() => onOpenDetails(submission.id)}
         >
-          <TableTd ta="center">
-            <Text>{TimeBeautify(submission.created_at)}</Text>
-            <SubmissionKindBadge kind={submission.kind} />
+          <TableTd>
+            <Group gap={6} wrap="nowrap">
+              <Text size="sm" className={styles.numeric}>{TimeBeautify(submission.created_at)}</Text>
+              <SubmissionKindBadge kind={submission.kind} />
+            </Group>
           </TableTd>
-          <TableTd ta="center">
-            {submission.username && (
-              <Link to={`/@${submission.username}`} style={{color: 'inherit'}}>
-                <Text span td="underline">{submission.username}</Text>
-              </Link>
-            )}
-          </TableTd>
-          <TableTd ta="center">
-            <Link
+          {showUser && (
+            <TableTd className={styles.truncate}>
+              {submission.username && (
+                <Anchor component={Link} to={`/@${submission.username}`} c="inherit" size="sm" underline="hover" onClick={stop}>
+                  {submission.username}
+                </Anchor>
+              )}
+            </TableTd>
+          )}
+          <TableTd className={styles.truncate}>
+            <Anchor
+              component={Link}
               to={
                 submission.organization_login && submission.contest_login
                   ? `/${submission.organization_login}/${submission.contest_login}/${numberToLetters(submission.position)}`
                   : `/${submission.contest_login}/${numberToLetters(submission.position)}`
               }
-              style={{color: 'inherit'}}
+              c="inherit"
+              size="sm"
+              underline="hover"
+              title={problemTitle}
+              onClick={stop}
             >
-              <Text span td="underline">
-                {ProblemTitle(submission.position, submission.problem_title)}
-              </Text>
-            </Link>
+              {problemTitle}
+            </Anchor>
           </TableTd>
-          <TableTd ta="center">
-            <Text>{languageName(languages, submission.language)}</Text>
+          <TableTd className={styles.truncate}>
+            <Text size="sm" span title={language}>{language}</Text>
           </TableTd>
           <TableTd ta="center" className={styles.colVerdict}>
-            <VerdictCell submission={submission} onOpenDetails={() => onOpenDetails(submission.id)} />
+            <VerdictCell submission={submission} />
           </TableTd>
-          <TableTd ta="center">
-            <Text>{submission.time_stat === undefined ? "—" : `${submission.time_stat} ms`}</Text>
+          <TableTd ta="right" className={styles.numeric}>
+            <Text size="sm">{submission.time_stat === undefined ? "—" : `${submission.time_stat} ms`}</Text>
           </TableTd>
-          <TableTd ta="center">
-            <Text>{submission.memory_stat === undefined ? "—" : `${submission.memory_stat} КБ`}</Text>
+          <TableTd ta="right" className={styles.numeric}>
+            <Text size="sm">{submission.memory_stat === undefined ? "—" : `${submission.memory_stat} КБ`}</Text>
           </TableTd>
-          <TableTd ta="center">
-            <Group gap="xs" justify="center" wrap="nowrap">
-              <Text
-                span
-                td="underline"
-                style={{cursor: "pointer"}}
-                onClick={() => onOpenDetails(submission.id)}
-              >
-                Детали
-              </Text>
+          <TableTd className={styles.colActions} onClick={stop}>
+            <Group gap={2} justify="flex-end" wrap="nowrap">
+              <Tooltip label="Детали">
+                <ActionIcon size="sm" variant="subtle" color="gray" aria-label="Детали" onClick={() => onOpenDetails(submission.id)}>
+                  <IconEye size="1rem" />
+                </ActionIcon>
+              </Tooltip>
               {canRejudge && (
                 <Tooltip label="Перетестировать посылку">
                   <ActionIcon
@@ -239,6 +242,7 @@ const SubmissionsList = ({
   canRejudge,
   onRejudgeSubmission,
   rejudgingId,
+  showUser = true,
 }: SubmissionsListProps): ReactNode => {
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [sanctionState, setSanctionState] = useState<{
@@ -248,18 +252,18 @@ const SubmissionsList = ({
 
   return (
     <>
-      <TableScrollContainer minWidth={800}>
-        <Table className={styles.table}>
+      <TableScrollContainer minWidth={720}>
+        <Table className={styles.table} highlightOnHover verticalSpacing={6}>
           <TableThead>
             <TableTr>
-              <TableTh ta="center">Когда</TableTh>
-              <TableTh ta="center">Кто</TableTh>
-              <TableTh ta="center">Задача</TableTh>
-              <TableTh ta="center">Язык</TableTh>
+              <TableTh>Когда</TableTh>
+              {showUser && <TableTh>Кто</TableTh>}
+              <TableTh>Задача</TableTh>
+              <TableTh>Язык</TableTh>
               <TableTh ta="center" className={styles.colVerdict}>Вердикт</TableTh>
-              <TableTh ta="center">Время</TableTh>
-              <TableTh ta="center">Память</TableTh>
-              <TableTh ta="center">Действия</TableTh>
+              <TableTh ta="right">Время</TableTh>
+              <TableTh ta="right">Память</TableTh>
+              <TableTh className={styles.colActions} />
             </TableTr>
           </TableThead>
           <TableTbody>
@@ -272,6 +276,7 @@ const SubmissionsList = ({
                 canRejudge={canRejudge}
                 onRejudgeSubmission={onRejudgeSubmission}
                 rejudgingId={rejudgingId}
+                showUser={showUser}
                 onOpenDetails={(id) => setSelectedSubmissionId(id)}
                 onOpenSanctionModal={(actionType, sub) =>
                   setSanctionState({actionType, submission: sub})

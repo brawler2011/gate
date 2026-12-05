@@ -19,6 +19,7 @@ import type {SubmissionsSelection} from "@/lib/submissions";
 interface SubmissionsListClientProps {
   selection: SubmissionsSelection;
   canRejudge?: boolean;
+  showUser?: boolean;
 }
 
 type ModalState =
@@ -30,6 +31,7 @@ type ModalState =
 export const SubmissionsListClient = ({
   selection,
   canRejudge = false,
+  showUser,
 }: SubmissionsListClientProps): ReactNode => {
   const {submissions, highlightedIds, data, error} = useSubmissions(selection);
   const filter = selection;
@@ -148,6 +150,7 @@ export const SubmissionsListClient = ({
           setModalState({type: "submission", id: submissionId});
         }}
         rejudgingId={rejudgingId}
+        showUser={showUser}
       />
 
       <Group justify="center">

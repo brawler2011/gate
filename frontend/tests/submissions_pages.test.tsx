@@ -19,9 +19,9 @@ it.each(['all', 'mine'])('keeps actual %s page selection in sync with HTTP and p
     if (url.pathname.endsWith('/submissions')) {
       requests.push(url);
       const page = Number(url.searchParams.get('page'));
-      return Response.json({submissions: [{id: `page-${page}`, username: `Page ${page}`, state: 200,
+      return Response.json({submissions: [{id: `page-${page}`, username: 'alice', state: 200,
         contest_id: 'contest', contest_login: 'round', organization_login: 'school',
-        problem_id: 'problem', problem_title: 'A+B', position: 1, language: 42,
+        problem_id: 'problem', problem_title: `Page ${page}`, position: 1, language: 42,
         created_at: '2026-01-01T00:00:00Z'}], pagination: {page, page_size: 50, total_items: 0, total_pages: 100}});
     }
     return Response.json({contest: {permissions: {view_problems: false, submit: false, list_own_submissions: true, list_submissions: true, view_submission_details: false, view_scoreboard: false, manage: true, delete: false}, id: 'contest', login: 'round', organization_login: 'school', visibility: 'public'}, problems: []});
@@ -34,7 +34,7 @@ it.each(['all', 'mine'])('keeps actual %s page selection in sync with HTTP and p
       route: `/school/round/${segment}${suffix}`,
       routes: [{path: `/:slug/:contestLogin/${segment}`, element, loader: mode === 'mine' ? myLoader : loader}],
     });
-    await waitFor(() => expect(view.getByText('Page 1')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('A. Page 1')).toBeTruthy());
     expect(requests).toHaveLength(1);
     expect(requests[0].searchParams.get('state')).toBe('0');
     expect(requests[0].searchParams.get('language')).toBe('42');
@@ -43,8 +43,8 @@ it.each(['all', 'mine'])('keeps actual %s page selection in sync with HTTP and p
     await act(async () => {
       await view.router.navigate(`/school/round/${segment}${suffix}&page=2`);
     });
-    await waitFor(() => expect(view.getByText('Page 2')).toBeTruthy());
-    expect(view.queryByText('Page 1')).toBeNull();
+    await waitFor(() => expect(view.getByText('A. Page 2')).toBeTruthy());
+    expect(view.queryByText('A. Page 1')).toBeNull();
     expect(requests).toHaveLength(2);
     expect(requests[1].searchParams.get('page')).toBe('2');
     const page3 = view.getByRole('link', {name: '3'});
