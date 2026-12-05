@@ -1,6 +1,8 @@
 import {Button, Group, Modal, Stack, Text, Textarea} from "@mantine/core";
 import {useState} from "react";
 
+import {SaveActions} from "@/components/shared/SaveActions";
+
 import type {ReactNode} from "react";
 
 type Props = {
@@ -17,9 +19,23 @@ export const SourceEditor = ({label, content, disabled, saving, onSave, onDelete
   const [confirming, setConfirming] = useState(false);
   return (
     <Stack gap="sm">
-      <Text ff="monospace" size="sm" fw={600}>
-        {label}
-      </Text>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Text ff="monospace" size="sm" fw={600}>
+          {label}
+        </Text>
+        <Group gap="xs" wrap="nowrap">
+          <Button variant="subtle" color="red" disabled={disabled} onClick={() => setConfirming(true)}>
+            Удалить
+          </Button>
+          <SaveActions
+            dirty={text !== content}
+            saving={saving ?? false}
+            disabled={disabled}
+            onSave={() => onSave(text)}
+            onReset={() => setText(content)}
+          />
+        </Group>
+      </Group>
       <Textarea
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}
@@ -29,14 +45,6 @@ export const SourceEditor = ({label, content, disabled, saving, onSave, onDelete
         spellCheck={false}
         styles={{input: {fontFamily: "var(--mantine-font-family-monospace)", fontSize: "var(--mantine-font-size-sm)", whiteSpace: "pre"}}}
       />
-      <Group justify="space-between">
-        <Button variant="subtle" color="red" disabled={disabled} onClick={() => setConfirming(true)}>
-          Удалить
-        </Button>
-        <Button disabled={text === content || disabled} loading={saving} onClick={() => onSave(text)}>
-          Сохранить
-        </Button>
-      </Group>
       <Modal opened={confirming} onClose={() => setConfirming(false)} title="Удалить файл?" centered>
         <Stack>
           <Text size="sm">{label} будет удалён из черновика.</Text>

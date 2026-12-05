@@ -6,6 +6,7 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState, useTransition} from "react";
 import {useNavigate} from "react-router-dom";
 
+import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
@@ -33,7 +34,9 @@ type Props = {
   problemId: string;
 };
 
-const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string}): ReactNode => {
+type DraftFormProps = {draft: ProblemDraft; problemId: string; onReset: () => void};
+
+const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   const {save, isSaving} = useSaveDraft(problemId);
   const [title, setTitle] = useState(draft.title);
   const [shortName, setShortName] = useState(draft.short_name);
@@ -89,7 +92,10 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
   };
 
   return (
-    <SectionPaper title="Черновик задачи">
+    <SectionPaper
+      title="Черновик задачи"
+      actions={<SaveActions dirty={changed} saving={isSaving} onSave={() => void handleSave()} onReset={onReset} />}
+    >
       <Stack gap="md">
         <Grid gutter="md">
           <Grid.Col span={{base: 12, sm: 8}}>
@@ -254,12 +260,6 @@ const DraftForm = ({draft, problemId}: {draft: ProblemDraft; problemId: string})
           Главное решение формирует ответы для тестов в режиме «генерируется». Чекер и интерактор у
           задачи единственные и задаются на своих вкладках.
         </Text>
-
-        <Group justify="flex-end">
-          <Button disabled={!changed} loading={isSaving} onClick={() => void handleSave()}>
-            Сохранить
-          </Button>
-        </Group>
       </Stack>
     </SectionPaper>
   );
@@ -357,14 +357,24 @@ const ForkSection = ({problemId}: Props): ReactNode => {
   );
 };
 
-export const WorkshopGeneralTab = ({problemId}: Props): ReactNode => (
-  <Box p="lg">
-    <Stack gap="lg" maw={900} mx="auto">
-      <DraftGate problemId={problemId}>
-        {(draft) => <DraftForm key={draft.revision} draft={draft} problemId={problemId} />}
-      </DraftGate>
-      <CatalogSettings problemId={problemId} />
-      <ForkSection problemId={problemId} />
-    </Stack>
-  </Box>
-);
+export const WorkshopGeneralTab = ({problemId}: Props): ReactNode => {
+  const [resets, setResets] = useState(0);
+  return (
+    <Box p="lg">
+      <Stack gap="lg" maw={900} mx="auto">
+        <DraftGate problemId={problemId}>
+          {(draft) => (
+            <DraftForm
+              key={`${draft.revision}-${resets}`}
+              draft={draft}
+              problemId={problemId}
+              onReset={() => setResets((n) => n + 1)}
+            />
+          )}
+        </DraftGate>
+        <CatalogSettings problemId={problemId} />
+        <ForkSection problemId={problemId} />
+      </Stack>
+    </Box>
+  );
+};
