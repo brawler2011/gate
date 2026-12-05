@@ -19,12 +19,7 @@ type RecentSubmissionsTableProps = {
   showScore: boolean;
 };
 
-interface StatusCellProps {
-  submission: SubmissionWithProgress;
-  onOpenDetails?: () => void;
-}
-
-const StatusCell = ({submission, onOpenDetails}: StatusCellProps) => {
+const StatusCell = ({submission}: {submission: SubmissionWithProgress}) => {
   const {state, progress, failed_test, pretests} = submission;
 
   if (state === 1 && !progress) {
@@ -56,13 +51,7 @@ const StatusCell = ({submission, onOpenDetails}: StatusCellProps) => {
 
   return (
     <Tooltip label={fullVerdict} withArrow>
-      <Text
-        fz="sm"
-        c={StateColor(state)}
-        fw={600}
-        style={{cursor: onOpenDetails ? "pointer" : "default"}}
-        onClick={onOpenDetails}
-      >
+      <Text fz="sm" c={StateColor(state)} fw={600}>
         {shortVerdict}
       </Text>
     </Tooltip>
@@ -90,7 +79,7 @@ export const RecentSubmissionsTable = ({
         bg="var(--mantine-color-gray-light)"
         style={{width: "100%"}}
       >
-        <Table verticalSpacing={4} horizontalSpacing="xs" fz="sm" className={styles.table}>
+        <Table verticalSpacing={4} horizontalSpacing="xs" fz="sm" highlightOnHover className={styles.table}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th ta="center">Дата отправки</Table.Th>
@@ -102,21 +91,18 @@ export const RecentSubmissionsTable = ({
             {submissions.map((submission) => (
               <Table.Tr
                 key={submission.id}
-                className={
-                  highlights.has(submission.id)
-                    ? styles.rowHighlight
-                    : undefined
-                }
+                className={[
+                  highlights.has(submission.id) ? styles.rowHighlight : "",
+                  submission.result_hidden ? "" : styles.clickable,
+                ].join(" ")}
+                onClick={submission.result_hidden ? undefined : () => setSelectedSubmissionId(submission.id)}
               >
                 <Table.Td ta="center">
                   <Text fz="sm" fw={500} style={{whiteSpace: "nowrap"}}>{TimeBeautify(submission.created_at)}</Text>
                   <SubmissionKindBadge kind={submission.kind} />
                 </Table.Td>
                 <Table.Td ta="center">
-                  <StatusCell
-                    submission={submission}
-                    onOpenDetails={() => setSelectedSubmissionId(submission.id)}
-                  />
+                  <StatusCell submission={submission} />
                 </Table.Td>
                 {showScore && <Table.Td ta="center">{submission.score}</Table.Td>}
               </Table.Tr>
