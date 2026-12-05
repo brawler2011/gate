@@ -183,6 +183,7 @@ const Task = ({
 
               <RecentSubmissionsTable
                 submissions={submissions}
+                showScore={contest.ranking === "points"}
               />
             </Stack>
           </Box>
