@@ -17,3 +17,14 @@
   border-color: var(--mantine-color-blue-5);
 }
 
+
+.draftToggle {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.draftCode {
+  max-height: 360px;
+  overflow: auto;
+}

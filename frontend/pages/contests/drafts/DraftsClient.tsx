@@ -1,8 +1,8 @@
 "use client";
 
-import {ActionIcon, Badge, Box, Button, Card, Divider, Grid, Group, Loader, Paper, Stack, Text, Textarea, Tooltip} from "@mantine/core";
+import {ActionIcon, Badge, Box, Button, Card, Code, Divider, Grid, Group, Loader, Paper, Stack, Text, Textarea, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconCheck, IconCopy, IconDeviceFloppy, IconFileCode, IconInfoCircle, IconPencil, IconTrash} from "@tabler/icons-react";
+import {IconCheck, IconChevronDown, IconChevronRight, IconCopy, IconDeviceFloppy, IconFileCode, IconFileImport, IconInfoCircle, IconTrash} from "@tabler/icons-react";
 import React, {useCallback, useState, useTransition, type ReactNode} from "react";
 
 import {api} from "@/lib/api";
@@ -26,6 +26,8 @@ export const DraftsClient = ({
   initialDrafts,
 }: Props): ReactNode => {
   const [code, setCode] = useState<string>("");
+  const [savedCode, setSavedCode] = useState<string>("");
+  const [openDraftId, setOpenDraftId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<ContestDraftModel[]>(initialDrafts);
   const [loading, setLoading] = useState<boolean>(false);
   const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export const DraftsClient = ({
           color: "red",
         });
       } else if (response?.id) {
+        setSavedCode(code);
         notifications.show({
           title: "Успешно",
           message: "Черновик успешно сохранен!",
@@ -132,7 +135,11 @@ export const DraftsClient = ({
   };
 
   const handleLoadDraft = (draft: ContestDraftModel) => {
+    if (code.trim() && code !== savedCode && !window.confirm("Код в редакторе не сохранён и будет заменён. Продолжить?")) {
+      return;
+    }
     setCode(draft.code);
+    setSavedCode(draft.code);
     notifications.show({
       title: "Загружено",
       message: "Черновик загружен в редактор",
@@ -252,6 +259,9 @@ export const DraftsClient = ({
                   {drafts.map((draft) => {
                     const isCopied = copiedDraftId === draft.id;
                     const isDeleting = deletingId === draft.id;
+                    const isOpen = openDraftId === draft.id;
+                    const firstLine = draft.code.split("\n").find((line) => line.trim())?.trim() ?? "";
+                    const lineCount = draft.code.split("\n").length;
 
                     return (
                       <Card
@@ -262,18 +272,33 @@ export const DraftsClient = ({
                         className={classes.draftCard}
                       >
                         <Group justify="space-between" align="center" wrap="nowrap">
-                          <Badge size="sm" variant="light" color="blue">
-                            {new Date(draft.created_at).toLocaleString()}
-                          </Badge>
+                          <Group
+                            gap={6}
+                            wrap="nowrap"
+                            className={classes.draftToggle}
+                            onClick={() => setOpenDraftId(isOpen ? null : draft.id)}
+                            role="button"
+                            aria-expanded={isOpen}
+                          >
+                            {isOpen ? <IconChevronDown size="1rem" /> : <IconChevronRight size="1rem" />}
+                            <Stack gap={0} miw={0}>
+                              <Text size="sm" fw={500}>
+                                {new Date(draft.created_at).toLocaleString()}
+                              </Text>
+                              <Text size="xs" c="dimmed" ff="monospace" truncate="end">
+                                {lineCount} стр. · {firstLine}
+                              </Text>
+                            </Stack>
+                          </Group>
                           <Group gap={6} wrap="nowrap">
-                            <Tooltip label="Загрузить в редактор">
+                            <Tooltip label="Открыть в редакторе">
                               <ActionIcon
                                 variant="light"
                                 size="sm"
                                 onClick={() => handleLoadDraft(draft)}
-                                aria-label="Загрузить в редактор"
+                                aria-label="Открыть в редакторе"
                               >
-                                <IconPencil size="1rem" />
+                                <IconFileImport size="1rem" />
                               </ActionIcon>
                             </Tooltip>
                             <Tooltip label={isCopied ? "Скопировано!" : "Копировать код"}>
@@ -302,6 +327,11 @@ export const DraftsClient = ({
                             )}
                           </Group>
                         </Group>
+                        {isOpen && (
+                          <Code block mt="xs" className={classes.draftCode}>
+                            {draft.code}
+                          </Code>
+                        )}
                       </Card>
                     );
                   })}
