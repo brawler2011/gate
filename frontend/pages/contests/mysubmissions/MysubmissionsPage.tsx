@@ -81,12 +81,12 @@ const Page = (): ReactNode => {
     }
   }
   return (
-    <Container size="lg" pb="xl">
+    <Container size="xl" pb="xl">
       <title>Мои посылки</title>
       {contestData?.contest ? (
         <Paper
           withBorder
-          p="md"
+          p="sm"
           w="100%"
           shadow="sm"
           radius="md"
@@ -98,6 +98,7 @@ const Page = (): ReactNode => {
           <Stack gap="md">
             <SubmissionsListClient
               selection={selection}
+              showUser={false}
             />
 
           </Stack>

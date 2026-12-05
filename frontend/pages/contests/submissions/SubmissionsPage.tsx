@@ -74,12 +74,12 @@ const Page = (): ReactNode => {
   const {contestData, canRejudge, selection} =
     data;
   return (
-    <Container size="lg" pb="xl">
+    <Container size="xl" pb="xl">
       <title>Посылки</title>
       {contestData?.contest ? (
         <Paper
           withBorder
-          p="md"
+          p="sm"
           w="100%"
           shadow="sm"
           radius="md"

@@ -1,34 +1,34 @@
 .table {
     width: 100%;
-    border-collapse: collapse;
 }
 
 .table th,
 .table td {
-    padding-left: 8px;
-    padding-right: 8px;
     white-space: nowrap;
 }
 
-@media (min-width: $mantine-breakpoint-sm) {
-    .table th,
-    .table td {
-        padding-left: 16px;
-        padding-right: 16px;
-    }
+.row {
+    cursor: pointer;
 }
 
-@media (min-width: $mantine-breakpoint-lg) {
-    .table th,
-    .table td {
-        padding-left: 24px;
-        padding-right: 24px;
-    }
+/* Long problem titles and language names shrink instead of widening the table. */
+.truncate {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
+.numeric {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Fits live "Тест N" progress so the column does not jump while judging. */
 .colVerdict {
-    min-width: 160px;
-    box-sizing: border-box;
+    width: 7.5rem;
+}
+
+.colActions {
+    width: 1%;
 }
 
 .progressText {
