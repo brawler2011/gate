@@ -37,6 +37,10 @@
     color: var(--mantine-color-gray-5);
 }
 
+.clickable {
+    cursor: pointer;
+}
+
 .rowHighlight {
     animation: highlightFade 2s ease-out forwards;
 }
