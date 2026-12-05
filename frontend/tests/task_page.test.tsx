@@ -43,7 +43,7 @@ it.each(['success', 'failure', 'guest'])('handles the initial submissions snapsh
       return pendingSubmissions;
     }
     if (url.pathname === '/api/organizations/school/contests/round') {
-      return Response.json({contest: {permissions: {view_problems: true, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false}, id: 'contest', login: 'round', organization_login: 'school',
+      return Response.json({contest: {permissions: {view_problems: true, submit: false, list_own_submissions: false, list_submissions: false, view_submission_details: false, view_scoreboard: false, manage: false, delete: false}, id: 'contest', login: 'round', organization_login: 'school', ranking: 'points',
         visibility: 'public'}, problems: [problem]});
     }
     throw new Error(`Unexpected API request ${url.pathname}`);

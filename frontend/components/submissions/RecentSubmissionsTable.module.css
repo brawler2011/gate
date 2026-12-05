@@ -13,11 +13,13 @@
     color: var(--mantine-color-gray-4);
 }
 
-.statusColumn {
-    width: 200px !important;
-    min-width: 200px !important;
-    max-width: 200px !important;
-    box-sizing: border-box;
+/* The Paper already pads the widget; outer cell padding would double it. */
+.table :is(th, td):first-child {
+    padding-left: 0;
+}
+
+.table :is(th, td):last-child {
+    padding-right: 0;
 }
 
 .queueStatus {
