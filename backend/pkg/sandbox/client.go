@@ -52,6 +52,8 @@ type cmd struct {
 	CopyOut       []string           `json:"copyOut,omitempty"`
 	CopyOutCached []string           `json:"copyOutCached,omitempty"`
 	CopyOutMax    uint64             `json:"copyOutMax,omitempty"`
+	// limit is a metered command's own CPU limit.
+	limit uint64
 }
 
 type pipeIndex struct {
@@ -81,6 +83,8 @@ type result struct {
 	Files      map[string]string `json:"files"`
 	FileIDs    map[string]string `json:"fileIds"`
 	FileError  []fileError       `json:"fileError"`
+	Excess     uint64            `json:"-"`
+	Report     string            `json:"-"`
 }
 
 type fileError struct {
