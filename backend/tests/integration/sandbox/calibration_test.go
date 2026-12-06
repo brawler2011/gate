@@ -72,7 +72,7 @@ func TestIntegrationCalibration(t *testing.T) {
 	}
 }
 
-// gate-meter counts a solution inside the sandbox, and the solution cannot reach the report through the meter's /proc entry.
+// gate-meter counts a solution inside the sandbox; the solution can neither write the report nor open counters that would multiplex the meter's.
 func TestIntegrationMeter(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -83,14 +83,24 @@ func TestIntegrationMeter(t *testing.T) {
 		return 0, nil
 	}})
 	source := `#include <fcntl.h>
+#include <linux/perf_event.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 int main(void) {
 	char path[64];
 	snprintf(path, sizeof path, "/proc/%d/fd/3", getppid());
+	struct perf_event_attr a;
+	memset(&a, 0, sizeof a);
+	a.size = sizeof a;
+	a.config = PERF_COUNT_HW_INSTRUCTIONS;
+	a.exclude_kernel = 1;
+	a.pinned = 1;
+	long counter = syscall(SYS_perf_event_open, &a, 0, -1, -1, 0);
 	volatile unsigned long s = 0;
 	for (unsigned long i = 0; i < 100000000; i++) s += i;
-	printf("%d\n", open(path, O_WRONLY) >= 0);
+	printf("%d %d\n", open(path, O_WRONLY) >= 0, counter >= 0);
 	return 0;
 }
 `
@@ -108,5 +118,5 @@ int main(void) {
 	assert.Greater(t, values[0], uint64(100_000_000), "user cycles of the loop")
 	output, _, err := files.Preview(ctx, r.OutputID, 64)
 	require.NoError(t, err)
-	assert.Equal(t, "0\n", string(output), "the solution opened the meter's report")
+	assert.Equal(t, "0 0\n", string(output), "the solution opened the meter's report or a counter")
 }

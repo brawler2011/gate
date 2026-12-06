@@ -63,8 +63,8 @@ for c in 2 3 4 5 6 7; do
 done
 ```
 
-Gate checks this through the L2 prefetch counters: on every judge core at startup and hourly, and in
-every run.
+Gate checks this through the L2 prefetch counters: on every judge core at startup, on free judge cores
+hourly, and in every run.
 
 Cache and bandwidth (resctrl): each judge core gets a group of its own with L3 ways no other group
 uses; the default group, where everything else runs, keeps the remaining ways and 1 GB/s of memory
