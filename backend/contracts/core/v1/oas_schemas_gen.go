@@ -12380,7 +12380,8 @@ func (s *ProblemModel) SetUpdatedAt(val time.Time) {
 
 // Ref: #/components/schemas/ProblemPackage
 type ProblemPackage struct {
-	// The limit the package judges with, derived by the build when the draft has none.
+	// The limit the package judges with, derived by the build when the draft has none or the worker judges
+	// strictly.
 	TimeLimitMs int32     `json:"time_limit_ms"`
 	ID          uuid.UUID `json:"id"`
 	ProblemID   uuid.UUID `json:"problem_id"`

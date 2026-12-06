@@ -2092,7 +2092,7 @@ export interface components {
         ProblemPackage: {
             /**
              * Format: int32
-             * @description The limit the package judges with, derived by the build when the draft has none.
+             * @description The limit the package judges with, derived by the build when the draft has none or the worker judges strictly.
              */
             time_limit_ms: number;
             /** Format: uuid */
