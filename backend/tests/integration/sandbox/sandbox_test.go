@@ -162,6 +162,29 @@ func TestIntegrationSandbox(t *testing.T) {
 		})
 	})
 
+	t.Run("address space not randomized", func(t *testing.T) {
+		exe, err := sb.CompileWithLimits(ctx, []byte("import sys\nsys.stdout.write(open('/proc/self/personality').read())"), "python3", nil, limits.Compile)
+		if err != nil {
+			t.Fatalf("compile: %v", err)
+		}
+		res, err := sb.RunSolution(ctx, exe, "python3", r.upload(t, nil), sandbox.Streams{}, solutionLimits(limits, 2000, 256))
+		if err != nil {
+			t.Fatalf("run: %v", err)
+		}
+		defer r.release(res.OutputID)
+		if res.Status != sandbox.StatusOK {
+			t.Fatalf("status %s: %s", res.Status, res.Stderr)
+		}
+		var output bytes.Buffer
+		if _, err := files.Download(ctx, res.OutputID, &output, 1<<10); err != nil {
+			t.Fatalf("download output: %v", err)
+		}
+		// ADDR_NO_RANDOMIZE
+		if got := strings.TrimSpace(output.String()); got != "00040000" {
+			t.Fatalf("personality %q, want 00040000", got)
+		}
+	})
+
 	// The image ships a jlink runtime; submissions still reach the modules of java.se.
 	t.Run("java standard modules", func(t *testing.T) {
 		source := `import java.awt.Point;

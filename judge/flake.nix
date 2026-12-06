@@ -196,7 +196,10 @@
             ln -s ${runtime} $out/opt/runtime
             ln -s ${goCache} $out/opt/go-cache
             ln -s ${manifest} $out/opt/manifest
-            ln -s ${pkgs.go-judge}/bin/go-judge $out/opt/go-judge
+            # ASLR off for every sandboxed program: address layout shifts a program's run time.
+            ln -s ${pkgs.writeShellScript "go-judge" ''
+              exec ${pkgs.util-linuxMinimal}/bin/setarch -R ${pkgs.go-judge}/bin/go-judge "$@"
+            ''} $out/opt/go-judge
             ln -s ${source "mount.yaml"} $out/opt/mount.yaml
           '';
 
