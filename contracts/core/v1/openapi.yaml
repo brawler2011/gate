@@ -4188,6 +4188,7 @@ components:
       - diagnostic
       - solutions
       - program_tests
+      - warnings
       properties:
         id:
           type: string
@@ -4241,6 +4242,11 @@ components:
           description: Results of the checker and validator tests, once their programs compile.
           items:
             $ref: '#/components/schemas/ProblemBuildProgramTest'
+        warnings:
+          type: array
+          description: What the build let pass but the author should know.
+          items:
+            type: string
     ProblemBuildAccepted:
       type: object
       required:

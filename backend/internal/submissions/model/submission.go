@@ -3,7 +3,6 @@ package submissionsmodel
 import (
 	"time"
 
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/points"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
@@ -89,8 +88,6 @@ type SubmissionUpdate struct {
 	FailedTest  *int32
 	TestDetails *SubmissionTestDetails
 	Pretests    bool
-	// Recorded only when a benchmark calibrated the host.
-	Calibration calibration.Calibration
 }
 
 // OutputsLanguage stands in for a language on output-only submissions, which run nothing.

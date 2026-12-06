@@ -2136,6 +2136,8 @@ export interface components {
             solutions: components["schemas"]["ProblemBuildSolution"][] | null;
             /** @description Results of the checker and validator tests, once their programs compile. */
             program_tests: components["schemas"]["ProblemBuildProgramTest"][] | null;
+            /** @description What the build let pass but the author should know. */
+            warnings: string[];
         };
         ProblemBuildAccepted: {
             /** Format: uuid */

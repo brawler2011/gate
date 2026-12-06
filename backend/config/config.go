@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -204,17 +203,13 @@ func (c Config) Validate(mode Mode) error {
 		case JudgeDirty:
 			v.check(c.Judge.CPUs == "", "judge.cpus", "is only for strict mode")
 			b := c.Judge.Benchmark
-			v.check(b.Repeats == 0 && b.MaxSpread == 0 && b.MaxDisagreement == 0 && b.Reference == nil, "judge.benchmark", "is only for strict mode")
+			v.check(b.Repeats == 0 && b.MaxSpread == 0, "judge.benchmark", "is only for strict mode")
 		case JudgeStrict:
 			v.check(err == nil && len(cores) > 0, "judge.cpus", "must be a non-empty CPU list")
 			v.check(c.GoJudge.Parallelism == nil || *c.GoJudge.Parallelism == 0, "go_judge.parallelism", "must be 0 in strict mode, judge.cpus decides")
 			b := c.Judge.Benchmark
 			v.check(b.Repeats >= 3, "judge.benchmark.repeats", "must be at least 3")
 			v.check(b.MaxSpread > 0 && b.MaxSpread < 1, "judge.benchmark.max_spread", "must be between 0 and 1")
-			v.check(b.MaxDisagreement > 0 && b.MaxDisagreement < 1, "judge.benchmark.max_disagreement", "must be between 0 and 1")
-			for profile, d := range b.Reference {
-				v.check(slices.Contains(calibration.Profiles, profile) && d > 0, "judge.benchmark.reference", fmt.Sprintf("has unknown profile or non-positive time %q", profile))
-			}
 		default:
 			v.fail("judge.mode", "must be %q or %q", JudgeDirty, JudgeStrict)
 		}

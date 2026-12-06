@@ -35,6 +35,7 @@ type ProblemBuild struct {
 	Diagnostic     json.RawMessage     `json:"diagnostic"`
 	Solutions      []SolutionResult    `json:"solutions"`
 	ProgramTests   []ProgramTestResult `json:"program_tests"`
+	Warnings       []string            `json:"warnings"`
 }
 
 type StoredObject struct {

@@ -1,14 +1,11 @@
-// Package calibration measures how fast and how steadily judge cores run, against a reference machine.
+// Package calibration checks that judge cores run programs in repeatable time.
 package calibration
 
 import (
 	"context"
-	"crypto/sha256"
 	"embed"
-	"encoding/hex"
 	"fmt"
 	"maps"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,45 +20,13 @@ import (
 //go:embed programs/*.c
 var programs embed.FS
 
-// Profiles stress different parts of a core, so hardware that differs in one is not scaled as if it were uniform.
+// Profiles stress different parts of a core, so a core unsteady in one of them shows.
 var Profiles = []string{"branchy", "compute", "random", "stream"}
-
-// Calibration is what a verdict's time limits were scaled by.
-type Calibration struct {
-	K float64
-	// Empty when no benchmark ran, as in dirty mode.
-	Benchmark string
-}
-
-var None = Calibration{K: 1}
-
-// Uncalibrated provides None where no benchmark runs.
-func Uncalibrated() Calibration { return None }
-
-func (c Calibration) Limit(d time.Duration) time.Duration { return time.Duration(float64(d) * c.K) }
-
-// Normalize converts a time measured here to the reference machine's.
-func (c Calibration) Normalize(d time.Duration) time.Duration { return time.Duration(float64(d) / c.K) }
 
 type Settings struct {
 	Repeats int `yaml:"repeats"`
 	// Largest (max-min)/median of a profile's times, on one core and between cores.
 	MaxSpread float64 `yaml:"max_spread"`
-	// Largest relative difference between profiles' k; beyond it the host is different hardware, not slower.
-	MaxDisagreement float64 `yaml:"max_disagreement"`
-	// Median CPU time of each profile on the reference machine; empty until it is measured.
-	Reference map[string]time.Duration `yaml:"reference"`
-}
-
-// ID names the benchmark: the programs and the judge image that compiles them.
-func ID(imageDigest string) string {
-	h := sha256.New()
-	for _, p := range Profiles {
-		source, _ := programs.ReadFile("programs/" + p + ".c")
-		h.Write(source)
-	}
-	h.Write([]byte(imageDigest))
-	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 // Run is one program's run: the CPU it ran on and its CPU time.
@@ -153,19 +118,16 @@ func release(files *sandbox.FileTransport, id string) {
 	_ = files.Delete(ctx, id)
 }
 
-// Evaluate returns k, the geometric mean of the profiles' slowdowns against the reference, or why the host is unfit.
-func (s Settings) Evaluate(m Measurements) (float64, []string) {
+// Check reports the profiles whose times vary too much.
+func (s Settings) Check(m Measurements) []string {
 	var reasons []string
 	fail := func(format string, args ...any) { reasons = append(reasons, fmt.Sprintf(format, args...)) }
-	medians := map[string]time.Duration{}
 	for _, profile := range Profiles {
 		perCore := map[int][]time.Duration{}
-		var all []time.Duration
 		for _, r := range m[profile] {
 			perCore[r.CPU] = append(perCore[r.CPU], r.Time)
-			all = append(all, r.Time)
 		}
-		if len(all) == 0 {
+		if len(perCore) == 0 {
 			fail("%s: no runs", profile)
 			continue
 		}
@@ -180,37 +142,8 @@ func (s Settings) Evaluate(m Measurements) (float64, []string) {
 		if spread := spread(coreMedians); spread > s.MaxSpread {
 			fail("%s differs between cores by %.1f%%", profile, spread*100)
 		}
-		medians[profile] = median(all)
 	}
-	if len(reasons) > 0 {
-		return 0, reasons
-	}
-	if len(s.Reference) == 0 {
-		return 0, []string{fmt.Sprintf("judge.benchmark.reference is empty; on a reference machine set it to the measured %s", formatMedians(medians))}
-	}
-	var ks []float64
-	logSum := 0.0
-	for _, profile := range Profiles {
-		ref, ok := s.Reference[profile]
-		if !ok || ref <= 0 {
-			return 0, []string{fmt.Sprintf("judge.benchmark.reference has no %s", profile)}
-		}
-		k := float64(medians[profile]) / float64(ref)
-		ks = append(ks, k)
-		logSum += math.Log(k)
-	}
-	if lo, hi := slices.Min(ks), slices.Max(ks); hi/lo-1 > s.MaxDisagreement {
-		return 0, []string{fmt.Sprintf("profiles disagree on k (%.3f-%.3f): this is different hardware, not a slower reference; measured %s", lo, hi, formatMedians(medians))}
-	}
-	return math.Exp(logSum / float64(len(ks))), nil
-}
-
-func formatMedians(medians map[string]time.Duration) string {
-	parts := make([]string, 0, len(medians))
-	for _, p := range Profiles {
-		parts = append(parts, fmt.Sprintf("%s: %s", p, medians[p].Round(time.Millisecond/10)))
-	}
-	return "{" + strings.Join(parts, ", ") + "}"
+	return reasons
 }
 
 func median(times []time.Duration) time.Duration {
