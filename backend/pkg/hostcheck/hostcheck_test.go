@@ -29,11 +29,12 @@ func tunedHost(t *testing.T) (Host, map[string]string) {
 		"proc/sys/kernel/nmi_watchdog":               "0",
 		"sys/kernel/mm/transparent_hugepage/enabled": "always madvise [never]",
 		"resctrl/info/L3/num_closids":                "16",
+		"resctrl/info/L3/cbm_mask":                   "ffff",
 		"resctrl/schemata":                           "    L3:0=000f\n    MB:0=8",
 		"resctrl/judge2/cpus_list":                   "2",
-		"resctrl/judge2/schemata":                    "    L3:0=0030\n    MB:0=2048",
+		"resctrl/judge2/schemata":                    "    L3:0=ffff\n    MB:0=2048",
 		"resctrl/judge3/cpus_list":                   "3",
-		"resctrl/judge3/schemata":                    "    L3:0=00c0\n    MB:0=2048",
+		"resctrl/judge3/schemata":                    "    L3:0=ffff\n    MB:0=2048",
 	}
 	for _, cpu := range []string{"0", "1", "2", "3"} {
 		dir := "sys/devices/system/cpu/cpu" + cpu + "/"
@@ -88,9 +89,9 @@ func TestSettings(t *testing.T) {
 		"nmi watchdog":         {set: map[string]string{"proc/sys/kernel/nmi_watchdog": "1"}, want: "nmi_watchdog is on"},
 		"no nmi watchdog":      {drop: []string{"proc/sys/kernel/nmi_watchdog"}},
 		"huge pages":           {set: map[string]string{"sys/kernel/mm/transparent_hugepage/enabled": "[always] madvise never"}, want: "transparent huge pages"},
-		"ways of the default":  {set: map[string]string{"resctrl/judge2/schemata": "L3:0=0018\nMB:0=2048"}, want: "cpu2 shares L3 ways with the default group"},
-		"ways of a judge":      {set: map[string]string{"resctrl/judge3/schemata": "L3:0=0060\nMB:0=2048"}, want: "cpu3 shares L3 ways with cpu2"},
-		"capped judge":         {set: map[string]string{"resctrl/judge2/schemata": "L3:0=0030\nMB:0=1024"}, want: "cpu2: memory bandwidth is capped"},
+		"narrow judge":         {set: map[string]string{"resctrl/judge3/schemata": "L3:0=ff00\nMB:0=2048"}, want: "cpu3 gets only some L3 ways"},
+		"unconfined default":   {set: map[string]string{"resctrl/schemata": "L3:0=ffff\nMB:0=8"}, want: "default resctrl group may fill every L3 way"},
+		"capped judge":         {set: map[string]string{"resctrl/judge2/schemata": "L3:0=ffff\nMB:0=1024"}, want: "cpu2: memory bandwidth is capped"},
 		"uncapped background":  {set: map[string]string{"resctrl/schemata": "L3:0=000f\nMB:0=2048"}, want: "default resctrl group gets MB 2048"},
 		"no own group":         {drop: []string{"resctrl/judge3/cpus_list", "resctrl/judge3/schemata"}, want: "cpu3 has no resctrl group"},
 		"shared group":         {set: map[string]string{"resctrl/judge3/cpus_list": "2-3"}, drop: []string{"resctrl/judge2/cpus_list", "resctrl/judge2/schemata"}, want: "has no resctrl group"},

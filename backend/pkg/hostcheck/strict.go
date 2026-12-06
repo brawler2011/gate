@@ -93,8 +93,8 @@ func (f *findings) mask(path, domain, value string) *big.Int {
 	return m
 }
 
-// resctrl checks that each judge core has L3 ways no other group uses and full memory bandwidth, while the default
-// group, where everything else runs, gets little bandwidth.
+// resctrl checks that each judge core has every L3 way and full memory bandwidth, while the default group, where
+// everything else runs, gets part of the ways and little bandwidth.
 func (h Host) resctrl(f *findings, cores []int, profile *cpuprofile.Profile) {
 	groups, err := cpus.ResctrlGroups(h.Resctrl)
 	if err != nil {
@@ -109,13 +109,18 @@ func (h Host) resctrl(f *findings, cores []int, profile *cpuprofile.Profile) {
 	if root != nil && root["MB"] == nil {
 		f.add("resctrl has no memory bandwidth allocation (MBA)")
 	}
-	type owner struct {
-		name string
-		mask *big.Int
+	// Judges see every way: a narrow partition makes misses depend on where a program's pages land.
+	var all *big.Int
+	if root != nil && root["L3"] != nil {
+		allPath := filepath.Join(h.Resctrl, "info", "L3", "cbm_mask")
+		if v, ok := f.read(allPath); ok {
+			all = f.mask(allPath, "0", v)
+		}
 	}
-	used := map[string][]owner{}
 	for domain, v := range root["L3"] {
-		used[domain] = append(used[domain], owner{"the default group", f.mask(rootPath, domain, v)})
+		if all != nil && f.mask(rootPath, domain, v).Cmp(all) == 0 {
+			f.add("the default resctrl group may fill every L3 way in domain %s; confine it to part of them", domain)
+		}
 	}
 	for _, c := range cores {
 		i := slices.IndexFunc(groups, func(g cpus.ResctrlGroup) bool { return slices.Equal(g.CPUs, []int{c}) })
@@ -126,13 +131,9 @@ func (h Host) resctrl(f *findings, cores []int, profile *cpuprofile.Profile) {
 		path := filepath.Join(groups[i].Dir, "schemata")
 		s := f.schemata(path)
 		for _, domain := range slices.Sorted(maps.Keys(s["L3"])) {
-			m := f.mask(path, domain, s["L3"][domain])
-			for _, o := range used[domain] {
-				if new(big.Int).And(m, o.mask).Sign() != 0 {
-					f.add("cpu%d shares L3 ways with %s in domain %s", c, o.name, domain)
-				}
+			if all != nil && f.mask(path, domain, s["L3"][domain]).Cmp(all) != 0 {
+				f.add("cpu%d gets only some L3 ways in domain %s", c, domain)
 			}
-			used[domain] = append(used[domain], owner{"cpu" + strconv.Itoa(c), m})
 		}
 		if profile == nil {
 			continue
@@ -152,4 +153,3 @@ func (h Host) resctrl(f *findings, cores []int, profile *cpuprofile.Profile) {
 		}
 	}
 }
-

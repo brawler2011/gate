@@ -66,22 +66,22 @@ done
 Gate checks this through the L2 prefetch counters: on every judge core at startup, on free judge cores
 hourly, and in every run.
 
-Cache and bandwidth (resctrl): each judge core gets a group of its own with L3 ways no other group
-uses; the default group, where everything else runs, keeps the remaining ways and 1 GB/s of memory
-bandwidth (AMD counts MBA in 1/8 GB/s). Judge groups stay uncapped: a cap per judge slows
-memory-heavy programs and does not keep judges from slowing each other. For a 16-way L3:
+Cache and bandwidth (resctrl): each judge core gets a group of its own that may fill every L3 way;
+the default group, where everything else runs, is confined to part of the ways and 1 GB/s of memory
+bandwidth (AMD counts MBA in 1/8 GB/s). Judges share the L3: a few ways per judge make a program's
+misses depend on where its pages land, so one program varies by 10% and more between runs. Judge
+groups stay uncapped: a cap per judge slows memory-heavy programs and does not keep judges from
+slowing each other. For a 16-way L3:
 
 ```sh
 mount -t resctrl resctrl /sys/fs/resctrl
 cd /sys/fs/resctrl
-echo 'L3:0=000f' > schemata
+echo 'L3:0=00ff' > schemata
 echo 'MB:0=8' > schemata
-i=0
 for c in 2 3 4 5 6 7; do
   mkdir judge$c
   echo $c > judge$c/cpus_list
-  printf 'L3:0=%04x\n' $((0x30 << 2 * i)) > judge$c/schemata
-  i=$((i + 1))
+  echo 'L3:0=ffff' > judge$c/schemata
 done
 ```
 

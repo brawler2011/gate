@@ -1,4 +1,4 @@
-// Pointer chasing through 1 MiB: past L2, within a judge's L3 ways.
+// Pointer chasing through 1 MiB: past L2, within L3.
 #define _GNU_SOURCE
 #include <sched.h>
 #include <stdint.h>
