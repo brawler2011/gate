@@ -15,15 +15,26 @@ import (
 func tunedHost(t *testing.T) (Host, map[string]string) {
 	t.Helper()
 	files := map[string]string{
-		"sys/devices/system/cpu/smt/active":     "0",
-		"sys/devices/system/cpu/cpufreq/boost":  "0",
-		"sys/devices/system/cpu/isolated":       "2-3",
-		"sys/devices/system/cpu/nohz_full":      "2-3",
-		"sys/devices/system/node/node0/cpulist": "0-3",
-		"sys/class/power_supply/BAT0/type":      "Battery",
-		"sys/class/power_supply/AC0/type":       "Mains",
-		"sys/class/power_supply/AC0/online":     "1",
-		"proc/irq/default_smp_affinity":         "3",
+		"sys/devices/system/cpu/smt/active":          "0",
+		"sys/devices/system/cpu/cpufreq/boost":       "0",
+		"sys/devices/system/cpu/isolated":            "2-3",
+		"sys/devices/system/cpu/nohz_full":           "2-3",
+		"sys/devices/system/node/node0/cpulist":      "0-3",
+		"sys/class/power_supply/BAT0/type":           "Battery",
+		"sys/class/power_supply/AC0/type":            "Mains",
+		"sys/class/power_supply/AC0/online":          "1",
+		"proc/irq/default_smp_affinity":              "3",
+		"proc/cpuinfo":                               "processor\t: 0\nvendor_id\t: AuthenticAMD\ncpu family\t: 25\nmodel\t\t: 80\nmodel name\t: AMD Ryzen 7 5825U\n",
+		"proc/sys/kernel/perf_event_paranoid":        "2",
+		"proc/sys/kernel/nmi_watchdog":               "0",
+		"sys/kernel/mm/transparent_hugepage/enabled": "always madvise [never]",
+		"resctrl/info/L3/num_closids":                "16",
+		"resctrl/info/L3/cbm_mask":                   "ffff",
+		"resctrl/schemata":                           "    L3:0=000f\n    MB:0=8",
+		"resctrl/judge2/cpus_list":                   "2",
+		"resctrl/judge2/schemata":                    "    L3:0=ffff\n    MB:0=2048",
+		"resctrl/judge3/cpus_list":                   "3",
+		"resctrl/judge3/schemata":                    "    L3:0=ffff\n    MB:0=2048",
 	}
 	for _, cpu := range []string{"0", "1", "2", "3"} {
 		dir := "sys/devices/system/cpu/cpu" + cpu + "/"
@@ -32,7 +43,7 @@ func tunedHost(t *testing.T) (Host, map[string]string) {
 		files[dir+"cpufreq/scaling_min_freq"] = "2000000"
 		files[dir+"cpufreq/scaling_max_freq"] = "2000000"
 	}
-	return Host{Sys: "sys", Proc: "proc"}, files
+	return Host{Sys: "sys", Proc: "proc", Resctrl: "resctrl"}, files
 }
 
 func writeHost(t *testing.T, h Host, files map[string]string) Host {
@@ -43,7 +54,7 @@ func writeHost(t *testing.T, h Host, files map[string]string) Host {
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 		require.NoError(t, os.WriteFile(path, []byte(content+"\n"), 0o600))
 	}
-	return Host{Sys: filepath.Join(root, h.Sys), Proc: filepath.Join(root, h.Proc)}
+	return Host{Sys: filepath.Join(root, h.Sys), Proc: filepath.Join(root, h.Proc), Resctrl: filepath.Join(root, h.Resctrl)}
 }
 
 func TestSettings(t *testing.T) {
@@ -72,6 +83,19 @@ func TestSettings(t *testing.T) {
 		"battery":              {set: map[string]string{"sys/class/power_supply/AC0/online": "0"}, want: "running on battery"},
 		"usb-c charger":        {set: map[string]string{"sys/class/power_supply/AC0/type": "USB"}},
 		"server without power": {drop: []string{"sys/class/power_supply/BAT0/type", "sys/class/power_supply/AC0/type"}},
+		"unknown cpu":          {set: map[string]string{"proc/cpuinfo": "vendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 183\nmodel name\t: Intel Core i7"}, want: "no CPU profile for Intel Core i7"},
+		"zen 4":                {set: map[string]string{"proc/cpuinfo": "vendor_id\t: AuthenticAMD\ncpu family\t: 25\nmodel\t\t: 97\nmodel name\t: AMD Ryzen 9 7950X"}, want: "no CPU profile"},
+		"perf restricted":      {set: map[string]string{"proc/sys/kernel/perf_event_paranoid": "3"}, want: "perf_event_paranoid is 3"},
+		"nmi watchdog":         {set: map[string]string{"proc/sys/kernel/nmi_watchdog": "1"}, want: "nmi_watchdog is on"},
+		"no nmi watchdog":      {drop: []string{"proc/sys/kernel/nmi_watchdog"}},
+		"huge pages":           {set: map[string]string{"sys/kernel/mm/transparent_hugepage/enabled": "[always] madvise never"}, want: "transparent huge pages"},
+		"narrow judge":         {set: map[string]string{"resctrl/judge3/schemata": "L3:0=ff00\nMB:0=2048"}, want: "cpu3 gets only some L3 ways"},
+		"unconfined default":   {set: map[string]string{"resctrl/schemata": "L3:0=ffff\nMB:0=8"}, want: "default resctrl group may fill every L3 way"},
+		"capped judge":         {set: map[string]string{"resctrl/judge2/schemata": "L3:0=ffff\nMB:0=1024"}, want: "cpu2: memory bandwidth is capped"},
+		"uncapped background":  {set: map[string]string{"resctrl/schemata": "L3:0=000f\nMB:0=2048"}, want: "default resctrl group gets MB 2048"},
+		"no own group":         {drop: []string{"resctrl/judge3/cpus_list", "resctrl/judge3/schemata"}, want: "cpu3 has no resctrl group"},
+		"shared group":         {set: map[string]string{"resctrl/judge3/cpus_list": "2-3"}, drop: []string{"resctrl/judge2/cpus_list", "resctrl/judge2/schemata"}, want: "has no resctrl group"},
+		"no resctrl":           {drop: []string{"resctrl/info/L3/num_closids", "resctrl/schemata", "resctrl/judge2/cpus_list", "resctrl/judge2/schemata", "resctrl/judge3/cpus_list", "resctrl/judge3/schemata"}, want: "resctrl"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, files := tunedHost(t)
