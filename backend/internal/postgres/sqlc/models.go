@@ -886,6 +886,7 @@ type ProblemBuild struct {
 	Diagnostic     []byte     `json:"diagnostic"`
 	Solutions      []byte     `json:"solutions"`
 	ProgramTests   []byte     `json:"program_tests"`
+	Warnings       []string   `json:"warnings"`
 	CreatedAt      time.Time  `json:"created_at"`
 	FinishedAt     *time.Time `json:"finished_at"`
 }
@@ -1001,26 +1002,24 @@ type StoredObject struct {
 }
 
 type Submission struct {
-	ID             uuid.UUID              `json:"id"`
-	ContestID      *uuid.UUID             `json:"contest_id"`
-	ProblemID      *uuid.UUID             `json:"problem_id"`
-	OwnerID        *uuid.UUID             `json:"owner_id"`
-	Kind           submissionsmodel.Kind  `json:"kind"`
-	Source         string                 `json:"source"`
-	Language       string                 `json:"language"`
-	State          submissionsmodel.State `json:"state"`
-	Score          points.Value           `json:"score"`
-	Penalty        int32                  `json:"penalty"`
-	CreatedAt      time.Time              `json:"created_at"`
-	UpdatedAt      time.Time              `json:"updated_at"`
-	TestDetails    []byte                 `json:"test_details"`
-	BanReason      *string                `json:"ban_reason"`
-	Revision       int64                  `json:"revision"`
-	PackageID      *uuid.UUID             `json:"package_id"`
-	Pretests       bool                   `json:"pretests"`
-	JudgeK         *float64               `json:"judge_k"`
-	JudgeBenchmark *string                `json:"judge_benchmark"`
-	Outputs        *string                `json:"outputs"`
+	ID          uuid.UUID              `json:"id"`
+	ContestID   *uuid.UUID             `json:"contest_id"`
+	ProblemID   *uuid.UUID             `json:"problem_id"`
+	OwnerID     *uuid.UUID             `json:"owner_id"`
+	Kind        submissionsmodel.Kind  `json:"kind"`
+	Source      string                 `json:"source"`
+	Language    string                 `json:"language"`
+	State       submissionsmodel.State `json:"state"`
+	Score       points.Value           `json:"score"`
+	Penalty     int32                  `json:"penalty"`
+	CreatedAt   time.Time              `json:"created_at"`
+	UpdatedAt   time.Time              `json:"updated_at"`
+	TestDetails []byte                 `json:"test_details"`
+	BanReason   *string                `json:"ban_reason"`
+	Revision    int64                  `json:"revision"`
+	PackageID   *uuid.UUID             `json:"package_id"`
+	Pretests    bool                   `json:"pretests"`
+	Outputs     *string                `json:"outputs"`
 }
 
 type Team struct {

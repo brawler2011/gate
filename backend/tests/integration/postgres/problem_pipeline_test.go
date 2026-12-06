@@ -22,7 +22,6 @@ import (
 	"github.com/brawler2011/gate/backend/internal/problems"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/cpus"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
@@ -138,7 +137,7 @@ func TestProblemPipelineRealServices(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, uuid.Nil, b.ID)
 	temp := dbfixtures.DiskTempDir(t)
-	pipeline := builder.Pipeline{Repo: repo, Store: store, Bucket: services.bucket, TempDir: temp, Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, sandbox.Image{Config: cfg}), Parallelism: 2, Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	pipeline := builder.Pipeline{Repo: repo, Store: store, Bucket: services.bucket, TempDir: temp, Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, sandbox.Image{Config: cfg}), Parallelism: 2, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	pid, err := pipeline.Execute(ctx, b)
 	require.NoError(t, err)
 	published, err := repo.GetBuild(ctx, b.ID)
@@ -204,7 +203,7 @@ func buildPackage(t *testing.T, ctx context.Context, repo *postgres.ProblemDraft
 	t.Helper()
 	limits := dbfixtures.BuildLimits(t)
 	pipeline := builder.Pipeline{Repo: repo, Store: services.store, Bucket: services.bucket, TempDir: dbfixtures.DiskTempDir(t), Client: services.client, Typeset: services.typeset, Files: services.files, Languages: cfg,
-		Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), services.client, services.files, sandbox.Image{Config: cfg}), Parallelism: 2, Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), services.client, services.files, sandbox.Image{Config: cfg}), Parallelism: 2, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	_, err := repo.SaveDraft(ctx, *d)
 	require.NoError(t, err)
 	*d, err = repo.GetDraft(ctx, d.ProblemID)

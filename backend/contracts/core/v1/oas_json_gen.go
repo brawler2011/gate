@@ -16303,9 +16303,17 @@ func (s *ProblemBuild) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		e.FieldStart("warnings")
+		e.ArrStart()
+		for _, elem := range s.Warnings {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfProblemBuild = [13]string{
+var jsonFieldsNameOfProblemBuild = [14]string{
 	0:  "id",
 	1:  "problem_id",
 	2:  "organization_id",
@@ -16319,6 +16327,7 @@ var jsonFieldsNameOfProblemBuild = [13]string{
 	10: "diagnostic",
 	11: "solutions",
 	12: "program_tests",
+	13: "warnings",
 }
 
 // Decode decodes ProblemBuild from json.
@@ -16506,6 +16515,26 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"program_tests\"")
 			}
+		case "warnings":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				s.Warnings = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Warnings = append(s.Warnings, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warnings\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -16517,7 +16546,7 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

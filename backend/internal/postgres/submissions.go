@@ -86,9 +86,6 @@ func (r *SubmissionsRepo) UpdateSubmission(ctx context.Context, id uuid.UUID, up
 		Pretests:    update.Pretests,
 		ID:          id,
 	}
-	if c := update.Calibration; c.Benchmark != "" {
-		params.JudgeK, params.JudgeBenchmark = &c.K, &c.Benchmark
-	}
 	change, err := r.queries.UpdateSubmission(ctx, params)
 	if err != nil {
 		return submissionsmodel.SubmissionChange{}, dbError("update submission", err)

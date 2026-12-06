@@ -77,7 +77,7 @@ describe("workshop checker", () => {
     const build = (revision: number, programTests: ProblemBuild["program_tests"]): ProblemBuild => ({
       id: `build-${revision}`, problem_id: "problem", organization_id: "org", revision, state: "failed", attempt: 1,
       max_attempts: 3, deadline: "2026-11-20T00:00:00Z", created_at: "2026-11-20T00:00:00Z",
-      finished_at: "2026-11-20T00:00:00Z", diagnostic: null, solutions: null, program_tests: programTests,
+      finished_at: "2026-11-20T00:00:00Z", diagnostic: null, solutions: null, program_tests: programTests, warnings: [],
     });
     mockApi(draft, [
       build(3, null),

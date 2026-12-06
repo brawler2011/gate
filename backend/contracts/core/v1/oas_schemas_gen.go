@@ -9566,6 +9566,8 @@ type ProblemBuild struct {
 	Solutions []ProblemBuildSolution `json:"solutions"`
 	// Results of the checker and validator tests, once their programs compile.
 	ProgramTests []ProblemBuildProgramTest `json:"program_tests"`
+	// What the build let pass but the author should know.
+	Warnings []string `json:"warnings"`
 }
 
 // GetID returns the value of ID.
@@ -9633,6 +9635,11 @@ func (s *ProblemBuild) GetProgramTests() []ProblemBuildProgramTest {
 	return s.ProgramTests
 }
 
+// GetWarnings returns the value of Warnings.
+func (s *ProblemBuild) GetWarnings() []string {
+	return s.Warnings
+}
+
 // SetID sets the value of ID.
 func (s *ProblemBuild) SetID(val uuid.UUID) {
 	s.ID = val
@@ -9696,6 +9703,11 @@ func (s *ProblemBuild) SetSolutions(val []ProblemBuildSolution) {
 // SetProgramTests sets the value of ProgramTests.
 func (s *ProblemBuild) SetProgramTests(val []ProblemBuildProgramTest) {
 	s.ProgramTests = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *ProblemBuild) SetWarnings(val []string) {
+	s.Warnings = val
 }
 
 // Ref: #/components/schemas/ProblemBuildAccepted
@@ -12368,7 +12380,8 @@ func (s *ProblemModel) SetUpdatedAt(val time.Time) {
 
 // Ref: #/components/schemas/ProblemPackage
 type ProblemPackage struct {
-	// The limit the package judges with, derived by the build when the draft has none.
+	// The limit the package judges with, derived by the build when the draft has none or the worker judges
+	// strictly.
 	TimeLimitMs int32     `json:"time_limit_ms"`
 	ID          uuid.UUID `json:"id"`
 	ProblemID   uuid.UUID `json:"problem_id"`

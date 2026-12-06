@@ -107,7 +107,7 @@ func (uc *JudgeUseCase) JudgeSubmission(ctx context.Context, job judgingmodel.Jo
 		failedTest = &ft
 	}
 
-	if err := uc.applyJudgeResult(ctx, job, &submissionsmodel.SubmissionUpdate{State: verdict.State, Score: verdict.Score, TimeStat: verdict.MaxTime, MemoryStat: verdict.MaxMemory, FailedTest: failedTest, TestDetails: verdict.TestDetails, Pretests: verdict.Pretests, Calibration: verdict.Calibration}); err != nil {
+	if err := uc.applyJudgeResult(ctx, job, &submissionsmodel.SubmissionUpdate{State: verdict.State, Score: verdict.Score, TimeStat: verdict.MaxTime, MemoryStat: verdict.MaxMemory, FailedTest: failedTest, TestDetails: verdict.TestDetails, Pretests: verdict.Pretests}); err != nil {
 		return err
 	}
 

@@ -690,18 +690,24 @@ func (q *Queries) RecordBuildProgramTests(ctx context.Context, arg RecordBuildPr
 }
 
 const recordBuildSolutions = `-- name: RecordBuildSolutions :execrows
-UPDATE problem_builds SET solutions=$1::jsonb
-WHERE id=$2 AND state='running' AND lease_token=$3 AND lease_deadline>clock_timestamp()
+UPDATE problem_builds SET solutions=$1::jsonb, warnings=$2::text[]
+WHERE id=$3 AND state='running' AND lease_token=$4 AND lease_deadline>clock_timestamp()
 `
 
 type RecordBuildSolutionsParams struct {
 	Solutions []byte     `json:"solutions"`
+	Warnings  []string   `json:"warnings"`
 	ID        uuid.UUID  `json:"id"`
 	Token     *uuid.UUID `json:"token"`
 }
 
 func (q *Queries) RecordBuildSolutions(ctx context.Context, arg RecordBuildSolutionsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, recordBuildSolutions, arg.Solutions, arg.ID, arg.Token)
+	result, err := q.db.Exec(ctx, recordBuildSolutions,
+		arg.Solutions,
+		arg.Warnings,
+		arg.ID,
+		arg.Token,
+	)
 	if err != nil {
 		return 0, err
 	}

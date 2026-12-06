@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/points"
@@ -92,7 +91,6 @@ type FinalVerdict struct {
 	FailedTest  *int
 	Pretests    bool
 	TestDetails *submissionsmodel.SubmissionTestDetails
-	Calibration calibration.Calibration
 }
 
 // VerdictCalculator grades awarded test results of a problem.

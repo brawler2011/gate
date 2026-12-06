@@ -213,6 +213,11 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
                     <Table.Td>{formatDateTime(item.created_at)}</Table.Td>
                     <Table.Td>
                       <DiagnosticView diagnostic={item.diagnostic} />
+                      {item.warnings.map((warning) => (
+                        <Text key={warning} size="xs" c="orange">
+                          {warning}
+                        </Text>
+                      ))}
                     </Table.Td>
                     <Table.Td>
                       {ACTIVE_STATES.has(item.state) && (

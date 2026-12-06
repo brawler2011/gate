@@ -382,6 +382,8 @@ CREATE TABLE problem_builds (
     solutions jsonb,
     -- What each checker and validator test got, written like solutions.
     program_tests jsonb,
+    -- What the build let pass but the author should know, written with solutions.
+    warnings text[] DEFAULT '{}' NOT NULL,
     created_at timestamptz DEFAULT clock_timestamp() NOT NULL,
     finished_at timestamptz,
     CONSTRAINT problem_builds_attempt_check CHECK ((attempt >= 0)),
@@ -772,13 +774,9 @@ CREATE TABLE submissions (
     package_id uuid,
     -- Judged or queued on pretests only; system testing rejudges it after the contest ends.
     pretests boolean DEFAULT false NOT NULL,
-    -- Strict mode: the time limit factor and the benchmark that measured it.
-    judge_k double precision,
-    judge_benchmark text,
     -- SHA-256 of the archive of an output-only submission's outputs, which replaces its source.
     outputs text,
     CONSTRAINT submissions_outputs_check CHECK ((outputs ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT submissions_calibration_check CHECK (((judge_k IS NULL) = (judge_benchmark IS NULL))),
     CONSTRAINT submissions_pkey PRIMARY KEY (id),
     CONSTRAINT submissions_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE SET NULL,
     CONSTRAINT submissions_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL,
