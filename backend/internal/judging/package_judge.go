@@ -17,7 +17,6 @@ import (
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/bytesize"
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
@@ -35,9 +34,7 @@ type PackageJudge struct {
 	WorkDir sandbox.SharedDir
 	// A shared CPU can slow a run past its limit, so a TLE runs again before it stands.
 	RerunTLE bool
-	// Scales time limits to this host and reported times back to the reference machine.
-	Calibration func() calibration.Calibration
-	Logger      *slog.Logger
+	Logger   *slog.Logger
 }
 
 func (j *PackageJudge) release(id string) {
@@ -134,7 +131,6 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 	if pretests {
 		p, pretests = p.Pretests()
 	}
-	calib := j.Calibration()
 	sb := sandbox.NewSandbox(j.Client, j.Languages)
 	graders, err := pkg.Graders()
 	if err != nil {
@@ -155,7 +151,7 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		if len(output) > maxTestDetailSize {
 			output = output[:maxTestDetailSize]
 		}
-		return &FinalVerdict{State: submissionsmodel.GotCE, Message: output, TestDetails: &submissionsmodel.SubmissionTestDetails{CompilerOutput: &output}, Calibration: calib}, nil
+		return &FinalVerdict{State: submissionsmodel.GotCE, Message: output, TestDetails: &submissionsmodel.SubmissionTestDetails{CompilerOutput: &output}}, nil
 	}
 	defer j.releaseExecutable(sol)
 	// An optional checker decides the verdict after the interactor accepts.
@@ -187,7 +183,7 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {
 			return nil, err
 		}
-		result, err := j.test(ctx, sb, pkg, sol, lang, checker, interactor, test, calib, !hasFailureDetails)
+		result, err := j.test(ctx, sb, pkg, sol, lang, checker, interactor, test, !hasFailureDetails)
 		if err != nil {
 			return nil, err
 		}
@@ -200,13 +196,12 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		}
 	}
 	verdict := NewVerdictCalculator(p).Calculate(results)
-	verdict.Calibration = calib
 	verdict.Pretests = pretests
 	return verdict, nil
 }
-func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *LoadedPackage, sol sandbox.Executable, lang string, checker, interactor *sandbox.Jury, test gfmt.GroupTest, calib calibration.Calibration, details bool) (TestResult, error) {
+func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *LoadedPackage, sol sandbox.Executable, lang string, checker, interactor *sandbox.Jury, test gfmt.GroupTest, details bool) (TestResult, error) {
 	p := pkg.Format.Problem
-	limits := j.Limits.Solution(calib.Limit(time.Duration(p.Limits.TimeMs)*time.Millisecond), bytesize.Size(p.Limits.MemoryMb)*bytesize.MiB)
+	limits := j.Limits.Solution(time.Duration(p.Limits.TimeMs)*time.Millisecond, bytesize.Size(p.Limits.MemoryMb)*bytesize.MiB)
 	inputPath, answerPath := gfmt.TestFolder+"/"+test.Test.Input, gfmt.TestFolder+"/"+test.Test.Answer
 	input, err := j.WorkDir.File(filepath.Join(pkg.Format.Path, inputPath))
 	if err != nil {
@@ -219,7 +214,7 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 	trial := Trial{
 		Sandbox: sb, Release: j.release, Solution: sol, Language: lang, Streams: sandbox.Streams{Input: p.InputFile, Output: p.OutputFile, Either: p.EitherStreams},
 		Processes: p.Processes, Passes: p.Passes, Interactor: with(interactor, test.Group.CheckerArgs), Checker: with(checker, test.Group.CheckerArgs),
-		Input: input, Answer: answer, Limits: limits, Aux: j.Limits.Auxiliary, Points: test.Test.Points, Grading: p.Grading, Calibration: calib,
+		Input: input, Answer: answer, Limits: limits, Aux: j.Limits.Auxiliary, Points: test.Test.Points, Grading: p.Grading,
 	}
 	r, err := trial.Run(ctx)
 	if err == nil && j.RerunTLE && r.Verdict == string(sandbox.StatusTLE) {

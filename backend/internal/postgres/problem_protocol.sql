@@ -131,7 +131,7 @@ UPDATE problem_builds SET state=CASE WHEN sqlc.arg(retry)::boolean AND attempt<m
  lease_token=NULL,lease_deadline=NULL,diagnostic=sqlc.arg(diagnostic)::jsonb WHERE id=sqlc.arg(id) AND lease_token=sqlc.arg(token);
 
 -- name: RecordBuildSolutions :execrows
-UPDATE problem_builds SET solutions=sqlc.arg(solutions)::jsonb
+UPDATE problem_builds SET solutions=sqlc.arg(solutions)::jsonb, warnings=sqlc.arg(warnings)::text[]
 WHERE id=sqlc.arg(id) AND state='running' AND lease_token=sqlc.arg(token) AND lease_deadline>clock_timestamp();
 
 -- name: RecordBuildProgramTests :execrows

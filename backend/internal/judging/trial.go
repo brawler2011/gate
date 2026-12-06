@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 )
@@ -29,7 +28,6 @@ type Trial struct {
 	Limits, Aux      sandbox.FileRunLimits
 	Points           points.Value
 	Grading          string
-	Calibration      calibration.Calibration
 }
 
 type TrialResult struct {
@@ -81,7 +79,7 @@ func (t Trial) Run(ctx context.Context) (*TrialResult, error) {
 		}
 		r.OutputID = ""
 	}
-	r.Time = t.Calibration.Normalize(took).Nanoseconds()
+	r.Time = took.Nanoseconds()
 	if r.Pass > 1 && r.Verdict != "OK" {
 		r.Message = fmt.Sprintf("pass %d: %s", r.Pass, r.Message)
 	}

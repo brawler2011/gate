@@ -28,7 +28,6 @@ import (
 	"github.com/brawler2011/gate/backend/internal/problems/archive"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/bytesize"
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
@@ -47,7 +46,7 @@ type BuildRepository interface {
 	StoredObjects(context.Context, []uuid.UUID) ([]model.StoredObject, error)
 	PublishBuild(context.Context, uuid.UUID, uuid.UUID, model.StoredObject, model.PackageIndex) (uuid.UUID, error)
 	FinishBuildAttempt(context.Context, uuid.UUID, uuid.UUID, json.RawMessage, bool) error
-	RecordBuildSolutions(context.Context, uuid.UUID, uuid.UUID, []model.SolutionResult) error
+	RecordBuildSolutions(context.Context, uuid.UUID, uuid.UUID, []model.SolutionResult, []string) error
 	RecordBuildProgramTests(context.Context, uuid.UUID, uuid.UUID, []model.ProgramTestResult) error
 	RecordGeneratedInputs(context.Context, uuid.UUID, uuid.UUID, []model.GeneratedInput) error
 }
@@ -63,10 +62,14 @@ type Pipeline struct {
 	Programs  *sandbox.ProgramCache
 	// Programs one build runs at once.
 	Parallelism int
-	// Scales solution time limits to this host and reported times back to the reference machine.
-	Calibration func() calibration.Calibration
-	Logger      *slog.Logger
+	// Strict re-derives every time limit from the accepted solutions' runs on this host.
+	Strict bool
+	Logger *slog.Logger
 }
+
+// strictRule derives a strict host's limit for a draft that has no time rule of its own.
+var strictRule = spec.TimeRule{AcceptedFactor: 2, TLEFactor: 1.5, ResolutionMs: 100}
+
 type Typesetter interface {
 	statement.Converter
 	PDF(ctx context.Context, doc string, files map[string][]byte) ([]byte, error)
@@ -127,6 +130,10 @@ type execution struct {
 	// What the time rule found wrong with a solution's run times, by name; timeFailure stops the build.
 	timing      map[string]string
 	timeFailure error
+	// rule settles the time limit: the draft's, or strictRule on a strict host without one. given is the limit strict mode set aside.
+	rule     *spec.TimeRule
+	given    *int
+	warnings []string
 	// Runs of generators that write tests as files, by command; tests with the same command share one run.
 	runsMu sync.Mutex
 	runs   map[string]*generatorRun
@@ -693,10 +700,9 @@ func generatorFailure(steps []model.DraftStep, result *sandbox.FileRunResult, st
 	return err
 }
 
-// solutionLimits runs solutions under timeLimit, a reference time that the calibration scales to this machine.
 func (e *execution) solutionLimits(timeLimit time.Duration) sandbox.FileRunLimits {
 	d := e.build.Snapshot.Draft
-	return e.build.Snapshot.Limits.Solution(e.pipeline.Calibration().Limit(timeLimit), bytesize.Size(d.MemoryLimitMb)*bytesize.MiB)
+	return e.build.Snapshot.Limits.Solution(timeLimit, bytesize.Size(d.MemoryLimitMb)*bytesize.MiB)
 }
 
 func (e *execution) prepareInputs(ctx context.Context) error {
@@ -784,11 +790,18 @@ type testResult struct {
 func (e *execution) runTests(ctx context.Context) error {
 	d := &e.build.Snapshot.Draft
 	tests := d.Tests
+	e.rule = d.TimeRule
+	if e.pipeline.Strict && d.Type != "output-only" {
+		if e.rule == nil {
+			e.rule = &strictRule
+		}
+		e.given, d.TimeLimitMs = d.TimeLimitMs, nil
+	}
 	limit := e.build.Snapshot.Limits.TimeCeiling
 	if d.TimeLimitMs != nil {
 		limit = time.Duration(*d.TimeLimitMs) * time.Millisecond
 	}
-	first := func(sol *model.DraftSolution) bool { return d.TimeRule == nil || sol.MustPass() }
+	first := func(sol *model.DraftSolution) bool { return e.rule == nil || sol.MustPass() }
 	results := make([]testResult, len(tests))
 	err := ordered(ctx, len(tests), e.pipeline.Parallelism, func(ctx context.Context, i int) error {
 		var err error
@@ -806,7 +819,7 @@ func (e *execution) runTests(ctx context.Context) error {
 			e.samples = append(e.samples, *r.sample)
 		}
 	}
-	if d.TimeRule == nil || !e.settleTimeLimit() {
+	if e.rule == nil || !e.settleTimeLimit() {
 		return nil
 	}
 	rest := []string{}
@@ -819,7 +832,7 @@ func (e *execution) runTests(ctx context.Context) error {
 		return nil
 	}
 	tl := *d.TimeLimitMs
-	margin := time.Duration(math.Ceil(float64(tl)*d.TimeRule.TLEFactor)) * time.Millisecond
+	margin := time.Duration(math.Ceil(float64(tl)*e.rule.TLEFactor)) * time.Millisecond
 	rejudged := make([]map[string]judging.TestResult, len(tests))
 	err = ordered(ctx, len(tests), e.pipeline.Parallelism, func(ctx context.Context, i int) error {
 		var err error
@@ -874,7 +887,7 @@ func (e *execution) rejudge(ctx context.Context, test model.DraftTest, names []s
 // It reports false when they failed, which checkSolutions reports, so the rest need not run.
 func (e *execution) settleTimeLimit() bool {
 	d := &e.build.Snapshot.Draft
-	rule := d.TimeRule
+	rule := e.rule
 	var slowest time.Duration
 	accepted := false
 	for i := range d.Solutions {
@@ -894,13 +907,19 @@ func (e *execution) settleTimeLimit() bool {
 		}
 	}
 	if d.TimeLimitMs == nil {
-		if !accepted {
+		switch {
+		case accepted:
+			tl := rule.Derive(slowest)
+			d.TimeLimitMs, e.pkg.Manifest.Limits.TimeMs = &tl, tl
+			return true
+		case e.given != nil:
+			d.TimeLimitMs = e.given
+			e.warnings = append(e.warnings, fmt.Sprintf("no accepted solution runs, so the package's time limit of %d ms is not checked on this host", *e.given))
+			return true
+		default:
 			e.timeFailure = errors.New("the time limit is derived from accepted solutions, but none runs")
 			return false
 		}
-		tl := rule.Derive(slowest)
-		d.TimeLimitMs, e.pkg.Manifest.Limits.TimeMs = &tl, tl
-		return true
 	}
 	bound := float64(*d.TimeLimitMs) / rule.AcceptedFactor
 	for i := range d.Solutions {
@@ -937,7 +956,7 @@ func (e *execution) applyTimeLimit(sol *model.DraftSolution, tl int) {
 		}
 	}
 	if sol.MustTimeOut() && !timedOut && over != 0 {
-		e.timing[sol.Name] = fmt.Sprintf("test %d: over the limit, but the time rule needs solutions that must time out to run at least %g times the limit", over, d.TimeRule.TLEFactor)
+		e.timing[sol.Name] = fmt.Sprintf("test %d: over the limit, but the time rule needs solutions that must time out to run at least %g times the limit", over, e.rule.TLEFactor)
 	}
 }
 
@@ -1086,7 +1105,7 @@ func (e *execution) trial(name string, args []string, limit time.Duration, input
 	sol := e.compiled[programKey("solution", name)]
 	t := judging.Trial{
 		Sandbox: e.sandbox, Release: e.release, Solution: sol.executable, Language: sol.language, Streams: d.Streams(), Processes: d.Processes, Passes: d.Passes,
-		Input: input, Answer: answer, Limits: e.solutionLimits(limit), Aux: s.Limits.Auxiliary, Points: worth, Grading: d.Grading, Calibration: e.pipeline.Calibration(),
+		Input: input, Answer: answer, Limits: e.solutionLimits(limit), Aux: s.Limits.Auxiliary, Points: worth, Grading: d.Grading,
 	}
 	if d.Checker != nil {
 		c := e.jury("checker", d.Checker.DraftJury).With(args)
@@ -1142,7 +1161,7 @@ func (e *execution) checkSolutions(ctx context.Context) error {
 		}
 		results = append(results, result)
 	}
-	if err := e.pipeline.Repo.RecordBuildSolutions(ctx, e.build.ID, *e.build.LeaseToken, results); err != nil {
+	if err := e.pipeline.Repo.RecordBuildSolutions(ctx, e.build.ID, *e.build.LeaseToken, results, e.warnings); err != nil {
 		return fail("solutions", 0, "infrastructure", err)
 	}
 	if e.timeFailure != nil {

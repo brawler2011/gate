@@ -26,7 +26,6 @@ import (
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/outputs"
@@ -125,7 +124,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 	build, err := drafts.ClaimBuild(ctx, 5*time.Minute)
 	require.NoError(t, err)
 	work := diskTempDir(t)
-	pipeline := builder.Pipeline{Repo: drafts, Store: store, Bucket: bucket, TempDir: work, Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, sandbox.Image{Config: cfg}), Parallelism: judgeParallelism(t), Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	pipeline := builder.Pipeline{Repo: drafts, Store: store, Bucket: bucket, TempDir: work, Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, sandbox.Image{Config: cfg}), Parallelism: judgeParallelism(t), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	packageID, err := pipeline.Execute(ctx, build)
 	require.NoError(t, err)
 
@@ -136,7 +135,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 	packages, workDir := judgeCache(t)
 	reads := &countingStorage{Storage: store, reads: map[string]int{}}
 	newJudge := func(image sandbox.Image) *judging.JudgeUseCase {
-		executor := &judging.PackageJudge{Client: client, Files: files, Languages: image.Config, Programs: sandbox.NewProgramCache(cache, client, files, image), Limits: limits, WorkDir: workDir, Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		executor := &judging.PackageJudge{Client: client, Files: files, Languages: image.Config, Programs: sandbox.NewProgramCache(cache, client, files, image), Limits: limits, WorkDir: workDir, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 		return judging.NewJudgeUseCase(pgstore.NewJudgeJobs(dbPool), pgstore.NewJudgeTransactions(dbPool), submissionsRepo,
 			&judging.PackageLoader{Store: reads, Bucket: bucket, Cache: packages, Packages: drafts, Limits: limits},
 			executor, pgstore.NewNotifier(dbPool))
@@ -294,9 +293,9 @@ func newJudgeHarness(t *testing.T) *judgeHarness {
 
 	h.limits = dbfixtures.BuildLimits(t)
 	programs := sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, image)
-	h.pipeline = builder.Pipeline{Repo: h.drafts, Store: store, Bucket: bucket, TempDir: diskTempDir(t), Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: programs, Parallelism: judgeParallelism(t), Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	h.pipeline = builder.Pipeline{Repo: h.drafts, Store: store, Bucket: bucket, TempDir: diskTempDir(t), Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: programs, Parallelism: judgeParallelism(t), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	packages, workDir := judgeCache(t)
-	executor := &judging.PackageJudge{Client: client, Files: files, Languages: cfg, Programs: programs, Limits: h.limits, WorkDir: workDir, Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	executor := &judging.PackageJudge{Client: client, Files: files, Languages: cfg, Programs: programs, Limits: h.limits, WorkDir: workDir, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	h.judge = judging.NewJudgeUseCase(pgstore.NewJudgeJobs(dbPool), pgstore.NewJudgeTransactions(dbPool), h.submissions,
 		&judging.PackageLoader{Store: store, Bucket: bucket, Cache: packages, Packages: h.drafts, Limits: h.limits},
 		executor, pgstore.NewNotifier(dbPool))
@@ -673,7 +672,8 @@ func TestStandardCheckerE2E(t *testing.T) {
 }
 
 // Solutions run as on other judges: stderr past its collector keeps the verdict, the JVM heap follows the memory limit,
-// a generator's 01 is the input of the test it names 1, and solutions the build skips are not reported as passing.
+// a generator's 01 is the input of the test it names 1, solutions the build skips are not reported as passing,
+// and a strict host derives the limit from accepted runs, keeping the package's only when none runs.
 func TestRuntimeLimitsE2E(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping E2E test in short mode")
@@ -725,6 +725,31 @@ func TestRuntimeLimitsE2E(t *testing.T) {
 		require.ErrorAs(t, err, &failure)
 		assert.Contains(t, failure.Message, "solution crash: test 1: RE")
 		assert.NotContains(t, failure.Message, "wrong")
+	})
+	t.Run("StrictHostDerivesTheLimit", func(t *testing.T) {
+		h.pipeline.Strict = true
+		defer func() { h.pipeline.Strict = false }()
+		given := 60000
+		absolute := func(solutions ...problemsmodel.DraftSolution) func(*problemsmodel.Draft) {
+			return func(d *problemsmodel.Draft) {
+				draft("print(2, 5)\n", "", solutions...)(d)
+				d.TimeLimitMs, d.TimeRule = &given, nil
+			}
+		}
+		derived := h.publish(t, "strict-derived", absolute(solution("accepted", sum, "OK")))
+		link, err := h.contests.GetContestProblem(h.ctx, contestsmodel.ContestProblemGet{ContestId: h.contestID, ProblemId: derived})
+		require.NoError(t, err)
+		assert.Less(t, link.TimeLimitMs, given)
+		assert.Zero(t, link.TimeLimitMs%100, "a multiple of the strict rule's resolution")
+
+		kept := h.publish(t, "strict-kept", absolute())
+		link, err = h.contests.GetContestProblem(h.ctx, contestsmodel.ContestProblemGet{ContestId: h.contestID, ProblemId: kept})
+		require.NoError(t, err)
+		assert.Equal(t, given, link.TimeLimitMs)
+		builds, err := h.drafts.ListBuilds(h.ctx, kept)
+		require.NoError(t, err)
+		require.Len(t, builds, 1)
+		assert.Equal(t, []string{"no accepted solution runs, so the package's time limit of 60000 ms is not checked on this host"}, builds[0].Warnings)
 	})
 }
 

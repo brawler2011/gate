@@ -70,22 +70,21 @@ judge:
   benchmark:
     repeats: 5
     max_spread: 0.02
-    max_disagreement: 0.05
-    reference: {}
 ```
 
 ## Calibration
 
 Once the other checks pass, the worker runs four benchmark programs (`backend/pkg/calibration`) on
 all judge cores at once, `repeats` times. Each profile's CPU time must vary by at most `max_spread`,
-both on a single core and between cores. Comparing each profile with `reference` gives a speed
-factor `k`. If the profiles disagree by more than `max_disagreement`, the host is different hardware
-rather than a slower reference. Otherwise solution time limits are multiplied by `k`, reported times
-are divided by it, and every submission records `k` and the benchmark id. `k` changes only on
-restart.
+both on a single core and between cores.
 
-On the reference machine, leave `reference` empty. The worker then fails and logs the measured
-medians to copy into it.
+## Time limits
+
+Programs slow down differently from one machine to another, so a limit set elsewhere is not carried
+over. A build on a strict worker derives every problem's limit from its accepted solutions' runs on
+this host, by the problem's time rule, or by accepted ×2, TLE ×1.5 and 100 ms steps when it has none.
+The package's own limit stands only when no accepted solution runs, and the build warns that it is not
+checked here. Rebuild problems built elsewhere, or before a hardware change, before they judge here.
 
 Chart values: every container in the worker pod needs equal requests and limits, so the pod is Guaranteed.
 go-judge requests exactly the judge cores:

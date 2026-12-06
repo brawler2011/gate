@@ -66,7 +66,7 @@ func (r *ProblemDraftsRepo) enqueueBuild(ctx context.Context, id uuid.UUID, expe
 }
 
 func mapProblemBuild(b sqlc.ProblemBuild) (model.ProblemBuild, error) {
-	result := model.ProblemBuild{ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision, State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts), LeaseToken: b.LeaseToken, LeaseDeadline: b.LeaseDeadline, Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, Diagnostic: b.Diagnostic}
+	result := model.ProblemBuild{ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision, State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts), LeaseToken: b.LeaseToken, LeaseDeadline: b.LeaseDeadline, Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, Diagnostic: b.Diagnostic, Warnings: b.Warnings}
 	if err := json.Unmarshal(b.Snapshot, &result.Snapshot); err != nil {
 		return result, dbError("decode build snapshot", err)
 	}
@@ -185,12 +185,12 @@ func (r *ProblemDraftsRepo) FinishBuildAttempt(ctx context.Context, id, token uu
 	return commitTx(ctx, tx)
 }
 
-func (r *ProblemDraftsRepo) RecordBuildSolutions(ctx context.Context, id, token uuid.UUID, results []model.SolutionResult) error {
+func (r *ProblemDraftsRepo) RecordBuildSolutions(ctx context.Context, id, token uuid.UUID, results []model.SolutionResult, warnings []string) error {
 	data, err := json.Marshal(results)
 	if err != nil {
 		return dbError("encode build solutions", err)
 	}
-	updated, err := sqlc.New(r.pool).RecordBuildSolutions(ctx, sqlc.RecordBuildSolutionsParams{Solutions: data, ID: id, Token: &token})
+	updated, err := sqlc.New(r.pool).RecordBuildSolutions(ctx, sqlc.RecordBuildSolutionsParams{Solutions: data, Warnings: append([]string{}, warnings...), ID: id, Token: &token})
 	if err != nil {
 		return dbError("record build solutions", err)
 	}

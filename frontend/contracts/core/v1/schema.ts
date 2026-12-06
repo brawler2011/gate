@@ -2092,7 +2092,7 @@ export interface components {
         ProblemPackage: {
             /**
              * Format: int32
-             * @description The limit the package judges with, derived by the build when the draft has none.
+             * @description The limit the package judges with, derived by the build when the draft has none or the worker judges strictly.
              */
             time_limit_ms: number;
             /** Format: uuid */
@@ -2136,6 +2136,8 @@ export interface components {
             solutions: components["schemas"]["ProblemBuildSolution"][] | null;
             /** @description Results of the checker and validator tests, once their programs compile. */
             program_tests: components["schemas"]["ProblemBuildProgramTest"][] | null;
+            /** @description What the build let pass but the author should know. */
+            warnings: string[];
         };
         ProblemBuildAccepted: {
             /** Format: uuid */

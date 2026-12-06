@@ -14,7 +14,6 @@ import (
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
@@ -35,7 +34,7 @@ func (s *IntegrationTestSuite) buildPackage(userID, problemID uuid.UUID) uuid.UU
 	build, err := s.problemDrafts.ClaimBuild(s.ctx, 5*time.Minute)
 	s.Require().NoError(err)
 	s.Require().Equal(accepted.BuildID, build.ID)
-	pipeline := builder.Pipeline{Repo: s.problemDrafts, Store: s.objectStore, Bucket: s.bucket, TempDir: diskTempDir(s.T()), Client: client, Typeset: dbfixtures.Typesetter(s.T()), Files: files, Languages: testLanguages(s.T()), Programs: sandbox.NewProgramCache(dbfixtures.Programs(s.T()), client, files, sandbox.Image{Config: testLanguages(s.T())}), Parallelism: judgeParallelism(s.T()), Calibration: calibration.Uncalibrated, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	pipeline := builder.Pipeline{Repo: s.problemDrafts, Store: s.objectStore, Bucket: s.bucket, TempDir: diskTempDir(s.T()), Client: client, Typeset: dbfixtures.Typesetter(s.T()), Files: files, Languages: testLanguages(s.T()), Programs: sandbox.NewProgramCache(dbfixtures.Programs(s.T()), client, files, sandbox.Image{Config: testLanguages(s.T())}), Parallelism: judgeParallelism(s.T()), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	packageID, err := pipeline.Execute(s.ctx, build)
 	s.Require().NoError(err)
 	return packageID
