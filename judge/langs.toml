@@ -124,7 +124,8 @@ type = "compiler"
 code_file = "${class}.java"
 compile = "/usr/bin/javac-jar ${name} ${class} ${class}.java"
 compile_file = "Main.jar"
-execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -jar ${dir}/Main.jar"
+# Background JIT on the one judge core makes run time vary; compile synchronously, C2 only.
+execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -Xbatch -XX:-TieredCompilation -jar ${dir}/Main.jar"
 
 [java.graders]
 code_file = "${solution}.java"
@@ -183,7 +184,7 @@ type = "compiler"
 code_file = "foo.kt"
 compile = "/usr/bin/kotlinc-jar ${name} foo.kt"
 compile_file = "Main.jar"
-execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -jar ${dir}/Main.jar"
+execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -Xbatch -XX:-TieredCompilation -jar ${dir}/Main.jar"
 
 [scala]
 name = "Scala 3.3"
@@ -195,7 +196,7 @@ type = "compiler"
 code_file = "foo.scala"
 compile = "/usr/bin/scala-jar ${name} foo.scala"
 compile_file = "Main.jar"
-execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -jar ${dir}/Main.jar"
+execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -Xbatch -XX:-TieredCompilation -jar ${dir}/Main.jar"
 
 [csharp]
 name = "C# 14 (.NET 10)"
