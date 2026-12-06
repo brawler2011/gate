@@ -18,8 +18,8 @@ import (
 )
 
 type Host struct {
-	// Where sysfs and procfs are mounted.
-	Sys, Proc string
+	// Where sysfs, procfs and resctrl are mounted.
+	Sys, Proc, Resctrl string
 	// Container runtimes mask /proc/interrupts, so it is read where it is not.
 	Interrupts func(context.Context) ([]byte, error)
 }
@@ -115,6 +115,7 @@ func (h Host) Settings(cores []int) []string {
 	h.irqDefault(&f, cores)
 	h.numa(&f, cores)
 	h.power(&f)
+	h.resctrl(&f, cores, h.counting(&f))
 	return f
 }
 

@@ -6,10 +6,13 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/brawler2011/gate/backend/pkg/bytesize"
 	"github.com/brawler2011/gate/backend/pkg/calibration"
+	"github.com/brawler2011/gate/backend/pkg/cpuprofile"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/brawler2011/gate/backend/tests/judgeimage"
@@ -19,10 +22,9 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-// The benchmark programs build with the judge image's compiler, and go-judge pins one run loop per listed core.
-func TestIntegrationCalibration(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
+// pinnedJudge starts go-judge with one run loop on each of CPUs 0 and 1.
+func pinnedJudge(t *testing.T, ctx context.Context) (*sandbox.Client, *sandbox.FileTransport, *sandbox.Config) {
+	t.Helper()
 	image, err := judgeimage.Ref()
 	require.NoError(t, err)
 	req := testcontainers.ContainerRequest{
@@ -45,6 +47,14 @@ func TestIntegrationCalibration(t *testing.T) {
 	require.NoError(t, err)
 	cfg, err := sandbox.LoadConfig("../../../../judge/langs.toml", sandbox.VariantMinimal)
 	require.NoError(t, err)
+	return client, files, cfg
+}
+
+// The benchmark programs build with the judge image's compiler, and go-judge pins one run loop per listed core.
+func TestIntegrationCalibration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	client, files, cfg := pinnedJudge(t, ctx)
 
 	probes, err := client.Probes(ctx, 2)
 	require.NoError(t, err)
@@ -60,4 +70,53 @@ func TestIntegrationCalibration(t *testing.T) {
 			assert.Greater(t, r.Time, 10*time.Millisecond, profile)
 		}
 	}
+}
+
+// gate-meter counts a solution inside the sandbox; the solution can neither write the report nor open counters that would multiplex the meter's.
+func TestIntegrationMeter(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	client, files, cfg := pinnedJudge(t, ctx)
+	var report string
+	sb := sandbox.NewSandbox(client, cfg).WithMeter(&sandbox.Meter{Events: cpuprofile.Zen3.Events(), Lost: func(error) {}, Excess: func(r string) (time.Duration, error) {
+		report = r
+		return 0, nil
+	}})
+	source := `#include <fcntl.h>
+#include <linux/perf_event.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+int main(void) {
+	char path[64];
+	snprintf(path, sizeof path, "/proc/%d/fd/3", getppid());
+	struct perf_event_attr a;
+	memset(&a, 0, sizeof a);
+	a.size = sizeof a;
+	a.config = PERF_COUNT_HW_INSTRUCTIONS;
+	a.exclude_kernel = 1;
+	a.pinned = 1;
+	long counter = syscall(SYS_perf_event_open, &a, 0, -1, -1, 0);
+	volatile unsigned long s = 0;
+	for (unsigned long i = 0; i < 100000000; i++) s += i;
+	printf("%d %d\n", open(path, O_WRONLY) >= 0, counter >= 0);
+	return 0;
+}
+`
+	exe, err := sb.CompileWithLimits(ctx, []byte(source), "c", nil, dbfixtures.BuildLimits(t).Compile)
+	require.NoError(t, err)
+	limits := sandbox.FileRunLimits{CPU: 5 * time.Second, Wall: 10 * time.Second, Memory: 64 * bytesize.MiB, Processes: 1, Output: bytesize.KiB, Diagnostic: bytesize.KiB}
+	r, err := sb.RunSolution(ctx, exe, "c", sandbox.File{}, sandbox.Streams{}, limits)
+	require.NoError(t, err)
+	if msg, ok := strings.CutPrefix(report, "error: perf_event_open: "); ok {
+		t.Skipf("this host has no PMU for the meter: %s", msg)
+	}
+	require.Equal(t, sandbox.StatusOK, r.Status, string(r.Stderr))
+	values, err := cpuprofile.ParseReport(report, 6)
+	require.NoError(t, err, "report %q", report)
+	assert.Greater(t, values[0], uint64(100_000_000), "user cycles of the loop")
+	output, _, err := files.Preview(ctx, r.OutputID, 64)
+	require.NoError(t, err)
+	assert.Equal(t, "0 0\n", string(output), "the solution opened the meter's report or a counter")
 }

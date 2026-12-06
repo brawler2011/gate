@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/cpus"
 	"github.com/ilyakaznacheev/cleanenv"
 	"gopkg.in/yaml.v3"
@@ -39,7 +38,7 @@ type GoJudge struct {
 	// Where go-judge sees problems.work_dir; it reads test files from there by path.
 	WorkDir string `yaml:"work_dir"`
 	// Programs go-judge runs at once, and one build's concurrent steps; 0 means the physical cores available.
-	// Strict mode requires 0: judge.cpus decides.
+	// Strict mode requires 0: the judge cores decide.
 	Parallelism *int `yaml:"parallelism"`
 }
 
@@ -76,14 +75,18 @@ func (c Config) GoJudgeArgs() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		// One go-judge run loop per listed cpuset, so list single cores.
-		list := make([]string, len(cores))
-		for i, core := range cores {
-			list[i] = strconv.Itoa(core)
-		}
-		args = append(args, "-cpuset="+strings.Join(list, ","))
+		args = append(args, cpuset(cores))
 	}
 	return args, nil
+}
+
+// cpuset lists single cores: go-judge starts one run loop per listed cpuset.
+func cpuset(cores []int) string {
+	list := make([]string, len(cores))
+	for i, core := range cores {
+		list[i] = strconv.Itoa(core)
+	}
+	return "-cpuset=" + strings.Join(list, ",")
 }
 
 type Storage struct {
@@ -111,22 +114,18 @@ const (
 )
 
 type Judge struct {
-	Mode JudgeMode `yaml:"mode"`
-	// Strict mode: the kernel CPU list go-judge runs programs on, one at a time per core.
-	CPUs string `yaml:"cpus"`
-	// Strict mode: the calibration run at startup.
-	Benchmark calibration.Settings `yaml:"benchmark"`
-	Workers   int                  `yaml:"workers"`
+	Mode    JudgeMode `yaml:"mode"`
+	Workers int       `yaml:"workers"`
 	// API instances read judge languages here because they have no sandbox.
 	ManifestDir string `yaml:"manifest_dir"`
 }
 
+// Resctrl is where the host's resctrl is mounted; strict mode judges on its one-CPU groups.
+const Resctrl = "/sys/fs/resctrl"
+
+// Cores are the strict mode's judge cores.
 func (j Judge) Cores() ([]int, error) {
-	cores, err := cpus.ParseList(j.CPUs)
-	if err != nil {
-		return nil, fmt.Errorf("judge.cpus: %w", err)
-	}
-	return cores, nil
+	return cpus.JudgeCores(Resctrl) //nolint:wrapcheck // names the mount
 }
 
 type Mode string
@@ -198,18 +197,10 @@ func (c Config) Validate(mode Mode) error {
 		v.check(filepath.IsAbs(c.GoJudge.WorkDir), "go_judge.work_dir", "must be an absolute path")
 		v.check(c.Judge.Workers >= 1, "judge.workers", "must be at least 1")
 		v.check(c.GoJudge.Parallelism != nil && *c.GoJudge.Parallelism >= 0, "go_judge.parallelism", "must be set, 0 to detect physical cores")
-		cores, err := c.Judge.Cores()
 		switch c.Judge.Mode {
 		case JudgeDirty:
-			v.check(c.Judge.CPUs == "", "judge.cpus", "is only for strict mode")
-			b := c.Judge.Benchmark
-			v.check(b.Repeats == 0 && b.MaxSpread == 0, "judge.benchmark", "is only for strict mode")
 		case JudgeStrict:
-			v.check(err == nil && len(cores) > 0, "judge.cpus", "must be a non-empty CPU list")
-			v.check(c.GoJudge.Parallelism == nil || *c.GoJudge.Parallelism == 0, "go_judge.parallelism", "must be 0 in strict mode, judge.cpus decides")
-			b := c.Judge.Benchmark
-			v.check(b.Repeats >= 3, "judge.benchmark.repeats", "must be at least 3")
-			v.check(b.MaxSpread > 0 && b.MaxSpread < 1, "judge.benchmark.max_spread", "must be between 0 and 1")
+			v.check(c.GoJudge.Parallelism == nil || *c.GoJudge.Parallelism == 0, "go_judge.parallelism", "must be 0 in strict mode, the resctrl groups decide")
 		default:
 			v.fail("judge.mode", "must be %q or %q", JudgeDirty, JudgeStrict)
 		}

@@ -27,9 +27,12 @@ type FileRunResult struct {
 	Status     Status
 	ExitStatus int
 	Time       time.Duration
-	Memory     int64
-	OutputID   string
-	Stderr     []byte
+	// Excess is what a metered run's Time no longer includes; Report is gate-meter's output it came from.
+	Excess   time.Duration
+	Report   string
+	Memory   int64
+	OutputID string
+	Stderr   []byte
 }
 
 func (s *Sandbox) fileCommand(executable Executable, language string, input File, args []string, extras []File, limits FileRunLimits) (*cmd, error) {
@@ -224,6 +227,7 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 		}
 		c.CopyIn[name] = *r
 	}
+	s.metered(c)
 	switch {
 	case streams.Output == "":
 		return s.runFile(ctx, c, "stdout")
@@ -242,6 +246,10 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, outputs ...string) (*File
 		return nil, fmt.Errorf("execute sandbox files: %w", err)
 	}
 	r := results[0]
+	if err := s.correct(*c, &r); err != nil {
+		s.release(results)
+		return nil, err
+	}
 	status := statusToString(r.Status)
 	if status == StatusOK && r.ExitStatus != 0 {
 		status = StatusRE
@@ -260,7 +268,7 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, outputs ...string) (*File
 	}
 	return &FileRunResult{
 		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Memory: safeInt64(r.Memory),
-		OutputID: r.FileIDs[output], Stderr: []byte(r.Files["stderr"]),
+		OutputID: r.FileIDs[output], Stderr: []byte(r.Files["stderr"]), Excess: safeDuration(r.Excess), Report: r.Report,
 	}, nil
 }
 
@@ -305,6 +313,7 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 			return nil, err
 		}
 		sol.Files[0], sol.Files[1], sol.CopyOutCached = nil, nil, nil
+		s.metered(sol)
 		cmds = append(cmds, *sol)
 	}
 	args, extra := []string{"/dev/fd/3", interactorOutput}, []File{input}
@@ -344,6 +353,12 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 	if err != nil {
 		return nil, fmt.Errorf("interactive file execution: %w", err)
 	}
+	for i := range m {
+		if err := s.correct(cmds[i], &results[i]); err != nil {
+			s.release(results)
+			return nil, err
+		}
+	}
 	b := results[m]
 	outputID := b.FileIDs[interactorOutput]
 	status, score, message := interactor.verdict(b, "")
@@ -382,7 +397,10 @@ func limitStatus(s Status) bool { return s == StatusTLE || s == StatusMLE || s =
 func solutionRun(results []result) RunResult {
 	run := RunResult{Status: StatusOK}
 	for _, r := range results {
-		run.Time, run.Memory = max(run.Time, safeDuration(r.Time)), max(run.Memory, safeInt64(r.Memory))
+		if t := safeDuration(r.Time); t >= run.Time {
+			run.Time, run.Excess = t, safeDuration(r.Excess)
+		}
+		run.Memory = max(run.Memory, safeInt64(r.Memory))
 		if status := statusToString(r.Status); r.Status != resultAccepted && (run.Status == StatusOK || limitStatus(status) && !limitStatus(run.Status)) {
 			run.Status, run.ExitStatus, run.Stderr = status, r.ExitStatus, []byte(r.Files["stderr"])
 		}

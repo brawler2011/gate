@@ -23,8 +23,6 @@ func uniform(times ...time.Duration) Measurements {
 	return m
 }
 
-var settings = Settings{Repeats: 3, MaxSpread: 0.02}
-
 func TestCheckRound(t *testing.T) {
 	require.NoError(t, checkRound([]Run{{CPU: 3}, {CPU: 2}}, []int{2, 3}))
 	require.Error(t, checkRound([]Run{{CPU: 2}, {CPU: 2}}, []int{2, 3}), "a late request reused a core")
@@ -32,7 +30,7 @@ func TestCheckRound(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	assert.Empty(t, settings.Check(uniform(250*ms, 251*ms, 252*ms)))
+	assert.Empty(t, Check(uniform(250*ms, 251*ms, 252*ms), 0.02))
 
 	noisy := uniform(200*ms, 200*ms, 210*ms)
 	slowCore := uniform(200 * ms)
@@ -49,7 +47,7 @@ func TestCheck(t *testing.T) {
 		"cores differ":    {slowCore, "compute differs between cores by 4.9%"},
 		"missing profile": {Measurements{"compute": {{CPU: 2, Time: ms}}}, "branchy: no runs"},
 	} {
-		reasons := settings.Check(tc.m)
+		reasons := Check(tc.m, 0.02)
 		if assert.NotEmpty(t, reasons, name) {
 			assert.Contains(t, reasons[0], tc.want, name)
 		}

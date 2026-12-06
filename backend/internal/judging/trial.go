@@ -52,9 +52,9 @@ func (t Trial) Run(ctx context.Context) (*TrialResult, error) {
 	}
 	var inputID, stateID string
 	defer func() { t.Release(inputID); t.Release(stateID) }()
-	var took time.Duration
+	var took, excess time.Duration
 	for r.Pass = 1; ; r.Pass++ {
-		next, err := t.pass(ctx, r, input, &answer, pass, &took)
+		next, err := t.pass(ctx, r, input, &answer, pass, &took, &excess)
 		if err != nil {
 			return r, err
 		}
@@ -79,11 +79,18 @@ func (t Trial) Run(ctx context.Context) (*TrialResult, error) {
 		}
 		r.OutputID = ""
 	}
-	r.Time = took.Nanoseconds()
+	r.Time, r.Excess = took.Nanoseconds(), excess.Nanoseconds()
 	if r.Pass > 1 && r.Verdict != "OK" {
 		r.Message = fmt.Sprintf("pass %d: %s", r.Pass, r.Message)
 	}
 	return r, nil
+}
+
+// slowest keeps the time of the slowest pass and what its correction took off.
+func slowest(took, excess *time.Duration, t, e time.Duration) {
+	if t >= *took {
+		*took, *excess = t, e
+	}
 }
 
 func (t Trial) jury() string {
@@ -94,7 +101,7 @@ func (t Trial) jury() string {
 }
 
 // pass returns what the jury left for the next pass, if it asked for one and the pass succeeded.
-func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, answer *sandbox.File, pass *sandbox.Pass, took *time.Duration) (*sandbox.NextPass, error) {
+func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, answer *sandbox.File, pass *sandbox.Pass, took, excess *time.Duration) (*sandbox.NextPass, error) {
 	var next *sandbox.NextPass
 	var checkerPass *sandbox.Pass
 	r.Score, r.By = nil, ""
@@ -106,7 +113,8 @@ func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, ans
 		r.OutputID, next = res.OutputID, res.Next
 		r.Verdict, r.Score, r.Message = string(res.Status), res.Score, res.Message
 		r.ExitStatus, r.Stderr = res.SolutionResult.ExitStatus, res.SolutionResult.Stderr
-		*took, r.Memory = max(*took, res.SolutionResult.Time), max(r.Memory, res.SolutionResult.Memory)
+		slowest(took, excess, res.SolutionResult.Time, res.SolutionResult.Excess)
+		r.Memory = max(r.Memory, res.SolutionResult.Memory)
 		r.By = "interactor"
 	} else {
 		res, err := t.Sandbox.RunSolution(ctx, t.Solution, t.Language, input, t.Streams, t.Limits)
@@ -115,7 +123,8 @@ func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, ans
 		}
 		r.OutputID = res.OutputID
 		r.Verdict, r.Message, r.ExitStatus, r.Stderr = string(res.Status), string(res.Stderr), res.ExitStatus, res.Stderr
-		*took, r.Memory = max(*took, res.Time), max(r.Memory, res.Memory)
+		slowest(took, excess, res.Time, res.Excess)
+		r.Memory = max(r.Memory, res.Memory)
 		r.By, checkerPass = "solution", pass
 	}
 	if t.AnswerFromOutput && r.Pass == 1 && r.OutputID != "" {

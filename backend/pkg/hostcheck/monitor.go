@@ -32,14 +32,31 @@ type Monitor struct {
 	Cores []int
 	// Probes sends n programs to go-judge at once.
 	Probes func(ctx context.Context, n int) ([]sandbox.Probe, error)
-	// Benchmark runs once the host passes the other checks and reports what makes timing unsteady.
-	Benchmark func(ctx context.Context) []string
-	Logger    *slog.Logger
+	// Calibrate runs once the host passes the other checks and returns the meter for judging, or why there is none.
+	Calibrate func(ctx context.Context) (*sandbox.Meter, []string)
+	// Probe checks hourly that the prefetchers are still off.
+	Probe  func(ctx context.Context) []string
+	Logger *slog.Logger
 
 	mu      sync.Mutex
 	checked bool
 	reasons []string
 	last    counters
+	meter   *sandbox.Meter
+}
+
+// Meter is set once the monitor is ready.
+func (m *Monitor) Meter() *sandbox.Meter {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.meter
+}
+
+// Lost closes judging when a run finds the host no longer set up.
+func (m *Monitor) Lost(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.fail(context.Background(), []string{err.Error()})
 }
 
 // Status reports whether the worker may take judging and build jobs, and if not, why.
@@ -81,9 +98,10 @@ func (m *Monitor) Run(ctx context.Context) error {
 	reasons = append(reasons, m.pinned(ctx)...)
 	reasons = append(reasons, m.Host.Activity(ctx, m.Cores, sampleWindow, true)...)
 	var baseline counters
+	var meter *sandbox.Meter
 	if len(reasons) == 0 {
 		var unfit []string
-		baseline, unfit = m.calibrate(ctx)
+		meter, baseline, unfit = m.calibrate(ctx)
 		reasons = append(reasons, unfit...)
 	} else if _, err := m.Host.counters(m.Cores); err != nil {
 		reasons = append(reasons, err.Error())
@@ -92,7 +110,7 @@ func (m *Monitor) Run(ctx context.Context) error {
 		return nil
 	}
 	m.mu.Lock()
-	m.checked, m.last = true, baseline
+	m.checked, m.last, m.meter = true, baseline, meter
 	m.fail(ctx, reasons)
 	m.mu.Unlock()
 	if len(reasons) == 0 {
@@ -108,6 +126,7 @@ func (m *Monitor) Run(ctx context.Context) error {
 		}
 		// Cores may be busy judging now, so only steal and interrupts count.
 		reasons := append(m.Host.Settings(m.Cores), m.Host.Activity(ctx, m.Cores, sampleWindow, false)...)
+		reasons = append(reasons, m.Probe(ctx)...)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -120,18 +139,18 @@ func (m *Monitor) Run(ctx context.Context) error {
 	return nil
 }
 
-// calibrate runs the benchmark; throttling or steal during it would hide in its spread, so it fails.
-func (m *Monitor) calibrate(ctx context.Context) (counters, []string) {
+// calibrate fails on throttling or steal during it, which would skew the idle costs and hide in the spread.
+func (m *Monitor) calibrate(ctx context.Context) (*sandbox.Meter, counters, []string) {
 	before, err := m.Host.counters(m.Cores)
 	if err != nil {
-		return nil, []string{err.Error()}
+		return nil, nil, []string{err.Error()}
 	}
-	reasons := m.Benchmark(ctx)
+	meter, reasons := m.Calibrate(ctx)
 	after, err := m.Host.counters(m.Cores)
 	if err != nil {
-		return nil, append(reasons, err.Error())
+		return nil, nil, append(reasons, err.Error())
 	}
-	return after, append(reasons, after.changed(before)...)
+	return meter, after, append(reasons, after.changed(before)...)
 }
 
 // pinned checks that go-judge runs one program per judge core at a time, each on its own core:
