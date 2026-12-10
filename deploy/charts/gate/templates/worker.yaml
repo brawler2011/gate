@@ -44,9 +44,6 @@ spec:
           volumeMounts:
             - {name: config, mountPath: /etc/gate, readOnly: true}
             - {name: judge-run, mountPath: /run/judge}
-            {{- if .Values.worker.resctrl }}
-            - {name: resctrl, mountPath: /sys/fs/resctrl, readOnly: true}
-            {{- end }}
         # Uploads and runs must reach the same go-judge file store.
         - name: go-judge
           image: {{ .Values.goJudge.image }}:{{ include "gate.tag" . }}
@@ -82,9 +79,6 @@ spec:
           volumeMounts:
             - {name: config, mountPath: /etc/gate, readOnly: true}
             - {name: problem-work, mountPath: /problem-work}
-            {{- if .Values.worker.resctrl }}
-            - {name: resctrl, mountPath: /sys/fs/resctrl, readOnly: true}
-            {{- end }}
       volumes:
         - name: config
           configMap: {name: backend-config}
@@ -94,8 +88,3 @@ spec:
           emptyDir: {}
         - name: judge-run
           emptyDir: {}
-        {{- if .Values.worker.resctrl }}
-        # Strict judging finds its judge cores and checks cache and bandwidth allocation here.
-        - name: resctrl
-          hostPath: {path: /sys/fs/resctrl, type: Directory}
-        {{- end }}

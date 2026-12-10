@@ -226,46 +226,27 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		Admit(ctx context.Context) bool
 	} = hostcheck.Open{}
 	var hostMonitor *hostcheck.Monitor
-	var meter func() *sandbox.Meter
+	var verify func() *sandbox.Verify
 	if d.cfg.Judge.Mode == config.JudgeStrict {
 		cores, err := d.cfg.Judge.Cores()
 		if err != nil {
 			return nil, nil, err
 		}
-		host := hostcheck.Host{Sys: "/sys", Proc: "/proc", Resctrl: config.Resctrl, Interrupts: func(ctx context.Context) ([]byte, error) { return sandboxClient.ReadFile(ctx, "/proc/interrupts") }}
-		// Called after the host checks pass, so the profile and frequency are known.
-		calibrationHost := func() (calibration.Host, error) {
-			profile, err := host.Profile()
-			if err != nil {
-				return calibration.Host{}, err
-			}
-			hz, err := host.Frequency(cores)
-			return calibration.Host{Sandbox: sandbox.NewSandbox(sandboxClient, judgeImage.Config), Files: fileTransport, Compile: problemPolicy.Limits.Compile, Cores: cores, Profile: profile, Hz: hz}, err
-		}
+		host := hostcheck.Host{Sys: "/sys", Proc: "/proc", Interrupts: func(ctx context.Context) ([]byte, error) { return sandboxClient.ReadFile(ctx, "/proc/interrupts") }}
+		calHost := calibration.Host{Sandbox: sandbox.NewSandbox(sandboxClient, judgeImage.Config), Files: fileTransport, Compile: problemPolicy.Limits.Compile, Cores: cores}
 		hostMonitor = &hostcheck.Monitor{Host: host, Cores: cores, Probes: sandboxClient.Probes, Logger: d.logger}
-		hostMonitor.Calibrate = func(ctx context.Context) (*sandbox.Meter, []string) {
-			h, err := calibrationHost()
-			if err != nil {
-				return nil, []string{err.Error()}
-			}
-			m, reasons := h.Calibrate(ctx)
+		hostMonitor.Calibrate = func(ctx context.Context) (*sandbox.Verify, []string) {
+			v, reasons := calHost.Calibrate(ctx)
 			if len(reasons) > 0 {
 				return nil, reasons
 			}
-			d.logger.InfoContext(ctx, "strict judging calibrated", "cpu", m.Profile.Name, "l3_fill_cycles", m.Costs.L3, "dram_fill_cycles", m.Costs.DRAM, "hz", m.Hz)
-			return &sandbox.Meter{Events: m.Profile.Events(), Excess: m.Excess, Lost: hostMonitor.Lost}, nil
+			d.logger.InfoContext(ctx, "strict judging calibrated", "cpus", cores, "solo_verify", v != nil)
+			return v, nil
 		}
-		hostMonitor.Probe = func(ctx context.Context) []string {
-			h, err := calibrationHost()
-			if err != nil {
-				return []string{err.Error()}
-			}
-			return h.Probe(ctx)
-		}
-		status, gate, meter = hostMonitor.Status, hostMonitor, hostMonitor.Meter
+		status, gate, verify = hostMonitor.Status, hostMonitor, hostMonitor.Verify
 	}
 	programs := sandbox.NewProgramCache(cache, sandboxClient, fileTransport, judgeImage)
-	pipeline := &builder.Pipeline{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, Client: sandboxClient, Typeset: d.typeset, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Parallelism: parallelism, Strict: d.cfg.Judge.Mode == config.JudgeStrict, Meter: meter, Logger: d.logger}
+	pipeline := &builder.Pipeline{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, Client: sandboxClient, Typeset: d.typeset, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Parallelism: parallelism, Strict: d.cfg.Judge.Mode == config.JudgeStrict, Verify: verify, Logger: d.logger}
 	buildWorker := &builder.Worker{Pipeline: pipeline, Parallelism: problemPolicy.Parallelism, Lease: problemPolicy.Lease, Poll: problemPolicy.Poll, Gate: gate}
 	problemGC := &builder.GC{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, ObjectRetention: problemPolicy.ObjectRetention, BuildRetention: problemPolicy.BuildRetention, PackageRetention: problemPolicy.PackageRetention, Interval: problemPolicy.GCInterval, Logger: d.logger}
 
@@ -282,7 +263,7 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 
 	judgeJobs := pgstore.NewJudgeJobs(d.pool)
 	judgeTransactions := pgstore.NewJudgeTransactions(d.pool)
-	packageJudge := &judging.PackageJudge{Client: sandboxClient, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Limits: problemPolicy.Limits, WorkDir: sandbox.SharedDir{Local: problemPolicy.WorkDir, Sandbox: d.cfg.GoJudge.WorkDir}, RerunTLE: d.cfg.Judge.Mode == config.JudgeDirty, Meter: meter, Logger: d.logger}
+	packageJudge := &judging.PackageJudge{Client: sandboxClient, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Limits: problemPolicy.Limits, WorkDir: sandbox.SharedDir{Local: problemPolicy.WorkDir, Sandbox: d.cfg.GoJudge.WorkDir}, RerunTLE: d.cfg.Judge.Mode == config.JudgeDirty, Verify: verify, Logger: d.logger}
 	judgeUC := judging.NewJudgeUseCase(judgeJobs, judgeTransactions, pgstore.NewSubmissionsRepo(d.pool),
 		&judging.PackageLoader{Store: d.store, Bucket: defaultS3ObjectBucket, Cache: cache, Packages: d.problemDrafts, Limits: problemPolicy.Limits},
 		packageJudge, pgstore.NewNotifier(d.pool))

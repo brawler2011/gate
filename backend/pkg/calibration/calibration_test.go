@@ -29,6 +29,18 @@ func TestCheckRound(t *testing.T) {
 	require.Error(t, checkRound([]Run{{CPU: 2}, {CPU: 4}}, []int{2, 3}))
 }
 
+func TestCheckSolo(t *testing.T) {
+	assert.Empty(t, CheckSolo(uniform(250*ms, 251*ms, 252*ms), CPUMaxSpread, MemMaxSpread))
+	// 6% page-placement variance on random passes MemMaxSpread, while 5% on compute fails CPUMaxSpread.
+	m := uniform(200 * ms)
+	m["random"] = []Run{{CPU: 2, Time: 200 * ms}, {CPU: 2, Time: 212 * ms}}
+	assert.Empty(t, CheckSolo(m, CPUMaxSpread, MemMaxSpread))
+	m["compute"] = []Run{{CPU: 2, Time: 200 * ms}, {CPU: 2, Time: 210 * ms}}
+	reasons := CheckSolo(m, CPUMaxSpread, MemMaxSpread)
+	require.Len(t, reasons, 1)
+	assert.Contains(t, reasons[0], "compute alone varies by 4.9%")
+}
+
 func TestCheck(t *testing.T) {
 	assert.Empty(t, Check(uniform(250*ms, 251*ms, 252*ms), 0.02))
 
