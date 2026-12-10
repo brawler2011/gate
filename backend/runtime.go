@@ -236,16 +236,12 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		calHost := calibration.Host{Sandbox: sandbox.NewSandbox(sandboxClient, judgeImage.Config), Files: fileTransport, Compile: problemPolicy.Limits.Compile, Cores: cores}
 		hostMonitor = &hostcheck.Monitor{Host: host, Cores: cores, Probes: sandboxClient.Probes, Logger: d.logger}
 		hostMonitor.Calibrate = func(ctx context.Context) (*sandbox.Verify, []string) {
-			res, reasons := calHost.Calibrate(ctx)
+			v, reasons := calHost.Calibrate(ctx)
 			if len(reasons) > 0 {
 				return nil, reasons
 			}
-			var hardFactor float64
-			if res.Verify != nil {
-				hardFactor = res.Verify.HardFactor
-			}
-			d.logger.InfoContext(ctx, "strict judging calibrated", "cpus", cores, "parallel_slowdown", res.Slowdown, "verify_hard_factor", hardFactor)
-			return res.Verify, nil
+			d.logger.InfoContext(ctx, "strict judging calibrated", "cpus", cores, "solo_verify", v != nil)
+			return v, nil
 		}
 		status, gate, verify = hostMonitor.Status, hostMonitor, hostMonitor.Verify
 	}

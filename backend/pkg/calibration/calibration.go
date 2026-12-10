@@ -1,5 +1,4 @@
-// Package calibration verifies repeatable solo timing on strict judge cores and measures worst-case neighbour slowdown
-// to size the borderline solo-verification band.
+// Package calibration checks repeatable solo timing and core-to-core uniformity on strict judge cores.
 package calibration
 
 import (
@@ -7,7 +6,6 @@ import (
 	"embed"
 	"fmt"
 	"maps"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,9 +32,6 @@ const (
 	CPUMaxSpread = 0.03
 	MemMaxSpread = 0.10
 
-	minVerifyFactor = 1.5
-	maxVerifyFactor = 4.0
-	verifyHeadroom  = 1.25
 	verifyThreshold = 0.95
 )
 
@@ -48,14 +43,6 @@ type Host struct {
 	Cores   []int
 }
 
-// Result is what startup calibration learned about the host.
-type Result struct {
-	// Verify is nil on a single judge core, where every run is already alone.
-	Verify *sandbox.Verify
-	// Slowdown is the largest loaded/solo ratio seen across Profiles.
-	Slowdown float64
-}
-
 // Run is one program's run: the CPU it ran on and its CPU time.
 type Run struct {
 	CPU  int
@@ -65,8 +52,8 @@ type Run struct {
 // Measurements are every profile's runs.
 type Measurements map[string][]Run
 
-// Calibrate checks solo repeatability, verifies core uniformity, and sizes borderline solo verification.
-func (h Host) Calibrate(ctx context.Context) (Result, []string) {
+// Calibrate checks solo repeatability and core uniformity, returning the borderline verify policy for multi-core workers.
+func (h Host) Calibrate(ctx context.Context) (*sandbox.Verify, []string) {
 	exes, err := h.compile(ctx)
 	defer func() {
 		for _, exe := range exes {
@@ -74,7 +61,7 @@ func (h Host) Calibrate(ctx context.Context) (Result, []string) {
 		}
 	}()
 	if err != nil {
-		return Result{}, []string{err.Error()}
+		return nil, []string{err.Error()}
 	}
 	soloSB := h.Sandbox.Solo()
 	solo := Measurements{}
@@ -82,26 +69,27 @@ func (h Host) Calibrate(ctx context.Context) (Result, []string) {
 		for range DefaultRepeats {
 			r, err := run(ctx, soloSB, h.Files, exes[name])
 			if err != nil {
-				return Result{}, []string{fmt.Sprintf("run %s alone: %v", name, err)}
+				return nil, []string{fmt.Sprintf("run %s alone: %v", name, err)}
 			}
 			solo[name] = append(solo[name], r)
 		}
 	}
 	if reasons := CheckSolo(solo, CPUMaxSpread, MemMaxSpread); len(reasons) > 0 {
-		return Result{}, reasons
+		return nil, reasons
 	}
 	if len(h.Cores) <= 1 {
-		return Result{Slowdown: 1}, nil
+		return nil, nil
 	}
 	loaded := Measurements{}
-	for _, name := range Profiles {
+	for _, name := range cpuProfiles {
 		if loaded[name], err = measure(ctx, h.Sandbox, h.Files, exes[name], h.Cores, DefaultRepeats); err != nil {
-			return Result{}, []string{fmt.Sprintf("run %s on every judge core: %v", name, err)}
+			return nil, []string{fmt.Sprintf("run %s on every judge core: %v", name, err)}
 		}
 	}
-	reasons := CheckProfiles(loaded, cpuProfiles, CPUMaxSpread)
-	res, verifyReasons := VerifyPolicy(solo, loaded)
-	return res, append(reasons, verifyReasons...)
+	if reasons := CheckProfiles(loaded, cpuProfiles, CPUMaxSpread); len(reasons) > 0 {
+		return nil, reasons
+	}
+	return &sandbox.Verify{Threshold: verifyThreshold}, nil
 }
 
 func (h Host) compile(ctx context.Context) (map[string]sandbox.Executable, error) {
@@ -263,40 +251,6 @@ func CheckProfiles(m Measurements, profiles []string, maxSpread float64) []strin
 		}
 	}
 	return reasons
-}
-
-// VerifyPolicy sizes the parallel hard-limit factor from the worst loaded/solo slowdown across Profiles.
-func VerifyPolicy(solo, loaded Measurements) (Result, []string) {
-	var worst float64
-	var worstProfile string
-	for _, profile := range Profiles {
-		if len(solo[profile]) == 0 || len(loaded[profile]) == 0 {
-			return Result{}, []string{fmt.Sprintf("%s: missing solo or loaded runs", profile)}
-		}
-		soloTimes := make([]time.Duration, len(solo[profile]))
-		for i, r := range solo[profile] {
-			soloTimes[i] = r.Time
-		}
-		base := median(soloTimes)
-		if base <= 0 {
-			return Result{}, []string{fmt.Sprintf("%s: zero solo time", profile)}
-		}
-		var peak time.Duration
-		for _, r := range loaded[profile] {
-			peak = max(peak, r.Time)
-		}
-		if ratio := float64(peak) / float64(base); ratio > worst {
-			worst, worstProfile = ratio, profile
-		}
-	}
-	factor := math.Ceil(max(minVerifyFactor, worst*verifyHeadroom)*10) / 10
-	if factor > maxVerifyFactor {
-		return Result{Slowdown: worst}, []string{fmt.Sprintf("neighbours slowed %s by %.2fx (limit %.2fx); reduce judge.cpus", worstProfile, worst, maxVerifyFactor/verifyHeadroom)}
-	}
-	return Result{
-		Verify:   &sandbox.Verify{HardFactor: factor, Threshold: verifyThreshold},
-		Slowdown: worst,
-	}, nil
 }
 
 func spread(times []time.Duration) float64 {

@@ -57,6 +57,7 @@ type RunResult struct {
 	Status     Status
 	ExitStatus int
 	Time       time.Duration
+	Wall       time.Duration
 	Memory     int64 // in bytes
 	Stdout     []byte
 	Stderr     []byte
@@ -94,15 +95,13 @@ type Sandbox struct {
 	solo   bool
 }
 
-// Verify re-runs a borderline solution test alone on the worker so neighbours cannot decide a verdict.
+// Verify re-runs a TLE or borderline solution test alone on the worker so neighbours cannot decide a verdict.
 type Verify struct {
-	// HardFactor scales the parallel pass's CPU and wall limits; a run killed there cannot fit in the limit alone.
-	HardFactor float64
-	// Threshold is the share of the CPU limit above which a parallel run is re-verified alone.
+	// Threshold is the share of the CPU or wall limit above which a parallel run is re-verified alone.
 	Threshold float64
 }
 
-// WithVerify runs solutions in parallel with scaled limits and re-verifies borderline runs alone.
+// WithVerify runs solutions in parallel and re-verifies any TLE or borderline run alone.
 func (s *Sandbox) WithVerify(v *Verify) *Sandbox {
 	c := *s
 	c.verify = v
@@ -120,28 +119,14 @@ func (s *Sandbox) Solo() *Sandbox {
 	return &c
 }
 
-func (v *Verify) scale(limits FileRunLimits) FileRunLimits {
-	limits.CPU = scaleDuration(limits.CPU, v.HardFactor)
-	limits.Wall = scaleDuration(limits.Wall, v.HardFactor)
-	return limits
-}
-
-func (v *Verify) needsSolo(status Status, took, limit time.Duration) bool {
-	if status == StatusTLE || status == StatusFail {
+func (v *Verify) needsSolo(status Status, cpu, wall time.Duration, limits FileRunLimits) bool {
+	if status == StatusFail {
 		return false
 	}
-	return took > time.Duration(float64(limit)*v.Threshold)
-}
-
-func scaleDuration(d time.Duration, factor float64) time.Duration {
-	if factor <= 1 {
-		return d
+	if status == StatusTLE {
+		return true
 	}
-	scaled := math.Ceil(float64(d) * factor)
-	if scaled >= float64(math.MaxInt64) {
-		return time.Duration(math.MaxInt64)
-	}
-	return time.Duration(scaled)
+	return cpu > time.Duration(float64(limits.CPU)*v.Threshold) || wall > time.Duration(float64(limits.Wall)*v.Threshold)
 }
 
 func NewSandbox(client *Client, config *Config) *Sandbox {

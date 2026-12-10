@@ -97,8 +97,7 @@ goJudge:
 ```
 
 Choose `judge.cpus` to match the host's memory channels and L3 cache: fewer judge cores reduce neighbour
-contention (and thus borderline re-runs), while more cores increase peak throughput. Calibration rejects a
-core count whose worst-case memory contention exceeds 3.2×.
+contention (and thus borderline solo re-runs), while more cores increase peak throughput.
 
 ## Calibration and solo verification
 
@@ -106,24 +105,22 @@ Once the host checks pass, the worker calibrates (`backend/pkg/calibration`):
 
 1. Benchmark programs (`branchy`, `compute`, `random`, `stream`) run alone to verify repeatable solo timing
    (within 3% for CPU-bound profiles, 10% for memory-bound profiles).
-2. With more than one judge core, the programs run on all judge cores at once: `branchy` and `compute`
-   verify per-core and cross-core uniformity, and the worst loaded/solo slowdown across all profiles sizes
-   the parallel hard-limit factor (`max(1.5, 1.25 × slowdown)`, up to `4.0`).
+2. With more than one judge core, `branchy` and `compute` run on all judge cores at once to verify per-core
+   and cross-core uniformity within 3%.
 
 During judging on multi-core workers:
 
-- Each test first runs in parallel with CPU and wall limits scaled by the hard-limit factor.
-- A run that finishes within 95% of the CPU limit stands immediately; a run killed at the scaled hard cap
-  stands as TLE immediately (it cannot fit in the limit alone).
-- Any run between 95% of the CPU limit and the scaled hard cap pauses new parallel work on the worker,
-  drains in-flight sandbox runs, and re-runs that single test alone under the exact limit. That solo run
-  decides the verdict and reported time.
+- Each test first runs in parallel under the exact CPU and wall limits.
+- A run that finishes within 95% of both its CPU and wall limits stands immediately.
+- Any TLE or run above 95% of its CPU or wall limit pauses new parallel work on the worker, drains
+  in-flight sandbox runs, and re-runs that single test alone under the exact limits. That solo run decides
+  the verdict and reported time, so neither DRAM contention nor L3 cache eviction can cause a false TLE.
 - On a single judge core, every run is already alone and verification is skipped.
 
 ## Time limits
 
 Programs slow down differently from one machine to another, so a limit set elsewhere is not carried over.
-A build on a strict worker runs accepted solutions alone and derives every problem's limit on this host, by
-the problem's time rule, or by accepted ×2, TLE ×1.5 and 100 ms steps when it has none. The package's own
+A build on a strict worker runs solutions alone and derives every problem's limit on this host, by the
+problem's time rule, or by accepted ×2, TLE ×1.5 and 100 ms steps when it has none. The package's own
 limit stands only when no accepted solution runs, and the build warns that it is not checked here. Rebuild
 problems built elsewhere, or before a hardware change, before they judge here.

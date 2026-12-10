@@ -27,6 +27,7 @@ type FileRunResult struct {
 	Status     Status
 	ExitStatus int
 	Time       time.Duration
+	Wall       time.Duration
 	Memory     int64
 	OutputID   string
 	Stderr     []byte
@@ -201,8 +202,8 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 	if s.verify == nil {
 		return s.runSolutionOnce(ctx, executable, language, input, streams, limits, s.solo)
 	}
-	res, err := s.runSolutionOnce(ctx, executable, language, input, streams, s.verify.scale(limits), false)
-	if err != nil || !s.verify.needsSolo(res.Status, res.Time, limits.CPU) {
+	res, err := s.runSolutionOnce(ctx, executable, language, input, streams, limits, false)
+	if err != nil || !s.verify.needsSolo(res.Status, res.Time, res.Wall, limits) {
 		return res, err
 	}
 	s.client.release(res.OutputID)
@@ -271,7 +272,7 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, exclusive bool, outputs .
 		}
 	}
 	return &FileRunResult{
-		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Memory: safeInt64(r.Memory),
+		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Wall: safeDuration(r.RunTime), Memory: safeInt64(r.Memory),
 		OutputID: r.FileIDs[output], Stderr: []byte(r.Files["stderr"]),
 	}, nil
 }
@@ -308,11 +309,8 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 	if s.verify == nil {
 		return s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, s.solo)
 	}
-	scaled := s.verify.scale(solutionLimits)
-	scaledInteractor := interactorLimits
-	scaledInteractor.Wall = max(scaledInteractor.Wall, scaled.Wall)
-	res, err := s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, scaled, scaledInteractor, false)
-	if err != nil || !s.verify.needsSolo(res.SolutionResult.Status, res.SolutionResult.Time, solutionLimits.CPU) {
+	res, err := s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, false)
+	if err != nil || res.Status == StatusFail || !s.verify.needsSolo(res.SolutionResult.Status, res.SolutionResult.Time, res.SolutionResult.Wall, solutionLimits) {
 		return res, err
 	}
 	s.client.release(res.OutputID)
@@ -415,6 +413,7 @@ func solutionRun(results []result) RunResult {
 		if t := safeDuration(r.Time); t >= run.Time {
 			run.Time = t
 		}
+		run.Wall = max(run.Wall, safeDuration(r.RunTime))
 		run.Memory = max(run.Memory, safeInt64(r.Memory))
 		if status := statusToString(r.Status); r.Status != resultAccepted && (run.Status == StatusOK || limitStatus(status) && !limitStatus(run.Status)) {
 			run.Status, run.ExitStatus, run.Stderr = status, r.ExitStatus, []byte(r.Files["stderr"])
