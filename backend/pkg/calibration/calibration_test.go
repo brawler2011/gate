@@ -29,6 +29,18 @@ func TestCheckRound(t *testing.T) {
 	require.Error(t, checkRound([]Run{{CPU: 2}, {CPU: 4}}, []int{2, 3}))
 }
 
+func TestCheckSolo(t *testing.T) {
+	assert.Empty(t, CheckSolo(uniform(250*ms, 251*ms, 252*ms), CPUMaxSpread, MemMaxSpread))
+	// 6% page-placement variance on random passes MemMaxSpread, while 5% on compute fails CPUMaxSpread.
+	m := uniform(200 * ms)
+	m["random"] = []Run{{CPU: 2, Time: 200 * ms}, {CPU: 2, Time: 212 * ms}}
+	assert.Empty(t, CheckSolo(m, CPUMaxSpread, MemMaxSpread))
+	m["compute"] = []Run{{CPU: 2, Time: 200 * ms}, {CPU: 2, Time: 210 * ms}}
+	reasons := CheckSolo(m, CPUMaxSpread, MemMaxSpread)
+	require.Len(t, reasons, 1)
+	assert.Contains(t, reasons[0], "compute alone varies by 4.9%")
+}
+
 func TestCheck(t *testing.T) {
 	assert.Empty(t, Check(uniform(250*ms, 251*ms, 252*ms), 0.02))
 
@@ -52,4 +64,33 @@ func TestCheck(t *testing.T) {
 			assert.Contains(t, reasons[0], tc.want, name)
 		}
 	}
+}
+
+func TestVerifyPolicy(t *testing.T) {
+	solo := uniform(200 * ms)
+
+	// Minimal contention floors at minVerifyFactor.
+	quiet := uniform(210 * ms)
+	res, reasons := VerifyPolicy(solo, quiet)
+	require.Empty(t, reasons)
+	require.NotNil(t, res.Verify)
+	assert.InDelta(t, 1.05, res.Slowdown, 1e-6)
+	assert.InDelta(t, 1.5, res.Verify.HardFactor, 1e-6)
+	assert.InDelta(t, 0.95, res.Verify.Threshold, 1e-6)
+
+	// Memory contention scales HardFactor above worst slowdown with headroom.
+	loaded := uniform(200 * ms)
+	loaded["stream"] = []Run{{CPU: 2, Time: 340 * ms}, {CPU: 3, Time: 360 * ms}} // 1.8x * 1.25 = 2.25 -> 2.3
+	res, reasons = VerifyPolicy(solo, loaded)
+	require.Empty(t, reasons)
+	require.NotNil(t, res.Verify)
+	assert.InDelta(t, 1.8, res.Slowdown, 1e-6)
+	assert.InDelta(t, 2.3, res.Verify.HardFactor, 1e-6)
+
+	// Oversubscribed memory channels fail calibration instead of silently weakening TLE checks.
+	saturated := uniform(200 * ms)
+	saturated["stream"] = []Run{{CPU: 2, Time: 700 * ms}} // 3.5x * 1.25 = 4.375 > 4.0
+	_, reasons = VerifyPolicy(solo, saturated)
+	require.Len(t, reasons, 1)
+	assert.Contains(t, reasons[0], "neighbours slowed stream by 3.50x")
 }

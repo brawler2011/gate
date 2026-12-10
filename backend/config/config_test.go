@@ -77,8 +77,15 @@ func TestInvalidConfigNamesField(t *testing.T) {
 
 func TestStrictMode(t *testing.T) {
 	setSecrets(t)
-	require.NoError(t, loadModified(t, strings.NewReplacer("mode: dirty", "mode: strict").Replace))
-	err := loadModified(t, strings.NewReplacer("mode: dirty", "mode: strict", "parallelism: 0", "parallelism: 2").Replace)
+	strict := strings.NewReplacer("mode: dirty", "mode: strict\n  cpus: 2-3")
+	require.NoError(t, loadModified(t, strict.Replace))
+	err := loadModified(t, strings.NewReplacer("mode: dirty", "mode: strict").Replace)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "judge.cpus:")
+	err = loadModified(t, strings.NewReplacer("mode: dirty", "mode: dirty\n  cpus: 2-3").Replace)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "judge.cpus:")
+	err = loadModified(t, strings.NewReplacer("mode: dirty", "mode: strict\n  cpus: 2-3", "parallelism: 0", "parallelism: 2").Replace)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "go_judge.parallelism:")
 	// A range would make one go-judge run loop share both cores.

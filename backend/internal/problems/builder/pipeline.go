@@ -62,10 +62,10 @@ type Pipeline struct {
 	Programs  *sandbox.ProgramCache
 	// Programs one build runs at once.
 	Parallelism int
-	// Strict re-derives every time limit from the accepted solutions' runs on this host.
+	// Strict re-derives every time limit from the accepted solutions' solo runs on this host.
 	Strict bool
-	// Meter is set in strict mode once calibration has run.
-	Meter  func() *sandbox.Meter
+	// Verify is set in strict mode once calibration has run.
+	Verify func() *sandbox.Verify
 	Logger *slog.Logger
 }
 
@@ -181,8 +181,8 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 		return uuid.Nil, fmt.Errorf("mkdir: %w", err)
 	}
 	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
-	if p.Meter != nil {
-		e.sandbox = e.sandbox.WithMeter(p.Meter())
+	if p.Verify != nil {
+		e.sandbox = e.sandbox.WithVerify(p.Verify())
 	}
 	defer e.releaseComponents()
 	if err := e.materialize(ctx); err != nil {
@@ -879,7 +879,7 @@ func (e *execution) rejudge(ctx context.Context, test model.DraftTest, names []s
 	args := d.Group(test.GroupID).CheckerArgs
 	results := map[string]judging.TestResult{}
 	for _, name := range names {
-		result, err := e.judge(ctx, name, test, args, inputID, answerID, limit)
+		result, err := e.judge(ctx, name, test, args, inputID, answerID, limit, false)
 		if err != nil {
 			return nil, fail("solutions", test.Ordinal, "infrastructure", fmt.Errorf("solution %s: %w", name, err))
 		}
@@ -1045,7 +1045,7 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		if !sol.Runs() || e.uncompiled[sol.Name] || !judged(sol) {
 			continue
 		}
-		result, err := e.judge(ctx, sol.Name, test, group.CheckerArgs, inputID, answerID, limit)
+		result, err := e.judge(ctx, sol.Name, test, group.CheckerArgs, inputID, answerID, limit, e.pipeline.Strict && sol.MustPass())
 		if err != nil {
 			return tr, fail("solutions", test.Ordinal, "infrastructure", fmt.Errorf("solution %s: %w", sol.Name, err))
 		}
@@ -1073,11 +1073,12 @@ func answerFailure(solution *string, verdict, message string) error {
 	return fmt.Errorf("solution %s gets %s, but answers come from a solution with the full score; choose another main solution: %s", *solution, verdict, message)
 }
 
-// judge runs a solution on a test as the judge runs submissions. A TLE runs again before it counts,
-// since concurrent steps contend for the CPU.
-func (e *execution) judge(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration) (judging.TestResult, error) {
-	for rerun := true; ; rerun = false {
-		result, err := e.judgeOnce(ctx, name, test, args, inputID, answerID, limit)
+// judge runs a solution on a test as the judge runs submissions. Dirty builds re-run a TLE once,
+// since concurrent steps contend for the CPU; strict builds run accepted solutions alone to derive TLs
+// and verify borderline runs through the sandbox.
+func (e *execution) judge(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration, solo bool) (judging.TestResult, error) {
+	for rerun := !e.pipeline.Strict; ; rerun = false {
+		result, err := e.judgeOnce(ctx, name, test, args, inputID, answerID, limit, solo)
 		if err != nil || !rerun || result.Verdict != string(sandbox.StatusTLE) {
 			return result, err
 		}
@@ -1092,8 +1093,12 @@ func (e *execution) award(test model.DraftTest, status string, score *float64, m
 }
 
 // judgeOnce passes args, those of the test's group, to the checker or interactor.
-func (e *execution) judgeOnce(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration) (judging.TestResult, error) {
-	r, err := e.trial(name, args, limit, sandbox.FileID(inputID), sandbox.FileID(answerID), test.Points).Run(ctx)
+func (e *execution) judgeOnce(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration, solo bool) (judging.TestResult, error) {
+	t := e.trial(name, args, limit, sandbox.FileID(inputID), sandbox.FileID(answerID), test.Points)
+	if solo {
+		t.Sandbox = t.Sandbox.Solo()
+	}
+	r, err := t.Run(ctx)
 	e.release(r.OutputID)
 	if err != nil {
 		return judging.TestResult{TestNumber: test.Ordinal}, err

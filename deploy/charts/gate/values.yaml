@@ -18,8 +18,6 @@ worker:
   replicas: 1
   # Strict judging needs Recreate: the new pod cannot get the old pod's exclusive cores.
   strategy: RollingUpdate
-  # Strict judging reads the host's resctrl.
-  resctrl: false
   resources:
     requests: {cpu: 250m, memory: 256Mi}
     limits: {memory: 2Gi}
