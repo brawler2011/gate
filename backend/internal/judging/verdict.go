@@ -39,10 +39,8 @@ type TestResult struct {
 	Verdict    string
 	// Score is the share of the test's points a checker or interactor gave with POINTS; Award turns it into Points.
 	Score  *float64
-	Points points.Value
-	Time   int64 // nanoseconds
-	// Excess is the CPU time strict judging took off Time for neighbours, in nanoseconds.
-	Excess        int64
+	Points        points.Value
+	Time          int64 // nanoseconds
 	Memory        int64 // bytes
 	Message       string
 	Error         string
@@ -143,10 +141,6 @@ func buildSubmissionTestDetails(results []TestResult, scored bool) *submissionsm
 			MemoryKb:  safeInt32(result.Memory / 1024),
 			Sample:    result.Sample,
 			Group:     result.Group,
-		}
-		if result.Excess > 0 {
-			correction := safeInt32(result.Excess / 1_000_000)
-			item.CorrectionMs = &correction
 		}
 		if scored {
 			item.Points = &result.Points

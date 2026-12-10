@@ -98,7 +98,7 @@ func TestNoThrottleSignalFails(t *testing.T) {
 
 func TestThrottlingDuringBenchmarkFails(t *testing.T) {
 	h := counterHost(t, nil)
-	m := &Monitor{Host: h, Cores: []int{2}, Calibrate: func(context.Context) (*sandbox.Meter, []string) {
+	m := &Monitor{Host: h, Cores: []int{2}, Calibrate: func(context.Context) (*sandbox.Verify, []string) {
 		require.NoError(t, os.WriteFile(filepath.Join(h.Proc, "stat"), []byte("cpu2 10 0 10 1000 0 0 0 2 0 0\n"), 0o600))
 		return nil, nil
 	}}

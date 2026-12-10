@@ -27,12 +27,10 @@ type FileRunResult struct {
 	Status     Status
 	ExitStatus int
 	Time       time.Duration
-	// Excess is what a metered run's Time no longer includes; Report is gate-meter's output it came from.
-	Excess   time.Duration
-	Report   string
-	Memory   int64
-	OutputID string
-	Stderr   []byte
+	Wall       time.Duration
+	Memory     int64
+	OutputID   string
+	Stderr     []byte
 }
 
 func (s *Sandbox) fileCommand(executable Executable, language string, input File, args []string, extras []File, limits FileRunLimits) (*cmd, error) {
@@ -99,7 +97,7 @@ func (s *Sandbox) RunFiles(ctx context.Context, executable Executable, language 
 	if err != nil {
 		return nil, err
 	}
-	return s.runFile(ctx, c, "stdout")
+	return s.runFile(ctx, c, false, "stdout")
 }
 
 // GenerateStep is one program of a generator pipeline.
@@ -201,6 +199,18 @@ func ValidSolutionFile(name string) bool {
 
 // RunSolution reads a missing output file as empty, unless Either falls back to stdout; the caller owns the returned output ID.
 func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits) (*FileRunResult, error) {
+	if s.verify == nil {
+		return s.runSolutionOnce(ctx, executable, language, input, streams, limits, s.solo)
+	}
+	res, err := s.runSolutionOnce(ctx, executable, language, input, streams, limits, false)
+	if err != nil || !s.verify.needsSolo(res.Status, res.Time, res.Wall, limits) {
+		return res, err
+	}
+	s.client.release(res.OutputID)
+	return s.runSolutionOnce(ctx, executable, language, input, streams, limits, true)
+}
+
+func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits, exclusive bool) (*FileRunResult, error) {
 	stdin := input
 	if streams.Input != "" && !streams.Either {
 		stdin = File{}
@@ -227,29 +237,24 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 		}
 		c.CopyIn[name] = *r
 	}
-	s.metered(c)
 	switch {
 	case streams.Output == "":
-		return s.runFile(ctx, c, "stdout")
+		return s.runFile(ctx, c, exclusive, "stdout")
 	case streams.Either:
 		c.CopyOutCached = []string{streams.Output + "?", "stdout"}
-		return s.runFile(ctx, c, streams.Output, "stdout")
+		return s.runFile(ctx, c, exclusive, streams.Output, "stdout")
 	}
 	c.CopyOutCached = []string{streams.Output}
-	return s.runFile(ctx, c, streams.Output)
+	return s.runFile(ctx, c, exclusive, streams.Output)
 }
 
 // runFile takes the first of outputs that the command wrote and releases the others.
-func (s *Sandbox) runFile(ctx context.Context, c *cmd, outputs ...string) (*FileRunResult, error) {
-	results, err := s.client.run(ctx, request{Cmd: []cmd{*c}})
+func (s *Sandbox) runFile(ctx context.Context, c *cmd, exclusive bool, outputs ...string) (*FileRunResult, error) {
+	results, err := s.client.runWith(ctx, request{Cmd: []cmd{*c}}, exclusive)
 	if err != nil {
 		return nil, fmt.Errorf("execute sandbox files: %w", err)
 	}
 	r := results[0]
-	if err := s.correct(*c, &r); err != nil {
-		s.release(results)
-		return nil, err
-	}
 	status := statusToString(r.Status)
 	if status == StatusOK && r.ExitStatus != 0 {
 		status = StatusRE
@@ -267,8 +272,8 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, outputs ...string) (*File
 		}
 	}
 	return &FileRunResult{
-		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Memory: safeInt64(r.Memory),
-		OutputID: r.FileIDs[output], Stderr: []byte(r.Files["stderr"]), Excess: safeDuration(r.Excess), Report: r.Report,
+		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Wall: safeDuration(r.RunTime), Memory: safeInt64(r.Memory),
+		OutputID: r.FileIDs[output], Stderr: []byte(r.Files["stderr"]),
 	}, nil
 }
 
@@ -301,6 +306,21 @@ const interactorOutput = "output.txt"
 // The caller owns OutputID even on failure.
 // With pass set, the interactor runs a pass of a multi-pass test and its input is the pass's.
 func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, solutionLanguage string, interactor Jury, processes int, input, answer File, pass *Pass, solutionLimits, interactorLimits FileRunLimits) (*InteractiveResult, error) {
+	if s.verify == nil {
+		return s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, s.solo)
+	}
+	res, err := s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, false)
+	if err != nil || res.Status == StatusFail || !s.verify.needsSolo(res.SolutionResult.Status, res.SolutionResult.Time, res.SolutionResult.Wall, solutionLimits) {
+		return res, err
+	}
+	s.client.release(res.OutputID)
+	if res.Next != nil {
+		s.client.release(res.Next.InputID, res.Next.StateID)
+	}
+	return s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, true)
+}
+
+func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, solutionLanguage string, interactor Jury, processes int, input, answer File, pass *Pass, solutionLimits, interactorLimits FileRunLimits, exclusive bool) (*InteractiveResult, error) {
 	copies := max(processes, 1)
 	cmds := make([]cmd, 0, copies+1)
 	for i := range copies {
@@ -313,7 +333,6 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 			return nil, err
 		}
 		sol.Files[0], sol.Files[1], sol.CopyOutCached = nil, nil, nil
-		s.metered(sol)
 		cmds = append(cmds, *sol)
 	}
 	args, extra := []string{"/dev/fd/3", interactorOutput}, []File{input}
@@ -349,15 +368,9 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 	if err := pass.files(intr, interactorLimits.Output); err != nil {
 		return nil, err
 	}
-	results, err := s.client.run(ctx, request{Cmd: append(cmds, *intr), PipeMapping: pipes})
+	results, err := s.client.runWith(ctx, request{Cmd: append(cmds, *intr), PipeMapping: pipes}, exclusive)
 	if err != nil {
 		return nil, fmt.Errorf("interactive file execution: %w", err)
-	}
-	for i := range m {
-		if err := s.correct(cmds[i], &results[i]); err != nil {
-			s.release(results)
-			return nil, err
-		}
 	}
 	b := results[m]
 	outputID := b.FileIDs[interactorOutput]
@@ -398,8 +411,9 @@ func solutionRun(results []result) RunResult {
 	run := RunResult{Status: StatusOK}
 	for _, r := range results {
 		if t := safeDuration(r.Time); t >= run.Time {
-			run.Time, run.Excess = t, safeDuration(r.Excess)
+			run.Time = t
 		}
+		run.Wall = max(run.Wall, safeDuration(r.RunTime))
 		run.Memory = max(run.Memory, safeInt64(r.Memory))
 		if status := statusToString(r.Status); r.Status != resultAccepted && (run.Status == StatusOK || limitStatus(status) && !limitStatus(run.Status)) {
 			run.Status, run.ExitStatus, run.Stderr = status, r.ExitStatus, []byte(r.Files["stderr"])

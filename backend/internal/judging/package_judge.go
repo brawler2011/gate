@@ -34,8 +34,8 @@ type PackageJudge struct {
 	WorkDir sandbox.SharedDir
 	// A shared CPU can slow a run past its limit, so a TLE runs again before it stands.
 	RerunTLE bool
-	// Meter is set in strict mode once calibration has run.
-	Meter  func() *sandbox.Meter
+	// Verify is set in strict mode once calibration has run.
+	Verify func() *sandbox.Verify
 	Logger *slog.Logger
 }
 
@@ -134,8 +134,8 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		p, pretests = p.Pretests()
 	}
 	sb := sandbox.NewSandbox(j.Client, j.Languages)
-	if j.Meter != nil {
-		sb = sb.WithMeter(j.Meter())
+	if j.Verify != nil {
+		sb = sb.WithVerify(j.Verify())
 	}
 	graders, err := pkg.Graders()
 	if err != nil {

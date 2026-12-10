@@ -18,7 +18,10 @@ import (
 var ErrUnavailable = errors.New("go-judge unavailable")
 
 // Client runs commands through go-judge's HTTP API.
-type Client struct{ endpoint }
+type Client struct {
+	endpoint
+	solo *soloGate
+}
 
 // The HTTP client should have no timeout: runs are bounded by their limits and ctx.
 func NewClient(base string, client *http.Client) (*Client, error) {
@@ -26,7 +29,7 @@ func NewClient(base string, client *http.Client) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{e}, nil
+	return &Client{endpoint: e, solo: &soloGate{}}, nil
 }
 
 // cmdFile mirrors go-judge's JSON CmdFile; exactly one source is set.
@@ -52,8 +55,6 @@ type cmd struct {
 	CopyOut       []string           `json:"copyOut,omitempty"`
 	CopyOutCached []string           `json:"copyOutCached,omitempty"`
 	CopyOutMax    uint64             `json:"copyOutMax,omitempty"`
-	// limit is a metered command's own CPU limit.
-	limit uint64
 }
 
 type pipeIndex struct {
@@ -83,8 +84,6 @@ type result struct {
 	Files      map[string]string `json:"files"`
 	FileIDs    map[string]string `json:"fileIds"`
 	FileError  []fileError       `json:"fileError"`
-	Excess     uint64            `json:"-"`
-	Report     string            `json:"-"`
 }
 
 type fileError struct {
@@ -113,6 +112,17 @@ func collector(name string, max int64, pipe bool) *cmdFile {
 }
 
 func (c *Client) run(ctx context.Context, req request) ([]result, error) {
+	return c.runWith(ctx, req, false)
+}
+
+func (c *Client) runWith(ctx context.Context, req request, exclusive bool) ([]result, error) {
+	if c.solo != nil {
+		release, err := c.solo.acquire(ctx, exclusive)
+		if err != nil {
+			return nil, fmt.Errorf("wait for sandbox slot: %w", err)
+		}
+		defer release()
+	}
 	for i := range req.Cmd {
 		// Stack counts towards memory; without this go-judge keeps a small default stack that deep recursion overflows.
 		req.Cmd[i].StackLimit = req.Cmd[i].MemoryLimit

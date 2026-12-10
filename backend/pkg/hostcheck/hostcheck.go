@@ -18,8 +18,8 @@ import (
 )
 
 type Host struct {
-	// Where sysfs, procfs and resctrl are mounted.
-	Sys, Proc, Resctrl string
+	// Where sysfs and procfs are mounted.
+	Sys, Proc string
 	// Container runtimes mask /proc/interrupts, so it is read where it is not.
 	Interrupts func(context.Context) ([]byte, error)
 }
@@ -115,8 +115,15 @@ func (h Host) Settings(cores []int) []string {
 	h.irqDefault(&f, cores)
 	h.numa(&f, cores)
 	h.power(&f)
-	h.resctrl(&f, cores, h.counting(&f))
+	h.hugePages(&f)
 	return f
+}
+
+// hugePages checks that transparent huge pages are off: they make page faults, and so system time, vary between runs.
+func (h Host) hugePages(f *findings) {
+	if v, ok := f.read(filepath.Join(h.Sys, "kernel/mm/transparent_hugepage/enabled")); ok && !strings.Contains(v, "[never]") {
+		f.add("transparent huge pages are not off: %s", v)
+	}
 }
 
 func (h Host) irqDefault(f *findings, cores []int) {

@@ -5,12 +5,11 @@ import (
 	"errors"
 	"net"
 
-	"github.com/brawler2011/gate/backend/pkg/cpuprofile"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 )
 
 func IsTemporary(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, sandbox.ErrUnavailable) || errors.Is(err, cpuprofile.ErrSetup) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, sandbox.ErrUnavailable) {
 		return true
 	}
 	var network net.Error

@@ -57,8 +57,7 @@ type RunResult struct {
 	Status     Status
 	ExitStatus int
 	Time       time.Duration
-	// Excess is what a metered run's Time no longer includes.
-	Excess time.Duration
+	Wall       time.Duration
 	Memory     int64 // in bytes
 	Stdout     []byte
 	Stderr     []byte
@@ -92,76 +91,42 @@ type Executable struct {
 type Sandbox struct {
 	client *Client
 	config *Config
-	meter  *Meter
+	verify *Verify
+	solo   bool
 }
 
-// Meter wraps solution runs in the judge image's gate-meter, which counts what their CPU time is made of.
-type Meter struct {
-	// Events is gate-meter's event list.
-	Events string
-	// Excess turns a run's report into the CPU time its neighbours added; an error means the run cannot be judged.
-	Excess func(report string) (time.Duration, error)
-	// Lost hears of such errors, so that judging stops.
-	Lost func(error)
+// Verify re-runs a TLE or borderline solution test alone on the worker so neighbours cannot decide a verdict.
+type Verify struct {
+	// Threshold is the share of the CPU or wall limit above which a parallel run is re-verified alone.
+	Threshold float64
 }
 
-const meterReport = "meter"
-
-// WithMeter meters solution runs. They get twice their CPU and wall limits, since the corrected time decides TLE.
-func (s *Sandbox) WithMeter(m *Meter) *Sandbox {
+// WithVerify runs solutions in parallel and re-verifies any TLE or borderline run alone.
+func (s *Sandbox) WithVerify(v *Verify) *Sandbox {
 	c := *s
-	c.meter = m
+	c.verify = v
+	if v != nil {
+		c.solo = false
+	}
 	return &c
 }
 
-// release frees every file the results hold, for a caller that returns none of them.
-func (s *Sandbox) release(results []result) {
-	for _, r := range results {
-		for _, id := range r.FileIDs {
-			s.client.release(id)
-		}
-	}
+// Solo runs solutions alone on the worker with exact limits, for quiet reference timing.
+func (s *Sandbox) Solo() *Sandbox {
+	c := *s
+	c.solo = true
+	c.verify = nil
+	return &c
 }
 
-// metered wraps a solution command, whose files must be the three standard streams, so the report is fd 3.
-func (s *Sandbox) metered(c *cmd) {
-	if s.meter == nil {
-		return
+func (v *Verify) needsSolo(status Status, cpu, wall time.Duration, limits FileRunLimits) bool {
+	if status == StatusFail {
+		return false
 	}
-	c.Args = append([]string{"/usr/bin/gate-meter", s.meter.Events, "--"}, c.Args...)
-	c.Files = append(c.Files, collector(meterReport, 4096, false))
-	c.limit = c.CPULimit
-	c.CPULimit, c.ClockLimit = 2*c.CPULimit, 2*c.ClockLimit
-	// The meter is a process of its own.
-	c.ProcLimit++
-}
-
-// correct takes from a metered run's time what its neighbours added; a run then over its limit exceeded it.
-func (s *Sandbox) correct(c cmd, r *result) error {
-	if c.limit == 0 {
-		return nil
+	if status == StatusTLE {
+		return true
 	}
-	report := r.Files[meterReport]
-	delete(r.Files, meterReport)
-	r.Report = report
-	switch {
-	// Killed by a limit, or the program killed the meter: there is nothing to correct.
-	case r.Status == resultTimeLimit || r.Status == resultMemoryLimit || r.Status == resultOutputLimit:
-		return nil
-	case r.Status == resultSignalled && report == "":
-		return nil
-	}
-	excess, err := s.meter.Excess(report)
-	if err != nil {
-		s.meter.Lost(err)
-		return err
-	}
-	r.Excess = min(uint64(max(excess, 0)), r.Time) //nolint:gosec // non-negative
-	r.Time -= r.Excess
-	if r.Time > c.limit && (r.Status == resultAccepted || r.Status == resultNonzeroExit || r.Status == resultSignalled) {
-		r.Status = resultTimeLimit
-	}
-	return nil
+	return cpu > time.Duration(float64(limits.CPU)*v.Threshold) || wall > time.Duration(float64(limits.Wall)*v.Threshold)
 }
 
 func NewSandbox(client *Client, config *Config) *Sandbox {

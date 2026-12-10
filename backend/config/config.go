@@ -38,7 +38,7 @@ type GoJudge struct {
 	// Where go-judge sees problems.work_dir; it reads test files from there by path.
 	WorkDir string `yaml:"work_dir"`
 	// Programs go-judge runs at once, and one build's concurrent steps; 0 means the physical cores available.
-	// Strict mode requires 0: the judge cores decide.
+	// Strict mode requires 0: judge.cpus decides.
 	Parallelism *int `yaml:"parallelism"`
 }
 
@@ -114,18 +114,21 @@ const (
 )
 
 type Judge struct {
-	Mode    JudgeMode `yaml:"mode"`
-	Workers int       `yaml:"workers"`
+	Mode JudgeMode `yaml:"mode"`
+	// Strict mode: the kernel CPU list go-judge runs programs on, one at a time per core.
+	CPUs    string `yaml:"cpus"`
+	Workers int    `yaml:"workers"`
 	// API instances read judge languages here because they have no sandbox.
 	ManifestDir string `yaml:"manifest_dir"`
 }
 
-// Resctrl is where the host's resctrl is mounted; strict mode judges on its one-CPU groups.
-const Resctrl = "/sys/fs/resctrl"
-
 // Cores are the strict mode's judge cores.
 func (j Judge) Cores() ([]int, error) {
-	return cpus.JudgeCores(Resctrl) //nolint:wrapcheck // names the mount
+	cores, err := cpus.ParseList(j.CPUs)
+	if err != nil {
+		return nil, fmt.Errorf("judge.cpus: %w", err)
+	}
+	return cores, nil
 }
 
 type Mode string
@@ -197,10 +200,13 @@ func (c Config) Validate(mode Mode) error {
 		v.check(filepath.IsAbs(c.GoJudge.WorkDir), "go_judge.work_dir", "must be an absolute path")
 		v.check(c.Judge.Workers >= 1, "judge.workers", "must be at least 1")
 		v.check(c.GoJudge.Parallelism != nil && *c.GoJudge.Parallelism >= 0, "go_judge.parallelism", "must be set, 0 to detect physical cores")
+		cores, err := c.Judge.Cores()
 		switch c.Judge.Mode {
 		case JudgeDirty:
+			v.check(c.Judge.CPUs == "", "judge.cpus", "is only for strict mode")
 		case JudgeStrict:
-			v.check(c.GoJudge.Parallelism == nil || *c.GoJudge.Parallelism == 0, "go_judge.parallelism", "must be 0 in strict mode, the resctrl groups decide")
+			v.check(err == nil && len(cores) > 0, "judge.cpus", "must be a non-empty CPU list")
+			v.check(c.GoJudge.Parallelism == nil || *c.GoJudge.Parallelism == 0, "go_judge.parallelism", "must be 0 in strict mode, judge.cpus decides")
 		default:
 			v.fail("judge.mode", "must be %q or %q", JudgeDirty, JudgeStrict)
 		}

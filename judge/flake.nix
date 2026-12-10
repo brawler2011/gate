@@ -130,12 +130,6 @@
       # Copy content only: checkout file modes must not affect image identity.
       source = name: pkgs.writeText name (builtins.readFile (./. + "/${name}"));
 
-      # Static, so loading it costs the metered run nothing measurable.
-      meter = pkgs.pkgsStatic.runCommandCC "gate-meter" { } ''
-        mkdir -p $out/bin
-        $CC -O2 -Wall -Werror -o $out/bin/gate-meter ${source "meter.c"}
-      '';
-
 
       # Each image installs the configurations of its variant; the manifest keeps the whole catalog.
       mkImage =
@@ -156,7 +150,6 @@
             paths = [
               pkgs.bash
               pkgs.coreutils
-              meter
               javacJar
               kotlincJar
             ]

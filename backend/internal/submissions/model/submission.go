@@ -43,11 +43,9 @@ type TestDetailItem struct {
 	TestIndex int32  `json:"test_index"`
 	Verdict   string `json:"verdict"`
 	TimeMs    int32  `json:"time_ms"`
-	// CorrectionMs is what strict judging took off the run's CPU time for its neighbours; stored, not shown.
-	CorrectionMs *int32 `json:"correction_ms,omitempty"`
-	MemoryKb     int32  `json:"memory_kb"`
-	Sample       bool   `json:"sample,omitempty"`
-	Group        string `json:"group,omitempty"`
+	MemoryKb  int32  `json:"memory_kb"`
+	Sample    bool   `json:"sample,omitempty"`
+	Group     string `json:"group,omitempty"`
 	// Points the test earned on a points problem.
 	Points *points.Value `json:"points,omitempty"`
 }
