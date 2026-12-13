@@ -158,6 +158,7 @@ func TestWithOvershoot(t *testing.T) {
 	assert.Equal(t, FileRunLimits{CPU: 5500 * time.Millisecond, Wall: 15 * time.Second}, withOvershoot(FileRunLimits{CPU: 5 * time.Second, Wall: 15 * time.Second}))
 	assert.Equal(t, FileRunLimits{CPU: 16 * time.Second, Wall: 45 * time.Second}, withOvershoot(FileRunLimits{CPU: 15 * time.Second, Wall: 45 * time.Second}))
 	assert.Equal(t, FileRunLimits{CPU: 0, Wall: time.Second}, withOvershoot(FileRunLimits{CPU: 0, Wall: time.Second}))
+	assert.Equal(t, FileRunLimits{CPU: time.Second, Wall: 0}, withOvershoot(FileRunLimits{CPU: time.Second, Wall: 0}))
 }
 
 func TestSoloRunBlocksConcurrentSharedRuns(t *testing.T) {

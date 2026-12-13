@@ -217,7 +217,7 @@ const (
 
 // withOvershoot gives solutions a small margin past the CPU limit so TLEs report how far over they ran.
 func withOvershoot(limits FileRunLimits) FileRunLimits {
-	if limits.CPU <= 0 {
+	if limits.CPU <= 0 || limits.Wall <= 0 {
 		return limits
 	}
 	limits.CPU += min(max(limits.CPU/10, minTimeOvershoot), maxTimeOvershoot)
