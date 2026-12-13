@@ -107,7 +107,7 @@ type Email struct {
 type JudgeMode string
 
 const (
-	// JudgeDirty shares the CPU with everything else and re-runs a TLE before it stands.
+	// JudgeDirty shares the CPU with everything else, with no host checks.
 	JudgeDirty JudgeMode = "dirty"
 	// JudgeStrict judges only on verified dedicated cores (deploy/strict-judging.md).
 	JudgeStrict JudgeMode = "strict"
