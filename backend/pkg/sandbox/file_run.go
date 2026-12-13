@@ -210,12 +210,27 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 	return s.runSolutionOnce(ctx, executable, language, input, streams, limits, true)
 }
 
+const (
+	minTimeOvershoot = 200 * time.Millisecond
+	maxTimeOvershoot = time.Second
+)
+
+// withOvershoot gives solutions a small margin past the CPU limit so TLEs report how far over they ran.
+func withOvershoot(limits FileRunLimits) FileRunLimits {
+	if limits.CPU <= 0 {
+		return limits
+	}
+	limits.CPU += min(max(limits.CPU/10, minTimeOvershoot), maxTimeOvershoot)
+	limits.Wall = max(limits.Wall, limits.CPU)
+	return limits
+}
+
 func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits, exclusive bool) (*FileRunResult, error) {
 	stdin := input
 	if streams.Input != "" && !streams.Either {
 		stdin = File{}
 	}
-	c, err := s.fileCommand(executable, language, stdin, nil, nil, limits)
+	c, err := s.fileCommand(executable, language, stdin, nil, nil, withOvershoot(limits))
 	if err != nil {
 		return nil, err
 	}
@@ -237,15 +252,24 @@ func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, la
 		}
 		c.CopyIn[name] = *r
 	}
+	var res *FileRunResult
 	switch {
 	case streams.Output == "":
-		return s.runFile(ctx, c, exclusive, "stdout")
+		res, err = s.runFile(ctx, c, exclusive, "stdout")
 	case streams.Either:
 		c.CopyOutCached = []string{streams.Output + "?", "stdout"}
-		return s.runFile(ctx, c, exclusive, streams.Output, "stdout")
+		res, err = s.runFile(ctx, c, exclusive, streams.Output, "stdout")
+	default:
+		c.CopyOutCached = []string{streams.Output}
+		res, err = s.runFile(ctx, c, exclusive, streams.Output)
 	}
-	c.CopyOutCached = []string{streams.Output}
-	return s.runFile(ctx, c, exclusive, streams.Output)
+	if err != nil {
+		return nil, err
+	}
+	if res.Status != StatusFail && (res.Time > limits.CPU || res.Wall > limits.Wall) {
+		res.Status = StatusTLE
+	}
+	return res, nil
 }
 
 // runFile takes the first of outputs that the command wrote and releases the others.
@@ -328,7 +352,7 @@ func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, so
 		if processes > 0 {
 			args = []string{strconv.Itoa(i)}
 		}
-		sol, err := s.fileCommand(solution, solutionLanguage, File{}, args, nil, solutionLimits)
+		sol, err := s.fileCommand(solution, solutionLanguage, File{}, args, nil, withOvershoot(solutionLimits))
 		if err != nil {
 			return nil, err
 		}
@@ -376,9 +400,9 @@ func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, so
 	outputID := b.FileIDs[interactorOutput]
 	status, score, message := interactor.verdict(b, "")
 	next := s.next(pass, b, &status, &message)
-	sol := solutionRun(results[:m])
+	sol := solutionRun(results[:m], solutionLimits)
 	// As in DOMjudge, a rejection wins over the solution's failure only when the interactor exited first.
-	interactorRejected := status != StatusOK && status != StatusPoints && exitedBefore(b, results[:m])
+	interactorRejected := status != StatusOK && status != StatusPoints && exitedBefore(b, results[:m], solutionLimits)
 	if sol.Status != StatusOK && status != StatusFail && !interactorRejected {
 		status, score = sol.Status, nil
 	}
@@ -394,9 +418,9 @@ func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, so
 const exitSkew = 100 * time.Millisecond
 
 // exitedBefore reports whether r ended before the first failed solution copy.
-func exitedBefore(r result, solutions []result) bool {
+func exitedBefore(r result, solutions []result, limits FileRunLimits) bool {
 	for _, s := range solutions {
-		if s.Status != resultAccepted && safeDuration(r.RunTime)+exitSkew >= safeDuration(s.RunTime) {
+		if resultStatus(s, limits) != StatusOK && safeDuration(r.RunTime)+exitSkew >= safeDuration(s.RunTime) {
 			return false
 		}
 	}
@@ -405,9 +429,17 @@ func exitedBefore(r result, solutions []result) bool {
 
 func limitStatus(s Status) bool { return s == StatusTLE || s == StatusMLE || s == StatusOLE }
 
+func resultStatus(r result, limits FileRunLimits) Status {
+	status := statusToString(r.Status)
+	if status != StatusFail && (safeDuration(r.Time) > limits.CPU || safeDuration(r.RunTime) > limits.Wall) {
+		return StatusTLE
+	}
+	return status
+}
+
 // solutionRun reports the largest time and memory of the copies and the copy that failed, preferring an exceeded limit
 // over a copy killed by the pipes closing after it.
-func solutionRun(results []result) RunResult {
+func solutionRun(results []result, limits FileRunLimits) RunResult {
 	run := RunResult{Status: StatusOK}
 	for _, r := range results {
 		if t := safeDuration(r.Time); t >= run.Time {
@@ -415,7 +447,7 @@ func solutionRun(results []result) RunResult {
 		}
 		run.Wall = max(run.Wall, safeDuration(r.RunTime))
 		run.Memory = max(run.Memory, safeInt64(r.Memory))
-		if status := statusToString(r.Status); r.Status != resultAccepted && (run.Status == StatusOK || limitStatus(status) && !limitStatus(run.Status)) {
+		if status := resultStatus(r, limits); status != StatusOK && (run.Status == StatusOK || limitStatus(status) && !limitStatus(run.Status)) {
 			run.Status, run.ExitStatus, run.Stderr = status, r.ExitStatus, []byte(r.Files["stderr"])
 		}
 	}

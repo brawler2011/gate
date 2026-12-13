@@ -55,10 +55,10 @@ func TestVerifyRunSolution(t *testing.T) {
 		},
 		"parallel TLE confirmed solo": {
 			responses: []string{
-				`{"status":"Time Limit Exceeded","time":1000000000,"runTime":1020000000}`,
-				`{"status":"Time Limit Exceeded","time":1000000000,"runTime":1010000000}`,
+				`{"status":"Time Limit Exceeded","time":1200000000,"runTime":1220000000}`,
+				`{"status":"Accepted","time":1050000000,"runTime":1060000000}`,
 			},
-			wantCalls: 2, status: StatusTLE, time: time.Second,
+			wantCalls: 2, status: StatusTLE, time: 1050 * time.Millisecond,
 		},
 		"fast RE skips solo": {
 			responses: []string{`{"status":"Nonzero Exit Status","exitStatus":1,"time":100000000,"runTime":120000000}`},
@@ -104,7 +104,7 @@ func TestVerifyRunSolution(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, calls, tc.wantCalls)
 			for _, call := range calls {
-				assert.Equal(t, uint64(time.Second), call.Cmd[0].CPULimit)
+				assert.Equal(t, uint64(1200*time.Millisecond), call.Cmd[0].CPULimit)
 				assert.Equal(t, uint64(3*time.Second), call.Cmd[0].ClockLimit)
 			}
 			assert.Equal(t, tc.status, r.Status)
@@ -146,10 +146,18 @@ func TestVerifyInteractFilesRerunReleasesAndChecksWall(t *testing.T) {
 	res, err := sb.InteractFiles(t.Context(), Executable{PrimaryFileID: "sol"}, "c", Jury{Executable: Executable{PrimaryFileID: "intr"}, Language: "c"}, 0, FileID("in1"), File{}, nil, solLimits, auxLimits)
 	require.NoError(t, err)
 	require.Len(t, calls, 2)
+	assert.Equal(t, uint64(1200*time.Millisecond), calls[0].Cmd[0].CPULimit)
 	assert.Equal(t, uint64(4*time.Second), calls[0].Cmd[1].ClockLimit)
 	assert.Equal(t, StatusOK, res.Status)
 	assert.Equal(t, "out2", res.OutputID)
 	assert.Equal(t, []string{"out1"}, deleted)
+}
+
+func TestWithOvershoot(t *testing.T) {
+	assert.Equal(t, FileRunLimits{CPU: 250 * time.Millisecond, Wall: 250 * time.Millisecond}, withOvershoot(FileRunLimits{CPU: 50 * time.Millisecond, Wall: 150 * time.Millisecond}))
+	assert.Equal(t, FileRunLimits{CPU: 5500 * time.Millisecond, Wall: 15 * time.Second}, withOvershoot(FileRunLimits{CPU: 5 * time.Second, Wall: 15 * time.Second}))
+	assert.Equal(t, FileRunLimits{CPU: 16 * time.Second, Wall: 45 * time.Second}, withOvershoot(FileRunLimits{CPU: 15 * time.Second, Wall: 45 * time.Second}))
+	assert.Equal(t, FileRunLimits{CPU: 0, Wall: time.Second}, withOvershoot(FileRunLimits{CPU: 0, Wall: time.Second}))
 }
 
 func TestSoloRunBlocksConcurrentSharedRuns(t *testing.T) {
