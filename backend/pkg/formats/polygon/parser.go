@@ -212,7 +212,7 @@ func Language(sourceType string) (string, error) {
 var tagVerdicts = map[string][]string{
 	"main":                            {"OK"},
 	"accepted":                        {"OK"},
-	"rejected":                        {"WA", "PE", "TLE", "MLE", "OLE", "RE"},
+	"rejected":                        {"WA", "PE", "TLE", "ILE", "MLE", "OLE", "RE"},
 	"wrong-answer":                    {"WA"},
 	"presentation-error":              {"PE"},
 	"time-limit-exceeded":             {"TLE"},

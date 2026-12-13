@@ -22912,6 +22912,8 @@ func (s *ProblemSolutionVerdict) Decode(d *jx.Decoder) error {
 		*s = ProblemSolutionVerdictPE
 	case ProblemSolutionVerdictTLE:
 		*s = ProblemSolutionVerdictTLE
+	case ProblemSolutionVerdictILE:
+		*s = ProblemSolutionVerdictILE
 	case ProblemSolutionVerdictMLE:
 		*s = ProblemSolutionVerdictMLE
 	case ProblemSolutionVerdictOLE:

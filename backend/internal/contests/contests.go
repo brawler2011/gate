@@ -816,7 +816,7 @@ func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem
 		if sub.State == submissionsmodel.Accepted {
 			solved = true
 			firstACTime = &sub.CreatedAt
-		} else if sub.State == submissionsmodel.GotTL || sub.State == submissionsmodel.GotML ||
+		} else if sub.State == submissionsmodel.GotTL || sub.State == submissionsmodel.GotIL || sub.State == submissionsmodel.GotML ||
 			sub.State == submissionsmodel.GotRE || sub.State == submissionsmodel.GotPE || sub.State == submissionsmodel.GotWA || sub.State == submissionsmodel.Partial || sub.State == submissionsmodel.GotOL || sub.State == submissionsmodel.Disqualified {
 			failedAttempts++
 		}

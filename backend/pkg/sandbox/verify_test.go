@@ -44,7 +44,7 @@ func TestVerifyRunSolution(t *testing.T) {
 				`{"status":"Accepted","time":50000000,"runTime":2900000000,"fileIds":{"stdout":"p1"}}`,
 				`{"status":"Time Limit Exceeded","time":50000000,"runTime":3000000000}`,
 			},
-			wantCalls: 2, status: StatusTLE, time: 50 * time.Millisecond, deleted: []string{"p1"},
+			wantCalls: 2, status: StatusILE, time: 50 * time.Millisecond, deleted: []string{"p1"},
 		},
 		"parallel TLE saved by solo": {
 			responses: []string{
@@ -159,6 +159,25 @@ func TestWithOvershoot(t *testing.T) {
 	assert.Equal(t, FileRunLimits{CPU: 16 * time.Second, Wall: 45 * time.Second}, withOvershoot(FileRunLimits{CPU: 15 * time.Second, Wall: 45 * time.Second}))
 	assert.Equal(t, FileRunLimits{CPU: 0, Wall: time.Second}, withOvershoot(FileRunLimits{CPU: 0, Wall: time.Second}))
 	assert.Equal(t, FileRunLimits{CPU: time.Second, Wall: 0}, withOvershoot(FileRunLimits{CPU: time.Second, Wall: 0}))
+}
+
+func TestInteractFilesClockLimitIsILE(t *testing.T) {
+	solLimits := FileRunLimits{CPU: time.Second, Wall: 3 * time.Second, Memory: 64 * bytesize.MiB, Processes: 1, Output: bytesize.KiB, Diagnostic: bytesize.KiB}
+	auxLimits := FileRunLimits{CPU: 2 * time.Second, Wall: 4 * time.Second, Memory: 64 * bytesize.MiB, Processes: 1, Output: bytesize.KiB, Diagnostic: bytesize.KiB}
+	cfg := &Config{Langs: map[string]Language{"c": {Type: "compiler", CompileFile: "a.out", Execute: "${dir}/${name}"}}}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"status":"Time Limit Exceeded","time":20000000,"runTime":3000000000},{"status":"Accepted","time":10000000,"runTime":3000000000}]`))
+	}))
+	defer server.Close()
+	client, err := NewClient(server.URL, server.Client())
+	require.NoError(t, err)
+
+	res, err := NewSandbox(client, cfg).InteractFiles(t.Context(), Executable{PrimaryFileID: "sol"}, "c", Jury{Executable: Executable{PrimaryFileID: "intr"}, Language: "c"}, 0, FileID("in1"), File{}, nil, solLimits, auxLimits)
+	require.NoError(t, err)
+	assert.Equal(t, StatusILE, res.Status)
+	assert.Equal(t, StatusILE, res.SolutionResult.Status)
+	assert.Equal(t, 20*time.Millisecond, res.SolutionResult.Time)
 }
 
 func TestSoloRunBlocksConcurrentSharedRuns(t *testing.T) {

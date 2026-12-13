@@ -1890,7 +1890,7 @@ export interface components {
             points: number | null;
         };
         /** @enum {string} */
-        ProblemSolutionVerdict: "OK" | "WA" | "PE" | "TLE" | "MLE" | "OLE" | "RE" | "FAIL" | "POINTS" | "CE";
+        ProblemSolutionVerdict: "OK" | "WA" | "PE" | "TLE" | "ILE" | "MLE" | "OLE" | "RE" | "FAIL" | "POINTS" | "CE";
         /** @description What a build saw of a solution. */
         ProblemBuildSolution: {
             name: string;

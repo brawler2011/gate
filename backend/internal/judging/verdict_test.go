@@ -123,6 +123,15 @@ func TestVerdictCalculation(t *testing.T) {
 		assert.Equal(t, submissionsmodel.GotTL, verdict.State)
 	})
 
+	t.Run("StandardVerdict_IdlenessLimitExceeded", func(t *testing.T) {
+		calculator := NewVerdictCalculator(testProblem())
+		verdict := calculator.Calculate(award(testProblem(), []TestResult{{TestNumber: 1, Verdict: "OK"}, {TestNumber: 2, Verdict: "ILE", Time: 10000000}}))
+		assert.Equal(t, submissionsmodel.GotIL, verdict.State)
+		require.NotNil(t, verdict.FailedTest)
+		assert.Equal(t, 2, *verdict.FailedTest)
+		assert.Equal(t, int32(10), verdict.MaxTime)
+	})
+
 	t.Run("StandardVerdict_OutputLimitExceeded", func(t *testing.T) {
 		calculator := NewVerdictCalculator(testProblem())
 		verdict := calculator.Calculate(award(testProblem(), []TestResult{{TestNumber: 1, Verdict: "OK"}, {TestNumber: 2, Verdict: "OLE"}}))
