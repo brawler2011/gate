@@ -14,7 +14,6 @@ Install [mise](https://mise.jdx.dev) and [Docker](https://docs.docker.com/get-do
 ```sh
 mise install                    # Go, Bun, Task and the other tools pinned in mise.toml
 bun install --frozen-lockfile
-task hooks:install
 ```
 
 ## Running locally
@@ -25,3 +24,5 @@ task infra:up                   # PostgreSQL, SeaweedFS, go-judge, typeset via D
 task be:migrate
 task dev                        # backend on :8080, frontend on http://localhost:3000
 ```
+
+See [deploy/README.md](deploy/README.md) for production deployment and strict-judging host setup.
