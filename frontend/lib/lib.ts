@@ -57,6 +57,8 @@ export const StateColor = (state?: number | string): string => {
       return "yellow";
     case 109:
       return "red";
+    case 110:
+      return "red";
     case 200:
       return "green";
     case 300:
@@ -99,6 +101,9 @@ export const StateString = (state?: number | string, failedTest?: number | null,
     case 109:
       baseString = "Превышен лимит вывода";
       break;
+    case 110:
+      baseString = "Превышено время ожидания";
+      break;
     case 200:
       return pretests ? "Претесты пройдены" : "Принято";
     case 300:
@@ -139,6 +144,8 @@ export const ShortVerdictString = (state?: number | string, failedTest?: number 
       return "PT";
     case 109:
       return `OLE${testSuffix}`;
+    case 110:
+      return `ILE${testSuffix}`;
     case 200:
       return pretests ? "PP" : "AC";
     case 300:

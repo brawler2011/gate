@@ -221,6 +221,7 @@ const VERDICTS: {value: ProblemSolutionVerdict; label: string}[] = [
   {value: "WA", label: "WA — неправильный ответ"},
   {value: "PE", label: "PE — ошибка представления"},
   {value: "TLE", label: "TLE — превышено время"},
+  {value: "ILE", label: "ILE — превышено время ожидания"},
   {value: "MLE", label: "MLE — превышена память"},
   {value: "OLE", label: "OLE — превышен вывод"},
   {value: "RE", label: "RE — ошибка выполнения"},

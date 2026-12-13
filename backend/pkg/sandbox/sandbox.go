@@ -45,6 +45,7 @@ const (
 	StatusWA     Status = "WA"
 	StatusPE     Status = "PE"
 	StatusTLE    Status = "TLE"
+	StatusILE    Status = "ILE"
 	StatusMLE    Status = "MLE"
 	StatusOLE    Status = "OLE"
 	StatusRE     Status = "RE"
@@ -123,7 +124,7 @@ func (v *Verify) needsSolo(status Status, cpu, wall time.Duration, limits FileRu
 	if status == StatusFail {
 		return false
 	}
-	if status == StatusTLE {
+	if status == StatusTLE || status == StatusILE {
 		return true
 	}
 	return cpu > time.Duration(float64(limits.CPU)*v.Threshold) || wall > time.Duration(float64(limits.Wall)*v.Threshold)

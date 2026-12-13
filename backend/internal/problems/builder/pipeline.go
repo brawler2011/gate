@@ -1078,7 +1078,7 @@ func answerFailure(solution *string, verdict, message string) error {
 func (e *execution) judge(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration) (judging.TestResult, error) {
 	for rerun := !e.pipeline.Strict; ; rerun = false {
 		result, err := e.judgeOnce(ctx, name, test, args, inputID, answerID, limit)
-		if err != nil || !rerun || result.Verdict != string(sandbox.StatusTLE) {
+		if err != nil || !rerun || (result.Verdict != string(sandbox.StatusTLE) && result.Verdict != string(sandbox.StatusILE)) {
 			return result, err
 		}
 	}
