@@ -32,8 +32,6 @@ type PackageJudge struct {
 	Limits model.BuildLimits
 	// Packages are read by go-judge from the worker's disk cache.
 	WorkDir sandbox.SharedDir
-	// A shared CPU can slow a run past its limit, so a TLE runs again before it stands.
-	RerunTLE bool
 	// Verify is set in strict mode once calibration has run.
 	Verify func() *sandbox.Verify
 	Logger *slog.Logger
@@ -222,10 +220,6 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 		Input: input, Answer: answer, Limits: limits, Aux: j.Limits.Auxiliary, Points: test.Test.Points, Grading: p.Grading,
 	}
 	r, err := trial.Run(ctx)
-	if err == nil && j.RerunTLE && r.Verdict == string(sandbox.StatusTLE) {
-		j.release(r.OutputID)
-		r, err = trial.Run(ctx)
-	}
 	defer j.release(r.OutputID)
 	if err != nil {
 		return TestResult{}, err
