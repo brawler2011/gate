@@ -187,7 +187,7 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		subtasks = newSubtaskTracker(p)
 	}
 	for _, test := range tests {
-		if subtasks != nil && subtasks.Skip(test.Group) {
+		if subtasks != nil && subtasks.Skip(test.Group, test.Test.Ordinal) {
 			continue
 		}
 		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {
@@ -292,7 +292,7 @@ func (j *PackageJudge) JudgeOutputs(ctx context.Context, pkg *LoadedPackage, sub
 		subtasks = newSubtaskTracker(p)
 	}
 	for _, test := range tests {
-		if subtasks != nil && subtasks.Skip(test.Group) {
+		if subtasks != nil && subtasks.Skip(test.Group, test.Test.Ordinal) {
 			continue
 		}
 		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {

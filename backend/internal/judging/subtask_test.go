@@ -15,7 +15,7 @@ import (
 func runWithShortCircuit(p *gfmt.Problem, outcomes map[int]TestResult) (ran []int, results []TestResult) {
 	tracker := newSubtaskTracker(p)
 	for _, gt := range p.Tests() {
-		if tracker.Skip(gt.Group) {
+		if tracker.Skip(gt.Group, gt.Test.Ordinal) {
 			continue
 		}
 		ran = append(ran, gt.Test.Ordinal)
@@ -118,6 +118,27 @@ func TestSubtaskShortCircuit(t *testing.T) {
 			}}},
 			outcomes: map[int]TestResult{
 				1: {Verdict: "WA"}, 2: {Verdict: "OK"}, 3: {Verdict: "OK"},
+			},
+			wantRan: []int{1, 2, 3},
+		},
+		"zero-point passing test in min group does not skip rest or cause IE": {
+			problem: &gfmt.Problem{Type: "standard", Grading: spec.GradingPoints, Testset: gfmt.Group{Groups: []gfmt.Group{
+				{Name: "samples", Aggregate: "min", Tests: []gfmt.Test{test(1, 0), test(2, 0)}},
+				{Name: "g1", Aggregate: "min", StopOnFailure: true, Tests: []gfmt.Test{test(3, 100)}},
+			}}},
+			outcomes: map[int]TestResult{
+				1: {Verdict: "OK"}, 2: {Verdict: "OK"}, 3: {Verdict: "WA"},
+			},
+			wantRan:  []int{1, 2, 3},
+			wantZero: submissionsmodel.GotWA,
+		},
+		"interleaved subgroup before failed direct test keeps running": {
+			problem: &gfmt.Problem{Type: "standard", Grading: spec.GradingPoints, Testset: gfmt.Group{Groups: []gfmt.Group{
+				{Name: "a", StopOnFailure: true, Tests: []gfmt.Test{test(2, 10), test(4, 10)},
+					Groups: []gfmt.Group{{Name: "b", Tests: []gfmt.Test{test(1, 5), test(3, 5)}}}},
+			}}},
+			outcomes: map[int]TestResult{
+				1: {Verdict: "OK"}, 2: {Verdict: "WA"}, 3: {Verdict: "OK"}, 4: {Verdict: "OK"},
 			},
 			wantRan: []int{1, 2, 3},
 		},

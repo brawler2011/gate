@@ -1,40 +1,50 @@
 package judging
 
 import (
+	"math"
+
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 )
 
 // subtaskTracker tracks failed and decided subtask groups during points judging
 // so tests that can no longer change any group's score or pass state are skipped.
 type subtaskTracker struct {
-	parent           map[*gfmt.Group]*gfmt.Group
-	byName           map[string]*gfmt.Group
-	dependents       map[*gfmt.Group][]*gfmt.Group
-	failed           map[*gfmt.Group]bool
-	firstFailedChild map[*gfmt.Group]*gfmt.Group // nil means a direct test of the group failed first
-	zeroed           map[*gfmt.Group]bool
+	parent         map[*gfmt.Group]*gfmt.Group
+	byName         map[string]*gfmt.Group
+	dependents     map[*gfmt.Group][]*gfmt.Group
+	first          map[*gfmt.Group]int
+	failed         map[*gfmt.Group]bool
+	firstFailedOrd map[*gfmt.Group]int // minimum item first-ordinal that failed in a group
+	zeroed         map[*gfmt.Group]bool
 }
 
 func newSubtaskTracker(p *gfmt.Problem) *subtaskTracker {
 	t := &subtaskTracker{
-		parent:           map[*gfmt.Group]*gfmt.Group{},
-		byName:           map[string]*gfmt.Group{},
-		dependents:       map[*gfmt.Group][]*gfmt.Group{},
-		failed:           map[*gfmt.Group]bool{},
-		firstFailedChild: map[*gfmt.Group]*gfmt.Group{},
-		zeroed:           map[*gfmt.Group]bool{},
+		parent:         map[*gfmt.Group]*gfmt.Group{},
+		byName:         map[string]*gfmt.Group{},
+		dependents:     map[*gfmt.Group][]*gfmt.Group{},
+		first:          map[*gfmt.Group]int{},
+		failed:         map[*gfmt.Group]bool{},
+		firstFailedOrd: map[*gfmt.Group]int{},
+		zeroed:         map[*gfmt.Group]bool{},
 	}
-	var index func(g, parent *gfmt.Group)
-	index = func(g, parent *gfmt.Group) {
+	var index func(g, parent *gfmt.Group) int
+	index = func(g, parent *gfmt.Group) int {
 		if parent != nil {
 			t.parent[g] = parent
 		}
 		if g.Name != "" {
 			t.byName[g.Name] = g
 		}
-		for i := range g.Groups {
-			index(&g.Groups[i], g)
+		minOrd := math.MaxInt
+		for _, test := range g.Tests {
+			minOrd = min(minOrd, test.Ordinal)
 		}
+		for i := range g.Groups {
+			minOrd = min(minOrd, index(&g.Groups[i], g))
+		}
+		t.first[g] = minOrd
+		return minOrd
 	}
 	index(&p.Testset, nil)
 	for g := range p.Testset.All() {
@@ -52,23 +62,27 @@ func (t *subtaskTracker) Record(g *gfmt.Group, r TestResult) {
 	if !isOK(r.Verdict) {
 		var child *gfmt.Group
 		for a := g; a != nil; a = t.parent[a] {
-			if !t.failed[a] {
-				t.failed[a] = true
-				t.firstFailedChild[a] = child
+			itemOrd := r.TestNumber
+			if child != nil {
+				itemOrd = t.first[child]
 			}
+			if !t.failed[a] || itemOrd < t.firstFailedOrd[a] {
+				t.firstFailedOrd[a] = itemOrd
+			}
+			t.failed[a] = true
 			child = a
 		}
-	}
-	if r.Points == 0 {
-		for a := g; a != nil && a.Aggregate == "min"; a = t.parent[a] {
-			t.zeroed[a] = true
+		if r.Points == 0 {
+			for a := g; a != nil && a.Aggregate == "min"; a = t.parent[a] {
+				t.zeroed[a] = true
+			}
 		}
 	}
 }
 
-// Skip reports whether a test directly in g can no longer affect the submission's score.
-func (t *subtaskTracker) Skip(g *gfmt.Group) bool {
-	if !t.decided(g) {
+// Skip reports whether a test with ordinal directly in g can no longer affect the submission's score.
+func (t *subtaskTracker) Skip(g *gfmt.Group, ordinal int) bool {
+	if !t.decided(g, ordinal) {
 		return false
 	}
 	// Keep running if an active external group still needs to know whether g (or an unfailed ancestor) passes completely.
@@ -80,12 +94,18 @@ func (t *subtaskTracker) Skip(g *gfmt.Group) bool {
 	return true
 }
 
-func (t *subtaskTracker) decided(g *gfmt.Group) bool {
+func (t *subtaskTracker) decided(g *gfmt.Group, ordinal int) bool {
 	var child *gfmt.Group
 	for a := g; a != nil; a = t.parent[a] {
-		// StopOnFailure drops later items of a, but a subgroup that failed still finishes its own score.
-		if a.StopOnFailure && t.failed[a] && (child == nil || t.firstFailedChild[a] != child) {
-			return true
+		// Grade orders a group's items by their first test ordinal; StopOnFailure drops only items after the failed one.
+		if a.StopOnFailure && t.failed[a] {
+			itemOrd := ordinal
+			if child != nil {
+				itemOrd = t.first[child]
+			}
+			if itemOrd > t.firstFailedOrd[a] {
+				return true
+			}
 		}
 		if a.Aggregate == "min" && t.zeroed[a] {
 			return true
@@ -121,7 +141,7 @@ func (t *subtaskTracker) hasActiveDependent(g *gfmt.Group, seen map[*gfmt.Group]
 			continue
 		}
 		seen[dep] = true
-		if !t.decided(dep) || t.hasActiveDependent(dep, seen) {
+		if !t.decided(dep, t.first[dep]) || t.hasActiveDependent(dep, seen) {
 			return true
 		}
 	}
