@@ -292,9 +292,9 @@ jobs:
       - name: Set up project tools
         uses: ./.github/actions/setup-tools
         with:
-          tools: task helm
+          tools: task
 
-      - name: Lint Helm charts
+      - name: Validate Compose files
         run: task deploy:lint
 
   frontend-checks:

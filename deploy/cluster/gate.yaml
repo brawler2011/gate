@@ -1,3 +1,0 @@
-ingress:
-  host: gate.localhost
-  certResolver: ""

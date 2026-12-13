@@ -1,0 +1,134 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: gate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      # Mount the parent because PostgreSQL stores data in a versioned subdirectory.
+      - postgres-data:/var/lib/postgresql
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gate"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53_full
+    restart: unless-stopped
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    entrypoint: ["/bin/sh", "-c"]
+    # Explicit volume slots avoid auto-sizing leaving too few slots for separate buckets.
+    command:
+      - |
+        cat > /tmp/s3.json <<EOF
+        {"identities": [{"name": "gate", "credentials": [{"accessKey": "$$S3_ACCESS_KEY", "secretKey": "$$S3_SECRET_KEY"}],
+          "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}
+        EOF
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=100 -volume.minFreeSpace=5GiB -s3 -s3.config=/tmp/s3.json
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  typeset:
+    image: ghcr.io/brawler2011/gate-typeset:${IMAGE_TAG:?}
+    restart: unless-stopped
+    privileged: true
+    command:
+      - -http-addr=0.0.0.0:5050
+      - -dir=/data
+      - -parallelism=1
+    volumes:
+      - typeset-data:/data
+
+  # Generates go-judge parallelism and cpuset flags from config.yaml.
+  judge-args:
+    image: ghcr.io/brawler2011/gate-backend:${IMAGE_TAG:?}
+    restart: "no"
+    command: ["-config=/etc/gate/config.yaml", "-judge-args=/run/judge/args"]
+    environment:
+      POSTGRES_DSN: ${POSTGRES_DSN:?}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+    volumes:
+      - ./config.yaml:/etc/gate/config.yaml:ro
+      - judge-run:/run/judge
+
+  go-judge:
+    image: ghcr.io/brawler2011/gate-go-judge:${IMAGE_TAG:?}
+    restart: unless-stopped
+    privileged: true
+    entrypoint:
+      - /opt/runtime/bin/bash
+      - -c
+      - 'exec /opt/go-judge -mount-conf=/opt/mount.yaml $$(cat /run/judge/args) "$$@"'
+      - go-judge
+    command:
+      - -http-addr=0.0.0.0:5050
+      - -dir=/data
+      - -src-prefix=/problem-work/cache
+      - -no-fallback
+    depends_on:
+      judge-args:
+        condition: service_completed_successfully
+    volumes:
+      - judge-data:/data
+      - problem-work:/problem-work:ro
+      - judge-run:/run/judge:ro
+
+  backend:
+    image: ghcr.io/brawler2011/gate-backend:${IMAGE_TAG:?}
+    restart: unless-stopped
+    command: ["-mode=all", "-config=/etc/gate/config.yaml"]
+    environment:
+      POSTGRES_DSN: ${POSTGRES_DSN:?}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+    stop_grace_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      typeset:
+        condition: service_started
+      go-judge:
+        condition: service_started
+    volumes:
+      - ./config.yaml:/etc/gate/config.yaml:ro
+      - problem-work:/problem-work
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  seaweedfs-data:
+  typeset-data:
+  judge-data:
+  judge-run:
+  problem-work:

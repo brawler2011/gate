@@ -1,102 +1,54 @@
 # Deployment
 
-Gate runs on k3s and is deployed with Helm as two releases in the `gate` namespace:
-
-| Release | Chart | Contents | Upgrades |
-|---|---|---|---|
-| `gate-infra` | `charts/gate-infra` | PostgreSQL, SeaweedFS (StatefulSets on node disk) | rarely; never rolled back with the app |
-| `gate` | `charts/gate` | API and worker Deployments, migration Job, Traefik routes | every release |
-
-API and worker deployments scale independently through `api.replicas` and
-`worker.replicas`. Both roll back together; infrastructure stays separate.
-
-A migration hook runs before the app rollout; see
-[schema reset behavior](../backend/migrations/README.md) before changing the schema. Helm restores the previous release if migration or readiness
-fails. The external health check catches routing, certificate and DNS failures,
-but does not trigger rollback.
-
-Rollback restores images, not data. Run Deploy Production with an earlier release
-commit to include the migration hook. Manual `helm -n gate rollback gate` skips
-that hook, so use it only when the schema matches.
+Gate runs on Docker Compose.
 
 ## Layout
 
-- `charts/`: the two charts. Their defaults fit one node.
-- `secrets.sh`: writes the `gate-secrets` secret, used by the deploy and the local tasks.
-- `prod/`: the production backend config and chart values (domain, sizing).
-- `k3s/`: server setup and cluster bootstrap manifests, applied on every deploy.
-- `cluster/`: backend config and chart values for `task cluster:deploy`.
-- `local/`: backend config, secrets and infra chart values for `task dev`.
+- `local/`: Docker Compose file, backend config, and `.env.example` for `task infra:up` and `task dev`.
+- `prod/`: Docker Compose file, Caddyfile, and backend config deployed to `/opt/gate` on the server.
+- `strict-judging.md`: host setup for repeatable judging on dedicated bare-metal cores.
 
 ## Server
 
-Prepare a server once, as root:
+Prepare a server once:
 
-```sh
-sudo sh install.sh deployer   # deploy/k3s/install.sh copied to the server
-```
+1. Install Docker Engine with the Compose plugin.
+2. Create the deploy user (for example `deployer`) and add it to the `docker` group; grant `/opt/gate` ownership to it.
+3. Point DNS for the domain in `prod/Caddyfile` to the server and allow ports 22, 80, and 443 (Caddy terminates TLS with Let's Encrypt).
 
-It is safe to run again and leaves Docker and its containers alone. The server
-needs DNS for the domain in `prod/gate.yaml`, and ports 80 and 443 open and free:
-k3s's Traefik binds them.
+On each release, GitHub Actions uploads `prod/compose.yaml`, `prod/config.yaml`, `prod/Caddyfile`, and `.env` to `/opt/gate`, pulls the promoted `ghcr.io` images (public, no registry login needed), runs `backend -migrate`, and applies `docker compose up -d --remove-orphans`.
 
-Deploys reach the private Kubernetes API through an SSH tunnel using the `SSH_*`
-secrets. Provision dedicated judge CPU capacity for reliable time verdicts, and
-leave disk headroom for overlapping toolchain images during rollouts.
+See [schema reset behavior](../backend/migrations/README.md) before changing the schema. If migration fails, `docker compose up` does not run. To roll back, run Deploy Production with an earlier commit SHA.
 
 ## Disk space
 
-The k3s `local-path` provisioner does not enforce PVC capacity. SeaweedFS shares
-the node filesystem with databases, container images and other services.
-
-`seaweedfs.minFreeSpace` stops volume writes below the configured free-space
-threshold. SeaweedFS syntax accepts an absolute amount such as `5GiB` or a
-percentage such as `10`. Update it through an infra chart upgrade; app releases
-do not update infrastructure.
-
-Disk checks are periodic, and other processes can fill the filesystem, so this
-is not a guaranteed reserve. Monitor free space and leave headroom for uploads
-and image pulls. At the threshold, existing objects remain readable and uploads
-fail with generic API errors. Free filesystem space and wait for the next disk
-check to restore writes; deleting objects may not immediately shrink volume files.
+PostgreSQL, SeaweedFS, and container images share the host filesystem. SeaweedFS stops volume writes when free space drops below `-volume.minFreeSpace=5GiB` in `prod/compose.yaml`. Disk checks are periodic, so leave headroom for uploads and image pulls.
 
 ## GitHub secrets and variables
 
 | Name | Kind | Value |
 |---|---|---|
 | `SSH_HOST`, `SSH_USER`, `SSH_KEY` | repository secrets | SSH access as the deploy user |
-| `SSH_KNOWN_HOSTS` | `prod` variable | the server's host key as `gate-server <type> <key>` (the deploy pins it under that alias) |
-| `KUBECONFIG` | `prod` secret | `~deployer/.kube/config` from the server (`server: https://127.0.0.1:6443`, reached through the tunnel). It grants cluster-admin. |
-| `POSTGRES_PASSWORD` | `prod` secrets | random strings; `deploy/secrets.sh` escapes them in connection URLs |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `prod` secrets | random strings; SeaweedFS and the backend share them |
+| `SSH_KNOWN_HOSTS` | `prod` variable | the server's host key as `gate-server <type> <key>` |
+| `POSTGRES_PASSWORD` | `prod` secret | random string; the deploy workflow URI-escapes it into `POSTGRES_DSN` |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `prod` secrets | random strings shared by SeaweedFS and the backend |
 | `RESEND_API_KEY` | `prod` secret | Resend API key for email |
 
-The images in ghcr.io are public, so the cluster pulls them without credentials.
+## Scaling to dedicated judge hosts
 
-## Local k3s
+Workers pull jobs from PostgreSQL and objects from SeaweedFS and do not accept incoming traffic. When adding dedicated bare-metal judge hosts:
 
-Development machines run the same k3s, prepared once with the server script:
+1. Connect the core server and judge hosts over a private network (for example WireGuard or Tailscale).
+2. On the core server, switch `backend` to `-mode=api`, drop `go-judge`, and bind `postgres` (`5432`) and `seaweedfs` (`8333`) to the private network IP only.
+3. On each judge host, run `backend -mode=worker` alongside `go-judge` (see [strict-judging.md](strict-judging.md)) pointing at the core server's private PostgreSQL and S3 addresses.
+
+## Local development
 
 ```sh
-sudo sh deploy/k3s/install.sh "$USER"
+cp deploy/local/.env.example deploy/local/.env
+task infra:up                   # PostgreSQL, SeaweedFS, go-judge, typeset on 127.0.0.1
+task be:migrate
+task dev
 ```
 
-It replaces `~/.kube/config` with a context named `gate`, which every local
-`kubectl`/`helm` call names. Swap and AppArmor setup are skipped when the host
-already has swap or runs without AppArmor. Docker keeps working beside k3s:
-the tasks below push local images to a registry in k3s (`local/registry.yaml`,
-`localhost:30500`), from which k3s pulls only the changed layers.
-NodePorts listen only on loopback. A VPN that captures all traffic must exclude
-the pod and service networks (10.42.0.0/16, 10.43.0.0/16), or cluster DNS breaks.
-
-Passwords for both environments come from `local/.env`.
-
-- `task infra:up` installs `gate-infra` in the `gate-dev` namespace with a
-  standalone go-judge that reads `backend/data/problem-work` through hostPath
-  and a typeset go-judge.
-  `task dev` then runs the backend and Vite on the host against the NodePorts in
-  `local/gate-infra.yaml`. `task infra:down` keeps the data; delete the
-  namespace to reset it.
-- `task cluster:deploy` builds the images and installs both releases in the
-  `gate` namespace, as in production. The app is then at https://gate.localhost:30443
-  (self-signed certificate). `task cluster:down` deletes it with its data.
+`task infra:up` uses the `go-judge` and `typeset` images directly from the local Docker daemon (pulling or building them first) and mounts `backend/data/problem-work` into `go-judge`. `task infra:down` stops the containers and keeps volumes; pass `task infra:down -- -v` to wipe data.
