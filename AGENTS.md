@@ -78,8 +78,9 @@ config, copy, dependency bumps, or a localized fix of roughly under 100 changed
 lines with no schema, API-contract, security, or judging changes. Everything
 else is *normal*.
 
-**Issues.** Normal changes start from an issue; small ones may go straight to a
-PR. Write issues with the templates in `.github/ISSUE_TEMPLATE/`: the problem
+**Issues.** Normal changes start from an issue unless the user asks to go
+straight to a PR (or we are already discussing the PR); small ones may always
+go straight to a PR. Write issues with the templates in `.github/ISSUE_TEMPLATE/`: the problem
 and the intended result, plus constraints or open questions if any. Do not
 invent acceptance checklists. Labels: `bug`, `enhancement`, or
 `technical-task`.
@@ -88,8 +89,8 @@ invent acceptance checklists. Labels: `bug`, `enhancement`, or
 `issue/<number>-<slug>` (or `<type>/<slug>` with no issue). Commit subjects and
 PR titles follow Conventional Commits, at most 65 characters, no trailing period.
 
-**PRs.** Create with `gh pr create --body-file <path>`. The body links the issue
-(`Closes #N`, or `Refs #N` for partial work) and explains only what the diff
+**PRs.** Create with `gh pr create --body-file <path>`. When an issue exists,
+link it (`Closes #N`, or `Refs #N` for partial work). Explain only what the diff
 does not: why, trade-offs, breaking changes, checks that failed or were skipped.
 Do not list the checks that passed.
 
