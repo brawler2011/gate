@@ -182,7 +182,14 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 	tests := p.Tests()
 	results := make([]TestResult, 0, len(tests))
 	hasFailureDetails := false
+	var subtasks *subtaskTracker
+	if p.Grading == spec.GradingPoints {
+		subtasks = newSubtaskTracker(p)
+	}
 	for _, test := range tests {
+		if subtasks != nil && subtasks.Skip(test.Group, test.Test.Ordinal) {
+			continue
+		}
 		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {
 			return nil, err
 		}
@@ -194,7 +201,9 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 			hasFailureDetails = true
 		}
 		results = append(results, result)
-		if result.Verdict != "OK" && p.Grading != spec.GradingPoints {
+		if subtasks != nil {
+			subtasks.Record(test.Group, result)
+		} else if result.Verdict != "OK" {
 			break
 		}
 	}
@@ -278,7 +287,14 @@ func (j *PackageJudge) JudgeOutputs(ctx context.Context, pkg *LoadedPackage, sub
 	tests := p.Tests()
 	results := make([]TestResult, 0, len(tests))
 	details := true
+	var subtasks *subtaskTracker
+	if p.Grading == spec.GradingPoints {
+		subtasks = newSubtaskTracker(p)
+	}
 	for _, test := range tests {
+		if subtasks != nil && subtasks.Skip(test.Group, test.Test.Ordinal) {
+			continue
+		}
 		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {
 			return nil, err
 		}
@@ -288,6 +304,11 @@ func (j *PackageJudge) JudgeOutputs(ctx context.Context, pkg *LoadedPackage, sub
 		}
 		details = details && result.Verdict == "OK"
 		results = append(results, result)
+		if subtasks != nil {
+			subtasks.Record(test.Group, result)
+		} else if result.Verdict != "OK" {
+			break
+		}
 	}
 	verdict := NewVerdictCalculator(p).Calculate(results)
 	verdict.Pretests = pretests
