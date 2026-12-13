@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: gate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Mount the parent because PostgreSQL stores data in a versioned subdirectory.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gate"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53_full
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    entrypoint: ["/bin/sh", "-c"]
+    # Explicit volume slots avoid auto-sizing leaving too few slots for separate buckets.
+    command:
+      - |
+        cat > /tmp/s3.json <<EOF
+        {"identities": [{"name": "gate", "credentials": [{"accessKey": "$$S3_ACCESS_KEY", "secretKey": "$$S3_SECRET_KEY"}],
+          "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}
+        EOF
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=100 -volume.minFreeSpace=5GiB -s3 -s3.config=/tmp/s3.json
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  go-judge:
+    image: ${JUDGE_IMAGE:?}
+    privileged: true
+    command:
+      - -http-addr=0.0.0.0:5050
+      - -dir=/data
+      - -src-prefix=/problem-work/cache
+      - -no-fallback
+    ports:
+      - "127.0.0.1:5050:5050"
+    volumes:
+      - ../../backend/data/problem-work:/problem-work:ro
+      - judge-data:/data
+
+  typeset:
+    image: ${TYPESET_IMAGE:?}
+    privileged: true
+    command:
+      - -http-addr=0.0.0.0:5050
+      - -dir=/data
+    ports:
+      - "127.0.0.1:5051:5050"
+    volumes:
+      - typeset-data:/data
+
+volumes:
+  postgres-data:
+  seaweedfs-data:
+  judge-data:
+  typeset-data:

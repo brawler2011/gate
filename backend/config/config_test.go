@@ -23,7 +23,7 @@ func setSecrets(t *testing.T) {
 
 func TestEnvironmentConfigsLoad(t *testing.T) {
 	setSecrets(t)
-	envModes := map[string][]Mode{"local": {ModeAll}, "prod": {ModeAPI, ModeWorker}, "cluster": {ModeAPI, ModeWorker}}
+	envModes := map[string][]Mode{"local": {ModeAll}, "prod": {ModeAll, ModeAPI, ModeWorker}}
 	for env, modes := range envModes {
 		for _, mode := range modes {
 			t.Run(env+"/"+string(mode), func(t *testing.T) {
@@ -56,7 +56,7 @@ func TestInvalidConfigNamesField(t *testing.T) {
 		name, from, to, field string
 	}{
 		{"missing address", "address: :8080", "address: ''", "http.address"},
-		{"relative go-judge url", "http_url: http://127.0.0.1:5050", "http_url: 127.0.0.1:5050", "go_judge.http_url"},
+		{"relative go-judge url", "http_url: http://go-judge:5050", "http_url: go-judge:5050", "go_judge.http_url"},
 		{"unknown email provider", "provider: resend", "provider: smtp", "email.provider"},
 		{"no judge workers", "workers: 1", "workers: 0", "judge.workers"},
 		{"no go-judge parallelism", "  parallelism: 0\n", "", "go_judge.parallelism"},
@@ -111,7 +111,7 @@ func TestUnknownFieldIsRejected(t *testing.T) {
 
 func TestModeChecksOnlyItsSettings(t *testing.T) {
 	setSecrets(t)
-	noSandbox := func(s string) string { return strings.Replace(s, "http_url: http://127.0.0.1:5050", "http_url: ''", 1) }
+	noSandbox := func(s string) string { return strings.Replace(s, "http_url: http://go-judge:5050", "http_url: ''", 1) }
 	require.NoError(t, loadModifiedAs(t, ModeAPI, noSandbox))
 	err := loadModifiedAs(t, ModeWorker, noSandbox)
 	require.Error(t, err)

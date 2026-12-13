@@ -1,4 +1,0 @@
-postgres:
-  storage: 1Gi
-seaweedfs:
-  storage: 5Gi

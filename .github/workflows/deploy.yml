@@ -92,40 +92,37 @@ jobs:
     permissions:
       contents: read
     env:
-      NAMESPACE: gate
-      KUBECONFIG: ${{ github.workspace }}/.kubeconfig
+      DEPLOY_DIR: /opt/gate
+      ENV_DIR: deploy/${{ inputs.environment }}
+      IMAGE_TAG: ${{ needs.promote.outputs.tag }}
     steps:
       - name: Checkout release
         uses: actions/checkout@v5
         with:
           ref: ${{ inputs.release }}
 
-      - name: Set up project tools
-        uses: jdx/mise-action@v4
-        with:
-          version: "2026.10.25"
-          install_args: helm kubectl jq
-
-      # Tunnel to the private API; HostKeyAlias pins the key regardless of SSH_HOST syntax.
-      - name: Connect to the cluster
+      - name: Configure SSH
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
-          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
         run: |
           umask 077
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o HostKeyAlias=gate-server -o StrictHostKeyChecking=yes \
-            -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
-            -fN -L 6443:127.0.0.1:6443 "$SSH_USER@$SSH_HOST"
-          printf '%s' "$KUBECONFIG_CONTENT" > "$KUBECONFIG"
-          kubectl version
+          cat > ~/.ssh/config <<EOF
+          Host gate-server
+            HostName $SSH_HOST
+            HostKeyAlias gate-server
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          EOF
 
-      - name: Apply cluster configuration and secrets
+      - name: Upload configuration and secrets
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
@@ -133,31 +130,35 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           set -euo pipefail
-          kubectl apply -f deploy/k3s/
-          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
-          sh deploy/secrets.sh kubectl -n "$NAMESPACE"
-
-      - name: Deploy data services
-        run: >-
-          helm upgrade --install gate-infra deploy/charts/gate-infra
-          --namespace "$NAMESPACE" -f deploy/${{ inputs.environment }}/gate-infra.yaml
-          --wait --timeout 10m
+          umask 077
+          pg_pass_uri="$(jq -rn --arg v "$POSTGRES_PASSWORD" '$v | @uri')"
+          cat > .deploy.env <<EOF
+          IMAGE_TAG=$IMAGE_TAG
+          POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+          POSTGRES_DSN=postgres://postgres:${pg_pass_uri}@postgres:5432/gate?sslmode=disable
+          S3_ACCESS_KEY=$S3_ACCESS_KEY
+          S3_SECRET_KEY=$S3_SECRET_KEY
+          RESEND_API_KEY=$RESEND_API_KEY
+          EOF
+          ssh gate-server "mkdir -p $DEPLOY_DIR"
+          scp "$ENV_DIR/compose.yaml" "$ENV_DIR/config.yaml" "$ENV_DIR/Caddyfile" "gate-server:$DEPLOY_DIR/"
+          scp .deploy.env "gate-server:$DEPLOY_DIR/.env"
+          ssh gate-server "chmod 600 $DEPLOY_DIR/.env"
 
       - name: Deploy the release
-        run: >-
-          helm upgrade --install gate deploy/charts/gate
-          --namespace "$NAMESPACE" -f deploy/${{ inputs.environment }}/gate.yaml
-          --set-file backend.config=deploy/${{ inputs.environment }}/config.yaml
-          --set imageTag=${{ needs.promote.outputs.tag }}
-          --rollback-on-failure --timeout 20m
+        run: |
+          ssh gate-server "set -euo pipefail; cd $DEPLOY_DIR
+            docker compose pull
+            docker compose up -d postgres seaweedfs --wait
+            docker compose run --rm --no-deps backend -config=/etc/gate/config.yaml -migrate
+            docker compose up -d --remove-orphans
+            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile"
 
       - name: Check the public endpoint
         run: |
-          host="$(helm --namespace "$NAMESPACE" get values gate -o json | jq -r .ingress.host)"
+          host="$(awk 'NR==1 {print $1}' "$ENV_DIR/Caddyfile")"
           curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://$host/health"
 
       - name: Show the release state
         if: always()
-        run: |
-          helm --namespace "$NAMESPACE" history gate --max 5 || true
-          kubectl --namespace "$NAMESPACE" get pods || true
+        run: ssh gate-server "cd $DEPLOY_DIR && docker compose ps" || true
