@@ -55,18 +55,19 @@ memory traffic from other services cannot contend with solo verification runs.
 `irqaffinity` keeps new IRQs off the judge cores. For a device IRQ that still reaches one (the check names
 it), write the other cores to `/proc/irq/<n>/smp_affinity_list` and stop `irqbalance`.
 
-## k3s
+## Docker Compose
 
-The go-judge container must own the judge cores. Start k3s with the static CPU manager and reserve the
-other cores:
+Pin `go-judge` exclusively to the judge cores (`cpuset`) and keep `worker` on the remaining cores so the worker and sandbox do not contend:
 
+```yaml
+services:
+  go-judge:
+    cpuset: "2-7"
+    mem_limit: 4g
+  worker:
+    cpuset: "0-1"
+    mem_limit: 2g
 ```
---kubelet-arg=cpu-manager-policy=static --kubelet-arg=reserved-system-cpus=0-1
-```
-
-Changing the policy requires stopping k3s and deleting the kubelet's `cpu_manager_state` file.
-The kubelet then gives a Guaranteed pod's integer CPU requests exclusive cores. Reserving every core
-except the judge cores makes those the ones it gives.
 
 ## Gate
 
@@ -79,21 +80,6 @@ judge:
   mode: strict
   cpus: "2-7"
   workers: 6
-```
-
-Chart values: every container in the worker pod needs equal requests and limits, so the pod is Guaranteed.
-go-judge requests exactly the judge cores:
-
-```yaml
-worker:
-  strategy: Recreate
-  resources:
-    requests: {cpu: 500m, memory: 2Gi}
-    limits: {cpu: 500m, memory: 2Gi}
-goJudge:
-  resources:
-    requests: {cpu: 6, memory: 4Gi}
-    limits: {cpu: 6, memory: 4Gi}
 ```
 
 Choose `judge.cpus` to match the host's memory channels and L3 cache: fewer judge cores reduce neighbour

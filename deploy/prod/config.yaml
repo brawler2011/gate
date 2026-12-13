@@ -1,17 +1,16 @@
-# Secrets and connection strings come from gate-secrets.
+# Secrets and connection strings come from .env on the server.
 http:
   address: :8080
-  # Only Traefik pods may supply forwarded client IPs (deploy/k3s/traefik-pods.yaml).
-  trusted_proxy: traefik-pods.kube-system.svc.cluster.local
+  trusted_proxy: caddy
   secure_cookies: true
 go_judge:
-  http_url: http://127.0.0.1:5050
+  http_url: http://go-judge:5050
   work_dir: /problem-work
   parallelism: 0
 typeset:
   http_url: http://typeset:5050
 storage:
-  s3_endpoint: http://s3:8333
+  s3_endpoint: http://seaweedfs:8333
 email:
   provider: resend
   from: Gate <no-reply@steins.ru>
