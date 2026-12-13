@@ -41,10 +41,13 @@ for c in 2 3 4 5 6 7; do
 done
 ```
 
-Memory: transparent huge pages make page faults, and so system time, vary between runs of one program.
+Memory and core dumps: turn off transparent huge pages (they make page faults vary between runs) and swap
+(page-ins land in CPU and wall time), and replace any piped core dump handler such as `systemd-coredump`:
 
 ```sh
 echo never > /sys/kernel/mm/transparent_hugepage/enabled
+swapoff -a
+echo core > /proc/sys/kernel/core_pattern
 ```
 
 Run the strict worker on a dedicated host (separate from PostgreSQL, API and SeaweedFS), so background
