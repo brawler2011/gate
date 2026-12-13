@@ -12624,6 +12624,7 @@ const (
 	ProblemSolutionVerdictWA     ProblemSolutionVerdict = "WA"
 	ProblemSolutionVerdictPE     ProblemSolutionVerdict = "PE"
 	ProblemSolutionVerdictTLE    ProblemSolutionVerdict = "TLE"
+	ProblemSolutionVerdictILE    ProblemSolutionVerdict = "ILE"
 	ProblemSolutionVerdictMLE    ProblemSolutionVerdict = "MLE"
 	ProblemSolutionVerdictOLE    ProblemSolutionVerdict = "OLE"
 	ProblemSolutionVerdictRE     ProblemSolutionVerdict = "RE"
@@ -12639,6 +12640,7 @@ func (ProblemSolutionVerdict) AllValues() []ProblemSolutionVerdict {
 		ProblemSolutionVerdictWA,
 		ProblemSolutionVerdictPE,
 		ProblemSolutionVerdictTLE,
+		ProblemSolutionVerdictILE,
 		ProblemSolutionVerdictMLE,
 		ProblemSolutionVerdictOLE,
 		ProblemSolutionVerdictRE,
@@ -12658,6 +12660,8 @@ func (s ProblemSolutionVerdict) MarshalText() ([]byte, error) {
 	case ProblemSolutionVerdictPE:
 		return []byte(s), nil
 	case ProblemSolutionVerdictTLE:
+		return []byte(s), nil
+	case ProblemSolutionVerdictILE:
 		return []byte(s), nil
 	case ProblemSolutionVerdictMLE:
 		return []byte(s), nil
@@ -12690,6 +12694,9 @@ func (s *ProblemSolutionVerdict) UnmarshalText(data []byte) error {
 		return nil
 	case ProblemSolutionVerdictTLE:
 		*s = ProblemSolutionVerdictTLE
+		return nil
+	case ProblemSolutionVerdictILE:
+		*s = ProblemSolutionVerdictILE
 		return nil
 	case ProblemSolutionVerdictMLE:
 		*s = ProblemSolutionVerdictMLE

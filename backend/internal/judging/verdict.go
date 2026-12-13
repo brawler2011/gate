@@ -110,6 +110,8 @@ func MapSandboxVerdict(verdict string) submissionsmodel.State {
 		return submissionsmodel.GotWA
 	case "TLE", "Time Limit Exceeded":
 		return submissionsmodel.GotTL
+	case "ILE", "Idleness Limit Exceeded":
+		return submissionsmodel.GotIL
 	case "MLE", "Memory Limit Exceeded":
 		return submissionsmodel.GotML
 	case "OLE":

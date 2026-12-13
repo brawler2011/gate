@@ -3719,6 +3719,8 @@ func (s ProblemSolutionVerdict) Validate() error {
 		return nil
 	case "TLE":
 		return nil
+	case "ILE":
+		return nil
 	case "MLE":
 		return nil
 	case "OLE":

@@ -170,7 +170,7 @@ func (s *Sandbox) Generate(ctx context.Context, steps []GenerateStep, files, opt
 	}
 	for i, r := range results {
 		out.Time, out.Memory = max(out.Time, safeDuration(r.Time)), max(out.Memory, safeInt64(r.Memory))
-		status := statusToString(r.Status)
+		status := runStatus(r, limits.CPU)
 		if status == StatusOK && r.ExitStatus != 0 {
 			status = StatusRE
 		}
@@ -266,8 +266,13 @@ func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, la
 	if err != nil {
 		return nil, err
 	}
-	if res.Status != StatusFail && (res.Time > limits.CPU || res.Wall > limits.Wall) {
-		res.Status = StatusTLE
+	if res.Status != StatusFail {
+		switch {
+		case res.Time > limits.CPU:
+			res.Status = StatusTLE
+		case res.Wall > limits.Wall:
+			res.Status = StatusILE
+		}
 	}
 	return res, nil
 }
@@ -279,7 +284,7 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, exclusive bool, outputs .
 		return nil, fmt.Errorf("execute sandbox files: %w", err)
 	}
 	r := results[0]
-	status := statusToString(r.Status)
+	status := runStatus(r, safeDuration(c.CPULimit))
 	if status == StatusOK && r.ExitStatus != 0 {
 		status = StatusRE
 	}
@@ -411,7 +416,7 @@ func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, so
 		next = nil
 	}
 	return &InteractiveResult{Status: status, Score: score, Message: message, OutputID: outputID, SolutionResult: sol, Next: next,
-		InteractorResult: RunResult{Status: statusToString(b.Status), ExitStatus: b.ExitStatus, Time: safeDuration(b.Time), Memory: safeInt64(b.Memory), Stderr: []byte(b.Files["stderr"])}}, nil
+		InteractorResult: RunResult{Status: runStatus(b, interactorLimits.CPU), ExitStatus: b.ExitStatus, Time: safeDuration(b.Time), Memory: safeInt64(b.Memory), Stderr: []byte(b.Files["stderr"])}}, nil
 }
 
 // exitSkew covers go-judge recording a killed process's end a few milliseconds after its pipe peer sees EOF.
@@ -427,12 +432,28 @@ func exitedBefore(r result, solutions []result, limits FileRunLimits) bool {
 	return true
 }
 
-func limitStatus(s Status) bool { return s == StatusTLE || s == StatusMLE || s == StatusOLE }
+func limitStatus(s Status) bool {
+	return s == StatusTLE || s == StatusILE || s == StatusMLE || s == StatusOLE
+}
+
+// runStatus separates a wall-clock stop (CPU below limit) from a CPU time limit.
+func runStatus(r result, cpuLimit time.Duration) Status {
+	if r.Status == resultTimeLimit && safeDuration(r.Time) < cpuLimit {
+		return StatusILE
+	}
+	return statusToString(r.Status)
+}
 
 func resultStatus(r result, limits FileRunLimits) Status {
-	status := statusToString(r.Status)
-	if status != StatusFail && (safeDuration(r.Time) > limits.CPU || safeDuration(r.RunTime) > limits.Wall) {
+	status := runStatus(r, limits.CPU)
+	if status == StatusFail {
+		return status
+	}
+	if safeDuration(r.Time) > limits.CPU {
 		return StatusTLE
+	}
+	if safeDuration(r.RunTime) > limits.Wall {
+		return StatusILE
 	}
 	return status
 }

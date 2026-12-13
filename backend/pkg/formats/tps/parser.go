@@ -398,7 +398,7 @@ var verdicts = map[string][]string{
 	"memory_limit":                 {"MLE"},
 	"runtime_error":                {"RE"},
 	"time_limit_and_runtime_error": {"TLE", "RE"},
-	"failed":                       {"WA", "PE", "OLE", "TLE", "MLE", "RE"},
+	"failed":                       {"WA", "PE", "OLE", "TLE", "ILE", "MLE", "RE"},
 	// A partial solution would need its expected score, which TPS does not record.
 	"partially_correct": nil,
 }

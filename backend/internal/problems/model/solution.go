@@ -9,7 +9,7 @@ import (
 )
 
 // SolutionVerdicts are the test verdicts a build can give a solution.
-var SolutionVerdicts = []string{"OK", "WA", "PE", "TLE", "MLE", "OLE", "RE", "FAIL", "POINTS", "CE"}
+var SolutionVerdicts = []string{"OK", "WA", "PE", "TLE", "ILE", "MLE", "OLE", "RE", "FAIL", "POINTS", "CE"}
 
 // DraftSolution is expected, as in Polygon, to get a verdict from Verdicts or OK on every test and,
 // unless Verdicts has OK, to fail at least one test; CE expects a compilation error instead. Empty Verdicts keep it out of the build.
