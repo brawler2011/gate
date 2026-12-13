@@ -24,6 +24,8 @@ func tunedHost(t *testing.T) (Host, map[string]string) {
 		"sys/class/power_supply/AC0/type":            "Mains",
 		"sys/class/power_supply/AC0/online":          "1",
 		"proc/irq/default_smp_affinity":              "3",
+		"proc/swaps":                                 "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority",
+		"proc/sys/kernel/core_pattern":               "core",
 		"sys/kernel/mm/transparent_hugepage/enabled": "always madvise [never]",
 	}
 	for _, cpu := range []string{"0", "1", "2", "3"} {
@@ -74,6 +76,8 @@ func TestSettings(t *testing.T) {
 		"usb-c charger":        {set: map[string]string{"sys/class/power_supply/AC0/type": "USB"}},
 		"server without power": {drop: []string{"sys/class/power_supply/BAT0/type", "sys/class/power_supply/AC0/type"}},
 		"huge pages":           {set: map[string]string{"sys/kernel/mm/transparent_hugepage/enabled": "[always] madvise never"}, want: "transparent huge pages"},
+		"swap active":          {set: map[string]string{"proc/swaps": "Filename\tType\tSize\tUsed\tPriority\n/swapfile file 1024 0 -2"}, want: "swap is active: /swapfile"},
+		"core pattern pipe":    {set: map[string]string{"proc/sys/kernel/core_pattern": "|/usr/lib/systemd/systemd-coredump %P"}, want: "core_pattern pipes to a program"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, files := tunedHost(t)

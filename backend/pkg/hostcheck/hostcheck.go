@@ -116,6 +116,8 @@ func (h Host) Settings(cores []int) []string {
 	h.numa(&f, cores)
 	h.power(&f)
 	h.hugePages(&f)
+	h.swap(&f)
+	h.corePattern(&f)
 	return f
 }
 
@@ -123,6 +125,33 @@ func (h Host) Settings(cores []int) []string {
 func (h Host) hugePages(f *findings) {
 	if v, ok := f.read(filepath.Join(h.Sys, "kernel/mm/transparent_hugepage/enabled")); ok && !strings.Contains(v, "[never]") {
 		f.add("transparent huge pages are not off: %s", v)
+	}
+}
+
+// swap fails when any swap device is active: page-ins land in a solution's CPU and wall time.
+func (h Host) swap(f *findings) {
+	v, ok := f.read(filepath.Join(h.Proc, "swaps"))
+	if !ok {
+		return
+	}
+	var devices []string
+	for i, line := range strings.Split(v, "\n") {
+		if i == 0 {
+			continue
+		}
+		if fields := strings.Fields(line); len(fields) > 0 {
+			devices = append(devices, fields[0])
+		}
+	}
+	if len(devices) > 0 {
+		f.add("swap is active: %s", strings.Join(devices, ", "))
+	}
+}
+
+// corePattern fails on a piped handler (such as systemd-coredump): RLIMIT_CORE does not stop it on every kernel.
+func (h Host) corePattern(f *findings) {
+	if v, ok := f.read(filepath.Join(h.Proc, "sys/kernel/core_pattern")); ok && strings.HasPrefix(v, "|") {
+		f.add("core_pattern pipes to a program: %s", v)
 	}
 }
 
