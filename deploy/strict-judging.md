@@ -99,12 +99,15 @@ Once the host checks pass, the worker calibrates (`backend/pkg/calibration`):
 
 During judging on multi-core workers:
 
-- Each test first runs in parallel under the exact CPU and wall limits.
+- Each test first runs in parallel; solutions get a small overshoot past the CPU limit (`clamp(10% TL, 200ms, 1s)`)
+  so TLE runs record their real time while the verdict still uses the exact limit.
 - A run that finishes within 95% of both its CPU and wall limits stands immediately.
 - Any TLE or run above 95% of its CPU or wall limit pauses new parallel work on the worker, drains
-  in-flight sandbox runs, and re-runs that single test alone under the exact limits. That solo run decides
-  the verdict and reported time, so neither DRAM contention nor L3 cache eviction can cause a false TLE.
+  in-flight sandbox runs, and re-runs that single test alone. That solo run decides the verdict and reported
+  time, so neither DRAM contention nor L3 cache eviction can cause a false TLE.
 - On a single judge core, every run is already alone and verification is skipped.
+- For interactive problems, `go-judge` pins the solution, interactor, and pipe proxy to the same judge core
+  (as the IOI Technical Checklist recommends), so they alternate on one slot without cross-core migration.
 
 ## Time limits
 
