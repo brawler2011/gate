@@ -268,7 +268,7 @@ func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, la
 	}
 	if res.Status != StatusFail {
 		switch {
-		case res.Time > limits.CPU:
+		case res.Time > limits.CPU || (res.Status == StatusILE && res.Time >= limits.CPU):
 			res.Status = StatusTLE
 		case res.Wall > limits.Wall:
 			res.Status = StatusILE

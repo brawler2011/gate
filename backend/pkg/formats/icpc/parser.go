@@ -388,7 +388,7 @@ var folderRules = map[string]expectation{
 var verdictClasses = []struct {
 	icpc string
 	gate []string
-}{{"AC", []string{"OK"}}, {"WA", []string{"WA", "PE", "OLE"}}, {"TLE", []string{"TLE", "ILE"}}, {"RTE", []string{"RE", "MLE"}}}
+}{{"AC", []string{"OK"}}, {"WA", []string{"WA", "PE", "OLE"}}, {"TLE", []string{"TLE"}}, {"RTE", []string{"RE", "MLE"}}}
 
 // verdicts approximates the rules by Gate's expectation: every test in the permitted set, and some failing unless AC is required.
 // A rule setting none of these still runs the submission, with every verdict permitted.
