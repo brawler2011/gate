@@ -6,172 +6,145 @@ vars:
     backend/contracts
     frontend/contracts
     backend/internal/postgres/sqlc
-  # Judge image for local runs: minimal or full (task infra:up VARIANT=full).
+  # Judge image variant for local runs: minimal or full (task infra:up VARIANT=full).
   VARIANT: minimal
+  NIX_VERSION: 2.35.6
 
 tasks:
   default:
     cmds:
-      - task -a
+      - task --list
+
+  # --- Development & local infrastructure ---
+
+  dev:
+    desc: Run backend and frontend dev servers
+    deps: [be:dev, fe:dev]
+
+  infra:up:
+    desc: Start local Docker Compose services (PostgreSQL, SeaweedFS, go-judge, typeset)
+    deps: [judge:image, typeset:image]
+    vars:
+      JUDGE_IMAGE:
+        sh: go run ./tools/judgeimage {{.VARIANT}}
+      TYPESET_IMAGE:
+        sh: go run ./tools/judgeimage typeset
+    cmds:
+      - mkdir -p backend/data/problem-work
+      - >-
+        JUDGE_IMAGE={{.JUDGE_IMAGE}} TYPESET_IMAGE={{.TYPESET_IMAGE}}
+        docker compose -f deploy/local/compose.yaml --env-file deploy/local/.env up -d --wait
+
+  infra:down:
+    desc: Stop local services, keeping volumes (pass -- -v to wipe data)
+    cmds:
+      - >-
+        POSTGRES_PASSWORD=_ S3_ACCESS_KEY=_ S3_SECRET_KEY=_ JUDGE_IMAGE=_ TYPESET_IMAGE=_
+        docker compose -f deploy/local/compose.yaml down {{.CLI_ARGS}}
+
+  # --- Verification ---
 
   check:
-    desc: Run required CI checks except integration tests (be:test:integration, be:querywork) and image builds (judge, backend)
+    desc: Run all fast CI checks (everything except integration tests and image builds)
     cmds:
       - task: contracts:lint
       - task: gen:check
       - task: be:lint
       - task: be:test
       - task: deploy:lint
-      - task: fe:typecheck
-      - task: fe:lint
-      - task: fe:knip
-      - task: fe:test
-      - task: fe:build
+      - task: fe:check
 
-  dev:
-    desc: Run backend and frontend
-    deps:
-      - be:dev
-      - fe:dev
+  # --- Backend ---
 
   be:dev:
-    desc: Run Go backend server with live reload
+    desc: Run Go backend with live reload
     cmds:
       - air -c .air.toml
 
-  fe:dev:
-    desc: Run Vite dev server
+  be:migrate:
+    desc: Apply the schema, resetting local data if it changed
     cmds:
-      - bun dev
+      - go run ./backend -config=deploy/local/config.yaml -env=deploy/local/.env -migrate
 
-  fe:build:
-    desc: Build production bundle
+  be:lint:
+    desc: Run golangci-lint and unused sqlc query check
     cmds:
-      - bun run build
-
-  test:
-    desc: Run backend and frontend tests
-    cmds:
-      - task: be:test
-      - task: fe:test
+      - golangci-lint run ./backend/...
+      - go run ./tools/unusedsqlc
 
   be:test:
     desc: Run backend unit tests
     cmds:
       - go test ./backend/...
 
-  fe:test:
-    desc: Run frontend tests
-    cmds:
-      - bun run test
-
-  judge:image:
-    desc: Make the go-judge image of VARIANT for the current judge/ sources available locally (pull, else build)
-    cmds:
-      - |
-        ref="$(go run ./tools/judgeimage {{.VARIANT}})"
-        docker image inspect "$ref" > /dev/null 2>&1 || docker pull "$ref" || task judge:build VARIANT={{.VARIANT}}
-
-  judge:build:
-    desc: Build the go-judge image of VARIANT from judge/flake.nix into the local Docker daemon without a local Nix install
-    cmds:
-      # Keep the Nix store between builds; the volume must match its seed image.
-      - >-
-        docker run --rm -v gate-judge-nix-2.35.6:/nix -v ./judge:/src:ro -w /src
-        -v /var/run/docker.sock:/var/run/docker.sock nixos/nix:2.35.6
-        nix --extra-experimental-features "nix-command flakes" run .#{{.VARIANT}}.copyTo --
-        docker-daemon:"$(go run ./tools/judgeimage {{.VARIANT}})"
-
-  typeset:image:
-    desc: Make the typeset image for the current typeset/ sources available locally (pull, else build)
-    cmds:
-      - |
-        ref="$(go run ./tools/judgeimage typeset)"
-        docker image inspect "$ref" > /dev/null 2>&1 || docker pull "$ref" || task typeset:build
-
-  typeset:build:
-    desc: Build the typeset image from typeset/flake.nix into the local Docker daemon without a local Nix install
-    cmds:
-      - >-
-        docker run --rm -v gate-judge-nix-2.35.6:/nix -v ./typeset:/src:ro -w /src
-        -v /var/run/docker.sock:/var/run/docker.sock nixos/nix:2.35.6
-        nix --extra-experimental-features "nix-command flakes" run .#default.copyTo --
-        docker-daemon:"$(go run ./tools/judgeimage typeset)"
-
   be:test:integration:
-    desc: Run backend integration tests, which live in backend/tests/integration
+    desc: Run backend integration tests
     deps: [judge:image, typeset:image]
     cmds:
       - go test -v -timeout 15m -tags=integration {{.CLI_ARGS | default "./backend/tests/integration/..."}}
 
   be:querywork:
-    desc: Check PostgreSQL query work against upper budgets in backend/internal/postgres/testdata/query_work.json
+    desc: Check PostgreSQL query-work budgets
     cmds:
       - go test -v -count=1 -tags=integration -run='^TestQueryWork$' ./backend/internal/postgres
 
   be:querywork:update:
-    desc: Raise PostgreSQL query-work budgets to include measurements; edit query_work.json explicitly to tighten
+    desc: Raise PostgreSQL query-work budgets to current measurements
     cmds:
       - go test -count=1 -tags=integration -run='^TestQueryWork$' ./backend/internal/postgres -update
 
   be:bench:
-    desc: Run PostgreSQL and scoreboard performance benchmarks
+    desc: Run PostgreSQL and scoreboard benchmarks
     cmds:
       - go test -p 1 -tags=benchmark -run='^$' -bench=Benchmark -benchmem -benchtime=100x -cpu=2 ./backend/internal/postgres ./backend/internal/contests {{.CLI_ARGS}}
 
-  be:lint:
-    desc: Run golangci-lint and check for unused sqlc queries
-    cmds:
-      - golangci-lint run ./backend/...
-      - go run ./tools/unusedsqlc
+  # --- Frontend ---
 
-  deploy:lint:
-    desc: Validate Docker Compose files for every environment
+  fe:dev:
+    desc: Run Vite dev server
     cmds:
-      - >-
-        POSTGRES_PASSWORD=lint S3_ACCESS_KEY=lint S3_SECRET_KEY=lint
-        JUDGE_IMAGE=lint TYPESET_IMAGE=lint
-        docker compose -f deploy/local/compose.yaml config -q
-      - >-
-        IMAGE_TAG=lint POSTGRES_PASSWORD=lint POSTGRES_DSN=lint
-        S3_ACCESS_KEY=lint S3_SECRET_KEY=lint RESEND_API_KEY=lint
-        docker compose -f deploy/prod/compose.yaml config -q
+      - bun dev
 
-  fe:lint:
-    desc: Run ESLint and Stylelint
+  fe:check:
+    desc: Run frontend typecheck, lint, knip, tests, and production build
     cmds:
+      - bun run typecheck
       - bun run lint
+      - bun run knip
+      - bun run test
+      - bun run build
+
+  # --- Codegen & contracts ---
+
+  gen:
+    desc: Generate all code (contracts, sqlc)
+    cmds:
+      - task: contracts:gen
+      - task: sqlc:gen
+
+  gen:check:
+    desc: Regenerate code and fail if generated files changed
+    cmds:
+      - task: gen
+      - |
+        if [ -n "$(git status --porcelain {{.GENERATED_PATHS}})" ]; then
+          echo "ERROR: Generated code is out of date."
+          exit 1
+        fi
 
   contracts:lint:
     desc: Validate OpenAPI and AsyncAPI contracts
     cmds:
       - >-
-        vacuum
-        lint contracts/core/v1/openapi.yaml
+        vacuum lint contracts/core/v1/openapi.yaml
         --ruleset vacuum.yaml
         --ignore-array-circle-ref
         --no-style --no-banner --no-update-check
         --details --errors --all-results --fail-severity error
       - bun run tools/generate-observer.ts --validate
 
-  fe:typecheck:
-    desc: Run TypeScript type check
-    cmds:
-      - bun run typecheck
-
-  fe:knip:
-    desc: Run Knip unused code check
-    cmds:
-      - bun run knip
-
-  gen:
-    desc: Generate all code (contracts, SQLC)
-    cmds:
-      - task: contracts:gen
-      - task: sqlc:gen
-
   contracts:gen:
-    desc: Generate OpenAPI and AsyncAPI Go and TS contracts
+    desc: Generate Go and TypeScript contracts from OpenAPI and AsyncAPI
     cmds:
       - mkdir -p backend/contracts/core/v1 backend/contracts/observer/v1
       - >-
@@ -184,7 +157,7 @@ tasks:
       - goimports -w backend/contracts/observer/v1
 
   sqlc:gen:
-    desc: Generate SQLC queries
+    desc: Generate sqlc queries
     sources:
       - sqlc.yaml
       - backend/migrations/*.sql
@@ -194,23 +167,80 @@ tasks:
     cmds:
       # sqlc never deletes outputs whose queries were removed.
       - rm -f backend/internal/postgres/sqlc/*.go
-      - >-
-        sqlc
-        generate -f sqlc.yaml
+      - sqlc generate -f sqlc.yaml
 
+  # --- Deploy & images ---
 
-  gen:check:
-    desc: Regenerate files and fail if generated files changed
+  deploy:lint:
+    desc: Validate Docker Compose files
     cmds:
-      - task: gen
+      - >-
+        POSTGRES_PASSWORD=lint S3_ACCESS_KEY=lint S3_SECRET_KEY=lint
+        JUDGE_IMAGE=lint TYPESET_IMAGE=lint
+        docker compose -f deploy/local/compose.yaml config -q
+      - >-
+        IMAGE_TAG=lint POSTGRES_PASSWORD=lint POSTGRES_DSN=lint
+        S3_ACCESS_KEY=lint S3_SECRET_KEY=lint RESEND_API_KEY=lint
+        docker compose -f deploy/prod/compose.yaml config -q
+
+  judge:image:
+    desc: Ensure go-judge image of VARIANT is available locally (pull, else build)
+    cmds:
+      - task: nix-image:ensure
+        vars: {IMAGE: '{{.VARIANT}}', DIR: judge, FLAKE_OUTPUT: '{{.VARIANT}}'}
+
+  judge:build:
+    desc: Build go-judge image of VARIANT into Docker without a local Nix install
+    cmds:
+      - task: nix-image:build
+        vars: {IMAGE: '{{.VARIANT}}', DIR: judge, FLAKE_OUTPUT: '{{.VARIANT}}'}
+
+  typeset:image:
+    desc: Ensure typeset image is available locally (pull, else build)
+    cmds:
+      - task: nix-image:ensure
+        vars: {IMAGE: typeset, DIR: typeset, FLAKE_OUTPUT: default}
+
+  typeset:build:
+    desc: Build typeset image into Docker without a local Nix install
+    cmds:
+      - task: nix-image:build
+        vars: {IMAGE: typeset, DIR: typeset, FLAKE_OUTPUT: default}
+
+  nix-image:ensure:
+    internal: true
+    status:
       - |
-        if [ -n "$(git status --porcelain {{.GENERATED_PATHS}})" ]; then
-          echo "ERROR: Generated code is out of date."
-          exit 1
-        fi
+        ref="$(go run ./tools/judgeimage {{.IMAGE}})"
+        docker image inspect "$ref" > /dev/null 2>&1 || docker pull "$ref"
+    cmds:
+      - task: nix-image:build
+        vars: {IMAGE: '{{.IMAGE}}', DIR: '{{.DIR}}', FLAKE_OUTPUT: '{{.FLAKE_OUTPUT}}'}
+
+  nix-image:build:
+    internal: true
+    cmds:
+      # Keep the Nix store between builds; the volume must match its seed image.
+      - >-
+        docker run --rm -v gate-judge-nix-{{.NIX_VERSION}}:/nix -v ./{{.DIR}}:/src:ro -w /src
+        -v /var/run/docker.sock:/var/run/docker.sock nixos/nix:{{.NIX_VERSION}}
+        nix --extra-experimental-features "nix-command flakes" run .#{{.FLAKE_OUTPUT}}.copyTo --
+        docker-daemon:"$(go run ./tools/judgeimage {{.IMAGE}})"
+
+  # --- Maintenance ---
+
+  judge:update:
+    desc: Update judge/flake.lock without a local Nix install
+    vars:
+      UID: {sh: id -u}
+      GID: {sh: id -g}
+    cmds:
+      - >-
+        docker run --rm -v ./judge:/src -w /src nixos/nix:{{.NIX_VERSION}}
+        sh -c 'nix --extra-experimental-features "nix-command flakes" flake update && chown {{.UID}}:{{.GID}} flake.lock'
 
   testlib:update:
-    desc: "Vendor testlib.h and its standard checkers of an upstream commit into backend/pkg/syslib/testlib: task testlib:update -- <commit>"
+    desc: "Vendor testlib.h and checkers from an upstream commit: task testlib:update -- <commit>"
     requires:
       vars: [CLI_ARGS]
     cmds:
@@ -230,62 +260,3 @@ tasks:
         for c in $(git -C "$tmp" log --format=%H HEAD -- testlib.h); do
           git -C "$tmp" rev-parse -q --verify "${c}:testlib.h" || true
         done | sort -u > backend/pkg/syslib/testlib/upstream.txt
-
-  judge:update:
-    desc: Update all judge flake inputs (judge/flake.lock) without a local Nix install
-    cmds:
-      - >-
-        docker run --rm -v ./judge:/src -w /src nixos/nix:2.35.6
-        sh -c 'nix --extra-experimental-features "nix-command flakes" flake update && chown {{.UID}}:{{.GID}} flake.lock'
-    vars:
-      UID:
-        sh: id -u
-      GID:
-        sh: id -g
-
-  clean:
-    desc: Remove all generated files
-    cmds:
-      - rm -rf {{.GENERATED_PATHS}}
-
-  be:migrate:
-    desc: Apply the schema, resetting all local data if it changed
-    cmds:
-      - go run ./backend -config=deploy/local/config.yaml -env=deploy/local/.env -migrate
-
-  infra:up:
-    desc: Start PostgreSQL, SeaweedFS, go-judge and typeset for task dev via Docker Compose
-    deps: [judge:image, typeset:image]
-    vars:
-      JUDGE_IMAGE:
-        sh: go run ./tools/judgeimage {{.VARIANT}}
-      TYPESET_IMAGE:
-        sh: go run ./tools/judgeimage typeset
-    cmds:
-      - mkdir -p backend/data/problem-work
-      - >-
-        JUDGE_IMAGE={{.JUDGE_IMAGE}} TYPESET_IMAGE={{.TYPESET_IMAGE}}
-        docker compose -f deploy/local/compose.yaml --env-file deploy/local/.env up -d --wait
-
-  infra:down:
-    desc: Stop the task infra:up services, keeping their data (pass -- -v to wipe volumes)
-    cmds:
-      - >-
-        POSTGRES_PASSWORD=_ S3_ACCESS_KEY=_ S3_SECRET_KEY=_ JUDGE_IMAGE=_ TYPESET_IMAGE=_
-        docker compose -f deploy/local/compose.yaml down {{.CLI_ARGS}}
-
-  hooks:install:
-    desc: Install Git hooks using Lefthook
-    cmds:
-      - lefthook install
-
-  commit:validate:
-    desc: Validate commit message or PR title format and length
-    cmds:
-      - |
-        set -- {{.CLI_ARGS}}
-        if [ "$1" = "--edit" ]; then
-          bun run commit:validate "$@"
-        else
-          printf '%s\n' "$*" | bun run commit:validate
-        fi

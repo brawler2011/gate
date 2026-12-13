@@ -22,7 +22,7 @@ jobs:
       - name: Set up project tools
         uses: ./.github/actions/setup-tools
         with:
-          tools: bun task
+          tools: bun
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -30,4 +30,4 @@ jobs:
       - name: Validate PR Title Format & Length
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: task commit:validate -- "$PR_TITLE"
+        run: printf '%s\n' "$PR_TITLE" | bun run commit:validate

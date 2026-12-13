@@ -61,15 +61,14 @@ without new tests is normal when nothing above applies.
 
 - While working, run only what covers the change: the affected Go package
   (`go test ./backend/<pkg>/...`), the affected frontend test file, or
-  `task fe:typecheck`. Do not run the full suite after every edit.
-- Once, before pushing a PR: `task check`. The pre-commit hook already lints
-  staged files, and the commit-msg hook validates the subject.
+  `bun run typecheck`. Do not run the full suite after every edit.
+- Once, before pushing a PR: `task check`.
 - Integration tests (`task be:test:integration`) are slow; run them locally only
   when the change touches judging, queues, storage, or SQL they exercise.
   Otherwise let CI run them.
 - After review fixes, rerun only the checks the fix touches; CI covers the rest.
-- Docs, comments, and CI/deploy config changes need no test run beyond what
-  hooks and CI do.
+- Docs, comments, and CI/deploy config changes need no test run beyond what CI
+  does.
 
 ## GitHub workflow
 
