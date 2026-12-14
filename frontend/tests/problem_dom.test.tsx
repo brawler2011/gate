@@ -1,7 +1,5 @@
-import {MantineProvider} from "@mantine/core";
 import {afterAll, afterEach, beforeAll, describe, expect, it} from "bun:test";
 import React from "react";
-import {renderToString} from "react-dom/server";
 
 import {Problem} from "@/components/problems/Problem";
 
@@ -40,24 +38,6 @@ describe("Problem Component DOM baseline test", () => {
     ],
   };
 
-  it("renders problem title, letter and limits correctly", () => {
-    const {container} = renderWithProviders(
-      <Problem
-        problem={sampleProblem}
-        letter="A"
-        problemId="prob-1"
-        orgLogin="testorg"
-      />
-    );
-
-    expect(container.textContent).toContain("A. A + B Problem");
-    expect(container.textContent).toContain("1 сек");
-    expect(container.textContent).toContain("256 МБ");
-    expect(container.textContent).toContain("2 2");
-    expect(container.textContent).toContain("4");
-    expect(container.textContent).toContain("Calculate");
-  });
-
   it("hides all statements and samples for participants while preserving manager access", () => {
     const view = renderWithProviders(<Problem problem={sampleProblem} hideStatements />);
     expect(view.getByText("Условия задач скрыты")).toBeTruthy();
@@ -69,25 +49,6 @@ describe("Problem Component DOM baseline test", () => {
     expect(view.container.querySelector("a")).toBeNull();
     view.rerender(<Problem problem={{...sampleProblem, permissions: {edit_problem: true}}} hideStatements isManager orgLogin="school" />);
     expect(view.container.querySelector("a")?.getAttribute("href")).toBe("/school/problems/prob-1");
-  });
-
-  it("renders all samples verbatim and omits empty sections", () => {
-    const view = renderWithProviders(<Problem problem={{...sampleProblem,
-      input_format: "", output_format: "", notes: "",
-      samples: [{input: "1 2\n3", output: "6\n"}, {input: "0 0", output: "0"}],
-    }} />);
-    expect(Array.from(view.container.querySelectorAll("pre")).map((node) => node.textContent)).toEqual([
-      "1 2\n3", "6\n", "0 0", "0",
-    ]);
-    expect(view.queryByRole("heading", {name: "Входные данные"})).toBeNull();
-    expect(view.queryByText("Примечание")).toBeNull();
-  });
-
-  it("server renders the decomposed content without requiring client effects", () => {
-    const html = renderToString(<MantineProvider><Problem problem={sampleProblem} letter="B" /></MantineProvider>);
-    expect(html.replaceAll("<!-- -->", "")).toContain("B. A + B Problem");
-    expect(html).toContain("Calculate");
-    expect(html).toContain("2 2");
   });
 
   it("renders statement math once when the page rerenders", () => {

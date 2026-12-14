@@ -13,6 +13,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type testCustomLogValuer struct {
+	username string
+	password string
+}
+
+func (v testCustomLogValuer) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("username", v.username),
+		slog.String("password", v.password),
+	)
+}
+
 func TestJSONWithSensitiveGroupsAndLogValuer(t *testing.T) {
 	var buf bytes.Buffer
 	logger := logging.New(&buf).With(slog.Group("credentials", slog.String("value", "group-secret"))).WithGroup("operation")

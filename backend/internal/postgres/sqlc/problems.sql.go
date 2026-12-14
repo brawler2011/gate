@@ -46,7 +46,7 @@ func (q *Queries) CountProblemMembers(ctx context.Context, problemID uuid.UUID) 
 const createProblem = `-- name: CreateProblem :one
 INSERT INTO problems (id, organization_id, visibility)
 VALUES ($1, $2, $3)
-RETURNING id, organization_id, visibility, created_at, updated_at, is_template
+RETURNING id, organization_id, visibility, created_at, is_template
 `
 
 type CreateProblemParams struct {
@@ -63,7 +63,6 @@ func (q *Queries) CreateProblem(ctx context.Context, arg CreateProblemParams) (P
 		&i.OrganizationID,
 		&i.Visibility,
 		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.IsTemplate,
 	)
 	return i, err

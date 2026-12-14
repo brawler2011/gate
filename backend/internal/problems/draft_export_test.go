@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/brawler2011/gate/backend/internal/access"
+	"github.com/brawler2011/gate/backend/internal/access/accesstest"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/problems/archive"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
@@ -419,4 +421,30 @@ func normalized(i *draftImport) model.Draft {
 		d.Assets[n].ObjectID = hashes[d.Assets[n].ObjectID]
 	}
 	return d
+}
+
+type savingRepo struct {
+	DraftRepository
+	saved []model.Draft
+}
+
+func (r *savingRepo) SaveDraft(_ context.Context, d model.Draft) (model.Draft, error) {
+	r.saved = append(r.saved, d)
+	return d, nil
+}
+
+type singleProblem struct{ org uuid.UUID }
+
+func (p singleProblem) GetProblemById(_ context.Context, id uuid.UUID) (model.Problem, error) {
+	return model.Problem{ID: id, OrganizationID: p.org}, nil
+}
+
+type ownedProblems struct{ accesstest.Loader }
+
+func (ownedProblems) ProblemFacts(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]access.ProblemFacts, error) {
+	facts := map[uuid.UUID]access.ProblemFacts{}
+	for _, id := range ids {
+		facts[id] = access.ProblemFacts{ID: id, Role: accessmodel.ProblemOwner}
+	}
+	return facts, nil
 }

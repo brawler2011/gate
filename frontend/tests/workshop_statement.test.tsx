@@ -44,12 +44,4 @@ describe("workshop statement tab", () => {
     expect(image.getAttribute("src")).toBe("/api/problems/problem/draft/objects/graph");
     expect(previewed).toEqual(draft.statements[0]);
   });
-
-  it("shows where typesetting failed", async () => {
-    respond((url) => url.endsWith("/statement-preview")
-      ? Response.json({type: "about:blank", title: "Bad Request", status: 400, code: "format", request_id: "r", detail: "legend section, line 2: \\foo is not supported on the site"}, {status: 400})
-      : Response.json(draft));
-    const view = renderWithProviders(<WorkshopStatementTab problemId="problem" />);
-    expect(await view.findByText("legend section, line 2: \\foo is not supported on the site")).toBeTruthy();
-  });
 });

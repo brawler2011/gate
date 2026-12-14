@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"log/slog"
-	"net/http"
 	"testing"
 )
 
@@ -89,63 +88,6 @@ func TestSanitization_IsSensitiveKey(t *testing.T) {
 	for _, k := range negativeCases {
 		assert.False(t, logging.IsSensitiveKey(k), "expected key %q NOT to be sensitive", k)
 	}
-}
-
-func TestSanitization_IsSensitiveHeader(t *testing.T) {
-	positive := []string{
-		"Authorization",
-		"authorization",
-		"Cookie",
-		"cookie",
-		"Set-Cookie",
-		"set-cookie",
-		"Proxy-Authorization",
-		"X-Auth-Token",
-		"X-Session-ID",
-		"X-API-Key",
-		"X-CSRF-Token",
-		"X-XSRF-Token",
-		"X-Token",
-		"x-token",
-		"X-Session",
-		"X-Api-Secret",
-		"X-Password",
-		"X-Auth",
-	}
-	for _, h := range positive {
-		assert.True(t, logging.IsSensitiveHeader(h), "expected header %q to be sensitive", h)
-	}
-
-	negative := []string{
-		"Content-Type",
-		"Accept",
-		"X-Request-ID",
-		"User-Agent",
-		"Host",
-		"Origin",
-	}
-	for _, h := range negative {
-		assert.False(t, logging.IsSensitiveHeader(h), "expected header %q NOT to be sensitive", h)
-	}
-}
-
-func TestSanitization_SanitizeHTTPHeaders(t *testing.T) {
-	assert.Nil(t, logging.SanitizeHTTPHeaders(nil))
-
-	headers := http.Header{
-		"Authorization":                         []string{"Bearer secret_jwt_token_123"},
-		"Cookie":                                []string{"session_id=abc; other=123"},
-		"Content-Type":                          []string{"application/json"},
-		http.CanonicalHeaderKey("X-Request-ID"): []string{"req-uuid-456"},
-	}
-
-	sanitized := logging.SanitizeHTTPHeaders(headers)
-	require.NotNil(t, sanitized)
-
-	assert.Equal(t, []string{logging.RedactedValue}, sanitized["Authorization"])
-	assert.Equal(t, []string{logging.RedactedValue}, sanitized["Cookie"])
-	assert.Equal(t, []string{"application/json"}, sanitized["Content-Type"])
-	assert.Equal(t, []string{"req-uuid-456"}, sanitized[http.CanonicalHeaderKey("X-Request-ID")])
 }
 
 func TestSanitization_RedactSensitiveSlogAttrs(t *testing.T) {

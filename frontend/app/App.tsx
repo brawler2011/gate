@@ -16,7 +16,7 @@ const OrganizationOrProfile = (): ReactNode => {
   }
   return <Outlet />;
 };
-export const App = (): ReactNode => {
+const App = (): ReactNode => {
   return (
     <>
       <ScrollRestoration />

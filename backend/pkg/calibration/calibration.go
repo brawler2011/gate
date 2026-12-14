@@ -220,11 +220,6 @@ func CheckSolo(m Measurements, cpuSpread, memSpread float64) []string {
 	return reasons
 }
 
-// Check reports the profiles whose times vary by more than maxSpread, on one core or between cores.
-func Check(m Measurements, maxSpread float64) []string {
-	return CheckProfiles(m, Profiles, maxSpread)
-}
-
 // CheckProfiles checks per-core and cross-core spread for the named profiles.
 func CheckProfiles(m Measurements, profiles []string, maxSpread float64) []string {
 	var reasons []string

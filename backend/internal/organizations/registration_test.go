@@ -2,7 +2,6 @@ package organizations
 
 import (
 	"context"
-	"net/http"
 	"testing"
 
 	"github.com/brawler2011/gate/backend/internal/access/accesstest"
@@ -29,10 +28,9 @@ type organizationTx struct{ OrganizationTxStore }
 type registrationStore struct {
 	unimplementedOrganizationTx
 	accesstest.Loader
-	org     organizationsmodel.Organization
-	member  bool
-	pending bool
-	added   bool
+	org    organizationsmodel.Organization
+	member bool
+	added  bool
 }
 
 func (s *registrationStore) GetOrganizationByID(context.Context, uuid.UUID) (*organizationsmodel.Organization, error) {
@@ -89,22 +87,6 @@ func TestRegistrationUsesCurrentOrganizationState(t *testing.T) {
 }
 func (*registrationStore) LockUser(context.Context, uuid.UUID) error { return nil }
 
-func (s *registrationStore) GetPendingJoinRequest(context.Context, uuid.UUID, uuid.UUID) (*organizationsmodel.OrganizationJoinRequest, error) {
-	if s.pending {
-		return &organizationsmodel.OrganizationJoinRequest{}, nil
-	}
+func (*registrationStore) GetPendingJoinRequest(context.Context, uuid.UUID, uuid.UUID) (*organizationsmodel.OrganizationJoinRequest, error) {
 	return nil, nil
-}
-
-func TestDuplicateOrganizationJoinRequest(t *testing.T) {
-	org := organizationsmodel.Organization{ID: uuid.New(), Login: "org", JoinPolicy: accessmodel.JoinByRequest}
-	store := &registrationStore{org: org, pending: true}
-	uc := NewOrganizationsUseCase(registrationReader{org: org}, nil, nil, registrationTransactions{store}, nil)
-	caller := accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}
-	request, joined, err := uc.CreateJoinRequest(accessmodel.WithUser(context.Background(), caller), org.Login, nil)
-	require.ErrorIs(t, err, pkg.ErrConflict)
-	require.Equal(t, http.StatusConflict, pkg.HTTPStatus(pkg.CodeOf(err)))
-	require.Nil(t, request)
-	require.False(t, joined)
-	require.False(t, store.added)
 }

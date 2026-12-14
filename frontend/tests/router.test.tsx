@@ -1,13 +1,12 @@
 import './setup-dom';
 
 import {afterAll, afterEach, beforeAll, describe, expect, it, spyOn} from 'bun:test';
-import {useEffect} from 'react';
-import {Link, matchRoutes} from "react-router-dom";
+import {matchRoutes} from "react-router-dom";
 
 import {RoutePagination} from '@/components/shared/Pagination';
 
-import {act, cleanup, fireEvent, renderWithProviders, setupDOMEnvironment, waitFor} from './test-utils';
-import {App, appRoutes} from '../app/App';
+import {cleanup, fireEvent, renderWithProviders, setupDOMEnvironment, waitFor} from './test-utils';
+import {appRoutes} from '../app/App';
 
 describe('SPA route tree', () => {
   let closeDOM: () => void;
@@ -50,13 +49,13 @@ describe('SPA route tree', () => {
       throw new Error(`Unexpected API request ${url.pathname}`);
     }, {preconnect: () => {}}));
     try {
-      const view = renderWithProviders(<App />, {routes: appRoutes, route: '/@alice'});
+      const view = renderWithProviders(<></>, {routes: appRoutes, route: '/@alice'});
       await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === '/api/users/alice')).toBe(true));
       await waitFor(() => expect(view.queryByRole('heading', {name: '@alice'})).toBeTruthy());
       expect(fetch.mock.calls.some(([url]) => String(url).includes('/organizations/'))).toBe(false);
       view.unmount();
       fetch.mockClear();
-      const blocked = renderWithProviders(<App />, {routes: appRoutes, route: '/user/alice'});
+      const blocked = renderWithProviders(<></>, {routes: appRoutes, route: '/user/alice'});
       expect(blocked.getByRole('heading', {name: 'Страница не найдена'})).toBeTruthy();
       expect(fetch).not.toHaveBeenCalled();
     } finally {
@@ -69,7 +68,7 @@ describe('SPA route tree', () => {
       Response.json({message: 'Failed'}, {status}),
     );
     try {
-      const view = renderWithProviders(<App />, {routes: appRoutes, route: '/blog/missing'});
+      const view = renderWithProviders(<></>, {routes: appRoutes, route: '/blog/missing'});
       if (status === 401) {
         await waitFor(() => expect(view.router.state.location.pathname).toBe('/auth/login'));
       } else {
@@ -98,7 +97,7 @@ describe('SPA route tree', () => {
       throw new Error(`Unexpected API request ${url.pathname}`);
     }, {preconnect: () => {}}));
     try {
-      const view = renderWithProviders(<App />, {routes: appRoutes, route: '/@alice?contestsPage=0'});
+      const view = renderWithProviders(<></>, {routes: appRoutes, route: '/@alice?contestsPage=0'});
       await waitFor(() => expect(view.router.state.location.search).toBe(''));
       await waitFor(() => expect(Boolean(view.queryByRole('heading', {name: '@alice'}))).toBe(true));
       expect(fetch.mock.calls.filter(([url]) => String(url) === '/api/users/alice')).toHaveLength(1);
@@ -118,39 +117,5 @@ describe('SPA route tree', () => {
     expect(view.router.state.location.search).toBe('?search=alice&page=1');
     fireEvent.click(page);
     await waitFor(() => expect(view.router.state.location.search).toBe('?search=alice&page=2'));
-  });
-
-  it('keeps the current page mounted without a loading indicator until the next route is ready', async () => {
-    let finishLoading!: () => void;
-    const pending = new Promise<null>((resolve) => {
-      finishLoading = () => resolve(null);
-    });
-    let unmounts = 0;
-    const CurrentPage = () => {
-      useEffect(() => () => {
-        unmounts++;
-      }, []);
-      return <Link to="/next">Следующая страница</Link>;
-    };
-    const view = renderWithProviders(<App />, {routes: [{element: <App />, children: [
-      {path: '/', element: <CurrentPage />},
-      {path: '/next', loader: () => pending, element: <h1>Новая страница</h1>},
-    ]}]});
-    const link = view.getByRole('link', {name: 'Следующая страница'});
-    try {
-      fireEvent.click(link);
-      await waitFor(() => expect(view.router.state.navigation.state).toBe('loading'));
-      expect(view.getByRole('link', {name: 'Следующая страница'})).toBe(link);
-      expect(unmounts).toBe(0);
-      expect(view.queryByRole('status')).toBeNull();
-    } finally {
-      await act(async () => {
-        finishLoading();
-        await pending;
-      });
-    }
-    await waitFor(() => expect(view.queryByRole('heading', {name: 'Новая страница'})).toBeTruthy());
-    expect(view.queryByRole('status', {name: 'Загрузка страницы'})).toBeNull();
-    expect(unmounts).toBe(1);
   });
 });

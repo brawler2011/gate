@@ -55,13 +55,6 @@ CREATE TYPE organization_role AS ENUM (
     'owner'
 );
 
-CREATE TYPE package_status AS ENUM (
-    'pending',
-    'building',
-    'ready',
-    'failed'
-);
-
 CREATE TYPE problem_role AS ENUM (
     'viewer',
     'editor',
@@ -254,7 +247,6 @@ CREATE TABLE stored_objects (
     key text NOT NULL,
     sha256 text NOT NULL,
     size bigint NOT NULL,
-    created_at timestamptz DEFAULT clock_timestamp() NOT NULL,
     CONSTRAINT stored_objects_check CHECK ((key = ((('objects/'::text || (organization_id)::text) || '/'::text) || (id)::text))),
     CONSTRAINT stored_objects_purpose_check CHECK ((purpose = ANY (ARRAY['test-input'::text, 'test-answer'::text, 'checker-test'::text, 'validator-test'::text, 'asset'::text, 'library'::text, 'package'::text, 'statement'::text, 'booklet'::text, 'files'::text]))),
     CONSTRAINT stored_objects_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
@@ -269,7 +261,6 @@ CREATE TABLE problems (
     organization_id uuid NOT NULL,
     visibility problem_visibility DEFAULT 'private'::problem_visibility NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
-    updated_at timestamptz DEFAULT now() NOT NULL,
     is_template boolean DEFAULT false NOT NULL,
     CONSTRAINT problems_id_organization_unique UNIQUE (id, organization_id),
     CONSTRAINT problems_pkey PRIMARY KEY (id),
@@ -289,9 +280,6 @@ CREATE TABLE problem_members (
     CONSTRAINT problem_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX problem_members_user_id_idx ON problem_members USING btree (user_id);
-
-
-CREATE TRIGGER on_problems_update BEFORE UPDATE ON problems FOR EACH ROW EXECUTE FUNCTION updated_at_update();
 
 -- An archive import converting in the background; it creates its problems only when it finishes.
 CREATE TABLE problem_imports (

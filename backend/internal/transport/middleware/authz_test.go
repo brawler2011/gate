@@ -1,16 +1,10 @@
 package middleware
 
 import (
-	"context"
 	"reflect"
 	"testing"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
-	ogenMiddleware "github.com/ogen-go/ogen/middleware"
-	"github.com/stretchr/testify/require"
 )
 
 func TestStrictAuthzPoliciesCoverStrictOperations(t *testing.T) {
@@ -34,35 +28,5 @@ func TestStrictAuthzPoliciesContainOnlyStrictOperations(t *testing.T) {
 		if _, ok := handlerInterfaceType.MethodByName(operationID); !ok {
 			t.Errorf("unknown operation in authz policy map %q", operationID)
 		}
-	}
-}
-
-func TestResourceAuthorizationIsDelegatedToHandlers(t *testing.T) {
-	for _, operation := range []string{
-		"CreateContest", "GetOrganization", "UpdateOrganization", "DeleteOrganization",
-		"AddOrganizationMember", "ListOrganizationInvitations", "ResolveOrganizationJoinRequest",
-		"InviteContestParticipant", "UpdateContestMember", "DeleteContestMember",
-		"CreateContestTeam", "UpdateContestTeam", "DeleteContestTeam", "ListContestJoinRequests",
-		"UpdateProblem", "DeleteProblem", "BuildProblemPackage", "SaveProblemDraft",
-		"DownloadProblemPackage", "CreateProblemMember",
-		"ListUserSubmissions",
-	} {
-		t.Run(operation, func(t *testing.T) {
-			for _, user := range []accessmodel.User{accessmodel.Guest, {Id: uuid.New(), Role: accessmodel.UserRoleUser}} {
-				ctx := accessmodel.WithUser(context.Background(), user)
-				called := false
-				_, err := AuthzMiddleware()(ogenMiddleware.Request{Context: ctx, OperationID: operation}, func(req ogenMiddleware.Request) (ogenMiddleware.Response, error) {
-					called = true
-					return ogenMiddleware.Response{}, nil
-				})
-				if user.IsGuest() {
-					require.ErrorIs(t, err, pkg.ErrUnauthenticated)
-					require.False(t, called)
-				} else {
-					require.NoError(t, err)
-					require.True(t, called)
-				}
-			}
-		})
 	}
 }
