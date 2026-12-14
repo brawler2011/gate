@@ -1,8 +1,7 @@
 # Strict judging
 
-`judge.mode: strict` judges only on bare-metal cores that give repeatable timing, runs normal tests in
-parallel across the judge cores, and re-verifies any borderline test alone on the worker so neighbours'
-cache and memory traffic cannot decide a verdict. Gate checks the host (`backend/pkg/hostcheck`) but never
+`judge.mode: strict` judges only on bare-metal cores that give repeatable timing and runs tests in
+parallel across the judge cores. Gate checks the host (`backend/pkg/hostcheck`) but never
 changes it; this guide is the setup those checks expect. No CPU-specific profile, MSR write, PMU counter or
 `resctrl` setup is required.
 
@@ -51,7 +50,7 @@ echo core > /proc/sys/kernel/core_pattern
 ```
 
 Run the strict worker on a dedicated host (separate from PostgreSQL, API and SeaweedFS), so background
-memory traffic from other services cannot contend with solo verification runs.
+memory traffic from other services cannot contend with judging runs.
 
 ## Interrupts
 
@@ -86,9 +85,9 @@ judge:
 ```
 
 Choose `judge.cpus` to match the host's memory channels and L3 cache: fewer judge cores reduce neighbour
-contention (and thus borderline solo re-runs), while more cores increase peak throughput.
+contention, while more cores increase peak throughput.
 
-## Calibration and solo verification
+## Calibration and execution
 
 Once the host checks pass, the worker calibrates (`backend/pkg/calibration`):
 
@@ -97,15 +96,10 @@ Once the host checks pass, the worker calibrates (`backend/pkg/calibration`):
 2. With more than one judge core, `branchy` and `compute` run on all judge cores at once to verify per-core
    and cross-core uniformity within 3%.
 
-During judging on multi-core workers:
+During judging:
 
-- Each test first runs in parallel; solutions get a small overshoot past the CPU limit (`clamp(10% TL, 200ms, 1s)`)
-  so TLE runs record their real time while the verdict still uses the exact limit.
-- A run that finishes within 95% of both its CPU and wall limits stands immediately.
-- Any TLE or run above 95% of its CPU or wall limit pauses new parallel work on the worker, drains
-  in-flight sandbox runs, and re-runs that single test alone. That solo run decides the verdict and reported
-  time, so neither DRAM contention nor L3 cache eviction can cause a false TLE.
-- On a single judge core, every run is already alone and verification is skipped.
+- Each test runs in parallel across the judge cores; solutions get a small overshoot past the CPU limit
+  (`clamp(10% TL, 200ms, 1s)`) so TLE runs record their real time while the verdict still uses the exact limit.
 - For interactive problems, `go-judge` pins the solution, interactor, and pipe proxy to the same judge core
   (as the IOI Technical Checklist recommends), so they alternate on one slot without cross-core migration.
 

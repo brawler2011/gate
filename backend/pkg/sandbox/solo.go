@@ -6,8 +6,7 @@ import (
 	"sync"
 )
 
-// soloGate serializes exclusive (solo) sandbox runs against shared parallel runs in FIFO order,
-// so neither borderline verifications nor normal parallel runs starve.
+// soloGate serializes exclusive (solo) sandbox runs against shared parallel runs in FIFO order.
 type soloGate struct {
 	mu        sync.Mutex
 	shared    int

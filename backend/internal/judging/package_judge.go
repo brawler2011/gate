@@ -32,9 +32,7 @@ type PackageJudge struct {
 	Limits model.BuildLimits
 	// Packages are read by go-judge from the worker's disk cache.
 	WorkDir sandbox.SharedDir
-	// Verify is set in strict mode once calibration has run.
-	Verify func() *sandbox.Verify
-	Logger *slog.Logger
+	Logger  *slog.Logger
 }
 
 func (j *PackageJudge) release(id string) {
@@ -132,9 +130,6 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		p, pretests = p.Pretests()
 	}
 	sb := sandbox.NewSandbox(j.Client, j.Languages)
-	if j.Verify != nil {
-		sb = sb.WithVerify(j.Verify())
-	}
 	graders, err := pkg.Graders()
 	if err != nil {
 		return nil, err

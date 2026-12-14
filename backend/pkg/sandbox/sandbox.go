@@ -92,42 +92,14 @@ type Executable struct {
 type Sandbox struct {
 	client *Client
 	config *Config
-	verify *Verify
 	solo   bool
 }
 
-// Verify re-runs a TLE or borderline solution test alone on the worker so neighbours cannot decide a verdict.
-type Verify struct {
-	// Threshold is the share of the CPU or wall limit above which a parallel run is re-verified alone.
-	Threshold float64
-}
-
-// WithVerify runs solutions in parallel and re-verifies any TLE or borderline run alone.
-func (s *Sandbox) WithVerify(v *Verify) *Sandbox {
-	c := *s
-	c.verify = v
-	if v != nil {
-		c.solo = false
-	}
-	return &c
-}
-
-// Solo runs solutions alone on the worker with exact limits, for quiet reference timing.
+// Solo runs solutions alone on the worker, for quiet reference timing.
 func (s *Sandbox) Solo() *Sandbox {
 	c := *s
 	c.solo = true
-	c.verify = nil
 	return &c
-}
-
-func (v *Verify) needsSolo(status Status, cpu, wall time.Duration, limits FileRunLimits) bool {
-	if status == StatusFail {
-		return false
-	}
-	if status == StatusTLE || status == StatusILE {
-		return true
-	}
-	return cpu > time.Duration(float64(limits.CPU)*v.Threshold) || wall > time.Duration(float64(limits.Wall)*v.Threshold)
 }
 
 func NewSandbox(client *Client, config *Config) *Sandbox {

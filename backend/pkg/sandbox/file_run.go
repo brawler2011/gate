@@ -197,19 +197,6 @@ func ValidSolutionFile(name string) bool {
 	return fs.ValidPath(name) && !strings.Contains(name, "/") && name != "stdout" && name != "stderr"
 }
 
-// RunSolution reads a missing output file as empty, unless Either falls back to stdout; the caller owns the returned output ID.
-func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits) (*FileRunResult, error) {
-	if s.verify == nil {
-		return s.runSolutionOnce(ctx, executable, language, input, streams, limits, s.solo)
-	}
-	res, err := s.runSolutionOnce(ctx, executable, language, input, streams, limits, false)
-	if err != nil || !s.verify.needsSolo(res.Status, res.Time, res.Wall, limits) {
-		return res, err
-	}
-	s.client.release(res.OutputID)
-	return s.runSolutionOnce(ctx, executable, language, input, streams, limits, true)
-}
-
 const (
 	minTimeOvershoot = 200 * time.Millisecond
 	maxTimeOvershoot = time.Second
@@ -225,7 +212,8 @@ func withOvershoot(limits FileRunLimits) FileRunLimits {
 	return limits
 }
 
-func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits, exclusive bool) (*FileRunResult, error) {
+// RunSolution reads a missing output file as empty, unless Either falls back to stdout; the caller owns the returned output ID.
+func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, language string, input File, streams Streams, limits FileRunLimits) (*FileRunResult, error) {
 	stdin := input
 	if streams.Input != "" && !streams.Either {
 		stdin = File{}
@@ -255,13 +243,13 @@ func (s *Sandbox) runSolutionOnce(ctx context.Context, executable Executable, la
 	var res *FileRunResult
 	switch {
 	case streams.Output == "":
-		res, err = s.runFile(ctx, c, exclusive, "stdout")
+		res, err = s.runFile(ctx, c, s.solo, "stdout")
 	case streams.Either:
 		c.CopyOutCached = []string{streams.Output + "?", "stdout"}
-		res, err = s.runFile(ctx, c, exclusive, streams.Output, "stdout")
+		res, err = s.runFile(ctx, c, s.solo, streams.Output, "stdout")
 	default:
 		c.CopyOutCached = []string{streams.Output}
-		res, err = s.runFile(ctx, c, exclusive, streams.Output)
+		res, err = s.runFile(ctx, c, s.solo, streams.Output)
 	}
 	if err != nil {
 		return nil, err
@@ -335,21 +323,6 @@ const interactorOutput = "output.txt"
 // The caller owns OutputID even on failure.
 // With pass set, the interactor runs a pass of a multi-pass test and its input is the pass's.
 func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, solutionLanguage string, interactor Jury, processes int, input, answer File, pass *Pass, solutionLimits, interactorLimits FileRunLimits) (*InteractiveResult, error) {
-	if s.verify == nil {
-		return s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, s.solo)
-	}
-	res, err := s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, false)
-	if err != nil || res.Status == StatusFail || !s.verify.needsSolo(res.SolutionResult.Status, res.SolutionResult.Time, res.SolutionResult.Wall, solutionLimits) {
-		return res, err
-	}
-	s.client.release(res.OutputID)
-	if res.Next != nil {
-		s.client.release(res.Next.InputID, res.Next.StateID)
-	}
-	return s.interactFilesOnce(ctx, solution, solutionLanguage, interactor, processes, input, answer, pass, solutionLimits, interactorLimits, true)
-}
-
-func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, solutionLanguage string, interactor Jury, processes int, input, answer File, pass *Pass, solutionLimits, interactorLimits FileRunLimits, exclusive bool) (*InteractiveResult, error) {
 	copies := max(processes, 1)
 	cmds := make([]cmd, 0, copies+1)
 	for i := range copies {
@@ -397,7 +370,7 @@ func (s *Sandbox) interactFilesOnce(ctx context.Context, solution Executable, so
 	if err := pass.files(intr, interactorLimits.Output); err != nil {
 		return nil, err
 	}
-	results, err := s.client.runWith(ctx, request{Cmd: append(cmds, *intr), PipeMapping: pipes}, exclusive)
+	results, err := s.client.runWith(ctx, request{Cmd: append(cmds, *intr), PipeMapping: pipes}, s.solo)
 	if err != nil {
 		return nil, fmt.Errorf("interactive file execution: %w", err)
 	}
