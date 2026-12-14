@@ -1,5 +1,6 @@
 .problemSelectInput {
   transition: background-color 0.15s ease;
+  text-overflow: ellipsis;
 }
 
 .problemSelectInput:hover:not(:disabled) {

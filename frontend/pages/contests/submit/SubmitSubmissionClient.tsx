@@ -90,6 +90,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
       classNames={{input: classes.problemSelectInput}}
       style={{
         width: `${(problemOptions.find((o) => o.value === selectedProblemId)?.label.length || 10) + 3}ch`,
+        maxWidth: "100%",
       }}
       comboboxProps={{position: "bottom-start"}}
       styles={{dropdown: {minWidth: "max-content"}}}
