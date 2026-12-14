@@ -195,6 +195,22 @@ const CreateSubmissionForm = ({
     }
   };
 
+  const languageSelect = (
+    <Select
+      data={options}
+      aria-label="Язык программирования"
+      allowDeselect={false}
+      variant="subtle"
+      classNames={{input: classes.languageSelectInput}}
+      comboboxProps={{position: "bottom-start"}}
+      styles={{dropdown: {minWidth: "max-content"}}}
+      value={selected?.id ?? null}
+      onChange={selectLanguage}
+      style={{width: selectWidth, maxWidth: "100%"}}
+      disabled={disabled}
+    />
+  );
+
   return (
     <form onSubmit={onSubmitHandler}>
       <Stack
@@ -204,38 +220,16 @@ const CreateSubmissionForm = ({
         onDragLeave={handleDragLeave}
         data-dragging={isDragging}
       >
-        <Group justify="space-between" gap="md" wrap="nowrap">
-          <div style={{flex: 1}}>
-            {problemSelect || (
-              <Select
-                data={options}
-                aria-label="Язык программирования"
-                allowDeselect={false}
-                variant="subtle"
-                classNames={{input: classes.languageSelectInput}}
-                value={selected?.id ?? null}
-                onChange={selectLanguage}
-                style={{width: selectWidth}}
-                disabled={disabled}
-              />
-            )}
+        <Group justify="space-between" gap="xs" wrap="nowrap">
+          <div style={{flex: 1, minWidth: 0}}>
+            {problemSelect || languageSelect}
           </div>
-          <div style={{flex: 1, display: "flex", justifyContent: "center"}}>
-            {problemSelect && (
-              <Select
-                data={options}
-                aria-label="Язык программирования"
-                allowDeselect={false}
-                variant="subtle"
-                classNames={{input: classes.languageSelectInput}}
-                value={selected?.id ?? null}
-                onChange={selectLanguage}
-                style={{width: selectWidth}}
-                disabled={disabled}
-              />
-            )}
-          </div>
-          <div style={{flex: 1, display: "flex", justifyContent: "flex-end"}}>
+          {problemSelect && (
+            <div style={{flex: 1, minWidth: 0, display: "flex", justifyContent: "center"}}>
+              {languageSelect}
+            </div>
+          )}
+          <div style={problemSelect ? {flex: 1, display: "flex", justifyContent: "flex-end"} : {flexShrink: 0}}>
             <Button
               component="label"
               variant="subtle"
