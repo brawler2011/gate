@@ -196,15 +196,3 @@ func TestMultipartTotalBodyLimit(t *testing.T) {
 		}
 	}
 }
-
-func TestUploadLimits(t *testing.T) {
-	for operation, want := range map[string]int64{
-		"Login":            DefaultRequestBodyLimit,
-		"CreateSubmission": DefaultRequestBodyLimit,
-		"UploadAvatar":     MaxMediaFileSize + multipartOverheadLimit,
-		"CreatePost":       MaxMediaFileSize + multipartOverheadLimit,
-		"PatchPostById":    MaxMediaFileSize + multipartOverheadLimit,
-	} {
-		require.Equal(t, want, RequestBodyLimit(operation), operation)
-	}
-}

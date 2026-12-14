@@ -1782,13 +1782,6 @@ export interface components {
             /** @description Name of a solution of the draft. */
             solution: string | null;
         };
-        /** @description A source in a language configuration. The checker, interactor, validators and generators compile with the whole draft library, each file under its name, and their own files over it; solutions compile with their own files only. */
-        ProblemDraftProgram: {
-            /** @description Identifier of the language configuration from GET /languages, such as cpp17 or python3. */
-            language: string;
-            source: string;
-            files: components["schemas"]["ProblemDraftFiles"];
-        };
         /** @description Name of the system adapter that runs this program of another format, such as ICPC or CMS, as a testlib checker, interactor or validator; empty for a testlib program. Adapters are named after their format and role, such as icpc-checker, icpc-interactor, icpc-validator and cms-checker. */
         ProblemDraftAdapter: string;
         ProblemDraftInteractor: {
@@ -3925,220 +3918,6 @@ export interface components {
             items: components["schemas"]["ScoreboardItemModel"][];
         };
         /**
-         * @description File entry data.
-         * @example {
-         *       "path": "example",
-         *       "is_directory": false,
-         *       "size": 1,
-         *       "is_main": false
-         *     }
-         */
-        FileEntry: {
-            path?: string;
-            is_directory?: boolean;
-            /** Format: int64 */
-            size?: number;
-            is_main?: boolean;
-        };
-        /**
-         * @description Result of message.
-         * @example {
-         *       "message": "Operation completed successfully"
-         *     }
-         */
-        MessageResponse: {
-            message?: string;
-        };
-        /**
-         * @description Result of workshop file list.
-         * @example {
-         *       "files": [
-         *         {
-         *           "path": "example",
-         *           "is_directory": false,
-         *           "size": 1,
-         *           "is_main": false
-         *         }
-         *       ]
-         *     }
-         */
-        WorkshopFileListResponse: {
-            files?: components["schemas"]["FileEntry"][];
-        };
-        /**
-         * @description Problem limits data.
-         * @example {
-         *       "problem_type": "example",
-         *       "time_limit_ms": 1,
-         *       "memory_limit_mb": 1
-         *     }
-         */
-        ProblemLimits: {
-            problem_type: string;
-            time_limit_ms: number;
-            memory_limit_mb: number;
-            max_score?: number | null;
-        };
-        /**
-         * @description Fields for the update problem limits request.
-         * @example {
-         *       "problem_type": "example",
-         *       "time_limit_ms": 1,
-         *       "memory_limit_mb": 1,
-         *       "max_score": 1
-         *     }
-         */
-        UpdateProblemLimitsRequest: {
-            problem_type?: string;
-            time_limit_ms?: number;
-            memory_limit_mb?: number;
-            max_score?: number | null;
-        };
-        /**
-         * @description Problem statement data.
-         * @example {
-         *       "title": "A + B",
-         *       "legend": "example",
-         *       "input_format": "example",
-         *       "output_format": "example"
-         *     }
-         */
-        ProblemStatement: {
-            title: string;
-            legend: string;
-            input_format: string;
-            output_format: string;
-            notes?: string;
-            interaction?: string;
-            scoring?: string;
-            languages?: string[];
-            current_lang?: string;
-        };
-        /**
-         * @description Fields for the update problem statement request.
-         * @example {
-         *       "title": "A + B",
-         *       "legend": "example",
-         *       "input_format": "example",
-         *       "output_format": "example",
-         *       "notes": "example",
-         *       "interaction": "example",
-         *       "scoring": "example"
-         *     }
-         */
-        UpdateProblemStatementRequest: {
-            title?: string;
-            legend?: string;
-            input_format?: string;
-            output_format?: string;
-            notes?: string;
-            interaction?: string;
-            scoring?: string;
-        };
-        /**
-         * @description Fields for the update problem tests config request.
-         * @example {}
-         */
-        UpdateProblemTestsConfigRequest: {
-            [key: string]: unknown;
-        };
-        /**
-         * @description Compile result data.
-         * @example {
-         *       "success": false,
-         *       "file_id": "example",
-         *       "sha256": "example",
-         *       "compile_log": "example",
-         *       "compile_error": "example"
-         *     }
-         */
-        CompileResult: {
-            success?: boolean;
-            file_id?: string;
-            sha256?: string;
-            compile_log?: string;
-            compile_error?: string;
-        };
-        /**
-         * @description Validation report data.
-         * @example {
-         *       "total_tests": 1,
-         *       "valid_tests": 1,
-         *       "invalid_tests": 1,
-         *       "results": [
-         *         {
-         *           "test_number": 1,
-         *           "valid": false,
-         *           "message": "Operation completed successfully",
-         *           "error": "Resource not found"
-         *         }
-         *       ]
-         *     }
-         */
-        ValidationReport: {
-            total_tests?: number;
-            valid_tests?: number;
-            invalid_tests?: number;
-            results?: components["schemas"]["TestValidationResult"][];
-        };
-        /**
-         * @description Test validation result data.
-         * @example {
-         *       "test_number": 1,
-         *       "valid": false,
-         *       "message": "Operation completed successfully",
-         *       "error": "Resource not found"
-         *     }
-         */
-        TestValidationResult: {
-            test_number?: number;
-            valid?: boolean;
-            message?: string;
-            error?: string;
-        };
-        /**
-         * @description Test report data.
-         * @example {
-         *       "total_tests": 1,
-         *       "passed_tests": 1,
-         *       "failed_tests": 1,
-         *       "results": [
-         *         {
-         *           "test_number": 1,
-         *           "verdict": "example",
-         *           "time": 1,
-         *           "memory": 1,
-         *           "message": "Operation completed successfully"
-         *         }
-         *       ]
-         *     }
-         */
-        TestReport: {
-            total_tests?: number;
-            passed_tests?: number;
-            failed_tests?: number;
-            results?: components["schemas"]["TestResult"][];
-        };
-        /**
-         * @description Test result data.
-         * @example {
-         *       "test_number": 1,
-         *       "verdict": "example",
-         *       "time": 1,
-         *       "memory": 1,
-         *       "message": "Operation completed successfully"
-         *     }
-         */
-        TestResult: {
-            test_number?: number;
-            verdict?: string;
-            /** Format: int64 */
-            time?: number;
-            /** Format: int64 */
-            memory?: number;
-            message?: string;
-        };
-        /**
          * @description Result of create organization.
          * @example {
          *       "id": "123e4567-e89b-42d3-a456-426614174000",
@@ -5676,14 +5455,6 @@ export interface components {
         ContestIDQuery: string;
         /** @description Previously returned ETag; returns 304 when the image has not changed. */
         IfNoneMatchHeader: string;
-        /** @description UUID of the problem. */
-        ProblemIDPathByCamelName: string;
-        /** @description Language code of the problem statement. */
-        LangQuery: string;
-        /** @description Name of the workshop file. */
-        NameQuery: string;
-        /** @description Name of the workshop file. */
-        NamePath: string;
         /** @description Search text used to filter results. */
         SearchQuery: string;
         /** @description Organization login. */
@@ -5704,7 +5475,6 @@ export interface components {
 export type ProblemDraftInput = components['schemas']['ProblemDraftInput'];
 export type ProblemDraftStep = components['schemas']['ProblemDraftStep'];
 export type ProblemDraftAnswer = components['schemas']['ProblemDraftAnswer'];
-export type ProblemDraftProgram = components['schemas']['ProblemDraftProgram'];
 export type ProblemDraftAdapter = components['schemas']['ProblemDraftAdapter'];
 export type ProblemDraftInteractor = components['schemas']['ProblemDraftInteractor'];
 export type ProblemDraftChecker = components['schemas']['ProblemDraftChecker'];
@@ -5799,19 +5569,6 @@ export type ScoreboardProblemResultModel = components['schemas']['ScoreboardProb
 export type ScoreboardItemModel = components['schemas']['ScoreboardItemModel'];
 export type ScoreboardProblemHeaderModel = components['schemas']['ScoreboardProblemHeaderModel'];
 export type ScoreboardResponseModel = components['schemas']['ScoreboardResponseModel'];
-export type FileEntry = components['schemas']['FileEntry'];
-export type MessageResponse = components['schemas']['MessageResponse'];
-export type WorkshopFileListResponse = components['schemas']['WorkshopFileListResponse'];
-export type ProblemLimits = components['schemas']['ProblemLimits'];
-export type UpdateProblemLimitsRequest = components['schemas']['UpdateProblemLimitsRequest'];
-export type ProblemStatement = components['schemas']['ProblemStatement'];
-export type UpdateProblemStatementRequest = components['schemas']['UpdateProblemStatementRequest'];
-export type UpdateProblemTestsConfigRequest = components['schemas']['UpdateProblemTestsConfigRequest'];
-export type CompileResult = components['schemas']['CompileResult'];
-export type ValidationReport = components['schemas']['ValidationReport'];
-export type TestValidationResult = components['schemas']['TestValidationResult'];
-export type TestReport = components['schemas']['TestReport'];
-export type TestResult = components['schemas']['TestResult'];
 export type CreateOrganizationResponseModel = components['schemas']['CreateOrganizationResponseModel'];
 export type OrganizationModel = components['schemas']['OrganizationModel'];
 export type ListOrganizationsResponseModel = components['schemas']['ListOrganizationsResponseModel'];
@@ -5921,10 +5678,6 @@ export type ParameterUserIdPath = components['parameters']['UserIDPath'];
 export type ParameterJoinRequestIdPath = components['parameters']['JoinRequestIDPath'];
 export type ParameterContestIdQuery = components['parameters']['ContestIDQuery'];
 export type ParameterIfNoneMatchHeader = components['parameters']['IfNoneMatchHeader'];
-export type ParameterProblemIdPathByCamelName = components['parameters']['ProblemIDPathByCamelName'];
-export type ParameterLangQuery = components['parameters']['LangQuery'];
-export type ParameterNameQuery = components['parameters']['NameQuery'];
-export type ParameterNamePath = components['parameters']['NamePath'];
 export type ParameterSearchQuery = components['parameters']['SearchQuery'];
 export type ParameterOrganizationLoginPath = components['parameters']['OrganizationLoginPath'];
 export type ParameterInvitationIdPath = components['parameters']['InvitationIDPath'];

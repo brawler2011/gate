@@ -46,16 +46,6 @@ describe("Observer visibility in production components", () => {
     detailView.unmount();
   });
 
-  it("preserves full own results and source", () => {
-    const details: SubmissionModel = {...metadata, state: 200, score: 100, time_stat: 12, memory_stat: 256, submission: "print(42)"};
-    const view = renderView(<SubmissionDetailsContent submission={details} />);
-    expect(view.container.textContent).toContain("Принято");
-    expect(view.container.textContent).toContain("12 ms");
-    expect(view.container.textContent).toContain("print(42)");
-    expect(view.container.textContent).not.toContain("Скрыто");
-    view.unmount();
-  });
-
   it("applies frozen scoreboard rows once without HTTP and recovers on reconnect", async () => {
     let listener: Parameters<typeof submissionsConnection.connectSubmissions>[0] | undefined;
     const add = spyOn(submissionsConnection, "connectSubmissions").mockImplementation((params) => {

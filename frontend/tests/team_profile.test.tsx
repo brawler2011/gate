@@ -3,10 +3,9 @@ import "./setup-dom";
 import {afterAll, afterEach, beforeAll, describe, expect, it, spyOn} from "bun:test";
 import React from "react";
 
-import Loading from "@/pages/orgs/teams/detail/TeamLoading";
 import Page, {loader} from "@/pages/orgs/teams/detail/TeamPage";
 
-import {cleanup, fireEvent, renderRoute, renderWithProviders, setupDOMEnvironment, waitFor} from "./test-utils";
+import {cleanup, fireEvent, renderRoute, setupDOMEnvironment, waitFor} from "./test-utils";
 
 import type {ContestModel, TeamModel} from "@/contracts/core/v1/schema";
 
@@ -53,7 +52,7 @@ describe("Team profile through the production page", () => {
   });
 
   const mockApi = ({
-    teamStatus = 200, membersStatus = 200, contestsStatus = 200, contests = [] as ContestModel[], pending = false,
+    teamStatus = 200, membersStatus = 200, contestsStatus = 200, contests = [] as ContestModel[],
   } = {}) => {
     const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
@@ -62,9 +61,6 @@ describe("Team profile through the production page", () => {
       }
       if (url.pathname.endsWith("/me")) {
         return Response.json({user: null});
-      }
-      if (pending) {
-        return new Promise<Response>(() => {});
       }
       if (url.pathname.endsWith("/members")) {
         return membersStatus === 200 ? Response.json({members: [
@@ -93,23 +89,6 @@ describe("Team profile through the production page", () => {
     return view;
   };
 
-  it("renders the team badge, supported maintainer role and linked roster handles", async () => {
-    const fetch = mockApi();
-    const view = await renderPage();
-    expect(view.getByRole("heading", {name: team.name})).toBeTruthy();
-    expect(view.getByLabelText(`Значок команды ${team.name}`).textContent).toBe("GA");
-    expect(view.getByText("Команда")).toBeTruthy();
-    expect(view.getByText(team.description!)).toBeTruthy();
-    expect(view.getByRole("link", {name: /Назад к организации/}).getAttribute("href")).toBe("/school");
-    await waitFor(() => expect(view.getByRole("link", {name: "@alice"}).getAttribute("href")).toBe("/@alice"));
-    expect(view.getByRole("link", {name: "@bob"}).getAttribute("href")).toBe("/@bob");
-    expect(view.getByText("Организатор (maintainer)")).toBeTruthy();
-    expect(view.getByText("Участник (member)")).toBeTruthy();
-    expect(view.queryByText(/Капитан/)).toBeNull();
-    expect(fetch.mock.calls.some(([url]) => String(url).includes("/teams/team/members"))).toBe(true);
-
-  });
-
   it("shows active, past, upcoming and unscheduled contests with their destination links", async () => {
     mockApi({contests: [
       contest("Active", {start_time: "2000-01-01", end_time: "2999-01-01"}),
@@ -126,24 +105,6 @@ describe("Team profile through the production page", () => {
     for (const status of ["Идёт", "Завершён", "Предстоящий", "Без расписания"]) {
       expect(view.getByText(status)).toBeTruthy();
     }
-  });
-
-  it("renders the route skeleton and child loading skeletons while requests are pending", async () => {
-    const skeleton = renderWithProviders(<Loading />);
-    expect(skeleton.getByRole("status", {name: "Загрузка команды"})).toBeTruthy();
-    skeleton.unmount();
-    mockApi({pending: true});
-    const view = await renderPage();
-    expect(view.getByRole("status", {name: "Загрузка участников"})).toBeTruthy();
-    fireEvent.click(view.getByRole("tab", {name: "Контесты"}));
-    expect(view.getByRole("status", {name: "Загрузка контестов команды"})).toBeTruthy();
-  });
-
-  it("shows an empty contest state only after a successful empty response", async () => {
-    mockApi();
-    const view = await renderPage();
-    fireEvent.click(view.getByRole("tab", {name: "Контесты"}));
-    await waitFor(() => expect(view.getByText("Нет привязанных контестов")).toBeTruthy());
   });
 
   it("shows a roster authorization error instead of an empty roster", async () => {

@@ -362,50 +362,6 @@ func (ns NullOrganizationRole) Value() (driver.Value, error) {
 	return string(ns.OrganizationRole), nil
 }
 
-type PackageStatus string
-
-const (
-	PackageStatusPending  PackageStatus = "pending"
-	PackageStatusBuilding PackageStatus = "building"
-	PackageStatusReady    PackageStatus = "ready"
-	PackageStatusFailed   PackageStatus = "failed"
-)
-
-func (e *PackageStatus) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = PackageStatus(s)
-	case string:
-		*e = PackageStatus(s)
-	default:
-		return fmt.Errorf("unsupported scan type for PackageStatus: %T", src)
-	}
-	return nil
-}
-
-type NullPackageStatus struct {
-	PackageStatus PackageStatus `json:"package_status"`
-	Valid         bool          `json:"valid"` // Valid is true if PackageStatus is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullPackageStatus) Scan(value interface{}) error {
-	if value == nil {
-		ns.PackageStatus, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.PackageStatus.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullPackageStatus) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.PackageStatus), nil
-}
-
 type ProblemRole string
 
 const (
@@ -861,7 +817,6 @@ type Problem struct {
 	OrganizationID uuid.UUID `json:"organization_id"`
 	Visibility     string    `json:"visibility"`
 	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
 	IsTemplate     bool      `json:"is_template"`
 }
 
@@ -998,7 +953,6 @@ type StoredObject struct {
 	Key            string    `json:"key"`
 	Sha256         string    `json:"sha256"`
 	Size           int64     `json:"size"`
-	CreatedAt      time.Time `json:"created_at"`
 }
 
 type Submission struct {

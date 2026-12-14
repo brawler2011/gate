@@ -40,10 +40,11 @@ import type {
   ProblemBuildSolution,
   ProblemDraft,
   ProblemDraftChecker,
-  ProblemDraftProgram,
   ProblemSolutionVerdict,
 } from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
+
+type DraftProgram = Pick<ProblemDraftChecker, "language" | "source" | "files">;
 
 const languageOptions = (catalog: SupportedLanguage[]) =>
   catalog.map((language) => ({value: language.id, label: language.name}));
@@ -53,9 +54,9 @@ const template = (catalog: SupportedLanguage[], role: ComponentRole, id: string)
 
 type ProgramEditorProps = {
   label: string;
-  program: ProblemDraftProgram;
+  program: DraftProgram;
   saving: boolean;
-  onChange: (patch: Partial<ProblemDraftProgram>) => void;
+  onChange: (patch: Partial<DraftProgram>) => void;
   onDelete: () => void;
   children?: ReactNode;
 };

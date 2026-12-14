@@ -155,7 +155,7 @@ func (q *Queries) ReadProblemDraft(ctx context.Context, problemID uuid.UUID) (Re
 }
 
 const readStoredObject = `-- name: ReadStoredObject :one
-SELECT id, organization_id, purpose, key, sha256, size, created_at FROM stored_objects WHERE id=$1
+SELECT id, organization_id, purpose, key, sha256, size FROM stored_objects WHERE id=$1
 `
 
 func (q *Queries) ReadStoredObject(ctx context.Context, id uuid.UUID) (StoredObject, error) {
@@ -168,7 +168,6 @@ func (q *Queries) ReadStoredObject(ctx context.Context, id uuid.UUID) (StoredObj
 		&i.Key,
 		&i.Sha256,
 		&i.Size,
-		&i.CreatedAt,
 	)
 	return i, err
 }

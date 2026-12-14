@@ -505,7 +505,7 @@ func (q *Queries) ListStoredObjectKeys(ctx context.Context, keys []string) ([]st
 }
 
 const listStoredObjects = `-- name: ListStoredObjects :many
-SELECT id, organization_id, purpose, key, sha256, size, created_at FROM stored_objects WHERE id=ANY($1::uuid[]) ORDER BY id
+SELECT id, organization_id, purpose, key, sha256, size FROM stored_objects WHERE id=ANY($1::uuid[]) ORDER BY id
 `
 
 func (q *Queries) ListStoredObjects(ctx context.Context, ids []uuid.UUID) ([]StoredObject, error) {
@@ -524,7 +524,6 @@ func (q *Queries) ListStoredObjects(ctx context.Context, ids []uuid.UUID) ([]Sto
 			&i.Key,
 			&i.Sha256,
 			&i.Size,
-			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

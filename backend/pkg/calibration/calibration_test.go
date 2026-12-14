@@ -41,8 +41,8 @@ func TestCheckSolo(t *testing.T) {
 	assert.Contains(t, reasons[0], "compute alone varies by 4.9%")
 }
 
-func TestCheck(t *testing.T) {
-	assert.Empty(t, Check(uniform(250*ms, 251*ms, 252*ms), 0.02))
+func TestCheckProfiles(t *testing.T) {
+	assert.Empty(t, CheckProfiles(uniform(250*ms, 251*ms, 252*ms), Profiles, 0.02))
 
 	noisy := uniform(200*ms, 200*ms, 210*ms)
 	slowCore := uniform(200 * ms)
@@ -59,7 +59,7 @@ func TestCheck(t *testing.T) {
 		"cores differ":    {slowCore, "compute differs between cores by 4.9%"},
 		"missing profile": {Measurements{"compute": {{CPU: 2, Time: ms}}}, "branchy: no runs"},
 	} {
-		reasons := Check(tc.m, 0.02)
+		reasons := CheckProfiles(tc.m, Profiles, 0.02)
 		if assert.NotEmpty(t, reasons, name) {
 			assert.Contains(t, reasons[0], tc.want, name)
 		}

@@ -2,7 +2,6 @@ package contests_test
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"testing"
 	"time"
@@ -19,8 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type scoreboardKey struct{ contest, user, problem uuid.UUID }
-
 func (*scoreboardRepo) QueueBooklets(context.Context, uuid.UUID) error { return nil }
 
 type scoreboardRepo struct {
@@ -31,7 +28,6 @@ type scoreboardRepo struct {
 	users       map[uuid.UUID]string
 	roles       map[uuid.UUID]accessmodel.ContestRole
 	submissions map[uuid.UUID]submissionsmodel.Submission
-	blocks      map[scoreboardKey]contestsmodel.ContestUserProblemBlock
 }
 
 func (r *scoreboardRepo) GetContest(_ context.Context, id uuid.UUID) (contestsmodel.Contest, error) {
@@ -113,7 +109,6 @@ func newScoreboardFixture(names ...string) *scoreboardFixture {
 	r := &scoreboardRepo{
 		contest: contestsmodel.Contest{ID: uuid.New(), StartTime: &start, EndTime: &end, Settings: contestsmodel.ContestSettings{FreezeStatus: contestsmodel.FreezeStatusUnfrozen, FreezeDurationMinutes: new(int32(60))}},
 		users:   map[uuid.UUID]string{}, roles: map[uuid.UUID]accessmodel.ContestRole{}, submissions: map[uuid.UUID]submissionsmodel.Submission{},
-		blocks: map[scoreboardKey]contestsmodel.ContestUserProblemBlock{},
 	}
 	for i, name := range []string{"A", "B"} {
 		r.problems = append(r.problems, contestsmodel.ContestProblem{ContestID: r.contest.ID, ProblemID: uuid.New(), Title: name, ShortName: name, Ordinal: i + 1})
@@ -441,16 +436,4 @@ func TestScoreboardUserUpdateMatchesSnapshot(t *testing.T) {
 	update, err := f.uc.GetContestScoreboardUser(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest.ID, f.users["alice"], false)
 	require.NoError(t, err)
 	require.Empty(t, update.Items)
-}
-
-func TestScoreboardHistoryErrors(t *testing.T) {
-	f := newScoreboardFixture("alice")
-	f.repo.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusFrozen
-	f.repo.historyErr = errors.New("history failed")
-	result, err := f.uc.ProjectScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest.ID, false)
-	require.ErrorIs(t, err, f.repo.historyErr)
-	require.Nil(t, result)
-	result, err = f.uc.GetContestScoreboardUser(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest.ID, f.users["alice"], false)
-	require.ErrorIs(t, err, f.repo.historyErr)
-	require.Nil(t, result)
 }

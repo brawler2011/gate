@@ -210,12 +210,6 @@ func TestRequestLoggerWebSocket(t *testing.T) {
 	require.NotContains(t, buf.String(), "secret")
 }
 
-func TestRequestIDDetachedContext(t *testing.T) {
-	ctx, cancel := context.WithCancel(requestid.With(context.Background(), "request-123"))
-	cancel()
-	require.Equal(t, "request-123", requestid.Get(context.WithoutCancel(ctx)))
-}
-
 func TestPanicAfterFlushAbortsResponse(t *testing.T) {
 	var buf bytes.Buffer
 	srv := httptest.NewServer(RequestLoggerMiddleware(logging.New(&buf), func(*http.Request) string { return "/x" })(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

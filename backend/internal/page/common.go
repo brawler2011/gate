@@ -1,8 +1,6 @@
 package page
 
 import (
-	"errors"
-
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
@@ -65,11 +63,3 @@ const (
 	SortOrderAsc  SortOrder = "asc"
 	SortOrderDesc SortOrder = "desc"
 )
-
-func SortOrderValidate(o SortOrder) error {
-	if o == SortOrderAsc || o == SortOrderDesc {
-		return nil
-	}
-
-	return errors.New("sort order must be one of 'asc' or 'desc'")
-}

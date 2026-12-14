@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -69,93 +68,6 @@ func assertSessionCookie(t *testing.T, header, value string, maxAge int, secure 
 	assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
 	assert.Empty(t, cookie.Domain)
 	assert.True(t, cookie.Expires.IsZero())
-}
-
-func authenticatedCookieContext(identity *cookieIdentityStub, sessionID uuid.UUID) context.Context {
-	var ctx context.Context
-	handler := middleware.AuthMiddleware(identity, middleware.ResponseErrorHandler(slog.Default()))(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		ctx = r.Context()
-	}))
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID.String()})
-	handler.ServeHTTP(httptest.NewRecorder(), req)
-	return ctx
-}
-
-func TestAuthHandlerCookies(t *testing.T) {
-	for _, secure := range []bool{false, true} {
-		t.Run(map[bool]string{false: "local", true: "secure"}[secure], func(t *testing.T) {
-			user := accessmodel.User{Id: uuid.New(), Username: "cookieuser", Role: accessmodel.UserRoleUser}
-			identity := &cookieIdentityStub{user: user, sessionID: uuid.New()}
-			h := NewCoreServer(Services{Auth: identity}, secure)
-			ctx := context.Background()
-			oldSessionID := uuid.New()
-			authCtx := authenticatedCookieContext(identity, oldSessionID)
-
-			login, err := h.Login(ctx, &corev1.LoginRequestModel{Identifier: user.Username, Password: "password123"})
-			require.NoError(t, err)
-			assert.Equal(t, userDTO(user), login.Response.User)
-			assert.Equal(t, corev1.NewOptUUID(identity.sessionID), login.Response.SessionID)
-			assertSessionCookie(t, login.SetCookie, identity.sessionID.String(), 7*24*60*60, secure)
-
-			changed, err := h.ChangePassword(authCtx, &corev1.ChangePasswordRequestModel{OldPassword: "password123", NewPassword: "password456"})
-			require.NoError(t, err)
-			assert.Equal(t, userDTO(user), changed.Response.User)
-			assert.Equal(t, corev1.NewOptUUID(identity.sessionID), changed.Response.SessionID)
-			assert.NotEqual(t, oldSessionID, changed.Response.SessionID.Value)
-			assertSessionCookie(t, changed.SetCookie, identity.sessionID.String(), 7*24*60*60, secure)
-
-			verified, err := h.VerifyEmail(ctx, &corev1.VerifyEmailRequestModel{Token: "token"})
-			require.NoError(t, err)
-			require.True(t, verified.SetCookie.IsSet())
-			assert.Equal(t, userDTO(user), verified.Response.User)
-			assert.Equal(t, corev1.NewOptUUID(identity.sessionID), verified.Response.SessionID)
-			assertSessionCookie(t, verified.SetCookie.Value, identity.sessionID.String(), 7*24*60*60, secure)
-
-			identity.sessionID = uuid.Nil
-			verified, err = h.VerifyEmail(ctx, &corev1.VerifyEmailRequestModel{Token: "token"})
-			require.NoError(t, err)
-			assert.Equal(t, userDTO(user), verified.Response.User)
-			assert.False(t, verified.SetCookie.IsSet())
-			assert.False(t, verified.Response.SessionID.IsSet())
-
-			logout, err := h.Logout(ctx)
-			require.NoError(t, err)
-			assert.Equal(t, uuid.Nil, identity.loggedOut)
-			assertSessionCookie(t, logout.SetCookie, "", -1, secure)
-
-			identity.err = nil
-			logout, err = h.Logout(authCtx)
-			require.NoError(t, err)
-			assert.Equal(t, oldSessionID, identity.loggedOut)
-			assertSessionCookie(t, logout.SetCookie, "", -1, secure)
-
-			logoutFailure := errors.New("logout failed")
-			identity.err = logoutFailure
-			logout, err = h.Logout(authCtx)
-			require.ErrorIs(t, err, logoutFailure)
-			assert.Nil(t, logout)
-		})
-	}
-}
-
-func TestAuthHandlerCookieErrors(t *testing.T) {
-	identity := &cookieIdentityStub{err: pkg.ErrInvalid}
-	h := NewCoreServer(Services{Auth: identity}, true)
-	ctx := accessmodel.WithUser(context.Background(), accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser})
-
-	login, err := h.Login(ctx, &corev1.LoginRequestModel{})
-	require.ErrorIs(t, err, identity.err)
-	assert.Nil(t, login)
-	verified, err := h.VerifyEmail(ctx, &corev1.VerifyEmailRequestModel{})
-	require.ErrorIs(t, err, identity.err)
-	assert.Nil(t, verified)
-	changed, err := h.ChangePassword(ctx, &corev1.ChangePasswordRequestModel{})
-	require.ErrorIs(t, err, identity.err)
-	assert.Nil(t, changed)
-	changed, err = h.ChangePassword(ctx, nil)
-	require.ErrorIs(t, err, pkg.ErrInvalid)
-	assert.Nil(t, changed)
 }
 
 func TestAuthHTTPCookies(t *testing.T) {

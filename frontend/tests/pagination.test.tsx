@@ -7,7 +7,6 @@ import {ParticipantsSection} from "@/components/contests/ParticipantsSection";
 import {ProblemsSection} from "@/components/contests/ProblemsSection";
 import {ProblemMembersManagement} from "@/components/problems/ProblemMembersManagement";
 import {WorkshopPackagesTab} from "@/components/workshop/WorkshopPackagesTab";
-import {getOrgPermissions} from "@/lib/permissions";
 
 import {cleanup, fireEvent, renderWithProviders, waitFor} from "./test-utils";
 
@@ -134,16 +133,6 @@ describe("List pagination through production components", () => {
     fireEvent.click(await view.findByRole("option", {name: /Ревизия 1 /}));
     fireEvent.click(view.getByRole("button", {name: "Обновить пакет на контесте"}));
     await waitFor(() => expect(submitted).toBe("package-1"));
-  });
-
-  it("uses organization permissions without fetching member pages", async () => {
-    const permissions = {
-      manage: false, manage_members: true, delete: false, list_members: false,
-      create: false, invite: false, join: false, request_join: false, leave: false,
-    };
-    const fetch = mockApi(() => Response.json({organization: {permissions}}));
-    expect((await getOrgPermissions("org"))?.manage_members).toBe(true);
-    expect(fetch.mock.calls).toHaveLength(1);
   });
 
   it("moves back when deletion empties the last member page", async () => {

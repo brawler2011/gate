@@ -248,20 +248,6 @@ func SamplesDTO(samples []problemsmodel.Sample) []corev1.ProblemSampleModel {
 	return result
 }
 
-func UserDTO(u accessmodel.User) corev1.UserModel {
-	return userDTO(u)
-}
-
-func ParticipantDTO(p contestsmodel.ContestMember) corev1.UserModel {
-	return corev1.UserModel{
-		ID:        p.UserID,
-		Username:  p.Username,
-		Role:      string(p.Role),
-		CreatedAt: p.CreatedAt,
-		UpdatedAt: p.UpdatedAt,
-	}
-}
-
 func ProblemsListItemDTO(p problemsmodel.Problem) corev1.ProblemsListItemModel {
 	title := p.Title
 
@@ -277,19 +263,6 @@ func ProblemsListItemDTO(p problemsmodel.Problem) corev1.ProblemsListItemModel {
 		CreatedAt:         p.CreatedAt,
 		UpdatedAt:         p.UpdatedAt,
 	}
-}
-
-func ListProblemsResponseDTO(problemsList *problemsmodel.ProblemsList) *corev1.ListProblemsResponseModel {
-	resp := corev1.ListProblemsResponseModel{
-		Problems:   make([]corev1.ProblemsListItemModel, len(problemsList.Problems)),
-		Pagination: PaginationDTO(problemsList.Pagination),
-	}
-
-	for i, problem := range problemsList.Problems {
-		resp.Problems[i] = ProblemsListItemDTO(problem)
-	}
-
-	return &resp
 }
 
 func ProblemDTO(p problemsmodel.Problem) *corev1.ProblemModel {

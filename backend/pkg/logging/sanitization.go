@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -14,19 +13,6 @@ import (
 const RedactedValue = "[REDACTED]"
 
 const requestIDKey = "request_id"
-
-var sensitiveHeaders = map[string]struct{}{
-	"authorization":       {},
-	"proxy-authorization": {},
-	"cookie":              {},
-	"set-cookie":          {},
-	"x-auth-token":        {},
-	"x-session-id":        {},
-	"x-api-key":           {},
-	"x-access-token":      {},
-	"x-csrf-token":        {},
-	"x-xsrf-token":        {},
-}
 
 var exactSensitiveKeys = map[string]struct{}{
 	"password":      {},
@@ -178,43 +164,6 @@ func hasSensitiveSegment(s string) bool {
 	return false
 }
 
-func IsSensitiveHeader(header string) bool {
-	lower := strings.ToLower(strings.TrimSpace(header))
-	if lower == "" {
-		return false
-	}
-	if _, exists := sensitiveHeaders[lower]; exists {
-		return true
-	}
-	if IsSensitiveKey(header) {
-		return true
-	}
-	if strings.HasPrefix(lower, "x-") {
-		trimmed := strings.TrimPrefix(lower, "x-")
-		if IsSensitiveKey(trimmed) {
-			return true
-		}
-	}
-	return false
-}
-
-func SanitizeHTTPHeaders(headers http.Header) http.Header {
-	if headers == nil {
-		return nil
-	}
-	sanitized := make(http.Header, len(headers))
-	for k, v := range headers {
-		if IsSensitiveHeader(k) {
-			sanitized[k] = []string{RedactedValue}
-		} else {
-			cp := make([]string, len(v))
-			copy(cp, v)
-			sanitized[k] = cp
-		}
-	}
-	return sanitized
-}
-
 func IsSensitiveKey(key string) bool {
 	trimmed := strings.TrimSpace(key)
 	if trimmed == "" {
@@ -293,21 +242,6 @@ func SanitizeString(val string) string {
 		return "Basic " + RedactedValue
 	}
 	return val
-}
-
-func SanitizeAttr(attr slog.Attr) slog.Attr {
-	return RedactSensitiveSlogAttrs(nil, attr)
-}
-
-func SanitizeAttrs(attrs []slog.Attr) []slog.Attr {
-	if attrs == nil {
-		return nil
-	}
-	sanitized := make([]slog.Attr, len(attrs))
-	for i, a := range attrs {
-		sanitized[i] = SanitizeAttr(a)
-	}
-	return sanitized
 }
 
 func RedactSensitiveSlogAttrs(groups []string, a slog.Attr) slog.Attr {

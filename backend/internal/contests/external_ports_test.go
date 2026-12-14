@@ -8,8 +8,6 @@ import (
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
-	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/google/uuid"
 )
@@ -64,26 +62,4 @@ type ContestsRepo interface {
 
 	ListContests(context.Context, contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error)
 	ListContestMembers(context.Context, contestsmodel.ParticipantsFilter) (*contestsmodel.ContestMembersList, error)
-}
-
-type ProblemsUC interface {
-	CreateProblem(ctx context.Context, input *problemsmodel.CreateProblemInput) (uuid.UUID, error)
-	DeleteProblem(ctx context.Context, id uuid.UUID) error
-	GetProblemById(ctx context.Context, id uuid.UUID) (problemsmodel.Problem, error)
-	GetProblemMember(ctx context.Context, problemId uuid.UUID, userId uuid.UUID) (problemsmodel.ProblemMember, error)
-	UpdateProblem(ctx context.Context, id uuid.UUID, problem *problemsmodel.ProblemUpdate) error
-
-	CreateProblemMember(ctx context.Context, problemID, userID, requestUserID uuid.UUID, role accessmodel.ProblemRole) error
-	UpdateProblemMemberRole(ctx context.Context, problemID, userID, requestUserID uuid.UUID, role accessmodel.ProblemRole) error
-	RemoveProblemMember(ctx context.Context, problemID, userID, requestUserID uuid.UUID) error
-}
-
-type SubmissionsRepo interface {
-	CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
-	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)
-	ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error)
-	UpdateSubmission(ctx context.Context, id uuid.UUID, update *submissionsmodel.SubmissionUpdate) (submissionsmodel.SubmissionChange, error)
-	BlockSubmission(ctx context.Context, id uuid.UUID, reason *string) error
-	BlockUserProblemSubmissions(ctx context.Context, contestID, userID, problemID uuid.UUID, reason *string) error
-	ResetSubmissionsState(ctx context.Context, filter submissionsmodel.RejudgeFilter) ([]submissionsmodel.SubmissionReset, error)
 }

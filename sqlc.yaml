@@ -210,11 +210,3 @@ sql:
             go_type:
               type: "string"
               pointer: true
-
-          - db_type: "package_status"
-            go_type: "string"
-          - db_type: "package_status"
-            nullable: true
-            go_type:
-              type: "string"
-              pointer: true
