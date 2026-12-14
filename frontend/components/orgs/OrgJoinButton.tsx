@@ -33,12 +33,8 @@ export const OrgJoinButton = ({
   const [modalOpened, {open: openModal, close: closeModal}] = useDisclosure(false);
   const [message, setMessage] = useState("");
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || isMember) {
     return null;
-  }
-
-  if (isMember) {
-    return <Badge color="green" variant="light" size="lg">Участник организации</Badge>;
   }
 
   if (org.join_policy === "invite_only" && !pendingRequest) {

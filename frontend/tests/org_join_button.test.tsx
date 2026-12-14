@@ -89,7 +89,7 @@ describe("Organization join status through the organization page", () => {
 
   it("recognizes an accepted member after the first 100 entries", async () => {
     const {view, fetch} = await renderPage({member: true});
-    expect(view.getByText("Участник организации")).toBeTruthy();
+    expect(view.queryByText("Участник организации")).toBeNull();
     expect(view.queryByRole("button", {name: "Подать заявку на вступление"})).toBeNull();
     expect(fetch.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(true);
   });
