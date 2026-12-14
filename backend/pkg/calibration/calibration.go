@@ -31,8 +31,6 @@ const (
 	// CPU-bound profiles vary by <1% on a steady host; memory-bound ones vary ~5-6% from 4 KiB page placement with THP off.
 	CPUMaxSpread = 0.03
 	MemMaxSpread = 0.10
-
-	verifyThreshold = 0.95
 )
 
 // Host is where calibration runs: a sandbox on the judge cores.
@@ -52,8 +50,8 @@ type Run struct {
 // Measurements are every profile's runs.
 type Measurements map[string][]Run
 
-// Calibrate checks solo repeatability and core uniformity, returning the borderline verify policy for multi-core workers.
-func (h Host) Calibrate(ctx context.Context) (*sandbox.Verify, []string) {
+// Calibrate checks solo repeatability and core uniformity on strict judge cores.
+func (h Host) Calibrate(ctx context.Context) []string {
 	exes, err := h.compile(ctx)
 	defer func() {
 		for _, exe := range exes {
@@ -61,7 +59,7 @@ func (h Host) Calibrate(ctx context.Context) (*sandbox.Verify, []string) {
 		}
 	}()
 	if err != nil {
-		return nil, []string{err.Error()}
+		return []string{err.Error()}
 	}
 	soloSB := h.Sandbox.Solo()
 	solo := Measurements{}
@@ -69,27 +67,24 @@ func (h Host) Calibrate(ctx context.Context) (*sandbox.Verify, []string) {
 		for range DefaultRepeats {
 			r, err := run(ctx, soloSB, h.Files, exes[name])
 			if err != nil {
-				return nil, []string{fmt.Sprintf("run %s alone: %v", name, err)}
+				return []string{fmt.Sprintf("run %s alone: %v", name, err)}
 			}
 			solo[name] = append(solo[name], r)
 		}
 	}
 	if reasons := CheckSolo(solo, CPUMaxSpread, MemMaxSpread); len(reasons) > 0 {
-		return nil, reasons
+		return reasons
 	}
 	if len(h.Cores) <= 1 {
-		return nil, nil
+		return nil
 	}
 	loaded := Measurements{}
 	for _, name := range cpuProfiles {
 		if loaded[name], err = measure(ctx, h.Sandbox, h.Files, exes[name], h.Cores, DefaultRepeats); err != nil {
-			return nil, []string{fmt.Sprintf("run %s on every judge core: %v", name, err)}
+			return []string{fmt.Sprintf("run %s on every judge core: %v", name, err)}
 		}
 	}
-	if reasons := CheckProfiles(loaded, cpuProfiles, CPUMaxSpread); len(reasons) > 0 {
-		return nil, reasons
-	}
-	return &sandbox.Verify{Threshold: verifyThreshold}, nil
+	return CheckProfiles(loaded, cpuProfiles, CPUMaxSpread)
 }
 
 func (h Host) compile(ctx context.Context) (map[string]sandbox.Executable, error) {

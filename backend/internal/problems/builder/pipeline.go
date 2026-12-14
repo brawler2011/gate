@@ -64,8 +64,6 @@ type Pipeline struct {
 	Parallelism int
 	// Strict re-derives every time limit from the accepted solutions' solo runs on this host.
 	Strict bool
-	// Verify is set in strict mode once calibration has run.
-	Verify func() *sandbox.Verify
 	Logger *slog.Logger
 }
 
@@ -181,9 +179,6 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 		return uuid.Nil, fmt.Errorf("mkdir: %w", err)
 	}
 	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
-	if p.Verify != nil {
-		e.sandbox = e.sandbox.WithVerify(p.Verify())
-	}
 	defer e.releaseComponents()
 	if err := e.materialize(ctx); err != nil {
 		return uuid.Nil, fail("materialize", 0, "infrastructure", err)
