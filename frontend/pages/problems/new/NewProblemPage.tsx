@@ -7,7 +7,6 @@ import {
   Loader,
   Progress,
   Radio,
-  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -19,8 +18,8 @@ import {IconFileZip, IconTemplate, IconUpload} from "@tabler/icons-react";
 import {useState} from "react";
 import {useNavigate, useParams} from "react-router-dom";
 
-import {DefaultLayout} from "@/components/shared/DefaultLayout";
-import {useSession} from "@/contexts/SessionContext";
+import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
+import {QueryState} from "@/components/shared/QueryState";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -77,12 +76,11 @@ const TemplateCards = ({title, templates}: {title: string; templates: ProblemTem
 
 const NewProblemPage = (): ReactNode => {
   const {slug} = useParams() as {slug: string};
-  const {user} = useSession();
   const navigate = useNavigate();
-  const orgs = api.useQuery("get", "/organizations", {params: {query: {page: 1, pageSize: 100}}});
-  const creatable = (orgs.data?.organizations ?? []).filter((o) => o.permissions.create);
-  const [orgLogin, setOrgLogin] = useState(slug);
-  const org = creatable.find((o) => o.login === orgLogin);
+  const organization = api.useQuery("get", "/organizations/{login}", {
+    params: {path: {login: slug}},
+  });
+  const org = organization.data?.organization;
   const [title, setTitle] = useState("");
   const [start, setStart] = useState<Start>("template");
   const [templateId, setTemplateId] = useState<string | null>(null);
@@ -94,12 +92,12 @@ const NewProblemPage = (): ReactNode => {
     "get",
     "/problem-templates",
     {params: {query: {organization_id: org?.id}}},
-    {enabled: Boolean(org)},
+    {enabled: Boolean(org?.permissions.create)},
   );
   const builtin = (templates.data ?? []).filter((t) => t.is_builtin);
   const own = (templates.data ?? []).filter((t) => !t.is_builtin);
 
-  const ready = Boolean(org) && (start === "template" ? Boolean(templateId && title.trim()) : Boolean(archive));
+  const ready = Boolean(org?.permissions.create) && (start === "template" ? Boolean(templateId && title.trim()) : Boolean(archive));
 
   const submit = async () => {
     if (!org || !ready) {
@@ -141,111 +139,102 @@ const NewProblemPage = (): ReactNode => {
     }
   };
 
+  if (!org) {
+    return <QueryState error={organization.error} />;
+  }
+
+  if (!org.permissions.create) {
+    return <ErrorDisplay error={{status: 403}} />;
+  }
+
   return (
-    <DefaultLayout headerUser={user}>
+    <Container size="md" py="xl">
       <title>Новая задача</title>
-      <Container size="md" py="xl">
-        <Stack gap="lg">
-          <div>
-            <Title order={2}>Новая задача</Title>
-            <Text c="dimmed">Начните с шаблона или импортируйте готовый пакет задачи.</Text>
-          </div>
-          <Divider />
-          <Group align="flex-start" grow>
-            <Select
-              label="Организация"
-              required
-              data={creatable.map((o) => ({value: o.login, label: o.name}))}
-              value={org ? orgLogin : null}
-              onChange={(value) => {
-                setOrgLogin(value ?? "");
-                setTemplateId(null);
-              }}
-              rightSection={orgs.isPending ? <Loader size="xs" /> : undefined}
-              allowDeselect={false}
-            />
-            <TextInput
-              label="Название"
-              required={start === "template"}
-              placeholder={start === "archive" ? "Из пакета" : undefined}
-              description={start === "archive" ? "Для архива с одной задачей" : undefined}
-              value={title}
-              onChange={(e) => setTitle(e.currentTarget.value)}
-            />
-          </Group>
+      <Stack gap="lg">
+        <div>
+          <Title order={2}>Новая задача</Title>
+          <Text c="dimmed">Начните с шаблона или импортируйте готовый пакет задачи.</Text>
+        </div>
+        <Divider />
+        <TextInput
+          label="Название"
+          required={start === "template"}
+          placeholder={start === "archive" ? "Из пакета" : undefined}
+          description={start === "archive" ? "Для архива с одной задачей" : undefined}
+          value={title}
+          onChange={(e) => setTitle(e.currentTarget.value)}
+        />
 
-          <Radio.Group label="Как начать" value={start} onChange={(value) => setStart(value as Start)}>
-            <SimpleGrid cols={2} spacing="sm" mt="xs">
-              <Radio.Card value="template" radius="md" p="md">
-                <Group wrap="nowrap">
-                  <IconTemplate size={24} />
-                  <div>
-                    <Text fw={500}>Из шаблона</Text>
-                    <Text size="sm" c="dimmed">Пустая задача или готовый пример</Text>
-                  </div>
-                </Group>
-              </Radio.Card>
-              <Radio.Card value="archive" radius="md" p="md">
-                <Group wrap="nowrap">
-                  <IconFileZip size={24} />
-                  <div>
-                    <Text fw={500}>Из архива пакета</Text>
-                    <Text size="sm" c="dimmed">Polygon, PCMS2, ICPC, TPS, ejudge или Gate</Text>
-                  </div>
-                </Group>
-              </Radio.Card>
-            </SimpleGrid>
-          </Radio.Group>
+        <Radio.Group label="Как начать" value={start} onChange={(value) => setStart(value as Start)}>
+          <SimpleGrid cols={2} spacing="sm" mt="xs">
+            <Radio.Card value="template" radius="md" p="md">
+              <Group wrap="nowrap">
+                <IconTemplate size={24} />
+                <div>
+                  <Text fw={500}>Из шаблона</Text>
+                  <Text size="sm" c="dimmed">Пустая задача или готовый пример</Text>
+                </div>
+              </Group>
+            </Radio.Card>
+            <Radio.Card value="archive" radius="md" p="md">
+              <Group wrap="nowrap">
+                <IconFileZip size={24} />
+                <div>
+                  <Text fw={500}>Из архива пакета</Text>
+                  <Text size="sm" c="dimmed">Polygon, PCMS2, ICPC, TPS, ejudge или Gate</Text>
+                </div>
+              </Group>
+            </Radio.Card>
+          </SimpleGrid>
+        </Radio.Group>
 
-          {start === "template" && (
-            <Radio.Group value={templateId} onChange={setTemplateId}>
-              <Stack gap="md">
-                {templates.isPending && org && <Loader size="sm" />}
-                <TemplateCards title="Системные шаблоны" templates={builtin} />
-                <TemplateCards title="Шаблоны организации" templates={own} />
-              </Stack>
-            </Radio.Group>
-          )}
-
-          {start === "archive" && (
-            <Stack gap="xs">
-              <Dropzone
-                onDrop={(files) => setArchive(files[0] ?? null)}
-                accept={["application/zip", "application/x-zip-compressed"]}
-                multiple={false}
-                disabled={pending}
-              >
-                <Group justify="center" gap="md" mih={120} style={{pointerEvents: "none"}}>
-                  <IconUpload size={32} />
-                  <div>
-                    <Text fw={500}>{archive ? archive.name : "Перетащите .zip или нажмите, чтобы выбрать"}</Text>
-                    <Text size="sm" c="dimmed">
-                      {archive
-                        ? `${(archive.size / 1024 / 1024).toFixed(1)} МБ`
-                        : "Каждая задача архива станет новой задачей: контест ejudge даст по задаче на каждую"}
-                    </Text>
-                  </div>
-                </Group>
-              </Dropzone>
-              {uploaded !== null && (
-                <Stack gap={4}>
-                  <Progress value={uploaded} animated={uploaded < 100} />
-                  <Text size="xs" c="dimmed">Загрузка архива: {uploaded}%</Text>
-                </Stack>
-              )}
+        {start === "template" && (
+          <Radio.Group value={templateId} onChange={setTemplateId}>
+            <Stack gap="md">
+              {templates.isPending && org && <Loader size="sm" />}
+              <TemplateCards title="Системные шаблоны" templates={builtin} />
+              <TemplateCards title="Шаблоны организации" templates={own} />
             </Stack>
-          )}
+          </Radio.Group>
+        )}
 
-          {error && <Alert color="red" variant="light">{error}</Alert>}
-          <Divider />
-          <Group justify="flex-end">
-            <Button onClick={() => void submit()} disabled={!ready} loading={pending}>
-              {start === "template" ? "Создать задачу" : "Импортировать"}
-            </Button>
-          </Group>
-        </Stack>
-      </Container>
-    </DefaultLayout>
+        {start === "archive" && (
+          <Stack gap="xs">
+            <Dropzone
+              onDrop={(files) => setArchive(files[0] ?? null)}
+              accept={["application/zip", "application/x-zip-compressed"]}
+              multiple={false}
+              disabled={pending}
+            >
+              <Group justify="center" gap="md" mih={120} style={{pointerEvents: "none"}}>
+                <IconUpload size={32} />
+                <div>
+                  <Text fw={500}>{archive ? archive.name : "Перетащите .zip или нажмите, чтобы выбрать"}</Text>
+                  <Text size="sm" c="dimmed">
+                    {archive
+                      ? `${(archive.size / 1024 / 1024).toFixed(1)} МБ`
+                      : "Каждая задача архива станет новой задачей: контест ejudge даст по задаче на каждую"}
+                  </Text>
+                </div>
+              </Group>
+            </Dropzone>
+            {uploaded !== null && (
+              <Stack gap={4}>
+                <Progress value={uploaded} animated={uploaded < 100} />
+                <Text size="xs" c="dimmed">Загрузка архива: {uploaded}%</Text>
+              </Stack>
+            )}
+          </Stack>
+        )}
+
+        {error && <Alert color="red" variant="light">{error}</Alert>}
+        <Group justify="flex-end">
+          <Button onClick={() => void submit()} disabled={!ready} loading={pending}>
+            {start === "template" ? "Создать задачу" : "Импортировать"}
+          </Button>
+        </Group>
+      </Stack>
+    </Container>
   );
 };
 

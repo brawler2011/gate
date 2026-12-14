@@ -146,6 +146,7 @@ export const appRoutes = createRoutesFromElements(
           const page = await import("@/pages/orgs/problems/ProblemsPage");
           return {Component: page.default, loader: page.loader};
         }} />
+        <Route path="problems/new" lazy={async () => ({Component: (await import("@/pages/problems/new/NewProblemPage")).default})} />
         <Route path="settings" lazy={async () => {
           const page = await import("@/pages/orgs/settings/SettingsPage");
           return {Component: page.default, loader: page.loader};
@@ -197,7 +198,6 @@ export const appRoutes = createRoutesFromElements(
           return {Component: page.default};
         }} />
       </Route>
-      <Route path="problems/new" lazy={async () => ({Component: (await import("@/pages/problems/new/NewProblemPage")).default})} />
       <Route path="imports/:import_id" lazy={async () => ({Component: (await import("@/pages/imports/ImportPage")).default})} />
       <Route path="problems/:problem_id" lazy={async () => ({Component: (await import("@/pages/problems/ProblemLayout")).default})}>
         <Route path="access" lazy={async () => {
