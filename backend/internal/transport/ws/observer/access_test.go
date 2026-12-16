@@ -33,7 +33,6 @@ type contestPermissions struct {
 
 type accessStub struct {
 	accesstest.Loader
-	AuthUC
 	ContestReader
 	Scoreboard
 	mu            sync.Mutex
@@ -41,6 +40,7 @@ type accessStub struct {
 	permissions   contestPermissions
 	contest       contestsmodel.Contest
 	authErr       error
+	validationErr error
 	permissionErr error
 	contestErr    error
 	onPermissions func()
@@ -52,6 +52,12 @@ func (m *accessStub) Authenticate(context.Context, uuid.UUID) (accessmodel.User,
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.user, m.authErr
+}
+
+func (m *accessStub) ValidateSession(context.Context, uuid.UUID) (accessmodel.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.user, m.validationErr
 }
 
 func (m *accessStub) Actor(context.Context, uuid.UUID) (accessmodel.User, error) {
@@ -332,11 +338,11 @@ func TestDeliveryRevalidates(t *testing.T) {
 			code   int
 			change func(*accessStub)
 		}{
-			{"session revoked", 1008, func(m *accessStub) { m.authErr = pkg.ErrUnauthenticated }},
+			{"session revoked", 1008, func(m *accessStub) { m.validationErr = pkg.ErrUnauthenticated }},
 			{"membership revoked", 1008, func(m *accessStub) { m.permissions = contestPermissions{} }},
 			{"contest deleted", 1008, func(m *accessStub) { m.permissionErr = pkg.ErrNotFound }},
 			{"permissions database error", 1011, func(m *accessStub) { m.permissionErr = errors.New("db") }},
-			{"session database error", 1011, func(m *accessStub) { m.authErr = errors.New("db") }},
+			{"session database error", 1011, func(m *accessStub) { m.validationErr = errors.New("db") }},
 		} {
 			t.Run(kind+"/"+test.name, func(t *testing.T) {
 				f := newWSFixture(t)
@@ -455,9 +461,9 @@ func TestCatchUpAccessLoss(t *testing.T) {
 					revoke := func() {
 						f.stub.change(func() {
 							if code == 1008 {
-								f.stub.authErr = pkg.ErrUnauthenticated
+								f.stub.validationErr = pkg.ErrUnauthenticated
 							} else {
-								f.stub.authErr = errors.New("db")
+								f.stub.validationErr = errors.New("db")
 							}
 						})
 					}

@@ -22,12 +22,12 @@ type Observer struct {
 	contestsHub *ContestsHub
 	importsHub  *ImportsHub
 	imports     ImportReader
-	auth        AuthUC
+	sessions    SessionValidator
 	access      access.Loader
 	contests    ContestReader
 }
 
-func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, auth AuthUC, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
+func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, sessions SessionValidator, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
 	mux := http.NewServeMux()
 
 	observer := &Observer{
@@ -36,7 +36,7 @@ func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, mid
 		contestsHub: contestsHub,
 		importsHub:  importsHub,
 		imports:     imports,
-		auth:        auth,
+		sessions:    sessions,
 		access:      loader,
 		contests:    contests,
 	}

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -35,13 +34,7 @@ func (s *Observer) sessionActor(ctx context.Context) (accessmodel.User, error) {
 	if err != nil {
 		return accessmodel.User{}, err
 	}
-	authenticate := s.auth.Authenticate
-	if validator, ok := s.auth.(interface {
-		ValidateSession(context.Context, uuid.UUID) (accessmodel.User, error)
-	}); ok {
-		authenticate = validator.ValidateSession
-	}
-	user, err := authenticate(ctx, session.ID)
+	user, err := s.sessions.ValidateSession(ctx, session.ID)
 	if err != nil {
 		return user, err
 	}

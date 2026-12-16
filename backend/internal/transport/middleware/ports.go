@@ -10,7 +10,3 @@ import (
 type AuthUC interface {
 	Authenticate(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, error)
 }
-
-type UsersUC interface {
-	GetUserById(ctx context.Context, id uuid.UUID) (accessmodel.User, error)
-}

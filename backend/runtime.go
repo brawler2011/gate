@@ -398,7 +398,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		*pgstore.AnnouncementsRepo
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
-	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, newObserverMiddleware(usersRepo, authUC, logger), authUC, accessLoader, contestsRepo, draftUC)
+	authenticate := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))
+	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, contestsRepo, draftUC)
 
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())
@@ -434,10 +435,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		return nil, fmt.Errorf("create core api server: %w", err)
 	}
 
-	apiHandler := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
-		middleware.UsersMiddleware(usersRepo, middleware.ResponseErrorHandler(logger))(
-			middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
-		),
+	apiHandler := authenticate(
+		middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
 	)
 
 	publicMux.Handle("/api/", http.StripPrefix("/api", apiHandler))
@@ -531,14 +530,6 @@ func loadConfig(configFile, envFile string, mode config.Mode) (config.Config, er
 		}
 	}
 	return config.Load(configFile, mode)
-}
-
-func newObserverMiddleware(users middleware.UsersUC, authUC middleware.AuthUC, logger *slog.Logger) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
-			middleware.UsersMiddleware(users, middleware.ResponseErrorHandler(logger))(next),
-		)
-	}
 }
 
 func runServices(ctx context.Context, logger *slog.Logger, services []appService) error {
