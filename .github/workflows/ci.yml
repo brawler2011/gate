@@ -19,24 +19,23 @@ env:
   PUSH_IMAGES: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
-  codegen-check:
-    name: Codegen Verification
+  contracts-lint:
+    name: Contract Validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
       - name: Set up project tools
-        uses: ./.github/actions/setup-go
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: go bun task go:github.com/daveshanley/vacuum
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Validate OpenAPI contracts
+      - name: Validate OpenAPI and AsyncAPI contracts
         run: task contracts:lint
-
-      - name: Verify Codegen Freshness
-        run: task gen:check
 
   backend-lint:
     name: Backend Lint
@@ -48,7 +47,7 @@ jobs:
       - name: Set up project tools
         uses: ./.github/actions/setup-go
         with:
-          tools: go task golangci-lint
+          tools: golangci-lint
 
       - name: Run backend linter
         run: task be:lint
@@ -62,8 +61,6 @@ jobs:
 
       - name: Set up project tools
         uses: ./.github/actions/setup-go
-        with:
-          tools: go task
 
       - name: Run unit tests
         run: task be:test
@@ -233,8 +230,6 @@ jobs:
 
       - name: Set up project tools
         uses: ./.github/actions/setup-go
-        with:
-          tools: go task
 
       - name: Log in to GitHub Container Registry
         if: env.PUSH_IMAGES == 'true'
@@ -263,8 +258,6 @@ jobs:
 
       - name: Set up project tools
         uses: ./.github/actions/setup-go
-        with:
-          tools: go task
 
       - name: Free disk space
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
@@ -279,6 +272,7 @@ jobs:
 
       - name: Run every language and testlib4j checkers in the full image
         run: |
+          task gen
           task judge:image VARIANT=full
           go test -v -timeout 15m -tags=integration ./backend/tests/integration/sandbox -run 'TestIntegrationSandbox/(catalog_configurations|testlib4j_checkers)' -args -variant=full
 
@@ -312,6 +306,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Generate frontend contracts
+        run: bun run contracts:gen
+
       - name: Run typecheck
         run: bun run typecheck
 
@@ -332,7 +329,7 @@ jobs:
   ci-status:
     name: All CI Checks Passed
     needs:
-      - codegen-check
+      - contracts-lint
       - backend-lint
       - backend-unit-tests
       - backend-integration-tests
@@ -346,7 +343,7 @@ jobs:
     steps:
       - name: Verify All CI Jobs Passed
         run: |
-          echo "Codegen: ${{ needs.codegen-check.result }}"
+          echo "Contracts: ${{ needs.contracts-lint.result }}"
           echo "Backend Lint: ${{ needs.backend-lint.result }}"
           echo "Backend Unit Tests: ${{ needs.backend-unit-tests.result }}"
           echo "Backend Integration Tests: ${{ needs.backend-integration-tests.result }}"
@@ -356,7 +353,7 @@ jobs:
           echo "Judge Image: ${{ needs.judge-image.result }}"
           echo "Backend Image: ${{ needs.backend-image.result }}"
 
-          if [[ "${{ needs.codegen-check.result }}" != "success" || \
+          if [[ "${{ needs.contracts-lint.result }}" != "success" || \
                 "${{ needs.backend-lint.result }}" != "success" || \
                 "${{ needs.backend-unit-tests.result }}" != "success" || \
                 "${{ needs.backend-integration-tests.result }}" != "success" || \

@@ -2,7 +2,7 @@ name: Set up Go job
 description: Install project tools and cache each Go job's modules and build artifacts
 inputs:
   tools:
-    description: Space-separated mise tools (empty installs all)
+    description: Additional mise tools for this job
     required: false
     default: ""
 runs:
@@ -10,7 +10,9 @@ runs:
   steps:
     - uses: ./.github/actions/setup-tools
       with:
-        tools: ${{ inputs.tools }}
+        tools: >-
+          go bun task sqlc go:github.com/ogen-go/ogen/cmd/ogen
+          go:golang.org/x/tools/cmd/goimports ${{ inputs.tools }}
     - uses: actions/cache@v4
       with:
         path: |
@@ -19,3 +21,5 @@ runs:
         key: ${{ runner.os }}-go-${{ github.job }}-${{ hashFiles('mise.toml', '**/go.sum') }}
         restore-keys: |
           ${{ runner.os }}-go-${{ github.job }}-
+    - run: bun install --frozen-lockfile
+      shell: bash

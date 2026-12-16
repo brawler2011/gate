@@ -16,7 +16,7 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 
 - `backend/` — Go API, workers, SQL migrations (`backend/migrations/`), and tests.
 - `frontend/` — React + TypeScript SPA.
-- `contracts/` — OpenAPI specs (`core`, `observer`); source of truth for generated API code.
+- `contracts/` — OpenAPI and AsyncAPI specs; source of truth for generated API code.
 - `judge/` and `typeset/` — sandbox runtime configs and language definitions.
 - `deploy/` — local `.env` templates and production deployment setup.
 
@@ -34,8 +34,7 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 - No env var overrides or fallback values in code. Local settings go in
   `deploy/local/.env`; list new variables in `deploy/local/.env.example`.
 - Generated code: edit the source and run the generator (`task gen` or the
-  specific `*:gen` task). Never hand-edit paths listed in `GENERATED_PATHS` in
-  `Taskfile.yml`.
+  specific `*:gen` task). Never edit or commit generated files.
 
 ## Comments
 

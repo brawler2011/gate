@@ -31,3 +31,6 @@ __tests__/
 *.md
 !README.md
 
+backend/contracts/
+frontend/contracts/
+backend/internal/postgres/sqlc/
