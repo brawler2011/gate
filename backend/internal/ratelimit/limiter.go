@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 )
@@ -15,6 +16,10 @@ import (
 type Quota struct {
 	Limit  int
 	Window time.Duration
+}
+
+func (l *Limiter) Submission(ctx context.Context, userID uuid.UUID) error {
+	return l.Allow(ctx, "submissions:"+userID.String(), SubmissionQuotas...)
 }
 
 var (

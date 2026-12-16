@@ -16,13 +16,12 @@ import (
 
 func TestRateLimit(t *testing.T) {
 	for _, tc := range []struct {
-		name, path    string
+		name          string
 		limit         int
 		authenticated bool
 	}{
-		{"anonymous", "/problems", 300, false},
-		{"user", "/problems", 600, true},
-		{"submissions", "/submissions", 60, true},
+		{"anonymous", 300, false},
+		{"user", 600, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := RateLimit(ratelimit.New(nil), "", ResponseErrorHandler(slog.Default()))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
@@ -31,7 +30,7 @@ func TestRateLimit(t *testing.T) {
 				ctx = accessmodel.WithUser(ctx, accessmodel.User{Id: uuid.New()})
 			}
 			send := func(addr string) *httptest.ResponseRecorder {
-				req := httptest.NewRequest(http.MethodPost, tc.path, nil).WithContext(ctx)
+				req := httptest.NewRequest(http.MethodPost, "/problems", nil).WithContext(ctx)
 				req.RemoteAddr = addr
 				req.Header.Set("X-Forwarded-For", uuid.New().String())
 				rr := httptest.NewRecorder()

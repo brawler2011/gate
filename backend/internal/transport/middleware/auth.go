@@ -12,6 +12,7 @@ import (
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
+	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/ogen-go/ogen/ogenerrors"
 )
@@ -80,12 +81,13 @@ func GetSession(ctx context.Context) (identitymodel.Session, error) {
 }
 
 type SecurityHandler struct {
+	limiter      *ratelimit.Limiter
 	defaultLimit int64
 	limits       map[corev1.OperationName]int64
 }
 
-func NewSecurityHandler(defaultLimit int64, limits map[corev1.OperationName]int64) *SecurityHandler {
-	return &SecurityHandler{defaultLimit: defaultLimit, limits: limits}
+func NewSecurityHandler(defaultLimit int64, limits map[corev1.OperationName]int64, limiter *ratelimit.Limiter) *SecurityHandler {
+	return &SecurityHandler{defaultLimit: defaultLimit, limits: limits, limiter: limiter}
 }
 
 func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName corev1.OperationName, auth corev1.CookieAuth) (context.Context, error) {
@@ -110,6 +112,10 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
 	switch operationName {
+	case corev1.CreateSubmissionOperation, corev1.CreateOutputsSubmissionOperation:
+		if err := s.limiter.Submission(ctx, user.Id); err != nil {
+			return ctx, err
+		}
 	case corev1.CreatePostOperation,
 		corev1.PatchPostByIdOperation,
 		corev1.DeletePostByIdOperation,

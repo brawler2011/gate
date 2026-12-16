@@ -109,7 +109,7 @@ func TestAuthHTTPCookies(t *testing.T) {
 						identity.err = pkg.ErrInvalid
 					}
 					h := NewCoreServer(Services{Auth: identity}, secure)
-					server, err := corev1.NewServer(h, middleware.NewSecurityHandler(DefaultRequestBodyLimit, nil), corev1.WithErrorHandler(middleware.ResponseErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil)))))
+					server, err := corev1.NewServer(h, middleware.NewSecurityHandler(DefaultRequestBodyLimit, nil, nil), corev1.WithErrorHandler(middleware.ResponseErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil)))))
 					require.NoError(t, err)
 					req := httptest.NewRequest(http.MethodPost, transport.scheme+"://example.com"+operation.path, strings.NewReader(operation.body))
 					req.Header.Set("Content-Type", "application/json")

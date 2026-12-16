@@ -425,7 +425,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		Permissions:       access.NewPermissions(accessLoader),
 	}, cfg.HTTP.SecureCookies).WithLanguages(languages)
 
-	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
+	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, limiter, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
 	if err != nil {
 		return nil, fmt.Errorf("create core api server: %w", err)
 	}

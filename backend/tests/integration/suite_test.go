@@ -225,7 +225,7 @@ func (s *IntegrationTestSuite) initApp() {
 	coreServer.WithLanguages(langs)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	server, err := handlers.NewHTTPHandler(coreServer, logger, 16<<20, int64(draftUC.BuildOptions.Limits.ObjectBytes))
+	server, err := handlers.NewHTTPHandler(coreServer, logger, s.limiter, 16<<20, int64(draftUC.BuildOptions.Limits.ObjectBytes))
 	s.Require().NoError(err)
 
 	s.transport = &testTransport{}
