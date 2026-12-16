@@ -73,7 +73,7 @@ func (s *IntegrationTestSuite) TestListContestAnnouncements() {
 
 	// Nullable joins and empty titles must survive announcement projection.
 	problemIDs := []*uuid.UUID{nil}
-	for i, ordinal := range []int32{0, 25, 26, 27, 28} {
+	for i, ordinal := range []int32{1, 26, 27, 28, 29} {
 		id := uuid.New()
 		title := fmt.Sprintf("Problem %d", i)
 		if i == 4 {

@@ -558,7 +558,7 @@ CREATE TABLE contest_problems (
     -- What solving a pass-fail problem scores under points ranking; points problems score their package max.
     points numeric(12,2) DEFAULT 100 NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
-    CONSTRAINT contest_problems_ordinal_check CHECK ((ordinal >= 0)),
+    CONSTRAINT contest_problems_ordinal_check CHECK ((ordinal >= 1)),
     CONSTRAINT contest_problems_points_check CHECK ((points >= (0)::numeric)),
     CONSTRAINT contest_problems_contest_id_ordinal_key UNIQUE (contest_id, ordinal),
     CONSTRAINT contest_problems_pkey PRIMARY KEY (contest_id, problem_id),
