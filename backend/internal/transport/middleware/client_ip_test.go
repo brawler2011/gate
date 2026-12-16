@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -22,8 +23,6 @@ func TestRateLimitClientIP(t *testing.T) {
 		{"missing forwarded", "192.0.2.254", "192.0.2.254:1234", nil, "192.0.2.254"},
 		{"IPv6", "::1", "[::1]:1234", []string{"2001:db8::1"}, "2001:db8::1"},
 		{"mapped IPv4", "::ffff:192.0.2.254", "192.0.2.254:1234", []string{"::ffff:203.0.113.1"}, "203.0.113.1"},
-		{"proxy DNS name", "localhost", "127.0.0.1:1234", []string{"203.0.113.1"}, "203.0.113.1"},
-		{"DNS failure", "proxy.invalid", "192.0.2.254:1234", []string{"203.0.113.1"}, "192.0.2.254"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/health", nil)
@@ -31,7 +30,11 @@ func TestRateLimitClientIP(t *testing.T) {
 			for _, header := range tc.forwarded {
 				r.Header.Add("X-Forwarded-For", header)
 			}
-			require.Equal(t, tc.want, rateLimitClientIP(r, tc.trusted))
+			var proxy netip.Addr
+			if tc.trusted != "" {
+				proxy = netip.MustParseAddr(tc.trusted)
+			}
+			require.Equal(t, tc.want, rateLimitClientIP(r, proxy))
 		})
 	}
 }
