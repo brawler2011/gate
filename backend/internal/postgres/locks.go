@@ -6,8 +6,6 @@ import (
 	"encoding/binary"
 	"math"
 	"uuid"
-
-	"github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 )
 
 // Hash collisions only add contention; fixed-width UUIDs and namespaces separate lock domains.
@@ -31,20 +29,6 @@ func (r *ContestsRepo) LockSubmissionTuple(ctx context.Context, contest, user, p
 
 func (r *DraftsRepo) LockDraftOwner(ctx context.Context, contest, user uuid.UUID) error {
 	return dbError("take advisory lock", r.queries.AdvisoryTransactionLock(ctx, advisoryKey("gate:draft-owner:", contest, user)))
-}
-
-// Candidate IDs define row-lock order even if foreign-key targets have been deleted.
-func (r *SubmissionsRepo) lockCandidates(ctx context.Context, filter sqlc.SubmissionCandidatesParams) ([]uuid.UUID, error) {
-	ids, err := r.queries.SubmissionCandidates(ctx, filter)
-	if err != nil {
-		return nil, dbError("lock candidates", err)
-	}
-	for _, id := range ids {
-		if _, err := r.queries.LockSubmission(ctx, id); err != nil {
-			return nil, dbError("lock candidates", err)
-		}
-	}
-	return ids, nil
 }
 
 // Call only on transaction-bound repositories; acquire before reading or changing order/versions.

@@ -105,11 +105,9 @@ func (r *SubmissionsRepo) BlockSubmission(ctx context.Context, id uuid.UUID, rea
 }
 
 func (r *SubmissionsRepo) BlockUserProblemSubmissions(ctx context.Context, contestID, userID, problemID uuid.UUID, reason *string) ([]submissionsmodel.SubmissionReset, error) {
-	ids, err := r.lockCandidates(ctx, sqlc.SubmissionCandidatesParams{ContestID: contestID, OwnerID: &userID, ProblemID: &problemID})
-	if err != nil {
-		return nil, err
-	}
-	rows, err := r.queries.BlockUserProblemSubmissions(ctx, sqlc.BlockUserProblemSubmissionsParams{Ids: ids, BanReason: reason})
+	rows, err := r.queries.BlockUserProblemSubmissions(ctx, sqlc.BlockUserProblemSubmissionsParams{
+		ContestID: contestID, OwnerID: userID, ProblemID: problemID, BanReason: reason,
+	})
 	if err != nil {
 		return nil, dbError("block user problem submissions", err)
 	}
@@ -346,11 +344,9 @@ func (r *SubmissionsRepo) ResetFinishedPretests(ctx context.Context) ([]submissi
 }
 
 func (r *SubmissionsRepo) ResetSubmissionsState(ctx context.Context, filter submissionsmodel.RejudgeFilter) ([]submissionsmodel.SubmissionReset, error) {
-	ids, err := r.lockCandidates(ctx, sqlc.SubmissionCandidatesParams{ContestID: filter.ContestID, ProblemID: filter.ProblemID, SubmissionID: filter.SubmissionID, OwnerID: filter.UserID})
-	if err != nil {
-		return nil, err
-	}
-	rows, err := r.queries.ResetSubmissionsState(ctx, ids)
+	rows, err := r.queries.ResetSubmissionsState(ctx, sqlc.ResetSubmissionsStateParams{
+		ContestID: filter.ContestID, ProblemID: filter.ProblemID, SubmissionID: filter.SubmissionID, OwnerID: filter.UserID,
+	})
 	if err != nil {
 		return nil, dbError("reset submissions state", err)
 	}
