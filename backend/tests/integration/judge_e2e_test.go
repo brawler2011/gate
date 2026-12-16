@@ -25,6 +25,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/problems"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/brawler2011/gate/backend/internal/submissions"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
@@ -796,10 +797,17 @@ func TestOutputOnlyJudgingE2E(t *testing.T) {
 
 	archive, sha, err := outputs.Pack([]outputs.File{{Name: "01.out", Data: strings.NewReader("2\n")}, {Name: "02.out", Data: strings.NewReader("4\n")}})
 	require.NoError(t, err)
-	require.NoError(t, h.store.UploadFile(h.ctx, h.bucket, outputs.Key(sha), bytes.NewReader(archive), "application/zip"))
-	id, err := h.submissions.CreateSubmission(h.ctx, &submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, Outputs: &sha, ProblemId: problemID, ContestId: h.contestID, UserId: h.userID, Language: submissionsmodel.OutputsLanguage})
+	uc := submissions.NewSubmissionsUseCase(h.submissions, h.contests, pgstore.NewSubmissionTransactions(h.pool), pgstore.NewAccess(h.pool),
+		submissions.OutputsStore{Store: h.store, Bucket: h.bucket})
+	id, err := uc.CreateOutputsSubmission(h.ctx, &submissionsmodel.SubmissionCreation{
+		ProblemId: problemID, ContestId: h.contestID, UserId: h.userID,
+	}, archive, sha)
 	require.NoError(t, err)
-	judgeNow(t, h.ctx, h.pool, h.judge, id)
+	job, ok, err := pgstore.NewJudgeJobs(h.pool).ClaimNext(h.ctx)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, id, job.SubmissionID)
+	require.NoError(t, h.judge.JudgeSubmission(h.ctx, job))
 	sub, err := h.submissions.GetSubmission(h.ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, submissionsmodel.Partial, sub.State)

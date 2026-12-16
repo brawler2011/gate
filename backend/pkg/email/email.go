@@ -3,11 +3,14 @@ package email
 import (
 	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -165,12 +168,40 @@ type resendSendRequest struct {
 	Text    string   `json:"text"`
 }
 
-func (s *ResendEmailService) send(ctx context.Context, toEmail, subject, htmlBody, textBody string) error {
+type emailData struct {
+	Username, Link, NewEmail, OrgName, Role, Inviter, Applicant, ContestTitle, Status string
+}
+
+func (s *ResendEmailService) tokenLink(path, token string) (string, error) {
+	base, err := url.Parse(s.AppBaseURL)
+	if err != nil {
+		return "", fmt.Errorf("parse application URL: %w", err)
+	}
+	link := base.JoinPath("auth", path)
+	query := link.Query()
+	query.Set("token", token)
+	link.RawQuery = query.Encode()
+	return link.String(), nil
+}
+
+//go:embed templates/*.html
+var emailFiles embed.FS
+
+func parseEmail(name string) *template.Template {
+	return template.Must(template.ParseFS(emailFiles, "templates/layout.html", "templates/"+name))
+}
+
+func (s *ResendEmailService) send(ctx context.Context, toEmail, subject, textBody string, tmpl *template.Template, fields emailData) error {
+	var body strings.Builder
+	if err := tmpl.Execute(&body, fields); err != nil {
+		return fmt.Errorf("render %s: %w", tmpl.Name(), err)
+	}
+
 	reqBody := resendSendRequest{
 		From:    s.FromEmail,
 		To:      []string{toEmail},
 		Subject: subject,
-		Html:    htmlBody,
+		Html:    body.String(),
 		Text:    textBody,
 	}
 
@@ -201,138 +232,123 @@ func (s *ResendEmailService) send(ctx context.Context, toEmail, subject, htmlBod
 	return nil
 }
 
+var verificationEmailTemplate = parseEmail("verification.html")
+
 func (s *ResendEmailService) SendVerificationEmail(ctx context.Context, toEmail, username, token string) error {
-	link := fmt.Sprintf("%s/auth/verify-email?token=%s", s.AppBaseURL, token)
+	link, err := s.tokenLink("verify-email", token)
+	if err != nil {
+		return err
+	}
 	subject := "Подтверждение регистрации на платформе Gate"
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Благодарим за регистрацию на платформе Gate.</p>
-		<p>Для подтверждения вашего адреса электронной почты и активации учетной записи, пожалуйста, перейдите по ссылке ниже:</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Подтвердить почту</a></p>
-		<p>Или скопируйте ссылку в адресную строку браузера: <br/><code>%s</code></p>
-		<p>Ссылка действительна в течение 24 часов.</p>
-	`, username, link, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nДля подтверждения почты перейдите по ссылке:\n%s\n\nСсылка действительна 24 часа.", username, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, verificationEmailTemplate, emailData{Username: username, Link: link})
 }
+
+var passwordResetEmailTemplate = parseEmail("password_reset.html")
 
 func (s *ResendEmailService) SendPasswordResetEmail(ctx context.Context, toEmail, username, token string) error {
-	link := fmt.Sprintf("%s/auth/reset-password?token=%s", s.AppBaseURL, token)
+	link, err := s.tokenLink("reset-password", token)
+	if err != nil {
+		return err
+	}
 	subject := "Сброс пароля на платформе Gate"
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Был получен запрос на сброс пароля для вашей учетной записи.</p>
-		<p>Чтобы установить новый пароль, перейдите по ссылке ниже:</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Сбросить пароль</a></p>
-		<p>Или скопируйте ссылку в адресную строку браузера: <br/><code>%s</code></p>
-		<p>Ссылка действительна в течение 1 часа. Если вы не запрашивали сброс пароля, просто проигнорируйте это письмо.</p>
-	`, username, link, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nДля сброса пароля перейдите по ссылке:\n%s\n\nСсылка действительна 1 час.", username, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, passwordResetEmailTemplate, emailData{Username: username, Link: link})
 }
+
+var emailChangeVerificationTemplate = parseEmail("email_change_verification.html")
 
 func (s *ResendEmailService) SendEmailChangeVerification(ctx context.Context, toNewEmail, username, token string) error {
-	link := fmt.Sprintf("%s/auth/confirm-email-change?token=%s", s.AppBaseURL, token)
+	link, err := s.tokenLink("confirm-email-change", token)
+	if err != nil {
+		return err
+	}
 	subject := "Подтверждение смены адреса электронной почты на платформе Gate"
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Вы запросили смену адреса электронной почты для вашей учетной записи на этот адрес (%s).</p>
-		<p>Для подтверждения нового адреса перейдите по ссылке ниже:</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Подтвердить новый email</a></p>
-		<p>Или скопируйте ссылку в адресную строку браузера: <br/><code>%s</code></p>
-		<p>Ссылка действительна в течение 24 часов.</p>
-	`, username, toNewEmail, link, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nДля подтверждения нового email перейдите по ссылке:\n%s\n\nСсылка действительна 24 часа.", username, link)
 
-	return s.send(ctx, toNewEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toNewEmail, subject, textBody, emailChangeVerificationTemplate, emailData{Username: username, NewEmail: toNewEmail, Link: link})
 }
+
+var emailChangeAlertTemplate = parseEmail("email_change_alert.html")
 
 func (s *ResendEmailService) SendEmailChangeAlert(ctx context.Context, toOldEmail, username, newEmail string) error {
 	subject := "Уведомление о запросе смены email на платформе Gate"
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Для вашей учетной записи на платформе Gate был создан запрос на изменение адреса электронной почты на <strong>%s</strong>.</p>
-		<p>До момента подтверждения по ссылке из письма ваш текущий адрес остается активным.</p>
-		<p><strong>Если это были не вы</strong>, немедленно войдите в систему и смените пароль в настройках профиля.</p>
-	`, username, newEmail)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nДля вашей учетной записи был создан запрос на смену email на %s.\nЕсли это были не вы, немедленно смените пароль.", username, newEmail)
 
-	return s.send(ctx, toOldEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toOldEmail, subject, textBody, emailChangeAlertTemplate, emailData{Username: username, NewEmail: newEmail})
 }
+
+var orgInvitationEmailTemplate = parseEmail("org_invitation.html")
 
 func (s *ResendEmailService) SendOrgInvitationEmail(ctx context.Context, toEmail, username, orgName, orgLogin, role, inviterUsername string) error {
-	link := fmt.Sprintf("%s/notifications", s.AppBaseURL)
+	link, err := url.JoinPath(s.AppBaseURL, "notifications")
+	if err != nil {
+		return fmt.Errorf("build email link: %w", err)
+	}
 	subject := fmt.Sprintf("Приглашение в организацию %s на платформе Gate", orgName)
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Пользователь <strong>@%s</strong> пригласил вас вступить в организацию <strong>%s</strong> (роль: <strong>%s</strong>).</p>
-		<p>Вы можете принять или отклонить это приглашение в разделе уведомлений:</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Перейти к уведомлениям</a></p>
-	`, username, inviterUsername, orgName, role, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nПользователь @%s пригласил вас в организацию %s (роль: %s).\nПринять приглашение: %s", username, inviterUsername, orgName, role, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, orgInvitationEmailTemplate, emailData{Username: username, Inviter: inviterUsername, OrgName: orgName, Role: role, Link: link})
 }
+
+var orgJoinRequestEmailTemplate = parseEmail("org_join_request.html")
 
 func (s *ResendEmailService) SendOrgJoinRequestEmail(ctx context.Context, toEmail, adminUsername, applicantUsername, orgName, orgLogin string) error {
-	link := fmt.Sprintf("%s/%s/settings/members", s.AppBaseURL, orgLogin)
+	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), "settings", "members")
+	if err != nil {
+		return fmt.Errorf("build email link: %w", err)
+	}
 	subject := fmt.Sprintf("Новая заявка на вступление в организацию %s", orgName)
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Пользователь <strong>@%s</strong> подал заявку на вступление в вашу организацию <strong>%s</strong>.</p>
-		<p>Вы можете рассмотреть заявку в панели управления организацией:</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Перейти к заявкам</a></p>
-	`, adminUsername, applicantUsername, orgName, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nПользователь @%s подал заявку на вступление в организацию %s.\nРассмотреть заявку: %s", adminUsername, applicantUsername, orgName, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, orgJoinRequestEmailTemplate, emailData{Username: adminUsername, Applicant: applicantUsername, OrgName: orgName, Link: link})
 }
 
+var orgJoinRequestResolvedEmailTemplate = parseEmail("org_join_request_resolved.html")
+
 func (s *ResendEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context, toEmail, username, orgName, orgLogin string, approved bool) error {
-	link := fmt.Sprintf("%s/%s", s.AppBaseURL, orgLogin)
+	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin))
+	if err != nil {
+		return fmt.Errorf("build email link: %w", err)
+	}
 	statusText := "одобрена"
 	if !approved {
 		statusText = "отклонена"
 	}
 	subject := fmt.Sprintf("Ваша заявка в организацию %s %s", orgName, statusText)
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Ваша заявка на вступление в организацию <strong>%s</strong> была <strong>%s</strong>.</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Перейти на страницу организации</a></p>
-	`, username, orgName, statusText, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nВаша заявка на вступление в организацию %s была %s.\nСтраница организации: %s", username, orgName, statusText, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, orgJoinRequestResolvedEmailTemplate, emailData{Username: username, OrgName: orgName, Status: statusText, Link: link})
 }
+
+var contestJoinRequestEmailTemplate = parseEmail("contest_join_request.html")
 
 func (s *ResendEmailService) SendContestJoinRequestEmail(ctx context.Context, toEmail, moderatorUsername, applicantUsername, contestTitle, orgLogin, contestLogin string) error {
-	link := fmt.Sprintf("%s/%s/%s", s.AppBaseURL, orgLogin, contestLogin)
+	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), url.PathEscape(contestLogin))
+	if err != nil {
+		return fmt.Errorf("build email link: %w", err)
+	}
 	subject := fmt.Sprintf("Новая заявка на участие в контесте %s", contestTitle)
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Пользователь <strong>@%s</strong> запросил доступ к участию в контесте <strong>%s</strong>.</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Перейти к контесту</a></p>
-	`, moderatorUsername, applicantUsername, contestTitle, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nПользователь @%s запросил доступ к контесту %s.\nСсылка: %s", moderatorUsername, applicantUsername, contestTitle, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, contestJoinRequestEmailTemplate, emailData{Username: moderatorUsername, Applicant: applicantUsername, ContestTitle: contestTitle, Link: link})
 }
 
+var contestJoinRequestResolvedEmailTemplate = parseEmail("contest_join_request_resolved.html")
+
 func (s *ResendEmailService) SendContestJoinRequestResolvedEmail(ctx context.Context, toEmail, username, contestTitle, orgLogin, contestLogin string, approved bool) error {
-	link := fmt.Sprintf("%s/%s/%s", s.AppBaseURL, orgLogin, contestLogin)
+	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), url.PathEscape(contestLogin))
+	if err != nil {
+		return fmt.Errorf("build email link: %w", err)
+	}
 	statusText := "одобрена"
 	if !approved {
 		statusText = "отклонена"
 	}
 	subject := fmt.Sprintf("Ваша заявка на контест %s %s", contestTitle, statusText)
-	htmlBody := fmt.Sprintf(`
-		<h2>Здравствуйте, %s!</h2>
-		<p>Ваша заявка на участие в контесте <strong>%s</strong> была <strong>%s</strong>.</p>
-		<p><a href="%s" style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;">Перейти к контесту</a></p>
-	`, username, contestTitle, statusText, link)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nВаша заявка на участие в контесте %s была %s.\nСсылка: %s", username, contestTitle, statusText, link)
 
-	return s.send(ctx, toEmail, subject, htmlBody, textBody)
+	return s.send(ctx, toEmail, subject, textBody, contestJoinRequestResolvedEmailTemplate, emailData{Username: username, ContestTitle: contestTitle, Status: statusText, Link: link})
 }

@@ -25,6 +25,7 @@ import (
 
 type SubmissionsUseCase struct {
 	submissionsRepo SubmissionsRepo
+	problems        ContestProblemReader
 	transactor      SubmissionTransactions
 	access          access.Loader
 	outputs         OutputsStore
@@ -39,8 +40,8 @@ type OutputsStore struct {
 	Bucket string
 }
 
-func NewSubmissionsUseCase(submissionsRepo SubmissionsRepo, transactor SubmissionTransactions, loader access.Loader, outputs OutputsStore) *SubmissionsUseCase {
-	return &SubmissionsUseCase{submissionsRepo: submissionsRepo, transactor: transactor, access: loader, outputs: outputs}
+func NewSubmissionsUseCase(submissionsRepo SubmissionsRepo, problems ContestProblemReader, transactor SubmissionTransactions, loader access.Loader, outputs OutputsStore) *SubmissionsUseCase {
+	return &SubmissionsUseCase{submissionsRepo: submissionsRepo, problems: problems, transactor: transactor, access: loader, outputs: outputs}
 }
 
 // OpenOutputs opens an output-only submission's outputs archive where its source would be visible.
@@ -63,9 +64,22 @@ func (uc *SubmissionsUseCase) OpenOutputs(ctx context.Context, id uuid.UUID) (io
 func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive []byte, sha string) (uuid.UUID, error) {
 	input := *creation
 	input.Solution, input.Language, input.Outputs = "", submissionsmodel.OutputsLanguage, &sha
-	return uc.create(ctx, &input, func(ctx context.Context) error {
-		return uc.outputs.Store.UploadFile(ctx, uc.outputs.Bucket, outputs.Key(sha), bytes.NewReader(archive), "application/zip") //nolint:wrapcheck // storage errors carry their kind
-	})
+	a, err := access.Contest(ctx, uc.access, input.ContestId, accessmodel.ContestView)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := submissionKind(a, input.UserId); err != nil {
+		return uuid.Nil, err
+	}
+	if err := checkSubmissionProblem(ctx, uc.problems, &input); err != nil {
+		return uuid.Nil, err
+	}
+
+	// A retry must not repeat the upload. Other submissions may share the key even if this one fails.
+	if err := uc.outputs.Store.UploadFile(ctx, uc.outputs.Bucket, outputs.Key(sha), bytes.NewReader(archive), "application/zip"); err != nil {
+		return uuid.Nil, err //nolint:wrapcheck // storage errors carry their kind
+	}
+	return uc.CreateSubmission(ctx, &input)
 }
 
 func (uc *SubmissionsUseCase) GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error) {
@@ -118,42 +132,47 @@ func (v *contestViews) apply(ctx context.Context, sub submissionsmodel.Submissio
 	return SubmissionView(a, sub.CreatedBy, sub.CreatedAt, sub.Kind).Apply(sub), nil
 }
 
-func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
-	return uc.create(ctx, creation, nil)
+func submissionKind(a access.ContestAccess, userID uuid.UUID) (submissionsmodel.Kind, error) {
+	kind, err := a.Submit()
+	if err != nil {
+		return "", err
+	}
+	if userID != a.Actor.Id {
+		return "", pkg.ErrForbidden
+	}
+	return kind, nil
 }
 
-// create runs store, if given, once the submission is allowed and before it is recorded.
-func (uc *SubmissionsUseCase) create(ctx context.Context, creation *submissionsmodel.SubmissionCreation, store func(context.Context) error) (uuid.UUID, error) {
+func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, creation *submissionsmodel.SubmissionCreation) error {
+	problem, err := problems.GetContestProblem(ctx, contestsmodel.ContestProblemGet{ContestId: creation.ContestId, ProblemId: creation.ProblemId})
+	if err != nil {
+		return pkg.OnNotFound(err, pkg.ErrNotFound, "problem does not belong to contest")
+	}
+	if outputOnly := problem.Type == "output-only"; outputOnly != (creation.Outputs != nil) {
+		if outputOnly {
+			return pkg.Invalid(pkg.ErrInconsistent, "an output-only problem takes outputs, not a program", nil)
+		}
+		return pkg.Invalid(pkg.ErrInconsistent, "this problem takes a program, not outputs", nil)
+	}
+	if len(problem.Languages) > 0 && !slices.Contains(problem.Languages, creation.Language) {
+		return pkg.Invalid(pkg.ErrLanguageNotAllowed, "the problem's graders do not compile this language", map[string]any{"id": creation.Language})
+	}
+	return nil
+}
+
+func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := access.WithinContest(ctx, uc.transactor, creation.ContestId, accessmodel.ContestView, func(tx SubmissionTxStore, a access.ContestAccess) error {
-		kind, err := a.Submit()
+		kind, err := submissionKind(a, creation.UserId)
 		if err != nil {
 			return err
-		}
-		if creation.UserId != a.Actor.Id {
-			return pkg.ErrForbidden
 		}
 		if err := tx.LockSubmissionTuple(ctx, creation.ContestId, creation.UserId, creation.ProblemId); err != nil {
 			return err
 		}
 
-		problem, err := tx.GetContestProblem(ctx, contestsmodel.ContestProblemGet{ContestId: creation.ContestId, ProblemId: creation.ProblemId})
-		if err != nil {
-			return pkg.OnNotFound(err, pkg.ErrNotFound, "problem does not belong to contest")
-		}
-		if outputOnly := problem.Type == "output-only"; outputOnly != (creation.Outputs != nil) {
-			if outputOnly {
-				return pkg.Invalid(pkg.ErrInconsistent, "an output-only problem takes outputs, not a program", nil)
-			}
-			return pkg.Invalid(pkg.ErrInconsistent, "this problem takes a program, not outputs", nil)
-		}
-		if len(problem.Languages) > 0 && !slices.Contains(problem.Languages, creation.Language) {
-			return pkg.Invalid(pkg.ErrLanguageNotAllowed, "the problem's graders do not compile this language", map[string]any{"id": creation.Language})
-		}
-		if store != nil {
-			if err := store(ctx); err != nil {
-				return err
-			}
+		if err := checkSubmissionProblem(ctx, tx, creation); err != nil {
+			return err
 		}
 		input := *creation
 		input.Kind = kind
