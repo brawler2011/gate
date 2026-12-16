@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/brawler2011/gate/backend/config"
-	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	access "github.com/brawler2011/gate/backend/internal/access"
 	blogs "github.com/brawler2011/gate/backend/internal/blogs"
 	contests "github.com/brawler2011/gate/backend/internal/contests"
@@ -34,7 +33,6 @@ import (
 	handlers "github.com/brawler2011/gate/backend/internal/transport/rest/core"
 	wsobserver "github.com/brawler2011/gate/backend/internal/transport/ws/observer"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/brawler2011/gate/backend/pkg/bytesize"
 	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
 	"github.com/brawler2011/gate/backend/pkg/email"
@@ -427,34 +425,14 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		Permissions:       access.NewPermissions(accessLoader),
 	}, cfg.HTTP.SecureCookies).WithLanguages(languages)
 
-	secHandler := middleware.NewSecurityHandler()
-	authzMw := middleware.AuthzMiddleware()
-	apiServer, err := corev1.NewServer(
-		coreServer,
-		secHandler,
-		corev1.WithMiddleware(authzMw),
-		corev1.WithMaxMultipartMemory(64*1024),
-		corev1.WithErrorHandler(middleware.ResponseErrorHandler(logger)),
-		corev1.WithNotFound(middleware.NotFound),
-	)
+	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
 	if err != nil {
 		return nil, fmt.Errorf("create core api server: %w", err)
 	}
 
 	apiHandler := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
 		middleware.UsersMiddleware(usersRepo, middleware.ResponseErrorHandler(logger))(
-			middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(middleware.RequestLimits(apiServer, func(operation string) int64 {
-				switch operation {
-				case "SaveProblemDraft":
-					return int64(problemPolicy.RequestBytes)
-				case "StartProblemImport":
-					return int64(problemPolicy.Limits.ObjectBytes + bytesize.MiB)
-				case "UploadProblemDraft":
-					return int64(2*problemPolicy.Limits.ObjectBytes + bytesize.MiB)
-				default:
-					return handlers.RequestBodyLimit(operation)
-				}
-			}, middleware.ResponseErrorHandler(logger))),
+			middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
 		),
 	)
 
@@ -467,9 +445,6 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		Handler: middleware.RequestLoggerMiddleware(logger, func(r *http.Request) string {
 			if strings.HasPrefix(r.URL.Path, "/ws/") {
 				return "/ws/*"
-			}
-			if route, ok := apiServer.FindRoute(r.Method, strings.TrimPrefix(r.URL.Path, "/api")); ok {
-				return route.PathPattern()
 			}
 			return "unmatched"
 		})(publicMux),

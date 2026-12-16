@@ -62,8 +62,11 @@ func withTestCookie(ctx context.Context, sessionID uuid.UUID) context.Context {
 
 type testSecuritySource struct{}
 
-func (testSecuritySource) CookieAuth(ctx context.Context, operationName corev1.OperationName) (corev1.CookieAuth, error) {
-	return corev1.CookieAuth{}, nil
+func (testSecuritySource) CookieAuth(ctx context.Context, _ corev1.OperationName, req *http.Request) error {
+	if sessionID, ok := ctx.Value(testCookieKey).(string); ok && sessionID != "" {
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+	}
+	return nil
 }
 
 type IntegrationTestSuite struct {
@@ -222,22 +225,11 @@ func (s *IntegrationTestSuite) initApp() {
 	coreServer.WithLanguages(langs)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	secHandler := middleware.NewSecurityHandler()
-	authzMw := middleware.AuthzMiddleware()
-	server, err := corev1.NewServer(
-		coreServer,
-		secHandler,
-		corev1.WithMiddleware(authzMw),
-		corev1.WithErrorHandler(middleware.ResponseErrorHandler(logger)),
-		corev1.WithNotFound(middleware.NotFound),
-	)
+	server, err := handlers.NewHTTPHandler(coreServer, logger, 16<<20, int64(draftUC.BuildOptions.Limits.ObjectBytes))
 	s.Require().NoError(err)
 
 	s.transport = &testTransport{}
 	s.handler = middleware.RequestLoggerMiddleware(logger, func(r *http.Request) string {
-		if route, ok := server.FindRoute(r.Method, r.URL.Path); ok {
-			return route.PathPattern()
-		}
 		return "unmatched"
 	})(
 		middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
@@ -267,9 +259,6 @@ func (t *testTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if uid, ok := req.Context().Value(testUserHeaderKey).(string); ok && uid != "" {
 		req.Header.Set("X-Test-User-ID", uid)
-	}
-	if sessionID, ok := req.Context().Value(testCookieKey).(string); ok && sessionID != "" {
-		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
 	}
 	w := httptest.NewRecorder()
 	t.handler.ServeHTTP(w, req)

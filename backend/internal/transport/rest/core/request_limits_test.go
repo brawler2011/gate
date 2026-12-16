@@ -63,12 +63,12 @@ func (b *countedBody) Read(p []byte) (int, error) {
 
 func (*countedBody) Close() error { return nil }
 
-func limitedHTTPHandler(t *testing.T, handler corev1.Handler, limit func(string) int64) http.Handler {
+func limitedHTTPHandler(t *testing.T, handler corev1.Handler, limits map[corev1.OperationName]int64) http.Handler {
 	t.Helper()
 	onError := middleware.ResponseErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(), corev1.WithErrorHandler(onError), corev1.WithMaxMultipartMemory(1024))
+	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(DefaultRequestBodyLimit, limits), corev1.WithErrorHandler(onError), corev1.WithMaxMultipartMemory(1024))
 	require.NoError(t, err)
-	return middleware.RequestLimits(server, limit, onError)
+	return server
 }
 
 func TestJSONRequestBodyBoundaries(t *testing.T) {
@@ -77,7 +77,7 @@ func TestJSONRequestBodyBoundaries(t *testing.T) {
 		for _, size := range []int{DefaultRequestBodyLimit - 1, DefaultRequestBodyLimit, DefaultRequestBodyLimit + 1, 3 << 20} {
 			t.Run(fmt.Sprintf("unknown=%t/size=%d", unknownLength, size), func(t *testing.T) {
 				stub := &bodyLimitHandler{}
-				handler := limitedHTTPHandler(t, stub, RequestBodyLimit)
+				handler := limitedHTTPHandler(t, stub, nil)
 				body := &countedBody{Reader: strings.NewReader(jsonBody + strings.Repeat(" ", size-len(jsonBody)))}
 				req := httptest.NewRequest(http.MethodPost, "/auth/login", nil)
 				req.Body, req.ContentLength = body, int64(size)
@@ -122,7 +122,7 @@ func TestProtectedRequestsRejectBeforeReading(t *testing.T) {
 			req = req.WithContext(accessmodel.WithUser(req.Context(), tc.user))
 			req.Body, req.ContentLength = body, -1
 			rr := httptest.NewRecorder()
-			limitedHTTPHandler(t, stub, RequestBodyLimit).ServeHTTP(rr, req)
+			limitedHTTPHandler(t, stub, nil).ServeHTTP(rr, req)
 			require.Equal(t, tc.want, rr.Code, rr.Body.String())
 			require.Zero(t, body.read)
 			require.Zero(t, stub.calls)
@@ -143,7 +143,7 @@ func TestAdminRequestBodyLimit(t *testing.T) {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			rr := httptest.NewRecorder()
-			limitedHTTPHandler(t, stub, RequestBodyLimit).ServeHTTP(rr, req)
+			limitedHTTPHandler(t, stub, nil).ServeHTTP(rr, req)
 			want := http.StatusRequestEntityTooLarge
 			if unknownLength && user.IsGuest() {
 				want = http.StatusUnauthorized
@@ -183,7 +183,7 @@ func TestMultipartTotalBodyLimit(t *testing.T) {
 				}
 				req.Header.Set("Content-Type", writer.FormDataContentType())
 				rr := httptest.NewRecorder()
-				limitedHTTPHandler(t, stub, func(string) int64 { return limit }).ServeHTTP(rr, req)
+				limitedHTTPHandler(t, stub, map[corev1.OperationName]int64{corev1.UploadAvatarOperation: limit}).ServeHTTP(rr, req)
 				if overLimit {
 					require.Equal(t, http.StatusRequestEntityTooLarge, rr.Code, rr.Body.String())
 					require.Zero(t, stub.calls)
@@ -194,5 +194,42 @@ func TestMultipartTotalBodyLimit(t *testing.T) {
 				require.LessOrEqual(t, int64(body.read), limit+1)
 			})
 		}
+	}
+}
+
+func TestRequestLimitRouting(t *testing.T) {
+	for _, tc := range []struct {
+		method, path, pattern string
+		size                  int64
+		status                int
+	}{
+		{http.MethodPost, "/admin/users/private-name/set-password", "/admin/users/{username}/set-password", 12, http.StatusUnauthorized},
+		{http.MethodPut, "/problems/private-name/draft", "/problems/{id}/draft", 513, http.StatusRequestEntityTooLarge},
+		{http.MethodPost, "/auth/login", "/auth/login", DefaultRequestBodyLimit + 1, http.StatusRequestEntityTooLarge},
+		{http.MethodPost, "/private-name", "unmatched", DefaultRequestBodyLimit + 1, http.StatusNotFound},
+		{http.MethodGet, "/auth/login", "unmatched", -1, http.StatusMethodNotAllowed},
+	} {
+		t.Run(tc.path+http.StatusText(tc.status), func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&buf, nil))
+			server, err := NewHTTPHandler(&bodyLimitHandler{}, logger, 512, 1<<20)
+			require.NoError(t, err)
+			mux := http.NewServeMux()
+			mux.Handle("/api/", http.StripPrefix("/api", server))
+			handler := middleware.RequestLoggerMiddleware(logger, func(*http.Request) string { return "unmatched" })(mux)
+			rr := httptest.NewRecorder()
+			req := httptest.NewRequest(tc.method, "/api"+tc.path, nil)
+			body := &countedBody{Reader: strings.NewReader("invalid body")}
+			req.Body, req.ContentLength = body, tc.size
+			handler.ServeHTTP(rr, req)
+			require.Equal(t, tc.status, rr.Code, rr.Body.String())
+			require.Zero(t, body.read)
+			require.Contains(t, buf.String(), `"route":"`+tc.pattern+`"`)
+			require.NotContains(t, buf.String(), "private-name")
+			if tc.status == http.StatusUnauthorized {
+				require.Contains(t, rr.Body.String(), string(pkg.CodeUnauthenticated))
+				require.NotContains(t, rr.Body.String(), "security")
+			}
+		})
 	}
 }
