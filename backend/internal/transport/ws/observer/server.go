@@ -22,12 +22,12 @@ type Observer struct {
 	contestsHub *ContestsHub
 	importsHub  *ImportsHub
 	imports     ImportReader
-	auth        AuthUC
+	sessions    SessionValidator
 	access      access.Loader
 	contests    ContestReader
 }
 
-func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, auth AuthUC, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
+func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, sessions SessionValidator, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
 	mux := http.NewServeMux()
 
 	observer := &Observer{
@@ -36,7 +36,7 @@ func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, mid
 		contestsHub: contestsHub,
 		importsHub:  importsHub,
 		imports:     imports,
-		auth:        auth,
+		sessions:    sessions,
 		access:      loader,
 		contests:    contests,
 	}
@@ -80,23 +80,7 @@ func metaMatches(meta *submissionsmodel.SubmissionEventMeta, filter *Submissions
 }
 
 func (f *SubmissionsFilter) Matches(event *WrappedEvent) bool {
-	switch e := event.RawEvent.(type) {
-	case *submissionsmodel.SubmissionCreatedEvent:
-		return metaMatches(&e.SubmissionEventMeta, f)
-	case *submissionsmodel.SubmissionQueuedEvent:
-		return metaMatches(&e.SubmissionEventMeta, f)
-	case *submissionsmodel.SubmissionCompilingStartedEvent:
-		return metaMatches(&e.SubmissionEventMeta, f)
-	case *submissionsmodel.SubmissionTestingStartedEvent:
-		return metaMatches(&e.SubmissionEventMeta, f)
-	case *submissionsmodel.SubmissionTestStartedEvent:
-		return metaMatches(&e.SubmissionEventMeta, f)
-	case *submissionsmodel.SubmissionCompletedEvent:
-		return metaMatches(&e.SubmissionEventMeta, f)
-	default:
-		slog.Warn("unknown event type in filter match", "type", event.EventType)
-		return false
-	}
+	return event.submissionMeta != nil && metaMatches(event.submissionMeta, f)
 }
 
 func parseSubmissionsFilter(r *http.Request) (*SubmissionsFilter, error) {

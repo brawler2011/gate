@@ -66,7 +66,7 @@ func (*countedBody) Close() error { return nil }
 func limitedHTTPHandler(t *testing.T, handler corev1.Handler, limits map[corev1.OperationName]int64) http.Handler {
 	t.Helper()
 	onError := middleware.ResponseErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(DefaultRequestBodyLimit, limits), corev1.WithErrorHandler(onError), corev1.WithMaxMultipartMemory(1024))
+	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(DefaultRequestBodyLimit, limits, nil), corev1.WithErrorHandler(onError), corev1.WithMaxMultipartMemory(1024))
 	require.NoError(t, err)
 	return server
 }
@@ -212,7 +212,7 @@ func TestRequestLimitRouting(t *testing.T) {
 		t.Run(tc.path+http.StatusText(tc.status), func(t *testing.T) {
 			var buf bytes.Buffer
 			logger := slog.New(slog.NewJSONHandler(&buf, nil))
-			server, err := NewHTTPHandler(&bodyLimitHandler{}, logger, 512, 1<<20)
+			server, err := NewHTTPHandler(&bodyLimitHandler{}, logger, nil, 512, 1<<20)
 			require.NoError(t, err)
 			mux := http.NewServeMux()
 			mux.Handle("/api/", http.StripPrefix("/api", server))

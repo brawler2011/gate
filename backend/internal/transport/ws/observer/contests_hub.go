@@ -1,7 +1,6 @@
 package observer
 
 import (
-	"context"
 	"log/slog"
 	"sync"
 	"uuid"
@@ -44,39 +43,11 @@ func NewContestsHub() *ContestsHub {
 	return &ContestsHub{subscribers: make(map[uuid.UUID]*ContestSubscriber)}
 }
 
-func (h *ContestsHub) Handle(ctx context.Context, eventType string, payload []byte) error {
-	var event any
-	var err error
-
-	switch eventType {
-	case contestsmodel.ContestEventAnnouncementCreated:
-		event, err = parseEvent[contestsmodel.ContestAnnouncementCreatedEvent](payload)
-	case contestsmodel.ContestEventAnnouncementDeleted:
-		event, err = parseEvent[contestsmodel.ContestAnnouncementDeletedEvent](payload)
-	case contestsmodel.ContestEventClarificationCreated:
-		event, err = parseEvent[contestsmodel.ContestClarificationCreatedEvent](payload)
-	case contestsmodel.ContestEventClarificationAnswered:
-		event, err = parseEvent[contestsmodel.ContestClarificationAnsweredEvent](payload)
-	default:
-		slog.WarnContext(ctx, "unknown contest event type in hub", "type", eventType)
-		return nil
-	}
-
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to unmarshal contest event", "type", eventType, "error", err)
-		return nil
-	}
-
+func (h *ContestsHub) publish(eventType string, event any) error {
 	clientPayload, err := ContestEnvelopeDTO(eventType, event)
 	if err != nil {
-		slog.ErrorContext(ctx, "failed to marshal contest client payload", "type", eventType, "error", err)
-		return nil
+		return err
 	}
-	if len(clientPayload) == 0 {
-		slog.WarnContext(ctx, "empty contest client payload", "type", eventType)
-		return nil
-	}
-
 	wrapped := &WrappedEvent{
 		EventType:  eventType,
 		RawEvent:   event,

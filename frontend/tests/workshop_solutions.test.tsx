@@ -42,7 +42,12 @@ describe("workshop solutions", () => {
           return Promise.resolve(Response.json({languages: [{id: "cpp20", name: "C++20", extensions: ["cpp"], syntax: "cpp"}]}));
         }
         if (url.pathname === "/api/problems/problem/builds") {
-          return Promise.resolve(Response.json(builds));
+          return Promise.resolve(Response.json(builds.map((build) => ({
+            id: build.id, state: build.state, has_solutions: build.solutions !== null,
+          }))));
+        }
+        if (url.pathname.startsWith("/api/problems/problem/builds/")) {
+          return Promise.resolve(Response.json(builds.find((build) => url.pathname.endsWith(`/${build.id}`))));
         }
         return Promise.resolve(Response.json(draft));
       },

@@ -52,8 +52,10 @@ func TestIntegrationSandboxFiles(t *testing.T) {
 	require.NoError(t, err)
 	sb := sandbox.NewSandbox(client, cfg)
 	buildLimits := dbfixtures.BuildLimits(t)
-	program, err := sb.CompileWithLimits(ctx, []byte("#include <unistd.h>\nint main(){char b[32768]; ssize_t n; while((n=read(0,b,sizeof b))>0){ssize_t p=0; while(p<n){ssize_t w=write(1,b+p,n-p); if(w<=0)return 2;p+=w;}} return n<0;}"), "cpp17", nil, buildLimits.Compile)
+	compiled, err := sb.CompileWithLimits(ctx, []byte("#include <unistd.h>\nint main(){char b[32768]; ssize_t n; while((n=read(0,b,sizeof b))>0){ssize_t p=0; while(p<n){ssize_t w=write(1,b+p,n-p); if(w<=0)return 2;p+=w;}} return n<0;}"), "cpp17", nil, buildLimits.Compile)
 	require.NoError(t, err)
+	require.Nil(t, compiled.Failure)
+	program := compiled.Executable
 	t.Cleanup(func() { require.NoError(t, transport.Delete(context.Background(), program.PrimaryFileID)) })
 	const size = int64(144 * 1024 * 1024)
 	f, err := os.Create(filepath.Join(t.TempDir(), "input"))

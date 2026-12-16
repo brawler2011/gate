@@ -6,11 +6,11 @@ import {useWebSocketNotifications} from '@/hooks/useWebSocketNotifications';
 import {api} from '@/lib/api';
 import {env} from '@/lib/env';
 import {connectSubmissions, type SubmissionsConnectionStatus} from '@/lib/submissionsConnection';
-import {applySubmissionEvent, applyScoreboardEvent} from '@/lib/submissionsUpdates';
+import {applySubmissionEvent, applyScoreboardEvent, isSubmissionProgress} from '@/lib/submissionsUpdates';
 
 import type SubmissionsMessage from '@/contracts/observer/v1/SubmissionsMessage';
 import type {SubmissionsSelection} from '@/lib/submissions';
-import type {LiveSubmissions, LiveScoreboard, SubmissionEvent} from '@/lib/submissionsUpdates';
+import type {LiveSubmissions, LiveScoreboard, SubmissionProgressEvent} from '@/lib/submissionsUpdates';
 import type {ReactNode} from 'react';
 
 export const SubmissionsHighlights = createContext<ReadonlyMap<string, boolean>>(new Map());
@@ -36,7 +36,7 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
       '/contests/{contest_id}/scoreboard', {params: {path}}).queryKey};
     let disposed = false;
     const revisions = new Map<string, number>();
-    const progress = new Map<string, SubmissionEvent>();
+    const progress = new Map<string, SubmissionProgressEvent>();
     const highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshing = false;
@@ -136,12 +136,6 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
           if (message.payload.scoreboard?.contest_id !== contestId) {
             return;
           }
-        } else if (!['submissions.created', 'submissions.completed', 'submissions.queued',
-          'submissions.compiling_started', 'submissions.testing_started', 'submissions.test_started'].includes(message.event_type)
-          || message.payload.contest_id !== contestId || typeof message.payload.id !== 'string') {
-          return;
-        }
-        if (message.event_type === 'scoreboard.updated') {
           for (const query of client.getQueryCache().findAll(scoreboard)) {
             const apply = () => {
               if (disposed || query.meta?.polled || Boolean(query.meta?.unfrozen) !== message.payload.unfrozen) {
@@ -155,33 +149,37 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
               void query.promise.then(apply, () => {});
             }
           }
-        } else if (typeof message.payload.revision === 'number') {
-          const {id, revision} = message.payload;
-          const latest = revisions.get(id) ?? 0;
-          if (revision >= latest) {
-            revisions.set(id, revision);
-            if (message.event_type === 'submissions.created' || message.event_type === 'submissions.completed') {
-              const buffered = progress.get(id);
-              if (buffered && (buffered.payload.revision < revision || message.event_type === 'submissions.completed')) {
-                progress.delete(id);
-              }
-            } else {
-              progress.set(id, message);
-              for (const query of client.getQueryCache().findAll(submissions)) {
-                applyProgress(query);
-              }
-            }
-          }
-          if (message.event_type === 'submissions.created' || message.event_type === 'submissions.completed') {
-            requestRefresh();
-          }
-        }
-        if (message.event_type === 'scoreboard.updated') {
           return;
         }
-        const {id} = message.payload;
+        const {id, revision} = message.payload;
+        const created = message.event_type === 'submissions.created' || message.event_type === 'submissions.created_hidden';
+        const completed = message.event_type === 'submissions.completed' || message.event_type === 'submissions.completed_hidden';
+        if (message.payload.contest_id !== contestId || typeof id !== 'string' || typeof revision !== 'number') {
+          return;
+        }
+        const current = revision >= (revisions.get(id) ?? 0);
+        if (created || completed) {
+          if (current) {
+            revisions.set(id, revision);
+            const buffered = progress.get(id);
+            if (buffered && (buffered.payload.revision < revision || completed)) {
+              progress.delete(id);
+            }
+          }
+          requestRefresh();
+        } else if (isSubmissionProgress(message)) {
+          if (current) {
+            revisions.set(id, revision);
+            progress.set(id, message);
+            for (const query of client.getQueryCache().findAll(submissions)) {
+              applyProgress(query);
+            }
+          }
+        } else {
+          return;
+        }
         clearTimeout(highlightTimers.get(id));
-        setHighlights(previous => new Map(previous).set(id, message.event_type === 'submissions.created' || previous.get(id) === true));
+        setHighlights(previous => new Map(previous).set(id, created || previous.get(id) === true));
         highlightTimers.set(id, setTimeout(() => {
           highlightTimers.delete(id);
           setHighlights(previous => {

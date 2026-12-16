@@ -61,7 +61,8 @@ func TestProblemDraftGeneratedInputsRespectRevisionAndLease(t *testing.T) {
 				retained := change == "edit" || change == "regenerate"
 				require.Equal(t, retained, objectExists(t, ctx, pool, repo, o.ID))
 				if retained {
-					stored, err := repo.GetBuild(ctx, b.ID)
+					require.NoError(t, repo.FinishBuildAttempt(ctx, b.ID, *b.LeaseToken, json.RawMessage(`{"stage":"pipeline"}`), true))
+					stored, err := repo.ClaimBuild(ctx, time.Minute)
 					require.NoError(t, err)
 					require.Equal(t, &o.ID, stored.Snapshot.Draft.Tests[0].Input.ObjectID)
 				}

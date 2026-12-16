@@ -7,11 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/gorilla/websocket"
@@ -36,13 +34,7 @@ func (s *Observer) sessionActor(ctx context.Context) (accessmodel.User, error) {
 	if err != nil {
 		return accessmodel.User{}, err
 	}
-	authenticate := s.auth.Authenticate
-	if validator, ok := s.auth.(interface {
-		ValidateSession(context.Context, uuid.UUID) (accessmodel.User, error)
-	}); ok {
-		authenticate = validator.ValidateSession
-	}
-	user, err := authenticate(ctx, session.ID)
+	user, err := s.sessions.ValidateSession(ctx, session.ID)
 	if err != nil {
 		return user, err
 	}
@@ -92,30 +84,11 @@ func closeVerification(conn eventConnection, err error) error {
 	return err
 }
 
-func eventMeta(event *WrappedEvent) *submissionsmodel.SubmissionEventMeta {
-	switch e := event.RawEvent.(type) {
-	case *submissionsmodel.SubmissionCreatedEvent:
-		return &e.SubmissionEventMeta
-	case *submissionsmodel.SubmissionQueuedEvent:
-		return &e.SubmissionEventMeta
-	case *submissionsmodel.SubmissionCompilingStartedEvent:
-		return &e.SubmissionEventMeta
-	case *submissionsmodel.SubmissionTestingStartedEvent:
-		return &e.SubmissionEventMeta
-	case *submissionsmodel.SubmissionTestStartedEvent:
-		return &e.SubmissionEventMeta
-	case *submissionsmodel.SubmissionCompletedEvent:
-		return &e.SubmissionEventMeta
-	default:
-		return nil
-	}
-}
-
 func (s *Observer) sendSubmission(ctx context.Context, filter *SubmissionsFilter, event *WrappedEvent, conn eventConnection) error {
 	if !filter.Matches(event) {
 		return nil
 	}
-	meta := eventMeta(event)
+	meta := event.submissionMeta
 	if meta == nil {
 		return closeVerification(conn, pkg.ErrInternal)
 	}

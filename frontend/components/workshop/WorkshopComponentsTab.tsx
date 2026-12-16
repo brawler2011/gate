@@ -6,8 +6,8 @@ import {useSearchParams} from "react-router-dom";
 
 import {CheckerTests, ValidatorTests} from "@/components/workshop/ProgramTests";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
+import {useBuildReport, useProblemBuilds} from "@/components/workshop/useProblemBuilds";
 import {FileMapPanel} from "@/components/workshop/WorkshopLibTab";
-import {useProblemBuilds} from "@/components/workshop/WorkshopPackagesTab";
 import {languageName, useLanguages, type SupportedLanguage} from "@/lib/languages";
 import {useStandardCheckers, useSystemLibrary} from "@/lib/systemLibrary";
 
@@ -236,7 +236,8 @@ type SolutionResults = {revision: number; solutions: ProblemBuildSolution[]};
 
 const useLastSolutionResults = (problemId: string, enabled: boolean): SolutionResults | null => {
   const builds = useProblemBuilds(problemId, enabled);
-  const build = builds.data?.find((item) => item.solutions);
+  const summary = enabled ? builds.data?.find((item) => item.has_solutions) : undefined;
+  const build = useBuildReport(problemId, summary?.id).data;
   return build?.solutions ? {revision: build.revision, solutions: build.solutions} : null;
 };
 

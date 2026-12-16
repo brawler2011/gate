@@ -18,6 +18,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/brawler2011/gate/backend/tests/judgeimage"
+	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -96,13 +97,41 @@ func TestIntegrationSandbox(t *testing.T) {
 
 	for i := 0; i < 30; i++ {
 		probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := sb.CompileWithLimits(probeCtx, []byte("int main(){return 0;}"), "cpp17", nil, limits.Compile)
+		probe, err := sb.CompileWithLimits(probeCtx, []byte("int main(){return 0;}"), "cpp17", nil, limits.Compile)
 		cancel()
 		if err == nil {
+			require.Nil(t, probe.Failure)
+			r.release(probe.Executable.PrimaryFileID)
 			break
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+
+	compile := func(t *testing.T, source, lang string) sandbox.Executable {
+		t.Helper()
+		compiled, err := sb.CompileWithLimits(ctx, []byte(source), lang, nil, limits.Compile)
+		require.NoError(t, err)
+		require.Nil(t, compiled.Failure)
+		t.Cleanup(func() { r.release(compiled.Executable.PrimaryFileID) })
+		return compiled.Executable
+	}
+
+	t.Run("compiler diagnostics and artifact have independent limits", func(t *testing.T) {
+		small := limits.Compile
+		small.Diagnostic = 8
+		source := []byte("#warning a long warning\nint main() {}")
+		compiled, err := sb.CompileWithLimits(ctx, source, "cpp17", nil, small)
+		require.NoError(t, err)
+		require.Nil(t, compiled.Failure)
+		r.release(compiled.Executable.PrimaryFileID)
+
+		small.Output = 128
+		compiled, err = sb.CompileWithLimits(ctx, source, "cpp17", nil, small)
+		require.NoError(t, err)
+		require.NotNil(t, compiled.Failure)
+		require.Equal(t, sandbox.CompileArtifactLimit, compiled.Failure.Reason)
+		require.True(t, compiled.Failure.Truncated)
+	})
 
 	t.Run("solution files", func(t *testing.T) {
 		input := r.upload(t, []byte("1 2\n"))
@@ -123,10 +152,7 @@ func TestIntegrationSandbox(t *testing.T) {
 			{"either prefers a written output file", "import sys\nsys.stdout.write('stdout')\nopen('output.txt', 'w')", either, ""},
 		} {
 			t.Run(c.name, func(t *testing.T) {
-				exe, err := sb.CompileWithLimits(ctx, []byte(c.source), "python3", nil, limits.Compile)
-				if err != nil {
-					t.Fatalf("compile: %v", err)
-				}
+				exe := compile(t, c.source, "python3")
 				res, err := sb.RunSolution(ctx, exe, "python3", input, c.streams, solutionLimits(limits, 2000, 256))
 				if err != nil {
 					t.Fatalf("run: %v", err)
@@ -145,10 +171,7 @@ func TestIntegrationSandbox(t *testing.T) {
 			})
 		}
 		t.Run("output file over the limit", func(t *testing.T) {
-			exe, err := sb.CompileWithLimits(ctx, []byte("open('output.txt', 'w').write('x' * (11 << 20))"), "python3", nil, limits.Compile)
-			if err != nil {
-				t.Fatalf("compile: %v", err)
-			}
+			exe := compile(t, "open('output.txt', 'w').write('x' * (11 << 20))", "python3")
 			over := solutionLimits(limits, 2000, 256)
 			over.Output = 10 * bytesize.MiB
 			res, err := sb.RunSolution(ctx, exe, "python3", input, both, over)
@@ -163,10 +186,7 @@ func TestIntegrationSandbox(t *testing.T) {
 	})
 
 	t.Run("address space not randomized", func(t *testing.T) {
-		exe, err := sb.CompileWithLimits(ctx, []byte("import sys\nsys.stdout.write(open('/proc/self/personality').read())"), "python3", nil, limits.Compile)
-		if err != nil {
-			t.Fatalf("compile: %v", err)
-		}
+		exe := compile(t, "import sys\nsys.stdout.write(open('/proc/self/personality').read())", "python3")
 		res, err := sb.RunSolution(ctx, exe, "python3", r.upload(t, nil), sandbox.Streams{}, solutionLimits(limits, 2000, 256))
 		if err != nil {
 			t.Fatalf("run: %v", err)
@@ -201,10 +221,7 @@ public class Main {
         System.out.println(new Point(1, 2).y + new Timestamp(0).getNanos() + half);
     }
 }`
-		executable, err := sb.CompileWithLimits(ctx, []byte(source), "java", nil, limits.Compile)
-		if err != nil {
-			t.Fatalf("failed to compile: %v", err)
-		}
+		executable := compile(t, source, "java")
 		result, stdout := r.run(t, program{executable, "java"}, sandbox.File{}, nil, solutionLimits(limits, 5000, 256))
 		if result.Status != sandbox.StatusOK || strings.TrimSpace(string(stdout)) != "2.5" {
 			t.Fatalf("got %s with output %q (stderr %q)", result.Status, stdout, result.Stderr)
@@ -214,10 +231,7 @@ public class Main {
 	// A non-ASCII class name also checks that javac accepts its file name.
 	t.Run("java class named after the solution", func(t *testing.T) {
 		source := "public class Решение { public static void main(String[] args) { System.out.println(42); } }"
-		executable, err := sb.CompileWithLimits(ctx, []byte(source), "java", nil, limits.Compile)
-		if err != nil {
-			t.Fatalf("failed to compile: %v", err)
-		}
+		executable := compile(t, source, "java")
 		result, stdout := r.run(t, program{executable, "java"}, sandbox.File{}, nil, solutionLimits(limits, 5000, 256))
 		if result.Status != sandbox.StatusOK || strings.TrimSpace(string(stdout)) != "42" {
 			t.Fatalf("got %s with output %q (stderr %q)", result.Status, stdout, result.Stderr)
@@ -227,10 +241,7 @@ public class Main {
 	// GNU extensions such as typeof need -std=gnu++; the recursion needs far more than a default 8 MiB stack.
 	t.Run("deep recursion", func(t *testing.T) {
 		source := "#include <cstdio>\nint depth(int n) { volatile char pad[64]; pad[n % 64] = 1; if (n == 0) return 0; int d = depth(n - 1); return d + pad[n % 64]; }\nint main() { typeof(depth(0)) d = depth(1000000); printf(\"%d\\n\", d); }"
-		executable, err := sb.CompileWithLimits(ctx, []byte(source), "cpp17", nil, limits.Compile)
-		if err != nil {
-			t.Fatalf("failed to compile: %v", err)
-		}
+		executable := compile(t, source, "cpp17")
 		result, stdout := r.run(t, program{executable, "cpp17"}, sandbox.File{}, nil, solutionLimits(limits, 5000, 256))
 		if result.Status != sandbox.StatusOK || strings.TrimSpace(string(stdout)) != "1000000" {
 			t.Fatalf("got %s with output %q (stderr %q)", result.Status, stdout, result.Stderr)
@@ -239,10 +250,7 @@ public class Main {
 
 	t.Run("java deep recursion", func(t *testing.T) {
 		source := "public class Main { static int depth(int n) { return n == 0 ? 0 : 1 + depth(n - 1); } public static void main(String[] args) { System.out.println(depth(200000)); } }"
-		executable, err := sb.CompileWithLimits(ctx, []byte(source), "java", nil, limits.Compile)
-		if err != nil {
-			t.Fatalf("failed to compile: %v", err)
-		}
+		executable := compile(t, source, "java")
 		result, stdout := r.run(t, program{executable, "java"}, sandbox.File{}, nil, solutionLimits(limits, 5000, 256))
 		if result.Status != sandbox.StatusOK || strings.TrimSpace(string(stdout)) != "200000" {
 			t.Fatalf("got %s with output %q (stderr %q)", result.Status, stdout, result.Stderr)
@@ -262,10 +270,7 @@ public class Main {
 				continue
 			}
 			for _, source := range sources {
-				executable, err := sb.CompileWithLimits(ctx, []byte(source), language, nil, limits.Compile)
-				if err != nil {
-					t.Fatalf("%s: failed to compile: %v", language, err)
-				}
+				executable := compile(t, source, language)
 				checker := sandbox.Jury{Executable: executable, Language: language}
 				input, answer := r.upload(t, []byte("1\n")), r.upload(t, []byte("3\n"))
 				for output, want := range map[string]sandbox.Status{"3\n": sandbox.StatusOK, "2\n": sandbox.StatusWA} {
@@ -317,10 +322,7 @@ public class Main {
 				if !ok {
 					t.Fatalf("no test program for configuration %q", id)
 				}
-				executable, err := sb.CompileWithLimits(ctx, []byte(source), id, nil, limits.Compile)
-				if err != nil {
-					t.Fatalf("failed to compile: %v", err)
-				}
+				executable := compile(t, source, id)
 				result, stdout := r.run(t, program{executable, id}, r.upload(t, []byte("2000000000 3000000000\n")), nil, solutionLimits(limits, 5000, 256))
 				if result.Status != sandbox.StatusOK || strings.TrimSpace(string(stdout)) != "5000000000" {
 					t.Fatalf("got %s with output %q (stderr %q)", result.Status, stdout, result.Stderr)
@@ -332,10 +334,7 @@ public class Main {
 	// JSON would turn these bytes into U+FFFD, so the source must travel through the file store.
 	t.Run("non-UTF-8 source", func(t *testing.T) {
 		cp1251 := "\xcf\xf0\xe8\xe2\xe5\xf2"
-		executable, err := sb.CompileWithLimits(ctx, []byte("#include <cstdio>\nint main(){fputs(\""+cp1251+"\", stdout);}"), "cpp17", nil, limits.Compile)
-		if err != nil {
-			t.Fatalf("failed to compile: %v", err)
-		}
+		executable := compile(t, "#include <cstdio>\nint main(){fputs(\""+cp1251+"\", stdout);}", "cpp17")
 		result, stdout := r.run(t, program{executable, "cpp17"}, sandbox.File{}, nil, solutionLimits(limits, 5000, 256))
 		if result.Status != sandbox.StatusOK || string(stdout) != cp1251 {
 			t.Fatalf("got %s with output %q (stderr %q)", result.Status, stdout, result.Stderr)

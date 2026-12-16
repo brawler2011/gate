@@ -9,7 +9,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 )
 
-// Run after UsersMiddleware so authenticated quotas follow users across connections.
+// Run after AuthMiddleware so authenticated quotas follow users across connections.
 func RateLimit(limiter *ratelimit.Limiter, trustedProxy string, onError corev1.ErrorHandler) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -19,9 +19,6 @@ func RateLimit(limiter *ratelimit.Limiter, trustedProxy string, onError corev1.E
 				key, limit = "api:ip:"+rateLimitClientIP(r, trustedProxy), 300
 			}
 			err := limiter.Allow(r.Context(), key, ratelimit.Quota{Limit: limit, Window: time.Minute})
-			if err == nil && r.Method == http.MethodPost && r.URL.Path == "/submissions" && !user.IsGuest() {
-				err = limiter.Allow(r.Context(), "submissions:"+user.Id.String(), ratelimit.SubmissionQuotas...)
-			}
 			if err != nil {
 				onError(r.Context(), w, r, err)
 				return

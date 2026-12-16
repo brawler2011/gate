@@ -1,7 +1,6 @@
 package sandbox
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -10,7 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
 )
 
 func safeUint64[T ~int | ~int64](v T) uint64 {
@@ -35,10 +33,6 @@ func safeDuration(v uint64) time.Duration {
 }
 
 type Status string
-
-const (
-	dummyPipeCollectorSize = 1024
-)
 
 const (
 	StatusOK     Status = "OK"
@@ -122,25 +116,25 @@ func (s *Sandbox) inline(ctx context.Context, data []byte, uploaded *[]string) (
 	return *cachedFile(id), nil
 }
 
-func (s *Sandbox) CompileWithLimits(ctx context.Context, sourceCode []byte, langKey string, dependencies map[string][]byte, limits FileRunLimits) (Executable, error) {
+func (s *Sandbox) CompileWithLimits(ctx context.Context, sourceCode []byte, langKey string, dependencies map[string][]byte, limits FileRunLimits) (CompilationResult, error) {
 	return s.compile(ctx, sourceCode, langKey, dependencies, nil, limits)
 }
 
 // CompileWithGraders builds the source with the graders as its language's configuration says; other languages cannot.
-func (s *Sandbox) CompileWithGraders(ctx context.Context, sourceCode []byte, langKey string, graders Graders, limits FileRunLimits) (Executable, error) {
+func (s *Sandbox) CompileWithGraders(ctx context.Context, sourceCode []byte, langKey string, graders Graders, limits FileRunLimits) (CompilationResult, error) {
 	return s.compile(ctx, sourceCode, langKey, nil, &graders, limits)
 }
 
-func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string, dependencies map[string][]byte, graders *Graders, limits FileRunLimits) (Executable, error) {
-	if limits.CPU <= 0 || limits.Wall <= 0 || limits.Memory == 0 || limits.Processes == 0 || limits.Output <= 0 || limits.Diagnostic <= 0 || limits.Diagnostic > 64*1024 {
-		return Executable{}, fmt.Errorf("invalid compilation limits")
+func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string, dependencies map[string][]byte, graders *Graders, limits FileRunLimits) (CompilationResult, error) {
+	if limits.CPU <= 0 || limits.Wall <= 0 || limits.Memory <= 0 || limits.Processes == 0 || limits.Output <= 0 || limits.Diagnostic <= 0 || limits.Diagnostic > 64*1024 {
+		return CompilationResult{}, fmt.Errorf("invalid compilation limits")
 	}
 
 	lang, err := s.config.Lookup(langKey)
 	if err != nil {
-		return Executable{}, err
+		return CompilationResult{}, err
 	}
-	outputName := cmp.Or(lang.CompileFile, "solution")
+	outputName := lang.CompileFile
 	codeFile, compileCmd := lang.CodeFile, lang.Compile
 	if strings.Contains(codeFile+compileCmd, classArg) {
 		r := strings.NewReplacer(classArg, javaClass(sourceCode))
@@ -151,7 +145,7 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 		names := slices.Collect(maps.Keys(graders.Files))
 		g, ok := lang.graded(names, graders.Solution)
 		if !ok || !lang.Graded(names, graders.Solution) {
-			return Executable{}, fmt.Errorf("%w: %s", ErrGradersUnsupported, langKey)
+			return CompilationResult{}, fmt.Errorf("%w: %s", ErrGradersUnsupported, langKey)
 		}
 		for _, name := range slices.Sorted(maps.Keys(graders.Files)) {
 			if lang.compiles(name) {
@@ -172,77 +166,44 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 		}
 	}
 
+	if codeFile == "" || (lang.Type != "compiler" && lang.Type != "interpreter") {
+		return CompilationResult{}, fmt.Errorf("invalid language configuration for %s", langKey)
+	}
+	if lang.Type == "compiler" && (strings.TrimSpace(compileCmd) == "" || lang.CompileFile == "") {
+		return CompilationResult{}, fmt.Errorf("invalid compiler configuration for %s", langKey)
+	}
+
 	var uploaded []string
 	defer func() { s.client.release(uploaded...) }()
 	copyIn := make(map[string]cmdFile)
 	if copyIn[codeFile], err = s.inline(ctx, sourceCode, &uploaded); err != nil {
-		return Executable{}, err
+		return CompilationResult{}, err
 	}
 	for depName, depContent := range dependencies {
 		if copyIn[depName], err = s.inline(ctx, depContent, &uploaded); err != nil {
-			return Executable{}, err
+			return CompilationResult{}, err
 		}
-	}
-
-	if lang.Type == "interpreter" || compileCmd == "" {
-		copyOutCached := []string{codeFile}
-		for depName := range dependencies {
-			copyOutCached = append(copyOutCached, depName)
-		}
-		results, err := s.client.run(ctx, request{Cmd: []cmd{{
-			Args:          []string{"/bin/true"},
-			Files:         []*cmdFile{memoryFile(""), collector("stdout", dummyPipeCollectorSize, false), collector("stderr", dummyPipeCollectorSize, false)},
-			CopyIn:        copyIn,
-			CopyOutCached: copyOutCached,
-			ClockLimit:    uint64(limits.Wall),
-			CopyOutMax:    uint64(limits.Output),
-			CPULimit:      uint64(limits.CPU),
-			MemoryLimit:   limits.Memory.Uint64(),
-			ProcLimit:     limits.Processes,
-			Env:           []string{"PATH=/usr/bin:/bin", "GOCACHE=/var/cache/go", "CGO_ENABLED=0", "HOME=/tmp"},
-		}}})
-		if err != nil {
-			return Executable{}, fmt.Errorf("failed to cache script: %w", err)
-		}
-		res := results[0]
-		if res.Status != resultAccepted {
-			return Executable{}, fmt.Errorf("caching dummy execution failed: status=%v, exitStatus=%v, stderr=%s",
-				res.Status, res.ExitStatus, res.Files["stderr"])
-		}
-
-		fileID, ok := res.FileIDs[codeFile]
-		if !ok {
-			return Executable{}, fmt.Errorf("fileID not found for cached script %s", codeFile)
-		}
-
-		cachedDeps := make(map[string]string)
-		for depName := range dependencies {
-			depFileID, ok := res.FileIDs[depName]
-			if !ok {
-				return Executable{}, fmt.Errorf("fileID not found for dependency %s", depName)
-			}
-			cachedDeps[depName] = depFileID
-		}
-
-		return Executable{
-			PrimaryFileID: fileID,
-			Dependencies:  cachedDeps,
-		}, nil
 	}
 
 	args := []string{}
-	for arg := range strings.FieldsSeq(strings.ReplaceAll(compileCmd, "${name}", outputName)) {
-		if arg == gradersArg {
-			args = append(args, linked...)
-		} else {
-			args = append(args, arg)
+	copyOut := []string{outputName}
+	if lang.Type == "interpreter" {
+		args = []string{"/bin/true"}
+		copyOut = slices.Collect(maps.Keys(copyIn))
+	} else {
+		for arg := range strings.FieldsSeq(strings.ReplaceAll(compileCmd, "${name}", outputName)) {
+			if arg == gradersArg {
+				args = append(args, linked...)
+			} else {
+				args = append(args, arg)
+			}
 		}
 	}
 	results, err := s.client.run(ctx, request{Cmd: []cmd{{
 		Args:          args,
 		Files:         []*cmdFile{memoryFile(""), collector("stdout", int64(limits.Diagnostic), false), collector("stderr", int64(limits.Diagnostic), false)},
 		CopyIn:        copyIn,
-		CopyOutCached: []string{outputName},
+		CopyOutCached: copyOut,
 		ClockLimit:    uint64(limits.Wall),
 		CopyOutMax:    uint64(limits.Output),
 		CPULimit:      uint64(limits.CPU),
@@ -252,23 +213,35 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 		Env: []string{"PATH=/usr/bin:/bin", "GOCACHE=/var/cache/go", "CGO_ENABLED=0", "HOME=/tmp", "LANG=C.UTF-8"},
 	}}})
 	if err != nil {
-		return Executable{}, fmt.Errorf("compilation failed to dispatch: %w", err)
+		return CompilationResult{}, fmt.Errorf("compilation failed to dispatch: %w", err)
 	}
 
 	res := results[0]
-	if res.Status != resultAccepted {
-		return Executable{}, fmt.Errorf("compilation failed:\nstatus: %v\nexit code: %d\nstdout: %s\nstderr: %s",
-			res.Status, res.ExitStatus, res.Files["stdout"], res.Files["stderr"])
+	var compiled CompilationResult
+	if lang.Type == "interpreter" {
+		compiled, err = res.cachedScript(codeFile, dependencies)
+	} else {
+		compiled, err = res.compilation(outputName, int(limits.Diagnostic))
 	}
+	if err != nil || compiled.Failure != nil {
+		s.client.release(slices.Collect(maps.Values(res.FileIDs))...)
+	}
+	return compiled, err
+}
 
-	fileID, ok := res.FileIDs[outputName]
-	if !ok {
-		return Executable{}, fmt.Errorf("fileID not found in compilation results for %s", outputName)
+func (r result) cachedScript(codeFile string, dependencies map[string][]byte) (CompilationResult, error) {
+	if r.Status != resultAccepted || r.ExitStatus != 0 || len(r.FileError) != 0 || !validFileID(r.FileIDs[codeFile]) {
+		return CompilationResult{}, fmt.Errorf("failed to cache script %s (status %s): %s", codeFile, r.Status, r.Error)
 	}
-	return Executable{
-		PrimaryFileID: fileID,
-		Dependencies:  nil,
-	}, nil
+	deps := make(map[string]string, len(dependencies))
+	for name := range dependencies {
+		id := r.FileIDs[name]
+		if !validFileID(id) {
+			return CompilationResult{}, fmt.Errorf("invalid cached dependency %s", name)
+		}
+		deps[name] = id
+	}
+	return CompilationResult{Executable: Executable{PrimaryFileID: r.FileIDs[codeFile], Dependencies: deps}}, nil
 }
 
 func statusToString(status string) Status {

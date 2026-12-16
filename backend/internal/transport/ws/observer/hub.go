@@ -2,9 +2,6 @@ package observer
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"log/slog"
 	"sync"
 	"time"
 	"uuid"
@@ -16,6 +13,7 @@ import (
 )
 
 type WrappedEvent struct {
+	submissionMeta          *submissionsmodel.SubmissionEventMeta
 	projectionContest       *contestsmodel.Contest
 	topics                  map[string]topicProjection
 	configuration           string
@@ -50,61 +48,18 @@ func NewHub(contests ContestReader, scoreboard Scoreboard) *Hub {
 	}
 }
 
-func parseEvent[T any](payload []byte) (*T, error) {
-	var e T
-	if err := json.Unmarshal(payload, &e); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal event payload: %w", err)
-	}
-	return &e, nil
+type submissionEvent interface {
+	Metadata() submissionsmodel.SubmissionEventMeta
 }
 
-func (h *Hub) Handle(ctx context.Context, eventType string, payload []byte) error {
+func (h *Hub) Handle(ctx context.Context, eventType string, event submissionEvent) error {
 	ctx = m.WithReadTime(ctx, time.Now().UTC())
-	var event any
-	var err error
-
-	switch eventType {
-	case submissionsmodel.SubmissionEventCreated:
-		event, err = parseEvent[submissionsmodel.SubmissionCreatedEvent](payload)
-	case submissionsmodel.SubmissionEventQueued:
-		event, err = parseEvent[submissionsmodel.SubmissionQueuedEvent](payload)
-	case submissionsmodel.SubmissionEventCompilingStarted:
-		event, err = parseEvent[submissionsmodel.SubmissionCompilingStartedEvent](payload)
-	case submissionsmodel.SubmissionEventTestingStarted:
-		event, err = parseEvent[submissionsmodel.SubmissionTestingStartedEvent](payload)
-	case submissionsmodel.SubmissionEventTestStarted:
-		event, err = parseEvent[submissionsmodel.SubmissionTestStartedEvent](payload)
-	case submissionsmodel.SubmissionEventCompleted:
-		event, err = parseEvent[submissionsmodel.SubmissionCompletedEvent](payload)
-	default:
-		slog.WarnContext(ctx, "unknown event type", "type", eventType)
-		return nil
-	}
-
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to unmarshal event", "type", eventType, "error", err)
-		return nil
-	}
-
-	clientPayload, err := SubmissionsEnvelopeDTO(eventType, event)
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to marshal client payload", "type", eventType, "error", err)
-		return nil
-	}
-	if len(clientPayload) == 0 {
-		slog.WarnContext(ctx, "empty client payload", "type", eventType)
-		return nil
-	}
-
-	wrapped := &WrappedEvent{
-		EventType:  eventType,
-		RawEvent:   event,
-		DTOPayload: clientPayload,
-	}
+	// Only routing metadata and the projected frames belong in the subscriber queue.
+	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: new(event.Metadata())}
 	if err := h.projectScoreboard(ctx, wrapped); err != nil {
 		return err
 	}
-	if err := h.projectTopics(ctx, wrapped); err != nil {
+	if err := h.projectTopics(ctx, wrapped, event); err != nil {
 		return err
 	}
 	h.broadcast(wrapped)

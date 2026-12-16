@@ -8,7 +8,6 @@ import (
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
-	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
@@ -21,7 +20,7 @@ func TestLoginBcryptSemaphoreCancellationAndRelease(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, users.CreateUser(ctx, identitymodel.CreateUserParams{Id: uuid.New(), Username: "limited", Role: accessmodel.UserRoleUser, PasswordHash: string(hash), IsEmailVerified: true}))
 	store := identityTestStore{identityUsersStore: users, identityAuthStore: sessions}
-	uc := NewAuthUseCase(users, sessions, testTransactions[IdentityTxStore]{store}, nil, ratelimit.New(ratelimit.NewMemory()))
+	uc := NewAuthUseCase(users, sessions, testTransactions[IdentityTxStore]{store}, nil, nil)
 	require.Equal(t, runtime.GOMAXPROCS(0)*2, cap(uc.bcryptSlots))
 	for range cap(uc.bcryptSlots) {
 		uc.bcryptSlots <- struct{}{}

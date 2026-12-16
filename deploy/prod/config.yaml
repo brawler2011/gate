@@ -1,4 +1,6 @@
 # Secrets and connection strings come from .env on the server.
+valkey:
+  address: valkey:6379
 http:
   address: :8080
   trusted_proxy: caddy

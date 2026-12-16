@@ -28,8 +28,8 @@ type DraftRepository interface {
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, model.Draft) (model.Draft, error)
 	EnqueueBuild(context.Context, uuid.UUID, int64, model.BuildOptions) (uuid.UUID, error)
-	GetBuild(context.Context, uuid.UUID) (model.ProblemBuild, error)
-	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuild, error)
+	GetBuild(context.Context, uuid.UUID) (model.ProblemBuildReport, error)
+	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuildSummary, error)
 	CancelBuild(context.Context, uuid.UUID) error
 	FinalizeUploads(context.Context, uuid.UUID, int64, model.UploadChange, map[string]model.StoredObject) (model.Draft, error)
 	GetObject(context.Context, uuid.UUID) (model.StoredObject, error)
@@ -100,20 +100,20 @@ func (uc *DraftUseCase) RequestBuild(ctx context.Context, id uuid.UUID, expected
 	}
 	return uc.Repo.EnqueueBuild(ctx, id, expected, uc.BuildOptions)
 }
-func (uc *DraftUseCase) GetBuild(ctx context.Context, id, bid uuid.UUID) (model.ProblemBuild, error) {
+func (uc *DraftUseCase) GetBuild(ctx context.Context, id, bid uuid.UUID) (model.ProblemBuildReport, error) {
 	if _, err := uc.authorize(ctx, id, false); err != nil {
-		return model.ProblemBuild{}, err
+		return model.ProblemBuildReport{}, err
 	}
 	b, err := uc.Repo.GetBuild(ctx, bid)
 	if err != nil {
 		return b, err
 	}
 	if b.ProblemID != id {
-		return model.ProblemBuild{}, pkg.ErrNotFound
+		return model.ProblemBuildReport{}, pkg.ErrNotFound
 	}
 	return b, nil
 }
-func (uc *DraftUseCase) ListBuilds(ctx context.Context, id uuid.UUID) ([]model.ProblemBuild, error) {
+func (uc *DraftUseCase) ListBuilds(ctx context.Context, id uuid.UUID) ([]model.ProblemBuildSummary, error) {
 	if _, err := uc.authorize(ctx, id, false); err != nil {
 		return nil, err
 	}

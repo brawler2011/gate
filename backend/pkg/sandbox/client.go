@@ -93,12 +93,13 @@ type fileError struct {
 
 // go-judge status strings (envexec.Status).
 const (
-	resultAccepted       = "Accepted"
-	resultMemoryLimit    = "Memory Limit Exceeded"
-	resultTimeLimit      = "Time Limit Exceeded"
-	resultOutputLimit    = "Output Limit Exceeded"
-	resultNonzeroExit    = "Nonzero Exit Status"
-	resultSignalled      = "Signalled"
+	resultAccepted    = "Accepted"
+	resultFileError   = "File Error"
+	resultMemoryLimit = "Memory Limit Exceeded"
+	resultTimeLimit   = "Time Limit Exceeded"
+	resultOutputLimit = "Output Limit Exceeded"
+	resultNonzeroExit = "Nonzero Exit Status"
+	resultSignalled   = "Signalled"
 )
 
 func memoryFile(content string) *cmdFile { return &cmdFile{Content: &content} }

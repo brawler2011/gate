@@ -134,23 +134,23 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 	if err != nil {
 		return nil, err
 	}
-	var sol sandbox.Executable
+	var compiled sandbox.CompilationResult
 	if graders != nil {
-		sol, err = sb.CompileWithGraders(ctx, []byte(source), lang, *graders, j.Limits.Compile)
+		compiled, err = sb.CompileWithGraders(ctx, []byte(source), lang, *graders, j.Limits.Compile)
 	} else {
-		sol, err = sb.CompileWithLimits(ctx, []byte(source), lang, nil, j.Limits.Compile)
+		compiled, err = sb.CompileWithLimits(ctx, []byte(source), lang, nil, j.Limits.Compile)
 	}
 	if err != nil {
-		// A missing worker language is a system configuration error, not a contestant compilation error.
-		if IsTemporary(err) || errors.Is(err, sandbox.ErrUnknownLanguage) {
-			return nil, err
-		}
-		output := err.Error()
-		if len(output) > maxTestDetailSize {
-			output = output[:maxTestDetailSize]
-		}
-		return &FinalVerdict{State: submissionsmodel.GotCE, Message: output, TestDetails: &submissionsmodel.SubmissionTestDetails{CompilerOutput: &output}}, nil
+		return nil, err
 	}
+	if failure := compiled.Failure; failure != nil {
+		details := &submissionsmodel.SubmissionTestDetails{CompilationReason: failure.Reason, CompilerOutputTruncated: failure.Truncated}
+		if failure.Output != "" {
+			details.CompilerOutput = &failure.Output
+		}
+		return &FinalVerdict{State: submissionsmodel.GotCE, TestDetails: details}, nil
+	}
+	sol := compiled.Executable
 	defer j.releaseExecutable(sol)
 	// An optional checker decides the verdict after the interactor accepts.
 	checker, err := j.roleProgram(ctx, pkg, "checker")

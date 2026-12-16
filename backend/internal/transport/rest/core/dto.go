@@ -378,12 +378,19 @@ func SubmissionTestDetailsDTO(td *submissionsmodel.SubmissionTestDetails) *corev
 		})
 	}
 
-	return &corev1.SubmissionTestDetailsModel{
+	dto := &corev1.SubmissionTestDetailsModel{
 		CompilerOutput:    stringPtrToOptNilString(td.CompilerOutput),
 		Tests:             tests,
 		Groups:            groups,
 		FailedTestDetails: failedTestDetails,
 	}
+	if td.CompilationReason != "" {
+		dto.CompilationReason = corev1.NewOptCompilationReason(corev1.CompilationReason(td.CompilationReason))
+	}
+	if td.CompilerOutputTruncated {
+		dto.CompilerOutputTruncated = corev1.NewOptBool(true)
+	}
+	return dto
 }
 
 func SolutionDTO(s submissionsmodel.Submission) corev1.SubmissionModel {

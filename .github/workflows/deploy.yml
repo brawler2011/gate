@@ -124,6 +124,7 @@ jobs:
 
       - name: Upload configuration and secrets
         env:
+          VALKEY_PASSWORD: ${{ secrets.VALKEY_PASSWORD }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
@@ -138,6 +139,7 @@ jobs:
           scp "$ENV_DIR/compose.yaml" "$ENV_DIR/config.yaml" "$ENV_DIR/Caddyfile" "gate-server:$DEPLOY_DIR/"
           {
             env_line IMAGE_TAG "$IMAGE_TAG"
+            env_line VALKEY_PASSWORD "$VALKEY_PASSWORD"
             env_line POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
             env_line POSTGRES_DSN "postgres://postgres:${pg_pass_uri}@postgres:5432/gate?sslmode=disable"
             env_line S3_ACCESS_KEY "$S3_ACCESS_KEY"
@@ -149,7 +151,7 @@ jobs:
         run: |
           ssh gate-server "set -euo pipefail; cd $DEPLOY_DIR
             docker compose pull
-            docker compose up -d postgres seaweedfs --wait
+            docker compose up -d postgres valkey seaweedfs --wait
             docker compose run --rm --no-deps backend -config=/etc/gate/config.yaml -migrate
             docker compose up -d --remove-orphans
             docker compose up -d --force-recreate --no-deps caddy"

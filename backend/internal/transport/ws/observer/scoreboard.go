@@ -70,7 +70,7 @@ func (h *Hub) projectScoreboard(ctx context.Context, event *WrappedEvent) error 
 	if event.EventType != submissionsmodel.SubmissionEventCreated && event.EventType != submissionsmodel.SubmissionEventCompleted {
 		return nil
 	}
-	meta := eventMeta(event)
+	meta := event.submissionMeta
 	if meta == nil || meta.ContestId == nil || meta.UserId == nil {
 		return nil
 	}

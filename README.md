@@ -24,7 +24,7 @@ SQL, or generator settings. Development and check tasks generate them automatica
 
 ```sh
 cp deploy/local/.env.example deploy/local/.env
-task infra:up                   # PostgreSQL, SeaweedFS, go-judge, typeset via Docker Compose
+task infra:up                   # PostgreSQL, Valkey, SeaweedFS, go-judge, typeset via Docker Compose
 task be:migrate
 task dev                        # backend on :8080, frontend on http://localhost:3000
 ```

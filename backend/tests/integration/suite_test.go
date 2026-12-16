@@ -145,8 +145,8 @@ func runIsolated(t *testing.T, name string, fn func(*IntegrationTestSuite)) {
 
 func (s *IntegrationTestSuite) initApp() {
 	s.rateClock = &rateClock{}
-	s.limiter = ratelimit.New(pgstore.NewRateLimits(s.dbPool))
-	s.limiter.Clock = s.rateClock.now
+	s.limiter = ratelimit.New(newValkey(s.T()))
+	s.limiter.KeyPrefix = uuid.New().String() + ":"
 	s.usersRepo = pgstore.NewUsersRepo(s.dbPool)
 	s.contestsRepo = pgstore.NewContestsRepo(s.dbPool)
 	s.organizationsRepo = pgstore.NewOrganizationsRepo(s.dbPool)
@@ -225,7 +225,7 @@ func (s *IntegrationTestSuite) initApp() {
 	coreServer.WithLanguages(langs)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	server, err := handlers.NewHTTPHandler(coreServer, logger, 16<<20, int64(draftUC.BuildOptions.Limits.ObjectBytes))
+	server, err := handlers.NewHTTPHandler(coreServer, logger, s.limiter, 16<<20, int64(draftUC.BuildOptions.Limits.ObjectBytes))
 	s.Require().NoError(err)
 
 	s.transport = &testTransport{}
@@ -233,10 +233,8 @@ func (s *IntegrationTestSuite) initApp() {
 		return "unmatched"
 	})(
 		middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
-			middleware.UsersMiddleware(s.usersRepo, middleware.ResponseErrorHandler(logger))(
-				s.testMiddleware(
-					middleware.RateLimit(s.limiter, "192.0.2.254", middleware.ResponseErrorHandler(logger))(server),
-				),
+			s.testMiddleware(
+				middleware.RateLimit(s.limiter, "192.0.2.254", middleware.ResponseErrorHandler(logger))(server),
 			),
 		),
 	)

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
+	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
@@ -79,4 +80,40 @@ func diskTempDir(t *testing.T) string {
 func diskCache(t *testing.T) *diskcache.Cache {
 	t.Helper()
 	return dbfixtures.DiskCache(t)
+}
+
+func (s *IntegrationTestSuite) TestProblemBuildHistoryAndReport() {
+	owner := s.createUser("build_owner", accessmodel.UserRoleUser)
+	org := s.createOrganization("build-history", "Build history", owner.Id)
+	ctx := withTestUser(s.ctx, owner.Id)
+	problem, err := s.client.CreateProblem(ctx, corev1.CreateProblemParams{Title: "History", OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:empty"})
+	s.Require().NoError(err)
+
+	// Old snapshots and unrelated reports need not decode for the selected report to be readable.
+	_, err = s.dbPool.Exec(ctx, `INSERT INTO problem_builds
+        (id, problem_id, organization_id, revision, state, max_attempts, created_at, deadline, finished_at, snapshot, solutions)
+        SELECT lpad(n::text, 32, '0')::uuid, $1, $2, n, 'failed', 3, now(), now(), now(), '{"draft":false}', '[false]'
+        FROM generate_series(1, 101) n`, problem.ID, org.ID)
+	s.Require().NoError(err)
+	_, err = s.dbPool.Exec(ctx, `UPDATE problem_builds SET created_at=created_at+interval '1 second',
+        diagnostic='{"message":"failed"}', warnings=ARRAY['slow'], solutions='[{"name":"main","verdict":"WA"}]',
+        program_tests='[{"id":"00000000-0000-0000-0000-000000000001","verdict":"valid"}]'
+        WHERE problem_id=$1 AND revision=1`, problem.ID)
+	s.Require().NoError(err)
+
+	builds, err := s.client.ListProblemBuilds(ctx, corev1.ListProblemBuildsParams{ID: problem.ID})
+	s.Require().NoError(err)
+	s.Require().Len(builds, 100)
+	s.EqualValues(1, builds[0].Revision)
+	s.EqualValues(101, builds[1].Revision)
+	s.EqualValues(3, builds[99].Revision)
+	s.True(builds[0].HasMessages && builds[0].HasSolutions && builds[0].HasProgramTests)
+	s.False(builds[1].HasProgramTests || builds[1].HasMessages)
+
+	report, err := s.client.GetProblemBuild(ctx, corev1.GetProblemBuildParams{ID: problem.ID, BuildId: builds[0].ID})
+	s.Require().NoError(err)
+	s.JSONEq(`"failed"`, string(report.Diagnostic.Value["message"]))
+	s.Equal([]string{"slow"}, report.Warnings)
+	s.Equal("main", report.Solutions[0].Name)
+	s.Equal("valid", report.ProgramTests[0].Verdict)
 }

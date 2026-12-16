@@ -94,11 +94,14 @@ func (h Host) compile(ctx context.Context) (map[string]sandbox.Executable, error
 		if err != nil {
 			return exes, fmt.Errorf("read %s: %w", name, err)
 		}
-		exe, err := h.Sandbox.CompileWithLimits(ctx, source, "c", nil, h.Compile)
+		compiled, err := h.Sandbox.CompileWithLimits(ctx, source, "c", nil, h.Compile)
 		if err != nil {
 			return exes, fmt.Errorf("compile %s: %w", name, err)
 		}
-		exes[name] = exe
+		if compiled.Failure != nil {
+			return exes, fmt.Errorf("compile %s: %w", name, compiled.Failure)
+		}
+		exes[name] = compiled.Executable
 	}
 	return exes, nil
 }

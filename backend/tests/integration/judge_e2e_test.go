@@ -211,6 +211,17 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 		sub = judge(t, problemID, "python3", "print(sum(map(int, input().split())))")
 		assert.Equal(t, submissionsmodel.Accepted, sub.State)
 	})
+	t.Run("MissingCompilerArtifactIsInternal", func(t *testing.T) {
+		langs := maps.Clone(cfg.Langs)
+		cpp := langs["cpp17"]
+		cpp.Compile = "/bin/true"
+		langs["cpp17"] = cpp
+		judgeUC = newJudge(sandbox.Image{Identity: image.Identity, Config: &sandbox.Config{Langs: langs}})
+		defer func() { judgeUC = newJudge(image) }()
+		sub := judge(t, problemID, "cpp17", "int main() {}")
+		require.Equal(t, submissionsmodel.GotIE, sub.State)
+		require.Empty(t, sub.TestDetails)
+	})
 	t.Run("PackageDownloadedOnce", func(t *testing.T) {
 		descriptor, err := drafts.GetPackageDescriptor(ctx, packageID)
 		require.NoError(t, err)
@@ -750,7 +761,9 @@ func TestRuntimeLimitsE2E(t *testing.T) {
 		builds, err := h.drafts.ListBuilds(h.ctx, kept)
 		require.NoError(t, err)
 		require.Len(t, builds, 1)
-		assert.Equal(t, []string{"no accepted solution runs, so the package's time limit of 60000 ms is not checked on this host"}, builds[0].Warnings)
+		report, err := h.drafts.GetBuild(h.ctx, builds[0].ID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"no accepted solution runs, so the package's time limit of 60000 ms is not checked on this host"}, report.Warnings)
 	})
 }
 
@@ -872,6 +885,7 @@ func TestGraderJudgingE2E(t *testing.T) {
 	own := h.submit(t, problemID, "cpp17", solution("a + b")+"int main() {}\n")
 	assert.Equal(t, submissionsmodel.GotCE, own.State)
 	require.NotNil(t, own.TestDetails)
+	require.Equal(t, sandbox.CompileError, own.TestDetails.CompilationReason)
 	require.NotNil(t, own.TestDetails.CompilerOutput)
 	assert.Contains(t, *own.TestDetails.CompilerOutput, "multiple definition of `main'")
 }

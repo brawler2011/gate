@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
+	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg/outputs"
 )
@@ -17,7 +18,7 @@ const (
 	multipartOverheadLimit = 1 << 20
 )
 
-func NewHTTPHandler(handler corev1.Handler, logger *slog.Logger, draftBytes, objectBytes int64) (http.Handler, error) {
+func NewHTTPHandler(handler corev1.Handler, logger *slog.Logger, limiter *ratelimit.Limiter, draftBytes, objectBytes int64) (http.Handler, error) {
 	limits := map[corev1.OperationName]int64{
 		corev1.UploadAvatarOperation:            MaxMediaFileSize + multipartOverheadLimit,
 		corev1.CreatePostOperation:              MaxMediaFileSize + multipartOverheadLimit,
@@ -28,7 +29,7 @@ func NewHTTPHandler(handler corev1.Handler, logger *slog.Logger, draftBytes, obj
 		corev1.UploadProblemDraftOperation:      2*objectBytes + multipartOverheadLimit,
 	}
 	onError := middleware.ResponseErrorHandler(logger)
-	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(DefaultRequestBodyLimit, limits),
+	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(DefaultRequestBodyLimit, limits, limiter),
 		corev1.WithMaxMultipartMemory(64*1024),
 		corev1.WithErrorHandler(onError),
 		corev1.WithNotFound(middleware.NotFound),

@@ -158,8 +158,17 @@ UPDATE problem_builds SET state=CASE WHEN attempt<max_attempts AND deadline>cloc
 -- name: CancelBuildRow :exec
 UPDATE problem_builds SET state='cancelled',lease_token=NULL,lease_deadline=NULL,finished_at=clock_timestamp() WHERE id=$1;
 
--- name: ListProblemBuildIDs :many
-SELECT id FROM problem_builds WHERE problem_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100;
+-- name: ListProblemBuildSummaries :many
+SELECT id, problem_id, organization_id, revision, state, attempt, max_attempts, deadline, created_at, finished_at,
+       (diagnostic IS NOT NULL OR cardinality(warnings) > 0)::boolean AS has_messages,
+       (solutions IS NOT NULL)::boolean AS has_solutions,
+       (program_tests IS NOT NULL)::boolean AS has_program_tests
+FROM problem_builds WHERE problem_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100;
+
+-- name: ReadProblemBuildReport :one
+SELECT id, problem_id, organization_id, revision, state, attempt, max_attempts, deadline, created_at, finished_at,
+       diagnostic, solutions, program_tests, warnings
+FROM problem_builds WHERE id=$1;
 
 -- name: UpdateProblemDraftRow :exec
 UPDATE problem_drafts SET updated_at=clock_timestamp(),revision=$2,title=$3,short_name=$4,type=$5,grading=$6,time_limit_ms=$7,memory_limit_mb=$8,max_score=$9,

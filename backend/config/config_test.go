@@ -14,7 +14,7 @@ import (
 func setSecrets(t *testing.T) {
 	t.Helper()
 	for k, v := range map[string]string{
-		"POSTGRES_DSN": "postgres://db:5432/app",
+		"POSTGRES_DSN": "postgres://db:5432/app", "VALKEY_PASSWORD": "password",
 		"S3_ACCESS_KEY": "key", "S3_SECRET_KEY": "secret", "RESEND_API_KEY": "re_key",
 	} {
 		t.Setenv(k, v)
@@ -117,11 +117,13 @@ func TestModeChecksOnlyItsSettings(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "go_judge.http_url:")
 
+	t.Setenv("VALKEY_PASSWORD", "")
 	noManifest := func(s string) string { return strings.Replace(s, "manifest_dir: /etc/judge", "manifest_dir: ''", 1) }
 	require.NoError(t, loadModifiedAs(t, ModeWorker, noManifest))
 	err = loadModifiedAs(t, ModeAPI, noManifest)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "judge.manifest_dir:")
+	assert.Contains(t, err.Error(), "VALKEY_PASSWORD:")
 }
 
 func TestParseMode(t *testing.T) {

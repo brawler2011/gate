@@ -220,8 +220,6 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 			if err := uc.limiter.LoginFailure(ctx, identifier); err != nil {
 				loginErr = err
 			}
-		} else if loginErr == nil {
-			uc.limiter.LoginSuccess(ctx, identifier)
 		}
 	}()
 	user, lookupErr := uc.usersRepo.GetUserByUsernameOrEmail(ctx, identifier)
@@ -254,6 +252,10 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 	}
 	if !user.IsEmailVerified {
 		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrEmailNotVerified, nil, "email not verified")
+	}
+
+	if err := uc.limiter.LoginSuccess(ctx, identifier); err != nil {
+		return accessmodel.User{}, uuid.Nil(), err
 	}
 
 	sessionID := uuid.New()

@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
+	"github.com/brawler2011/gate/backend/pkg/sandbox"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 )
@@ -72,13 +73,15 @@ type FailedTestDetail struct {
 }
 
 type SubmissionTestDetails struct {
-	TimeStat          *int32            `json:"time_stat,omitempty"`
-	MemoryStat        *int32            `json:"memory_stat,omitempty"`
-	FailedTest        *int32            `json:"failed_test,omitempty"`
-	CompilerOutput    *string           `json:"compiler_output,omitempty"`
-	Tests             []TestDetailItem  `json:"tests,omitempty"`
-	Groups            []GroupResult     `json:"groups,omitempty"`
-	FailedTestDetails *FailedTestDetail `json:"failed_test_details,omitempty"`
+	TimeStat                *int32                    `json:"time_stat,omitempty"`
+	MemoryStat              *int32                    `json:"memory_stat,omitempty"`
+	FailedTest              *int32                    `json:"failed_test,omitempty"`
+	CompilationReason       sandbox.CompilationReason `json:"compilation_reason,omitempty"`
+	CompilerOutputTruncated bool                      `json:"compiler_output_truncated,omitempty"`
+	CompilerOutput          *string                   `json:"compiler_output,omitempty"`
+	Tests                   []TestDetailItem          `json:"tests,omitempty"`
+	Groups                  []GroupResult             `json:"groups,omitempty"`
+	FailedTestDetails       *FailedTestDetail         `json:"failed_test_details,omitempty"`
 }
 
 type SubmissionUpdate struct {
@@ -224,6 +227,8 @@ type SubmissionReset struct {
 	PreviousState State
 }
 
+func (m SubmissionEventMeta) Metadata() SubmissionEventMeta { return m }
+
 type SubmissionCreatedEvent struct {
 	SubmissionEventMeta
 
@@ -232,22 +237,9 @@ type SubmissionCreatedEvent struct {
 	Source string    `json:"source"`
 }
 
-type SubmissionQueuedEvent struct {
+type SubmissionProgressEvent struct {
 	SubmissionEventMeta
-
-	Id uuid.UUID `json:"id"`
-}
-
-type SubmissionCompilingStartedEvent struct {
-	SubmissionEventMeta
-
-	Id uuid.UUID `json:"id"`
-}
-
-type SubmissionTestingStartedEvent struct {
-	SubmissionEventMeta
-
-	Id uuid.UUID `json:"id"`
+	Id uuid.UUID
 }
 
 type SubmissionTestStartedEvent struct {

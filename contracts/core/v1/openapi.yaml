@@ -110,7 +110,7 @@ paths:
       tags:
       - problems
       operationId: ListProblemBuilds
-      summary: List the latest 100 builds
+      summary: List summaries of the latest 100 builds, newest first
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
       responses:
@@ -123,13 +123,13 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ProblemBuild'
+                  $ref: '#/components/schemas/ProblemBuildSummary'
   /problems/{id}/builds/{buildId}:
     get:
       tags:
       - problems
       operationId: GetProblemBuild
-      summary: Read build progress and diagnostics
+      summary: Read build progress, diagnostics, warnings and test results
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
       - $ref: '#/components/parameters/BuildIDPath'
@@ -4223,7 +4223,7 @@ components:
         created_at:
           type: string
           format: date-time
-    ProblemBuild:
+    ProblemBuildMetadata:
       type: object
       required:
       - id
@@ -4236,10 +4236,6 @@ components:
       - deadline
       - created_at
       - finished_at
-      - diagnostic
-      - solutions
-      - program_tests
-      - warnings
       properties:
         id:
           type: string
@@ -4277,27 +4273,48 @@ components:
           type: string
           format: date-time
           nullable: true
-        diagnostic:
-          type: object
-          nullable: true
-          additionalProperties: true
-        solutions:
-          type: array
-          nullable: true
-          description: Results of the solutions that run, once every test is built.
-          items:
-            $ref: '#/components/schemas/ProblemBuildSolution'
-        program_tests:
-          type: array
-          nullable: true
-          description: Results of the checker and validator tests, once their programs compile.
-          items:
-            $ref: '#/components/schemas/ProblemBuildProgramTest'
-        warnings:
-          type: array
-          description: What the build let pass but the author should know.
-          items:
-            type: string
+    ProblemBuildSummary:
+      allOf:
+        - $ref: '#/components/schemas/ProblemBuildMetadata'
+        - type: object
+          required: [has_messages, has_solutions, has_program_tests]
+          properties:
+            has_messages:
+              type: boolean
+              description: The report contains a diagnostic or warnings.
+            has_solutions:
+              type: boolean
+              description: The build recorded solution results.
+            has_program_tests:
+              type: boolean
+              description: The build recorded checker or validator test results.
+    ProblemBuild:
+      allOf:
+        - $ref: '#/components/schemas/ProblemBuildMetadata'
+        - type: object
+          required: [diagnostic, solutions, program_tests, warnings]
+          properties:
+            diagnostic:
+              type: object
+              nullable: true
+              additionalProperties: true
+            solutions:
+              type: array
+              nullable: true
+              description: Results of the solutions that run, once every test is built.
+              items:
+                $ref: '#/components/schemas/ProblemBuildSolution'
+            program_tests:
+              type: array
+              nullable: true
+              description: Results of the checker and validator tests, once their programs compile.
+              items:
+                $ref: '#/components/schemas/ProblemBuildProgramTest'
+            warnings:
+              type: array
+              description: What the build let pass but the author should know.
+              items:
+                type: string
     ProblemBuildAccepted:
       type: object
       required:
@@ -6024,10 +6041,14 @@ components:
         is_truncated:
           type: boolean
           example: false
+    CompilationReason:
+      description: Reason for the CE verdict, including limits reached during compilation.
+      type: string
+      enum: [compile_error, time_limit, memory_limit, artifact_size_limit]
+      example: compile_error
     SubmissionTestDetailsModel:
       description: "Submission test details data."
       example:
-        compiler_output: example
         tests:
         - test_index: 1
           verdict: OK
@@ -6045,9 +6066,15 @@ components:
           is_truncated: false
       type: object
       properties:
+        compilation_reason:
+          $ref: "#/components/schemas/CompilationReason"
         compiler_output:
           type: string
           nullable: true
+        compiler_output_truncated:
+          description: The compiler diagnostics exceeded their capture limit.
+          type: boolean
+          example: true
         tests:
           type: array
           items:

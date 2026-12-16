@@ -18,12 +18,12 @@ func TestDiscriminatedEnvelopes(t *testing.T) {
 		event  any
 		encode func(string, any) ([]byte, error)
 	}{
-		{submissionsmodel.SubmissionEventCreated, &submissionsmodel.SubmissionCreatedEvent{Id: id}, SubmissionsEnvelopeDTO},
-		{submissionsmodel.SubmissionEventQueued, &submissionsmodel.SubmissionQueuedEvent{Id: id}, SubmissionsEnvelopeDTO},
-		{submissionsmodel.SubmissionEventCompilingStarted, &submissionsmodel.SubmissionCompilingStartedEvent{Id: id}, SubmissionsEnvelopeDTO},
-		{submissionsmodel.SubmissionEventTestingStarted, &submissionsmodel.SubmissionTestingStartedEvent{Id: id}, SubmissionsEnvelopeDTO},
-		{submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{Id: id, Number: 7}, SubmissionsEnvelopeDTO},
-		{submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: id}, SubmissionsEnvelopeDTO},
+		{submissionsmodel.SubmissionEventCreated, &submissionsmodel.SubmissionCreatedEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventQueued, &submissionsmodel.SubmissionProgressEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventCompilingStarted, &submissionsmodel.SubmissionProgressEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventTestingStarted, &submissionsmodel.SubmissionProgressEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{Id: id, Number: 7}, adminSubmission},
+		{submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: id}, adminSubmission},
 		{contestsmodel.ContestEventAnnouncementCreated, &contestsmodel.ContestAnnouncementCreatedEvent{ID: id}, ContestEnvelopeDTO},
 		{contestsmodel.ContestEventAnnouncementDeleted, &contestsmodel.ContestAnnouncementDeletedEvent{ID: id}, ContestEnvelopeDTO},
 		{contestsmodel.ContestEventClarificationCreated, &contestsmodel.ContestClarificationCreatedEvent{ID: id}, ContestEnvelopeDTO},
@@ -59,7 +59,7 @@ func TestCompletedEnvelopePreservesZeroAndFormats(t *testing.T) {
 			UserId: &id, CreatedAt: created, Position: &position,
 		},
 	}
-	data, err := SubmissionsEnvelopeDTO(submissionsmodel.SubmissionEventCompleted, event)
+	data, err := adminSubmission(submissionsmodel.SubmissionEventCompleted, event)
 	require.NoError(t, err)
 	var got struct {
 		Payload map[string]any `json:"payload"`
@@ -77,7 +77,7 @@ func TestCompletedEnvelopePreservesZeroAndFormats(t *testing.T) {
 	}
 	failedTest := int32(3)
 	event.FailedTest = &failedTest
-	data, err = SubmissionsEnvelopeDTO(submissionsmodel.SubmissionEventCompleted, event)
+	data, err = adminSubmission(submissionsmodel.SubmissionEventCompleted, event)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &got))
 	require.InDelta(t, 3, got.Payload["failed_test"], 0)

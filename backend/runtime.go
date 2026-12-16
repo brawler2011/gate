@@ -180,7 +180,12 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 				return err
 			}
 		}
-		api, err := apiServices(shared, languages)
+		client, err := ratelimit.OpenValkey(cfg.Valkey.Address, cfg.Secrets.ValkeyPassword)
+		if err != nil {
+			return err
+		}
+		defer client.Close()
+		api, err := apiServices(shared, languages, ratelimit.New(client))
 		if err != nil {
 			return err
 		}
@@ -326,7 +331,7 @@ func workerHandler(ready func() (bool, []string)) http.Handler {
 	return mux
 }
 
-func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) {
+func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Limiter) ([]appService, error) {
 	cfg, logger, pool, store := d.cfg, d.logger, d.pool, d.store
 
 	usersRepo := pgstore.NewUsersRepo(pool)
@@ -351,7 +356,6 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		}
 	}
 
-	limiter := ratelimit.New(pgstore.NewRateLimits(pool))
 	authRepo := pgstore.NewAuthRepo(pool)
 	emailService := email.NewEmailService(cfg.Email.Provider == config.EmailProviderResend, cfg.Secrets.ResendAPIKey, cfg.Email.From, cfg.Email.AppBaseURL)
 
@@ -394,7 +398,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		*pgstore.AnnouncementsRepo
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
-	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, newObserverMiddleware(usersRepo, authUC, logger), authUC, accessLoader, contestsRepo, draftUC)
+	authenticate := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))
+	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, contestsRepo, draftUC)
 
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())
@@ -425,15 +430,13 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		Permissions:       access.NewPermissions(accessLoader),
 	}, cfg.HTTP.SecureCookies).WithLanguages(languages)
 
-	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
+	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, limiter, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
 	if err != nil {
 		return nil, fmt.Errorf("create core api server: %w", err)
 	}
 
-	apiHandler := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
-		middleware.UsersMiddleware(usersRepo, middleware.ResponseErrorHandler(logger))(
-			middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
-		),
+	apiHandler := authenticate(
+		middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
 	)
 
 	publicMux.Handle("/api/", http.StripPrefix("/api", apiHandler))
@@ -527,14 +530,6 @@ func loadConfig(configFile, envFile string, mode config.Mode) (config.Config, er
 		}
 	}
 	return config.Load(configFile, mode)
-}
-
-func newObserverMiddleware(users middleware.UsersUC, authUC middleware.AuthUC, logger *slog.Logger) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
-			middleware.UsersMiddleware(users, middleware.ResponseErrorHandler(logger))(next),
-		)
-	}
 }
 
 func runServices(ctx context.Context, logger *slog.Logger, services []appService) error {

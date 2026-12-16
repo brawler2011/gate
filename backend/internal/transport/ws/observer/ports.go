@@ -8,8 +8,8 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 )
 
-type AuthUC interface {
-	Authenticate(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, error)
+type SessionValidator interface {
+	ValidateSession(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, error)
 }
 
 type ContestReader interface {

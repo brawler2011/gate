@@ -240,7 +240,7 @@ func (h *pipelineHarness) generatorBuild(t *testing.T, script string) {
 	})
 }
 
-func waitBuild(t *testing.T, h *pipelineHarness, id uuid.UUID, states ...string) model.ProblemBuild {
+func waitBuild(t *testing.T, h *pipelineHarness, id uuid.UUID, states ...string) model.ProblemBuildReport {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Minute)
 	for time.Now().Before(deadline) {
@@ -254,7 +254,7 @@ func waitBuild(t *testing.T, h *pipelineHarness, id uuid.UUID, states ...string)
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatalf("build %s did not reach %v", id, states)
-	return model.ProblemBuild{}
+	return model.ProblemBuildReport{}
 }
 
 func (h *pipelineHarness) runWorker(t *testing.T) context.CancelFunc {

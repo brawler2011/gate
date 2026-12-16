@@ -80,10 +80,14 @@ func (c *ProgramCache) Get(ctx context.Context, p Program, limits FileRunLimits)
 }
 
 func (s *Sandbox) CompileTo(ctx context.Context, files *FileTransport, p Program, limits FileRunLimits, dir string) error {
-	executable, err := s.compile(ctx, p.Source, p.Language, p.Deps, p.Graders, limits)
+	compiled, err := s.compile(ctx, p.Source, p.Language, p.Deps, p.Graders, limits)
 	if err != nil {
 		return err
 	}
+	if compiled.Failure != nil {
+		return compiled.Failure
+	}
+	executable := compiled.Executable
 	defer files.release(executable)
 	download := func(name, id string) error {
 		if !fs.ValidPath(name) || name == "." {

@@ -44,6 +44,8 @@ channels:
       - $ref: "#/servers/observer"
     description: >-
       Submission lifecycle events filtered by contest, user, problem, or language.
+      Hidden results use submissions.created_hidden and submissions.completed_hidden
+      with metadata only. They never emit progress events.
       Each subscriber has one queue of at most 1000 events. Queue overflow disconnects the subscriber by closing the
       transport; delivery of a close frame is not guaranteed. Every outgoing event,
       including scoreboard messages, has a 10-second write timeout.
@@ -117,8 +119,12 @@ components:
     SubmissionEventMeta:
       type: object
       required:
+        - id
         - revision
       properties:
+        id:
+          type: string
+          format: uuid
         revision:
           description: Revision local to this submission.
           type: integer
@@ -153,71 +159,79 @@ components:
     SubmissionsMessage:
       oneOf:
         - $ref: "#/components/schemas/SubmissionCreatedMessage"
+        - $ref: "#/components/schemas/SubmissionCreatedHiddenMessage"
         - $ref: "#/components/schemas/SubmissionQueuedMessage"
         - $ref: "#/components/schemas/SubmissionCompilingStartedMessage"
         - $ref: "#/components/schemas/SubmissionTestingStartedMessage"
         - $ref: "#/components/schemas/SubmissionTestStartedMessage"
         - $ref: "#/components/schemas/SubmissionCompletedMessage"
+        - $ref: "#/components/schemas/SubmissionCompletedHiddenMessage"
         - $ref: "#/components/schemas/ScoreboardUpdatedMessage"
       discriminator: event_type
+    MessageSubmissionHidden:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - result_hidden
+        - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        result_hidden:
+          type: boolean
+          const: true
+        revision:
+          description: Revision local to this submission.
+          type: integer
+          format: int64
+          minimum: 0
+        updated_at:
+          type: string
+          format: date-time
+        user_id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        contest_id:
+          type: string
+          format: uuid
+        contest_title:
+          type: string
+        problem_id:
+          type: string
+          format: uuid
+        problem_title:
+          type: string
+        position:
+          type: integer
+          format: int32
+        language:
+          type: string
+        created_at:
+          type: string
+          format: date-time
     MessageSubmissionCreated:
       allOf:
         - $ref: "#/components/schemas/SubmissionEventMeta"
         - type: object
           required:
-            - id
+            - state
           properties:
-            result_hidden:
-              type: boolean
-            id:
-              type: string
-              format: uuid
             state:
               type: integer
               format: int32
             source:
               type: string
-    MessageSubmissionQueued:
-      allOf:
-        - $ref: "#/components/schemas/SubmissionEventMeta"
-        - type: object
-          required:
-            - id
-          properties:
-            id:
-              type: string
-              format: uuid
-    MessageSubmissionCompilingStarted:
-      allOf:
-        - $ref: "#/components/schemas/SubmissionEventMeta"
-        - type: object
-          required:
-            - id
-          properties:
-            id:
-              type: string
-              format: uuid
-    MessageSubmissionTestingStarted:
-      allOf:
-        - $ref: "#/components/schemas/SubmissionEventMeta"
-        - type: object
-          required:
-            - id
-          properties:
-            id:
-              type: string
-              format: uuid
     MessageSubmissionTestStarted:
       allOf:
         - $ref: "#/components/schemas/SubmissionEventMeta"
         - type: object
           required:
-            - id
             - number
           properties:
-            id:
-              type: string
-              format: uuid
             number:
               type: integer
               format: int32
@@ -226,15 +240,15 @@ components:
         - $ref: "#/components/schemas/SubmissionEventMeta"
         - type: object
           required:
-            - id
+            - state
+            - score
+            - penalty
+            - time_stat
+            - memory_stat
+            - pretests
           properties:
-            result_hidden:
-              type: boolean
             pretests:
               type: boolean
-            id:
-              type: string
-              format: uuid
             state:
               type: integer
               format: int32
@@ -422,6 +436,19 @@ components:
           const: submissions.created
         payload:
           $ref: "#/components/schemas/MessageSubmissionCreated"
+    SubmissionCreatedHiddenMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - event_type
+        - payload
+      properties:
+        event_type:
+          title: SubmissionCreatedHiddenMessageEventType
+          type: string
+          const: submissions.created_hidden
+        payload:
+          $ref: "#/components/schemas/MessageSubmissionHidden"
     SubmissionQueuedMessage:
       type: object
       additionalProperties: false
@@ -434,7 +461,7 @@ components:
           type: string
           const: submissions.queued
         payload:
-          $ref: "#/components/schemas/MessageSubmissionQueued"
+          $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionCompilingStartedMessage:
       type: object
       additionalProperties: false
@@ -447,7 +474,7 @@ components:
           type: string
           const: submissions.compiling_started
         payload:
-          $ref: "#/components/schemas/MessageSubmissionCompilingStarted"
+          $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionTestingStartedMessage:
       type: object
       additionalProperties: false
@@ -460,7 +487,7 @@ components:
           type: string
           const: submissions.testing_started
         payload:
-          $ref: "#/components/schemas/MessageSubmissionTestingStarted"
+          $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionTestStartedMessage:
       type: object
       additionalProperties: false
@@ -487,6 +514,19 @@ components:
           const: submissions.completed
         payload:
           $ref: "#/components/schemas/MessageSubmissionCompleted"
+    SubmissionCompletedHiddenMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - event_type
+        - payload
+      properties:
+        event_type:
+          title: SubmissionCompletedHiddenMessageEventType
+          type: string
+          const: submissions.completed_hidden
+        payload:
+          $ref: "#/components/schemas/MessageSubmissionHidden"
     ContestAnnouncementCreatedMessage:
       type: object
       additionalProperties: false

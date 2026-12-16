@@ -7,6 +7,7 @@ import (
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
+	"github.com/brawler2011/gate/backend/internal/submissions"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
 
@@ -14,95 +15,92 @@ func strPtrIfNotEmpty(v string) *string {
 	if v == "" {
 		return nil
 	}
-	copy := v
-	return &copy
+	return &v
 }
 
-func int32Ptr(v *int32) *int32 {
-	if v == nil {
-		return nil
-	}
-	copy := *v
-	return &copy
+func adminSubmission(eventType string, event any) ([]byte, error) {
+	return projectSubmission(eventType, event, submissions.SubmissionVisibility{Source: true, Results: contestsmodel.FeedbackFull})
 }
 
-func SubmissionsEnvelopeDTO(eventType string, event any) ([]byte, error) {
+func projectSubmission(eventType string, event any, view submissions.SubmissionVisibility) ([]byte, error) {
 	var msg observerv1.SubmissionsMessage
-
-	switch eventType {
-	case submissionsmodel.SubmissionEventCreated:
-		e, ok := event.(*submissionsmodel.SubmissionCreatedEvent)
-		if !ok || e == nil {
-			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
+	switch e := event.(type) {
+	case *submissionsmodel.SubmissionCreatedEvent:
+		if view.Hidden() {
+			msg = observerv1.SubmissionCreatedHiddenMessage{
+				EventType: new(observerv1.SubmissionCreatedHiddenMessageEventType),
+				Payload:   hiddenSubmission(e.Id, e.SubmissionEventMeta),
+			}
+		} else {
+			msg = observerv1.SubmissionCreatedMessage{
+				EventType: new(observerv1.SubmissionCreatedMessageEventType),
+				Payload:   new(submissionCreatedDTO(*e, view)),
+			}
 		}
-		payload := SubmissionCreatedDTO(*e)
-		msg = observerv1.SubmissionCreatedMessage{
-			EventType: new(observerv1.SubmissionCreatedMessageEventType),
-			Payload:   &payload,
+	case *submissionsmodel.SubmissionProgressEvent:
+		if view.Hidden() {
+			return nil, nil
 		}
-	case submissionsmodel.SubmissionEventQueued:
-		e, ok := event.(*submissionsmodel.SubmissionQueuedEvent)
-		if !ok || e == nil {
-			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
+		payload := new(progressDTO(*e))
+		switch eventType {
+		case submissionsmodel.SubmissionEventQueued:
+			msg = observerv1.SubmissionQueuedMessage{EventType: new(observerv1.SubmissionQueuedMessageEventType), Payload: payload}
+		case submissionsmodel.SubmissionEventCompilingStarted:
+			msg = observerv1.SubmissionCompilingStartedMessage{EventType: new(observerv1.SubmissionCompilingStartedMessageEventType), Payload: payload}
+		case submissionsmodel.SubmissionEventTestingStarted:
+			msg = observerv1.SubmissionTestingStartedMessage{EventType: new(observerv1.SubmissionTestingStartedMessageEventType), Payload: payload}
+		default:
+			return nil, fmt.Errorf("unknown submission progress: %s", eventType)
 		}
-		payload := SubmissionQueuedDTO(*e)
-		msg = observerv1.SubmissionQueuedMessage{
-			EventType: new(observerv1.SubmissionQueuedMessageEventType),
-			Payload:   &payload,
+	case *submissionsmodel.SubmissionTestStartedEvent:
+		if view.Hidden() || !view.Progress() {
+			return nil, nil
 		}
-	case submissionsmodel.SubmissionEventCompilingStarted:
-		e, ok := event.(*submissionsmodel.SubmissionCompilingStartedEvent)
-		if !ok || e == nil {
-			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
-		}
-		payload := SubmissionCompilingStartedDTO(*e)
-		msg = observerv1.SubmissionCompilingStartedMessage{
-			EventType: new(observerv1.SubmissionCompilingStartedMessageEventType),
-			Payload:   &payload,
-		}
-	case submissionsmodel.SubmissionEventTestingStarted:
-		e, ok := event.(*submissionsmodel.SubmissionTestingStartedEvent)
-		if !ok || e == nil {
-			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
-		}
-		payload := SubmissionTestingStartedDTO(*e)
-		msg = observerv1.SubmissionTestingStartedMessage{
-			EventType: new(observerv1.SubmissionTestingStartedMessageEventType),
-			Payload:   &payload,
-		}
-	case submissionsmodel.SubmissionEventTestStarted:
-		e, ok := event.(*submissionsmodel.SubmissionTestStartedEvent)
-		if !ok || e == nil {
-			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
-		}
-		payload := SubmissionTestStartedDTO(*e)
 		msg = observerv1.SubmissionTestStartedMessage{
 			EventType: new(observerv1.SubmissionTestStartedMessageEventType),
-			Payload:   &payload,
+			Payload:   new(SubmissionTestStartedDTO(*e)),
 		}
-	case submissionsmodel.SubmissionEventCompleted:
-		e, ok := event.(*submissionsmodel.SubmissionCompletedEvent)
-		if !ok || e == nil {
-			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
-		}
-		payload := SubmissionCompletedDTO(*e)
-		msg = observerv1.SubmissionCompletedMessage{
-			EventType: new(observerv1.SubmissionCompletedMessageEventType),
-			Payload:   &payload,
+	case *submissionsmodel.SubmissionCompletedEvent:
+		if view.Hidden() {
+			msg = observerv1.SubmissionCompletedHiddenMessage{
+				EventType: new(observerv1.SubmissionCompletedHiddenMessageEventType),
+				Payload:   hiddenSubmission(e.Id, e.SubmissionEventMeta),
+			}
+		} else {
+			msg = observerv1.SubmissionCompletedMessage{
+				EventType: new(observerv1.SubmissionCompletedMessageEventType),
+				Payload:   new(submissionCompletedDTO(*e, view)),
+			}
 		}
 	default:
-		return nil, fmt.Errorf("unknown event type: %s", eventType)
+		return nil, fmt.Errorf("unknown submission event: %T", event)
 	}
-
-	data, err := json.Marshal(msg)
-	if err != nil {
-		return nil, fmt.Errorf("marshal submissions message: %w", err)
-	}
-
-	return data, nil
+	return marshalEvent(msg)
 }
 
-func SubmissionCreatedDTO(e submissionsmodel.SubmissionCreatedEvent) observerv1.MessageSubmissionCreated {
+func hiddenSubmission(id uuid.UUID, meta submissionsmodel.SubmissionEventMeta) *observerv1.MessageSubmissionHidden {
+	return &observerv1.MessageSubmissionHidden{
+		Id:           id,
+		ResultHidden: true,
+		Revision:     meta.Revision,
+		UpdatedAt:    &meta.UpdatedAt,
+		CreatedAt:    &meta.CreatedAt,
+		ContestId:    meta.ContestId,
+		ContestTitle: strPtrIfNotEmpty(meta.ContestTitle),
+		UserId:       meta.UserId,
+		Username:     strPtrIfNotEmpty(meta.Username),
+		ProblemId:    meta.ProblemId,
+		ProblemTitle: strPtrIfNotEmpty(meta.ProblemTitle),
+		Position:     meta.Position,
+		Language:     strPtrIfNotEmpty(meta.Language),
+	}
+}
+
+func submissionCreatedDTO(e submissionsmodel.SubmissionCreatedEvent, view submissions.SubmissionVisibility) observerv1.MessageSubmissionCreated {
+	var source *string
+	if view.Source {
+		source = &e.Source
+	}
 	return observerv1.MessageSubmissionCreated{
 		ContestId:    e.ContestId,
 		ContestTitle: strPtrIfNotEmpty(e.ContestTitle),
@@ -111,18 +109,18 @@ func SubmissionCreatedDTO(e submissionsmodel.SubmissionCreatedEvent) observerv1.
 		UpdatedAt:    &e.UpdatedAt,
 		Id:           e.Id,
 		Language:     strPtrIfNotEmpty(e.Language),
-		Position:     int32Ptr(e.Position),
+		Position:     e.Position,
 		ProblemId:    e.ProblemId,
 		ProblemTitle: strPtrIfNotEmpty(e.ProblemTitle),
-		Source:       &e.Source,
-		State:        &e.State,
+		Source:       source,
+		State:        e.State,
 		UserId:       e.UserId,
 		Username:     strPtrIfNotEmpty(e.Username),
 	}
 }
 
-func SubmissionQueuedDTO(e submissionsmodel.SubmissionQueuedEvent) observerv1.MessageSubmissionQueued {
-	return observerv1.MessageSubmissionQueued{
+func progressDTO(e submissionsmodel.SubmissionProgressEvent) observerv1.SubmissionEventMeta {
+	return observerv1.SubmissionEventMeta{
 		ContestId:    e.ContestId,
 		ContestTitle: strPtrIfNotEmpty(e.ContestTitle),
 		CreatedAt:    &e.CreatedAt,
@@ -130,41 +128,7 @@ func SubmissionQueuedDTO(e submissionsmodel.SubmissionQueuedEvent) observerv1.Me
 		UpdatedAt:    &e.UpdatedAt,
 		Id:           e.Id,
 		Language:     strPtrIfNotEmpty(e.Language),
-		Position:     int32Ptr(e.Position),
-		ProblemId:    e.ProblemId,
-		ProblemTitle: strPtrIfNotEmpty(e.ProblemTitle),
-		UserId:       e.UserId,
-		Username:     strPtrIfNotEmpty(e.Username),
-	}
-}
-
-func SubmissionCompilingStartedDTO(e submissionsmodel.SubmissionCompilingStartedEvent) observerv1.MessageSubmissionCompilingStarted {
-	return observerv1.MessageSubmissionCompilingStarted{
-		ContestId:    e.ContestId,
-		ContestTitle: strPtrIfNotEmpty(e.ContestTitle),
-		CreatedAt:    &e.CreatedAt,
-		Revision:     e.Revision,
-		UpdatedAt:    &e.UpdatedAt,
-		Id:           e.Id,
-		Language:     strPtrIfNotEmpty(e.Language),
-		Position:     int32Ptr(e.Position),
-		ProblemId:    e.ProblemId,
-		ProblemTitle: strPtrIfNotEmpty(e.ProblemTitle),
-		UserId:       e.UserId,
-		Username:     strPtrIfNotEmpty(e.Username),
-	}
-}
-
-func SubmissionTestingStartedDTO(e submissionsmodel.SubmissionTestingStartedEvent) observerv1.MessageSubmissionTestingStarted {
-	return observerv1.MessageSubmissionTestingStarted{
-		ContestId:    e.ContestId,
-		ContestTitle: strPtrIfNotEmpty(e.ContestTitle),
-		CreatedAt:    &e.CreatedAt,
-		Revision:     e.Revision,
-		UpdatedAt:    &e.UpdatedAt,
-		Id:           e.Id,
-		Language:     strPtrIfNotEmpty(e.Language),
-		Position:     int32Ptr(e.Position),
+		Position:     e.Position,
 		ProblemId:    e.ProblemId,
 		ProblemTitle: strPtrIfNotEmpty(e.ProblemTitle),
 		UserId:       e.UserId,
@@ -182,7 +146,7 @@ func SubmissionTestStartedDTO(e submissionsmodel.SubmissionTestStartedEvent) obs
 		Id:           e.Id,
 		Language:     strPtrIfNotEmpty(e.Language),
 		Number:       e.Number,
-		Position:     int32Ptr(e.Position),
+		Position:     e.Position,
 		ProblemId:    e.ProblemId,
 		ProblemTitle: strPtrIfNotEmpty(e.ProblemTitle),
 		UserId:       e.UserId,
@@ -190,8 +154,11 @@ func SubmissionTestStartedDTO(e submissionsmodel.SubmissionTestStartedEvent) obs
 	}
 }
 
-func SubmissionCompletedDTO(e submissionsmodel.SubmissionCompletedEvent) observerv1.MessageSubmissionCompleted {
-	score := e.Score.Float64()
+func submissionCompletedDTO(e submissionsmodel.SubmissionCompletedEvent, view submissions.SubmissionVisibility) observerv1.MessageSubmissionCompleted {
+	var failedTest *int32
+	if !view.Groups || submissionsmodel.FeedbackShowsFailure(e.FailedTestFeedback) {
+		failedTest = e.FailedTest
+	}
 	return observerv1.MessageSubmissionCompleted{
 		Revision:     e.Revision,
 		UpdatedAt:    &e.UpdatedAt,
@@ -200,16 +167,16 @@ func SubmissionCompletedDTO(e submissionsmodel.SubmissionCompletedEvent) observe
 		CreatedAt:    &e.CreatedAt,
 		Id:           e.Id,
 		Language:     strPtrIfNotEmpty(e.Language),
-		MemoryStat:   &e.MemoryStat,
-		FailedTest:   e.FailedTest,
-		Pretests:     &e.Pretests,
-		Penalty:      &e.Penalty,
-		Position:     int32Ptr(e.Position),
+		MemoryStat:   e.MemoryStat,
+		FailedTest:   failedTest,
+		Pretests:     e.Pretests,
+		Penalty:      e.Penalty,
+		Position:     e.Position,
 		ProblemId:    e.ProblemId,
 		ProblemTitle: strPtrIfNotEmpty(e.ProblemTitle),
-		Score:        &score,
-		State:        &e.State,
-		TimeStat:     &e.TimeStat,
+		Score:        e.Score.Float64(),
+		State:        e.State,
+		TimeStat:     e.TimeStat,
 		UserId:       e.UserId,
 		Username:     strPtrIfNotEmpty(e.Username),
 	}
@@ -308,9 +275,13 @@ func ContestEnvelopeDTO(eventType string, event any) ([]byte, error) {
 		return nil, fmt.Errorf("unknown contest event type: %s", eventType)
 	}
 
+	return marshalEvent(msg)
+}
+
+func marshalEvent(msg any) ([]byte, error) {
 	data, err := json.Marshal(msg)
 	if err != nil {
-		return nil, fmt.Errorf("marshal contest message: %w", err)
+		return nil, fmt.Errorf("marshal %T: %w", msg, err)
 	}
 
 	return data, nil
