@@ -174,7 +174,7 @@ type emailData struct {
 func (s *ResendEmailService) tokenLink(path, token string) (string, error) {
 	base, err := url.Parse(s.AppBaseURL)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("parse application URL: %w", err)
 	}
 	link := base.JoinPath("auth", path)
 	query := link.Query()
@@ -310,7 +310,7 @@ var orgInvitationEmailTemplate = template.Must(template.New("OrgInvitationEmail"
 func (s *ResendEmailService) SendOrgInvitationEmail(ctx context.Context, toEmail, username, orgName, orgLogin, role, inviterUsername string) error {
 	link, err := url.JoinPath(s.AppBaseURL, "notifications")
 	if err != nil {
-		return err
+		return fmt.Errorf("build email link: %w", err)
 	}
 	subject := fmt.Sprintf("Приглашение в организацию %s на платформе Gate", orgName)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nПользователь @%s пригласил вас в организацию %s (роль: %s).\nПринять приглашение: %s", username, inviterUsername, orgName, role, link)
@@ -328,7 +328,7 @@ var orgJoinRequestEmailTemplate = template.Must(template.New("OrgJoinRequestEmai
 func (s *ResendEmailService) SendOrgJoinRequestEmail(ctx context.Context, toEmail, adminUsername, applicantUsername, orgName, orgLogin string) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), "settings", "members")
 	if err != nil {
-		return err
+		return fmt.Errorf("build email link: %w", err)
 	}
 	subject := fmt.Sprintf("Новая заявка на вступление в организацию %s", orgName)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nПользователь @%s подал заявку на вступление в организацию %s.\nРассмотреть заявку: %s", adminUsername, applicantUsername, orgName, link)
@@ -345,7 +345,7 @@ var orgJoinRequestResolvedEmailTemplate = template.Must(template.New("OrgJoinReq
 func (s *ResendEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context, toEmail, username, orgName, orgLogin string, approved bool) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin))
 	if err != nil {
-		return err
+		return fmt.Errorf("build email link: %w", err)
 	}
 	statusText := "одобрена"
 	if !approved {
@@ -366,7 +366,7 @@ var contestJoinRequestEmailTemplate = template.Must(template.New("ContestJoinReq
 func (s *ResendEmailService) SendContestJoinRequestEmail(ctx context.Context, toEmail, moderatorUsername, applicantUsername, contestTitle, orgLogin, contestLogin string) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), url.PathEscape(contestLogin))
 	if err != nil {
-		return err
+		return fmt.Errorf("build email link: %w", err)
 	}
 	subject := fmt.Sprintf("Новая заявка на участие в контесте %s", contestTitle)
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nПользователь @%s запросил доступ к контесту %s.\nСсылка: %s", moderatorUsername, applicantUsername, contestTitle, link)
@@ -383,7 +383,7 @@ var contestJoinRequestResolvedEmailTemplate = template.Must(template.New("Contes
 func (s *ResendEmailService) SendContestJoinRequestResolvedEmail(ctx context.Context, toEmail, username, contestTitle, orgLogin, contestLogin string, approved bool) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), url.PathEscape(contestLogin))
 	if err != nil {
-		return err
+		return fmt.Errorf("build email link: %w", err)
 	}
 	statusText := "одобрена"
 	if !approved {

@@ -2,6 +2,7 @@ package email
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -18,14 +19,14 @@ func TestResendEmails(t *testing.T) {
 	s := &ResendEmailService{AppBaseURL: "https://gate.test/base/", Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		defer r.Body.Close()
 		if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("decode email: %w", err)
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(""))}, nil
 	})}}
 	ctx := t.Context()
 	const to = "user@example.org"
 	const name = "<Иван & Оля>"
-	const token = "a+b &c=#?"
+	const queryValue = "a+b &c=#?"
 	const query = "?token=a%2Bb+%26c%3D%23%3F"
 	check := func(err error, path string, fields ...string) {
 		t.Helper()
@@ -52,9 +53,9 @@ func TestResendEmails(t *testing.T) {
 		}
 		msg = resendSendRequest{}
 	}
-	check(s.SendVerificationEmail(ctx, to, name, token), "auth/verify-email"+query)
-	check(s.SendPasswordResetEmail(ctx, to, name, token), "auth/reset-password"+query)
-	check(s.SendEmailChangeVerification(ctx, "a&b@example.org", name, token), "auth/confirm-email-change"+query, "a&b@example.org")
+	check(s.SendVerificationEmail(ctx, to, name, queryValue), "auth/verify-email"+query)
+	check(s.SendPasswordResetEmail(ctx, to, name, queryValue), "auth/reset-password"+query)
+	check(s.SendEmailChangeVerification(ctx, "a&b@example.org", name, queryValue), "auth/confirm-email-change"+query, "a&b@example.org")
 	check(s.SendEmailChangeAlert(ctx, to, name, "a&b@example.org"), "", "a&b@example.org")
 	check(s.SendOrgInvitationEmail(ctx, to, name, "<org>", "org", "<role>", "<inviter>"), "notifications", "<org>", "<role>", "<inviter>")
 	check(s.SendOrgJoinRequestEmail(ctx, to, name, "<applicant>", "<org>", "a/b"), "a%2Fb/settings/members", "<applicant>", "<org>")
