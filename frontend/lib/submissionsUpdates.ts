@@ -3,17 +3,23 @@ import type {ListSubmissionsResponseModel, ScoreboardResponseModel} from '@/cont
 import type MessageScoreboardUpdated from '@/contracts/observer/v1/MessageScoreboardUpdated';
 import type SubmissionsMessage from '@/contracts/observer/v1/SubmissionsMessage';
 
-export type SubmissionEvent = Exclude<SubmissionsMessage, {event_type: 'scoreboard.updated'}>;
+const progressTypes = ['submissions.queued', 'submissions.compiling_started',
+  'submissions.testing_started', 'submissions.test_started'] as const;
+
+export type SubmissionProgressEvent = Extract<SubmissionsMessage, {event_type: typeof progressTypes[number]}>;
+export const isSubmissionProgress = (message: SubmissionsMessage): message is SubmissionProgressEvent =>
+  progressTypes.some(type => type === message.event_type);
+
 export type LiveSubmissions = Omit<ListSubmissionsResponseModel, 'submissions'> & {submissions: SubmissionWithProgress[]};
 export type LiveScoreboard = ScoreboardResponseModel;
 
-const metadataMatches = (row: SubmissionEvent['payload'], selection: SubmissionsSelection): boolean =>
+const metadataMatches = (row: SubmissionProgressEvent['payload'], selection: SubmissionsSelection): boolean =>
   row.contest_id === selection.contestId && (!selection.userId || row.user_id === selection.userId)
   && (!selection.problemId || row.problem_id === selection.problemId)
   && (selection.language === undefined || row.language === selection.language);
 
 // Durable events refetch lists; only transient progress is patched locally.
-export const applySubmissionEvent = (data: LiveSubmissions | undefined, event: SubmissionEvent,
+export const applySubmissionEvent = (data: LiveSubmissions | undefined, event: SubmissionProgressEvent,
   selection: SubmissionsSelection, revisions: Map<string, number>): LiveSubmissions | undefined => {
   if (!data || !metadataMatches(event.payload, selection)) {
     return data;

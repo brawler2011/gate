@@ -376,8 +376,14 @@ describe('Query-owned submission lists', () => {
     const hidden = {...metadata, revision: 2, result_hidden: true};
     fetch.mockImplementation(Object.assign(async () => Response.json(data(hidden)),
       {preconnect: () => {}}));
-    await act(async () => message(socket, 'completed', {...metadata, revision: 2, result_hidden: true}));
+    await act(async () => message(socket, 'created_hidden', hidden));
     await advance(100);
+    expect(result.current.submissions[0].isNew).toBe(true);
+    expect(result.current.submissions[0].state).toBeUndefined();
+    hidden.revision = 3;
+    await act(async () => message(socket, 'completed_hidden', hidden));
+    await advance(100);
+    expect(result.current.submissions[0].revision).toBe(3);
     expect(result.current.submissions[0].result_hidden).toBe(true);
     expect(result.current.submissions[0].state).toBeUndefined();
     expect(result.current.submissions[0].score).toBeUndefined();

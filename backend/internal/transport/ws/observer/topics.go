@@ -11,7 +11,6 @@ import (
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/internal/submissions"
-	sm "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
@@ -23,9 +22,15 @@ func contestTopic(id uuid.UUID, audience string) string {
 func ownTopic(id, user uuid.UUID) string { return contestTopic(id, "own/"+user.String()) }
 
 // Project payloads before history or enqueue; delivery must not redact them again.
-func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent) error {
-	meta := eventMeta(e)
-	if meta == nil || meta.ContestId == nil {
+func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event any) error {
+	meta := e.submissionMeta
+	if meta.ContestId == nil {
+		// Submissions outside a contest are only available on the global admin stream.
+		payload, err := adminSubmission(e.EventType, event)
+		if err != nil {
+			return err
+		}
+		e.DTOPayload = payload
 		return nil
 	}
 	if h.contests == nil {
@@ -66,11 +71,11 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent) error {
 			if audience != "own" && audience != "managers" && c.IsFrozenAt(now) {
 				view.Hide()
 			}
-			if (!view.Hidden() || e.EventType == sm.SubmissionEventCreated || e.EventType == sm.SubmissionEventCompleted) && (e.EventType != sm.SubmissionEventTestStarted || view.Progress()) {
-				payload, err := projectSubmission(e, view)
-				if err != nil {
-					return err
-				}
+			payload, err := projectSubmission(e.EventType, event, view)
+			if err != nil {
+				return err
+			}
+			if len(payload) > 0 {
 				projection.submissions = append(projection.submissions, payload)
 			}
 		}
@@ -96,32 +101,6 @@ func topicConfiguration(c contestsmodel.Contest) string {
 func topicConfigurationAt(c contestsmodel.Contest, now time.Time) string {
 	settings, _ := json.Marshal(c.Settings)
 	return fmt.Sprintf("%s/%s/%v/%v/%s", scoreboardConfigurationAt(c, now), c.Visibility, c.StartTime, c.EndTime, settings)
-}
-func projectSubmission(event *WrappedEvent, view submissions.SubmissionVisibility) ([]byte, error) {
-	var envelope struct {
-		EventType string                     `json:"event_type"`
-		Payload   map[string]json.RawMessage `json:"payload"`
-	}
-	if err := json.Unmarshal(event.DTOPayload, &envelope); err != nil {
-		return nil, fmt.Errorf("decode submission projection: %w", err)
-	}
-	if !view.Source {
-		delete(envelope.Payload, "source")
-	}
-	if completed, ok := event.RawEvent.(*sm.SubmissionCompletedEvent); ok && view.Groups && !sm.FeedbackShowsFailure(completed.FailedTestFeedback) {
-		delete(envelope.Payload, "failed_test")
-	}
-	if view.Hidden() {
-		for _, field := range []string{"state", "score", "penalty", "time_stat", "memory_stat", "failed_test", "test_details", "source"} {
-			delete(envelope.Payload, field)
-		}
-		envelope.Payload["result_hidden"] = json.RawMessage("true")
-	}
-	data, err := json.Marshal(envelope)
-	if err != nil {
-		return nil, fmt.Errorf("encode submission projection: %w", err)
-	}
-	return data, nil
 }
 
 func scopeEvent(e *WrappedEvent, topics []string) *WrappedEvent {

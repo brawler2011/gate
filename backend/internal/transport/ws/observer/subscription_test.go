@@ -116,7 +116,7 @@ func newQueueHarness(kind string) *queueHarness {
 			if !matches {
 				id = uuid.New()
 			}
-			return &WrappedEvent{DTOPayload: fmt.Appendf(nil, "%d", seq), RawEvent: &submissionsmodel.SubmissionCreatedEvent{SubmissionEventMeta: submissionsmodel.SubmissionEventMeta{ContestId: &id}}}
+			return &WrappedEvent{DTOPayload: fmt.Appendf(nil, "%d", seq), submissionMeta: &submissionsmodel.SubmissionEventMeta{ContestId: &id}}
 		}
 	} else {
 		h := NewContestsHub()

@@ -272,7 +272,9 @@ func TestHandshake(t *testing.T) {
 		require.Equal(t, 403, resp.StatusCode)
 		require.NoError(t, resp.Body.Close())
 		f.stub.change(func() { f.stub.user.Role = accessmodel.UserRoleAdmin })
-		f.connect(t, "/ws/submissions")
+		conn := f.connect(t, "/ws/submissions")
+		f.publish(t, submissionsmodel.SubmissionEventCreated, &submissionsmodel.SubmissionCreatedEvent{Id: uuid.New(), Source: "standalone"})
+		require.Equal(t, "standalone", readPayload(t, conn)["source"])
 	})
 }
 
@@ -283,7 +285,7 @@ func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
 	other := uuid.New()
 	meta := f.meta(other)
 	created := &submissionsmodel.SubmissionCreatedEvent{SubmissionEventMeta: meta, Id: uuid.New(), State: submissionsmodel.Saved, Source: "secret code"}
-	completed := &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: created.Id, State: submissionsmodel.Accepted, Score: 100, TimeStat: 42, MemoryStat: 256}
+	completed := &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: created.Id, State: submissionsmodel.Accepted, Score: 100, TimeStat: 42, MemoryStat: 256, Pretests: true}
 	// Run during delivery authorization. Synchronous broadcast proves no hub/subscriber lock is held.
 	f.stub.onPermissions = func() {
 		f.stub.change(func() {
@@ -292,13 +294,23 @@ func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
 	}
 	conn := f.connect(t, f.path("submissions"))
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	var kinds []string
 	for range 2 {
-		payload := readPayload(t, conn)
-		require.Equal(t, true, payload["result_hidden"])
-		for _, key := range []string{"state", "score", "penalty", "time_stat", "memory_stat", "source", "failed_test"} {
-			require.NotContains(t, payload, key)
+		var frame struct {
+			EventType string         `json:"event_type"`
+			Payload   map[string]any `json:"payload"`
 		}
+		require.NoError(t, conn.ReadJSON(&frame))
+		kinds = append(kinds, frame.EventType)
+		require.Equal(t, map[string]any{
+			"id": created.Id.String(), "revision": float64(meta.Revision), "result_hidden": true,
+			"created_at": meta.CreatedAt.Format(time.RFC3339Nano), "updated_at": meta.UpdatedAt.Format(time.RFC3339Nano),
+			"contest_id": meta.ContestId.String(), "user_id": other.String(),
+			"problem_id": meta.ProblemId.String(), "language": meta.Language,
+		}, frame.Payload)
 	}
+	require.ElementsMatch(t, []string{"submissions.created_hidden", "submissions.completed_hidden"}, kinds)
 	// Hidden test progress never arrives; the own completion that follows remains complete.
 	f.publish(t, submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{SubmissionEventMeta: meta, Id: created.Id, Number: 99})
 	own := *completed
@@ -306,6 +318,7 @@ func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &own)
 	payload := readPayload(t, conn)
 	require.InDelta(t, float64(submissionsmodel.Accepted), payload["state"], 0)
+	require.Equal(t, true, payload["pretests"])
 	require.NotContains(t, payload, "result_hidden")
 	f.stub.change(func() { f.stub.permissions = contestPermissions{} })
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, completed)
@@ -416,7 +429,7 @@ func TestFiltersNarrowAccessAndRequireMetadata(t *testing.T) {
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, own)
 	require.Equal(t, own.Id.String(), readPayload(t, conn)["id"])
 	for _, filter := range []*SubmissionsFilter{{ContestId: ptrUUID(uuid.New())}, {UserId: ptrUUID(uuid.New())}, {ProblemId: ptrUUID(uuid.New())}} {
-		require.False(t, filter.Matches(&WrappedEvent{RawEvent: &submissionsmodel.SubmissionCompletedEvent{}}))
+		require.False(t, filter.Matches(&WrappedEvent{submissionMeta: &submissionsmodel.SubmissionEventMeta{}}))
 	}
 	_, resp, err := f.dial(t, f.path("submissions")+"&userId="+uuid.New().String(), true)
 	require.Error(t, err)

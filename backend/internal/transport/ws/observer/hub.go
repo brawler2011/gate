@@ -16,6 +16,7 @@ import (
 )
 
 type WrappedEvent struct {
+	submissionMeta          *submissionsmodel.SubmissionEventMeta
 	projectionContest       *contestsmodel.Contest
 	topics                  map[string]topicProjection
 	configuration           string
@@ -86,30 +87,39 @@ func (h *Hub) Handle(ctx context.Context, eventType string, payload []byte) erro
 		return nil
 	}
 
-	clientPayload, err := SubmissionsEnvelopeDTO(eventType, event)
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to marshal client payload", "type", eventType, "error", err)
-		return nil
-	}
-	if len(clientPayload) == 0 {
-		slog.WarnContext(ctx, "empty client payload", "type", eventType)
-		return nil
-	}
-
-	wrapped := &WrappedEvent{
-		EventType:  eventType,
-		RawEvent:   event,
-		DTOPayload: clientPayload,
+	// Only routing metadata and the projected frames belong in the subscriber queue.
+	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: submissionMeta(event)}
+	if wrapped.submissionMeta == nil {
+		return fmt.Errorf("missing submission metadata for %s", eventType)
 	}
 	if err := h.projectScoreboard(ctx, wrapped); err != nil {
 		return err
 	}
-	if err := h.projectTopics(ctx, wrapped); err != nil {
+	if err := h.projectTopics(ctx, wrapped, event); err != nil {
 		return err
 	}
 	h.broadcast(wrapped)
 
 	return nil
+}
+
+func submissionMeta(event any) *submissionsmodel.SubmissionEventMeta {
+	switch e := event.(type) {
+	case *submissionsmodel.SubmissionCreatedEvent:
+		return new(e.SubmissionEventMeta)
+	case *submissionsmodel.SubmissionQueuedEvent:
+		return new(e.SubmissionEventMeta)
+	case *submissionsmodel.SubmissionCompilingStartedEvent:
+		return new(e.SubmissionEventMeta)
+	case *submissionsmodel.SubmissionTestingStartedEvent:
+		return new(e.SubmissionEventMeta)
+	case *submissionsmodel.SubmissionTestStartedEvent:
+		return new(e.SubmissionEventMeta)
+	case *submissionsmodel.SubmissionCompletedEvent:
+		return new(e.SubmissionEventMeta)
+	default:
+		return nil
+	}
 }
 
 func (h *Hub) subscribe(filter *SubmissionsFilter) *Subscriber {
