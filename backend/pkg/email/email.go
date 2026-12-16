@@ -3,6 +3,7 @@ package email
 import (
 	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -183,7 +184,12 @@ func (s *ResendEmailService) tokenLink(path, token string) (string, error) {
 	return link.String(), nil
 }
 
-const buttonStyle = `style="display:inline-block;padding:10px 20px;background-color:#228be6;color:#ffffff;text-decoration:none;border-radius:4px;"`
+//go:embed templates/*.html
+var emailFiles embed.FS
+
+func parseEmail(name string) *template.Template {
+	return template.Must(template.ParseFS(emailFiles, "templates/layout.html", "templates/"+name))
+}
 
 func (s *ResendEmailService) send(ctx context.Context, toEmail, subject, textBody string, tmpl *template.Template, fields emailData) error {
 	var body strings.Builder
@@ -226,14 +232,7 @@ func (s *ResendEmailService) send(ctx context.Context, toEmail, subject, textBod
 	return nil
 }
 
-var verificationEmailTemplate = template.Must(template.New("VerificationEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Благодарим за регистрацию на платформе Gate.</p>
-		<p>Для подтверждения вашего адреса электронной почты и активации учетной записи, пожалуйста, перейдите по ссылке ниже:</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Подтвердить почту</a></p>
-		<p>Или скопируйте ссылку в адресную строку браузера: <br/><code>{{.Link}}</code></p>
-		<p>Ссылка действительна в течение 24 часов.</p>
-	`))
+var verificationEmailTemplate = parseEmail("verification.html")
 
 func (s *ResendEmailService) SendVerificationEmail(ctx context.Context, toEmail, username, token string) error {
 	link, err := s.tokenLink("verify-email", token)
@@ -246,14 +245,7 @@ func (s *ResendEmailService) SendVerificationEmail(ctx context.Context, toEmail,
 	return s.send(ctx, toEmail, subject, textBody, verificationEmailTemplate, emailData{Username: username, Link: link})
 }
 
-var passwordResetEmailTemplate = template.Must(template.New("PasswordResetEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Был получен запрос на сброс пароля для вашей учетной записи.</p>
-		<p>Чтобы установить новый пароль, перейдите по ссылке ниже:</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Сбросить пароль</a></p>
-		<p>Или скопируйте ссылку в адресную строку браузера: <br/><code>{{.Link}}</code></p>
-		<p>Ссылка действительна в течение 1 часа. Если вы не запрашивали сброс пароля, просто проигнорируйте это письмо.</p>
-	`))
+var passwordResetEmailTemplate = parseEmail("password_reset.html")
 
 func (s *ResendEmailService) SendPasswordResetEmail(ctx context.Context, toEmail, username, token string) error {
 	link, err := s.tokenLink("reset-password", token)
@@ -266,14 +258,7 @@ func (s *ResendEmailService) SendPasswordResetEmail(ctx context.Context, toEmail
 	return s.send(ctx, toEmail, subject, textBody, passwordResetEmailTemplate, emailData{Username: username, Link: link})
 }
 
-var emailChangeVerificationTemplate = template.Must(template.New("EmailChangeVerification").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Вы запросили смену адреса электронной почты для вашей учетной записи на этот адрес ({{.NewEmail}}).</p>
-		<p>Для подтверждения нового адреса перейдите по ссылке ниже:</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Подтвердить новый email</a></p>
-		<p>Или скопируйте ссылку в адресную строку браузера: <br/><code>{{.Link}}</code></p>
-		<p>Ссылка действительна в течение 24 часов.</p>
-	`))
+var emailChangeVerificationTemplate = parseEmail("email_change_verification.html")
 
 func (s *ResendEmailService) SendEmailChangeVerification(ctx context.Context, toNewEmail, username, token string) error {
 	link, err := s.tokenLink("confirm-email-change", token)
@@ -286,12 +271,7 @@ func (s *ResendEmailService) SendEmailChangeVerification(ctx context.Context, to
 	return s.send(ctx, toNewEmail, subject, textBody, emailChangeVerificationTemplate, emailData{Username: username, NewEmail: toNewEmail, Link: link})
 }
 
-var emailChangeAlertTemplate = template.Must(template.New("EmailChangeAlert").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Для вашей учетной записи на платформе Gate был создан запрос на изменение адреса электронной почты на <strong>{{.NewEmail}}</strong>.</p>
-		<p>До момента подтверждения по ссылке из письма ваш текущий адрес остается активным.</p>
-		<p><strong>Если это были не вы</strong>, немедленно войдите в систему и смените пароль в настройках профиля.</p>
-	`))
+var emailChangeAlertTemplate = parseEmail("email_change_alert.html")
 
 func (s *ResendEmailService) SendEmailChangeAlert(ctx context.Context, toOldEmail, username, newEmail string) error {
 	subject := "Уведомление о запросе смены email на платформе Gate"
@@ -300,12 +280,7 @@ func (s *ResendEmailService) SendEmailChangeAlert(ctx context.Context, toOldEmai
 	return s.send(ctx, toOldEmail, subject, textBody, emailChangeAlertTemplate, emailData{Username: username, NewEmail: newEmail})
 }
 
-var orgInvitationEmailTemplate = template.Must(template.New("OrgInvitationEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Пользователь <strong>@{{.Inviter}}</strong> пригласил вас вступить в организацию <strong>{{.OrgName}}</strong> (роль: <strong>{{.Role}}</strong>).</p>
-		<p>Вы можете принять или отклонить это приглашение в разделе уведомлений:</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Перейти к уведомлениям</a></p>
-	`))
+var orgInvitationEmailTemplate = parseEmail("org_invitation.html")
 
 func (s *ResendEmailService) SendOrgInvitationEmail(ctx context.Context, toEmail, username, orgName, orgLogin, role, inviterUsername string) error {
 	link, err := url.JoinPath(s.AppBaseURL, "notifications")
@@ -318,12 +293,7 @@ func (s *ResendEmailService) SendOrgInvitationEmail(ctx context.Context, toEmail
 	return s.send(ctx, toEmail, subject, textBody, orgInvitationEmailTemplate, emailData{Username: username, Inviter: inviterUsername, OrgName: orgName, Role: role, Link: link})
 }
 
-var orgJoinRequestEmailTemplate = template.Must(template.New("OrgJoinRequestEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Пользователь <strong>@{{.Applicant}}</strong> подал заявку на вступление в вашу организацию <strong>{{.OrgName}}</strong>.</p>
-		<p>Вы можете рассмотреть заявку в панели управления организацией:</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Перейти к заявкам</a></p>
-	`))
+var orgJoinRequestEmailTemplate = parseEmail("org_join_request.html")
 
 func (s *ResendEmailService) SendOrgJoinRequestEmail(ctx context.Context, toEmail, adminUsername, applicantUsername, orgName, orgLogin string) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), "settings", "members")
@@ -336,11 +306,7 @@ func (s *ResendEmailService) SendOrgJoinRequestEmail(ctx context.Context, toEmai
 	return s.send(ctx, toEmail, subject, textBody, orgJoinRequestEmailTemplate, emailData{Username: adminUsername, Applicant: applicantUsername, OrgName: orgName, Link: link})
 }
 
-var orgJoinRequestResolvedEmailTemplate = template.Must(template.New("OrgJoinRequestResolvedEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Ваша заявка на вступление в организацию <strong>{{.OrgName}}</strong> была <strong>{{.Status}}</strong>.</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Перейти на страницу организации</a></p>
-	`))
+var orgJoinRequestResolvedEmailTemplate = parseEmail("org_join_request_resolved.html")
 
 func (s *ResendEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context, toEmail, username, orgName, orgLogin string, approved bool) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin))
@@ -357,11 +323,7 @@ func (s *ResendEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context
 	return s.send(ctx, toEmail, subject, textBody, orgJoinRequestResolvedEmailTemplate, emailData{Username: username, OrgName: orgName, Status: statusText, Link: link})
 }
 
-var contestJoinRequestEmailTemplate = template.Must(template.New("ContestJoinRequestEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Пользователь <strong>@{{.Applicant}}</strong> запросил доступ к участию в контесте <strong>{{.ContestTitle}}</strong>.</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Перейти к контесту</a></p>
-	`))
+var contestJoinRequestEmailTemplate = parseEmail("contest_join_request.html")
 
 func (s *ResendEmailService) SendContestJoinRequestEmail(ctx context.Context, toEmail, moderatorUsername, applicantUsername, contestTitle, orgLogin, contestLogin string) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), url.PathEscape(contestLogin))
@@ -374,11 +336,7 @@ func (s *ResendEmailService) SendContestJoinRequestEmail(ctx context.Context, to
 	return s.send(ctx, toEmail, subject, textBody, contestJoinRequestEmailTemplate, emailData{Username: moderatorUsername, Applicant: applicantUsername, ContestTitle: contestTitle, Link: link})
 }
 
-var contestJoinRequestResolvedEmailTemplate = template.Must(template.New("ContestJoinRequestResolvedEmail").Parse(`
-		<h2>Здравствуйте, {{.Username}}!</h2>
-		<p>Ваша заявка на участие в контесте <strong>{{.ContestTitle}}</strong> была <strong>{{.Status}}</strong>.</p>
-		<p><a href="{{.Link}}" ` + buttonStyle + `>Перейти к контесту</a></p>
-	`))
+var contestJoinRequestResolvedEmailTemplate = parseEmail("contest_join_request_resolved.html")
 
 func (s *ResendEmailService) SendContestJoinRequestResolvedEmail(ctx context.Context, toEmail, username, contestTitle, orgLogin, contestLogin string, approved bool) error {
 	link, err := url.JoinPath(s.AppBaseURL, url.PathEscape(orgLogin), url.PathEscape(contestLogin))
