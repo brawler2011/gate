@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
@@ -19,7 +20,6 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -33,7 +33,7 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 				_, err := pool.Exec(ctx, query, args...)
 				require.NoError(t, err)
 			}
-			suffix := uuid.NewString()
+			suffix := uuid.New().String()
 			org := helperCreateOrg(t, ctx, pool, "scoreboard_"+suffix, "Scoreboard")
 			owner := helperOrgOwner(t, ctx, pool, org)
 			repo := postgres.NewContestsRepo(pool)
@@ -138,7 +138,7 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 		_, err := pool.Exec(ctx, query, args...)
 		require.NoError(t, err)
 	}
-	suffix := uuid.NewString()
+	suffix := uuid.New().String()
 	org := helperCreateOrg(t, ctx, pool, "points_"+suffix, "Points")
 	owner := helperOrgOwner(t, ctx, pool, org)
 	repo := postgres.NewContestsRepo(pool)

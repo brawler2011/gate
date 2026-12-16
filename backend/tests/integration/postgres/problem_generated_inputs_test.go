@@ -7,6 +7,7 @@ import (
 	"io"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
@@ -14,7 +15,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

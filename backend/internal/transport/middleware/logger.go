@@ -11,10 +11,10 @@ import (
 	"net/http"
 	"runtime/debug"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/requestid"
 	"github.com/felixge/httpsnoop"
-	"github.com/google/uuid"
 )
 
 // nginx's code for a client that closed the connection before the response.
@@ -45,7 +45,7 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 			start := time.Now()
 			id := r.Header.Get(requestid.Header)
 			if !requestid.Valid(id) {
-				id = uuid.NewString()
+				id = uuid.New().String()
 			}
 			w.Header().Set(requestid.Header, id)
 			state := &requestLog{}

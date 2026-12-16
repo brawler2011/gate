@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func mapStoredObject(o sqlc.StoredObject) model.StoredObject {
@@ -47,7 +47,7 @@ func (r *ProblemDraftsRepo) PublishBuild(ctx context.Context, id, token uuid.UUI
 	pdfs := []pdf{}
 	for _, p := range index.PDFs {
 		if p.Object.OrganizationID != object.OrganizationID || p.Object.Purpose != "statement" {
-			return uuid.Nil, pkg.ErrInvalid
+			return uuid.Nil(), pkg.ErrInvalid
 		}
 		objects = append(objects, p.Object)
 		pdfs = append(pdfs, pdf{p.Language, p.Object.ID})
@@ -58,41 +58,41 @@ func (r *ProblemDraftsRepo) PublishBuild(ctx context.Context, id, token uuid.UUI
 	var files *uuid.UUID
 	if index.Files != nil {
 		if index.Files.OrganizationID != object.OrganizationID || index.Files.Purpose != "files" {
-			return uuid.Nil, pkg.ErrInvalid
+			return uuid.Nil(), pkg.ErrInvalid
 		}
 		objects = append(objects, *index.Files)
 		files = &index.Files.ID
 	}
 	tx, err := beginReadCommitted(ctx, r.pool)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	defer rollback(ctx, tx)
 	q := sqlc.New(tx)
 	b, err := q.LockProblemBuild(ctx, id)
 	if err != nil {
-		return uuid.Nil, dbError("publish build", err)
+		return uuid.Nil(), dbError("publish build", err)
 	}
 	if b.State == "succeeded" {
 		pid, err := q.BuildPackageID(ctx, id)
 		if err != nil {
-			return uuid.Nil, dbError("publish build", err)
+			return uuid.Nil(), dbError("publish build", err)
 		}
 		return pid, nil
 	}
 	if object.OrganizationID != b.OrganizationID || object.Purpose != "package" {
-		return uuid.Nil, pkg.ErrInvalid
+		return uuid.Nil(), pkg.ErrInvalid
 	}
 	// The lease check and the transition are one statement, so a lease expiring mid-publication publishes nothing.
 	succeeded, err := q.MarkBuildSucceeded(ctx, sqlc.MarkBuildSucceededParams{ID: id, LeaseToken: &token})
 	if err != nil {
-		return uuid.Nil, dbError("finish build", err)
+		return uuid.Nil(), dbError("finish build", err)
 	}
 	if succeeded != 1 {
-		return uuid.Nil, pkg.ErrConflict
+		return uuid.Nil(), pkg.ErrConflict
 	}
 	if err := insertObjects(ctx, tx, objects); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	pid := uuid.New()
 	if err := q.InsertProblemPackage(ctx, sqlc.InsertProblemPackageParams{
@@ -100,13 +100,13 @@ func (r *ProblemDraftsRepo) PublishBuild(ctx context.Context, id, token uuid.UUI
 		Title: index.Title, ShortName: index.ShortName, Type: index.Type, Grading: index.Grading, TimeLimitMs: safeInt32(index.TimeLimitMs), MemoryLimitMb: safeInt32(index.MemoryLimitMb), MaxScore: index.MaxScore,
 		InputFile: index.InputFile, OutputFile: index.OutputFile, Statements: encode(index.Statements), Samples: encode(index.Samples), FilesObjectID: files, Languages: index.Languages,
 	}); err != nil {
-		return uuid.Nil, dbError("insert package", err)
+		return uuid.Nil(), dbError("insert package", err)
 	}
 	if err := q.InsertPackageAssets(ctx, sqlc.InsertPackageAssetsParams{PackageID: pid, Assets: encode(index.Assets)}); err != nil {
-		return uuid.Nil, dbError("insert package assets", err)
+		return uuid.Nil(), dbError("insert package assets", err)
 	}
 	if err := q.InsertPackagePDFs(ctx, sqlc.InsertPackagePDFsParams{PackageID: pid, Pdfs: encode(pdfs)}); err != nil {
-		return uuid.Nil, dbError("insert package PDFs", err)
+		return uuid.Nil(), dbError("insert package PDFs", err)
 	}
 	if err := commitTx(ctx, tx); err != nil {
 		resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -115,7 +115,7 @@ func (r *ProblemDraftsRepo) PublishBuild(ctx context.Context, id, token uuid.UUI
 		if readErr == nil {
 			return durable, nil
 		}
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return pid, nil
 }

@@ -18,6 +18,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 
@@ -28,7 +29,6 @@ import (
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/brawler2011/gate/backend/tests/judgeimage"
 	"github.com/docker/docker/api/types/container"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -99,7 +99,7 @@ func newTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	ctx := context.Background()
 	admin := sharedPostgres(t)
-	name := "t_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	name := "t_" + strings.ReplaceAll(uuid.New().String(), "-", "")
 	conn, err := pgx.Connect(ctx, admin)
 	require.NoError(t, err)
 	_, err = conn.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+templateDatabase)
@@ -157,7 +157,7 @@ func newSeaweedBackedS3Storage(t *testing.T) (*storage.S3Storage, string) {
 	ctx := context.Background()
 	endpoint := sharedSeaweedEndpoint(t)
 	store := storage.NewS3Storage(storage.S3Config{Endpoint: endpoint, AccessKey: "any", SecretKey: "any", Region: "us-east-1"})
-	bucket := "t-" + uuid.NewString()
+	bucket := "t-" + uuid.New().String()
 	require.NoError(t, store.EnsureBucket(ctx, bucket))
 	return store, bucket
 }

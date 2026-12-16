@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -19,7 +20,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/syslib"
-	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 )
 
@@ -262,7 +262,7 @@ func (p *Package) Write(dst io.Writer, open func(uuid.UUID) (io.ReadCloser, erro
 		switch {
 		case f.local != "":
 			err = w.file(f.name, f.local)
-		case f.object != uuid.Nil:
+		case f.object != uuid.Nil():
 			err = w.object(f.name, f.object, open)
 		default:
 			err = w.add(f.name, strings.NewReader(f.text))

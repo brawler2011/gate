@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"uuid"
 
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/google/uuid"
 )
 
 func (r *ProblemDraftsRepo) CreateImport(ctx context.Context, imp model.ProblemImport, lease time.Time) error {

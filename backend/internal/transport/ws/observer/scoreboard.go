@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 
@@ -13,7 +14,6 @@ import (
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 )
 
 func scoreboardConfiguration(contest contestsmodel.Contest) string {
@@ -163,7 +163,7 @@ func (s *Observer) sendFinalSnapshot(ctx context.Context, filter *SubmissionsFil
 			h.scoreboardMu.Unlock()
 			return
 		}
-		payload, err := scoreboardEnvelope(snapshot, uuid.Nil, false, true)
+		payload, err := scoreboardEnvelope(snapshot, uuid.Nil(), false, true)
 		if err != nil {
 			h.scoreboardMu.Unlock()
 			return

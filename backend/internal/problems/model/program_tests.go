@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 )
 
 var CheckerVerdicts = []string{"OK", "WA", "PE", "FAIL", "POINTS"}
@@ -77,7 +77,7 @@ func (d *Draft) validateProgramTests(v *validation, q DraftQuotas) {
 	count := 0
 	id := func(at string, test uuid.UUID) {
 		switch {
-		case test == uuid.Nil:
+		case test == uuid.Nil():
 			v.fail(at+"/id", pkg.ErrRequired, nil, "ID is missing")
 		case ids[test]:
 			v.fail(at+"/id", pkg.ErrDuplicate, nil, "ID is not unique")
@@ -86,7 +86,7 @@ func (d *Draft) validateProgramTests(v *validation, q DraftQuotas) {
 		count++
 	}
 	object := func(at string, oid uuid.UUID) {
-		if oid == uuid.Nil {
+		if oid == uuid.Nil() {
 			v.fail(at, pkg.ErrRequired, nil, "file has no content")
 		}
 	}

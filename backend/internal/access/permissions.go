@@ -3,10 +3,10 @@ package access
 import (
 	"context"
 	"slices"
+	"uuid"
 
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // Field order matches the API models so transport converts them directly.

@@ -5,11 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 )
 
@@ -108,7 +108,7 @@ func parseSubmissionsFilter(r *http.Request) (*SubmissionsFilter, error) {
 				return nil, fmt.Errorf("invalid %s", key)
 			}
 			id, err := uuid.Parse(values[0])
-			if err != nil || id == uuid.Nil {
+			if err != nil || id == uuid.Nil() {
 				return nil, fmt.Errorf("invalid %s", key)
 			}
 			*target = &id

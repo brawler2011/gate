@@ -7,10 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
-	"github.com/google/uuid"
 )
 
 // Raw JSON exercises the generated decoder as well as the use case and SQL.
@@ -29,7 +29,7 @@ func (s *IntegrationTestSuite) TestUserUpdatePresence() {
 		{"invalid_mixed", `{"username":"renamed_user","email":""}`, "", http.StatusBadRequest},
 	} {
 		s.Run(tc.name, func() {
-			user := s.createUser("optional_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
+			user := s.createUser("optional_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
 			before, err := s.usersRepo.GetUserById(s.ctx, user.Id)
 			s.Require().NoError(err)
 			req := httptest.NewRequest(http.MethodPatch, "/users/"+user.Username, strings.NewReader(tc.body))
@@ -59,7 +59,7 @@ func (s *IntegrationTestSuite) TestUserUpdatePresence() {
 
 // These internal fields are not exposed by PATCH /users/{username}.
 func (s *IntegrationTestSuite) TestUserRepositoryOptionalValues() {
-	user := s.createUser("repo_optional_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
+	user := s.createUser("repo_optional_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
 	avatar := "avatar-key"
 	expires := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 	verified := true

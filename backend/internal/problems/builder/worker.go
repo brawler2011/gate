@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+	"uuid"
 
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type Worker struct {
@@ -71,7 +71,7 @@ func (w *Worker) runNext(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if b.ID == uuid.Nil {
+	if b.ID == uuid.Nil() {
 		return nil
 	}
 	return w.execute(ctx, b)

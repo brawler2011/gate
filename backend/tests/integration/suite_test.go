@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/invitations"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
@@ -38,7 +39,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/ogen-go/ogen/validate"

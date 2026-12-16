@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/bytesize"
@@ -20,7 +21,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
 	"github.com/brawler2011/gate/backend/pkg/syslib"
-	"github.com/google/uuid"
 )
 
 // Draft holds typed entries; package paths are assigned only during build, import and export.
@@ -508,7 +508,7 @@ func (d *Draft) Normalize() {
 		d.Assets = []DraftAsset{}
 	}
 	// A new draft's testset takes the problem's ID, so every read of it names the same group.
-	if d.Testset.ID == uuid.Nil {
+	if d.Testset.ID == uuid.Nil() {
 		d.Testset.ID = d.ProblemID
 	}
 	for g := range d.Testset.All() {
@@ -646,7 +646,7 @@ func (v *validation) title(pointer, title string) {
 // identity checks the ID and ordinal of a test.
 func (v *validation) identity(at string, id uuid.UUID, seenID bool, ordinal int, seenOrdinal bool) {
 	switch {
-	case id == uuid.Nil:
+	case id == uuid.Nil():
 		v.fail(at+"/id", pkg.ErrRequired, nil, "ID is missing")
 	case seenID:
 		v.fail(at+"/id", pkg.ErrDuplicate, nil, "ID is not unique")
@@ -733,7 +733,7 @@ func (d *Draft) ValidateBuild(q DraftQuotas, languages map[string]sandbox.Langua
 }
 
 func (d *Draft) validate(v *validation, q DraftQuotas) {
-	if d.ProblemID == uuid.Nil {
+	if d.ProblemID == uuid.Nil() {
 		v.fail("/problem_id", pkg.ErrRequired, nil, "problem ID is required")
 	}
 	if d.Revision < 1 {
@@ -967,7 +967,7 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 	for i, a := range d.Assets {
 		at := fmt.Sprintf("/assets/%d", i)
 		v.name(at+"/name", a.Name, ValidFileName(a.Name), assets)
-		if a.ObjectID == uuid.Nil {
+		if a.ObjectID == uuid.Nil() {
 			v.fail(at+"/object_id", pkg.ErrRequired, nil, "asset has no content")
 		}
 	}
@@ -991,7 +991,7 @@ func (d *Draft) validateGroups(v *validation, q DraftQuotas) {
 	visit = func(g *DraftGroup, at string, path []uuid.UUID) {
 		_, seen := nodes[g.ID]
 		switch {
-		case g.ID == uuid.Nil:
+		case g.ID == uuid.Nil():
 			v.fail(at+"/id", pkg.ErrRequired, nil, "ID is missing")
 		case seen:
 			v.fail(at+"/id", pkg.ErrDuplicate, nil, "ID is not unique")
@@ -1119,11 +1119,11 @@ func (d *Draft) validateTests(v *validation) {
 		i := test.Input
 		switch i.Mode {
 		case "manual":
-			if i.ObjectID == nil || *i.ObjectID == uuid.Nil || len(i.Steps) != 0 || i.File != "" || i.Key != "" {
+			if i.ObjectID == nil || *i.ObjectID == uuid.Nil() || len(i.Steps) != 0 || i.File != "" || i.Key != "" {
 				v.fail(at+"/input", pkg.ErrInconsistent, with(at+"/input/mode"), "manual input needs content and no generator")
 			}
 		case "generator":
-			if (i.ObjectID == nil) != (i.Key == "") || (i.ObjectID != nil && (*i.ObjectID == uuid.Nil || !generationKey.MatchString(i.Key))) {
+			if (i.ObjectID == nil) != (i.Key == "") || (i.ObjectID != nil && (*i.ObjectID == uuid.Nil() || !generationKey.MatchString(i.Key))) {
 				v.fail(at+"/input/key", pkg.ErrInconsistent, with(at+"/input/object_id"), "saved generated input needs an object and its recipe key")
 			}
 			switch {
@@ -1171,7 +1171,7 @@ func (d *Draft) validateTests(v *validation) {
 				v.fail(at+"/answer/solution", pkg.ErrUnknown, value(*a.Solution), "unknown solution %q", *a.Solution)
 			}
 		case "provided":
-			if a.ObjectID == nil || *a.ObjectID == uuid.Nil || a.Solution != nil {
+			if a.ObjectID == nil || *a.ObjectID == uuid.Nil() || a.Solution != nil {
 				v.fail(at+"/answer", pkg.ErrInconsistent, with(at+"/answer/mode"), "provided answer needs content and no solution")
 			}
 		default:

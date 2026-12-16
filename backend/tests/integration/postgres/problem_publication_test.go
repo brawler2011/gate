@@ -13,13 +13,13 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/aws/smithy-go"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )
@@ -541,7 +541,7 @@ func TestPublicationReimportsPackage(t *testing.T) {
 	require.Equal(t, published.Draft.Statements, imported.Statements)
 	// An import identifies groups anew.
 	withoutIDs := func(g model.DraftGroup) model.DraftGroup {
-		g.ID = uuid.Nil
+		g.ID = uuid.Nil()
 		return g
 	}
 	require.Equal(t, withoutIDs(published.Draft.Testset), withoutIDs(imported.Testset))

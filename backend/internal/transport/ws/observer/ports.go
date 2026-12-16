@@ -2,10 +2,10 @@ package observer
 
 import (
 	"context"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 type AuthUC interface {

@@ -6,10 +6,10 @@ import (
 	"math/bits"
 	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/go-faster/errors"
 	"github.com/go-faster/jx"
-	"github.com/google/uuid"
 	"github.com/ogen-go/ogen/json"
 	"github.com/ogen-go/ogen/validate"
 )
@@ -712,7 +712,7 @@ func (s *BatchCreatedUserItem) Encode(e *jx.Encoder) {
 func (s *BatchCreatedUserItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("username")
@@ -749,7 +749,7 @@ func (s *BatchCreatedUserItem) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -1376,7 +1376,7 @@ func (s *ClaimTemporaryUserResponseModel) Encode(e *jx.Encoder) {
 func (s *ClaimTemporaryUserResponseModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("claimed_user_id")
-		json.EncodeUUID(e, s.ClaimedUserID)
+		json.EncodeUUIDOf(e, s.ClaimedUserID)
 	}
 	{
 		e.FieldStart("claimed_username")
@@ -1387,7 +1387,7 @@ func (s *ClaimTemporaryUserResponseModel) encodeFields(e *jx.Encoder) {
 			e.FieldStart("contests_granted")
 			e.ArrStart()
 			for _, elem := range s.ContestsGranted {
-				json.EncodeUUID(e, elem)
+				json.EncodeUUIDOf(e, elem)
 			}
 			e.ArrEnd()
 		}
@@ -1412,7 +1412,7 @@ func (s *ClaimTemporaryUserResponseModel) Decode(d *jx.Decoder) error {
 		case "claimed_user_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ClaimedUserID = v
 				if err != nil {
 					return err
@@ -1438,7 +1438,7 @@ func (s *ClaimTemporaryUserResponseModel) Decode(d *jx.Decoder) error {
 				s.ContestsGranted = make([]uuid.UUID, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
 					var elem uuid.UUID
-					v, err := json.DecodeUUID(d)
+					v, err := json.DecodeUUIDOf[uuid.UUID](d)
 					elem = v
 					if err != nil {
 						return err
@@ -1519,7 +1519,7 @@ func (s *ClaimedAccountItem) Encode(e *jx.Encoder) {
 func (s *ClaimedAccountItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("username")
@@ -1556,7 +1556,7 @@ func (s *ClaimedAccountItem) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -1762,11 +1762,11 @@ func (s *ContestAnnouncementModel) Encode(e *jx.Encoder) {
 func (s *ContestAnnouncementModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		if s.ProblemID.Set {
@@ -1788,7 +1788,7 @@ func (s *ContestAnnouncementModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("author_id")
-		json.EncodeUUID(e, s.AuthorID)
+		json.EncodeUUIDOf(e, s.AuthorID)
 	}
 	{
 		e.FieldStart("author_username")
@@ -1838,7 +1838,7 @@ func (s *ContestAnnouncementModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -1850,7 +1850,7 @@ func (s *ContestAnnouncementModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -1892,7 +1892,7 @@ func (s *ContestAnnouncementModel) Decode(d *jx.Decoder) error {
 		case "author_id":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.AuthorID = v
 				if err != nil {
 					return err
@@ -2305,11 +2305,11 @@ func (s *ContestClarificationModel) Encode(e *jx.Encoder) {
 func (s *ContestClarificationModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		if s.ProblemID.Set {
@@ -2331,7 +2331,7 @@ func (s *ContestClarificationModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -2409,7 +2409,7 @@ func (s *ContestClarificationModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -2421,7 +2421,7 @@ func (s *ContestClarificationModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -2463,7 +2463,7 @@ func (s *ContestClarificationModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -2640,11 +2640,11 @@ func (s *ContestDraftModel) Encode(e *jx.Encoder) {
 func (s *ContestDraftModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		if s.Username.Set {
@@ -2654,7 +2654,7 @@ func (s *ContestDraftModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("code")
@@ -2692,7 +2692,7 @@ func (s *ContestDraftModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -2704,7 +2704,7 @@ func (s *ContestDraftModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -2726,7 +2726,7 @@ func (s *ContestDraftModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -2838,11 +2838,11 @@ func (s *ContestJoinRequestModel) Encode(e *jx.Encoder) {
 func (s *ContestJoinRequestModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("contest_title")
@@ -2858,7 +2858,7 @@ func (s *ContestJoinRequestModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -2924,7 +2924,7 @@ func (s *ContestJoinRequestModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -2936,7 +2936,7 @@ func (s *ContestJoinRequestModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -2984,7 +2984,7 @@ func (s *ContestJoinRequestModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -3256,11 +3256,11 @@ func (s *ContestMemberModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("username")
@@ -3317,7 +3317,7 @@ func (s *ContestMemberModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -3329,7 +3329,7 @@ func (s *ContestMemberModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -3547,7 +3547,7 @@ func (s *ContestModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("login")
@@ -3555,7 +3555,7 @@ func (s *ContestModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("organization_login")
@@ -3780,7 +3780,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -3804,7 +3804,7 @@ func (s *ContestModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -4620,7 +4620,7 @@ func (s *ContestProblemListItemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("position")
@@ -4705,7 +4705,7 @@ func (s *ContestProblemListItemModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -4910,7 +4910,7 @@ func (s *ContestProblemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("title")
@@ -5054,7 +5054,7 @@ func (s *ContestProblemModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -5578,7 +5578,7 @@ func (s *ContestProblemReorderItemModel) Encode(e *jx.Encoder) {
 func (s *ContestProblemReorderItemModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("position")
@@ -5603,7 +5603,7 @@ func (s *ContestProblemReorderItemModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -5777,11 +5777,11 @@ func (s *ContestTeamModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("team_id")
-		json.EncodeUUID(e, s.TeamID)
+		json.EncodeUUIDOf(e, s.TeamID)
 	}
 	{
 		e.FieldStart("team_name")
@@ -5833,7 +5833,7 @@ func (s *ContestTeamModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -5845,7 +5845,7 @@ func (s *ContestTeamModel) Decode(d *jx.Decoder) error {
 		case "team_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.TeamID = v
 				if err != nil {
 					return err
@@ -6449,7 +6449,7 @@ func (s *CreateContestRequestModel) Encode(e *jx.Encoder) {
 func (s *CreateContestRequestModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("title")
@@ -6481,7 +6481,7 @@ func (s *CreateContestRequestModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -6642,7 +6642,7 @@ func (s *CreateOrganizationResponseModel) Encode(e *jx.Encoder) {
 func (s *CreateOrganizationResponseModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("login")
@@ -6667,7 +6667,7 @@ func (s *CreateOrganizationResponseModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -6855,7 +6855,7 @@ func (s *CreateTeamReq) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 }
 
@@ -6888,7 +6888,7 @@ func (s *CreateTeamReq) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -7027,7 +7027,7 @@ func (s *CreationResponseModel) Encode(e *jx.Encoder) {
 func (s *CreationResponseModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		if s.Login.Set {
@@ -7054,7 +7054,7 @@ func (s *CreationResponseModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -9026,7 +9026,7 @@ func (s *InvitationModel) Encode(e *jx.Encoder) {
 func (s *InvitationModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("kind")
@@ -9054,7 +9054,7 @@ func (s *InvitationModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -9100,7 +9100,7 @@ func (s *InvitationModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -9166,7 +9166,7 @@ func (s *InvitationModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -9291,7 +9291,7 @@ func (s *InviteContestParticipantRequestModel) Encode(e *jx.Encoder) {
 func (s *InviteContestParticipantRequestModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 }
 
@@ -9311,7 +9311,7 @@ func (s *InviteContestParticipantRequestModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -9387,7 +9387,7 @@ func (s *InviteOrganizationMemberRequestModel) Encode(e *jx.Encoder) {
 func (s *InviteOrganizationMemberRequestModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("role")
@@ -9413,7 +9413,7 @@ func (s *InviteOrganizationMemberRequestModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -9610,7 +9610,7 @@ func (s *JoinLinkTargetModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("organization_login")
@@ -9672,7 +9672,7 @@ func (s *JoinLinkTargetModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -12792,7 +12792,7 @@ func (o NilUUID) Encode(e *jx.Encoder) {
 		e.Null()
 		return
 	}
-	json.EncodeUUID(e, o.Value)
+	json.EncodeUUIDOf(e, o.Value)
 }
 
 // Decode decodes uuid.UUID from json.
@@ -12811,7 +12811,7 @@ func (o *NilUUID) Decode(d *jx.Decoder) error {
 		return nil
 	}
 	o.Null = false
-	v, err := json.DecodeUUID(d)
+	v, err := json.DecodeUUIDOf[uuid.UUID](d)
 	if err != nil {
 		return err
 	}
@@ -12843,11 +12843,11 @@ func (s *NotificationModel) Encode(e *jx.Encoder) {
 func (s *NotificationModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("type")
@@ -12907,7 +12907,7 @@ func (s *NotificationModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -12919,7 +12919,7 @@ func (s *NotificationModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -14174,7 +14174,7 @@ func (o OptUUID) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
-	json.EncodeUUID(e, o.Value)
+	json.EncodeUUIDOf(e, o.Value)
 }
 
 // Decode decodes uuid.UUID from json.
@@ -14183,7 +14183,7 @@ func (o *OptUUID) Decode(d *jx.Decoder) error {
 		return errors.New("invalid: unable to decode OptUUID to nil")
 	}
 	o.Set = true
-	v, err := json.DecodeUUID(d)
+	v, err := json.DecodeUUIDOf[uuid.UUID](d)
 	if err != nil {
 		return err
 	}
@@ -14380,11 +14380,11 @@ func (s *OrganizationJoinRequestModel) Encode(e *jx.Encoder) {
 func (s *OrganizationJoinRequestModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("organization_name")
@@ -14396,7 +14396,7 @@ func (s *OrganizationJoinRequestModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -14461,7 +14461,7 @@ func (s *OrganizationJoinRequestModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -14473,7 +14473,7 @@ func (s *OrganizationJoinRequestModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -14509,7 +14509,7 @@ func (s *OrganizationJoinRequestModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -14781,11 +14781,11 @@ func (s *OrganizationMemberModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("username")
@@ -14832,7 +14832,7 @@ func (s *OrganizationMemberModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -14844,7 +14844,7 @@ func (s *OrganizationMemberModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -15002,7 +15002,7 @@ func (s *OrganizationModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("login")
@@ -15071,7 +15071,7 @@ func (s *OrganizationModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -15650,7 +15650,7 @@ func (s *PostModel) Encode(e *jx.Encoder) {
 func (s *PostModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("created_at")
@@ -15678,7 +15678,7 @@ func (s *PostModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("author_id")
-		json.EncodeUUID(e, s.AuthorID)
+		json.EncodeUUIDOf(e, s.AuthorID)
 	}
 	{
 		e.FieldStart("author_username")
@@ -15710,7 +15710,7 @@ func (s *PostModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -15794,7 +15794,7 @@ func (s *PostModel) Decode(d *jx.Decoder) error {
 		case "author_id":
 			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.AuthorID = v
 				if err != nil {
 					return err
@@ -16237,15 +16237,15 @@ func (s *ProblemBuild) Encode(e *jx.Encoder) {
 func (s *ProblemBuild) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("revision")
@@ -16342,7 +16342,7 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -16354,7 +16354,7 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -16366,7 +16366,7 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -16605,7 +16605,7 @@ func (s *ProblemBuildAccepted) Encode(e *jx.Encoder) {
 func (s *ProblemBuildAccepted) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("build_id")
-		json.EncodeUUID(e, s.BuildID)
+		json.EncodeUUIDOf(e, s.BuildID)
 	}
 	{
 		e.FieldStart("revision")
@@ -16630,7 +16630,7 @@ func (s *ProblemBuildAccepted) Decode(d *jx.Decoder) error {
 		case "build_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.BuildID = v
 				if err != nil {
 					return err
@@ -16718,7 +16718,7 @@ func (s *ProblemBuildCancelled) Encode(e *jx.Encoder) {
 func (s *ProblemBuildCancelled) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("build_id")
-		json.EncodeUUID(e, s.BuildID)
+		json.EncodeUUIDOf(e, s.BuildID)
 	}
 	{
 		e.FieldStart("state")
@@ -16743,7 +16743,7 @@ func (s *ProblemBuildCancelled) Decode(d *jx.Decoder) error {
 		case "build_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.BuildID = v
 				if err != nil {
 					return err
@@ -16925,7 +16925,7 @@ func (s *ProblemBuildProgramTest) Encode(e *jx.Encoder) {
 func (s *ProblemBuildProgramTest) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("verdict")
@@ -16960,7 +16960,7 @@ func (s *ProblemBuildProgramTest) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -17291,7 +17291,7 @@ func (s *ProblemDraft) Encode(e *jx.Encoder) {
 func (s *ProblemDraft) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("revision")
@@ -17483,7 +17483,7 @@ func (s *ProblemDraft) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -18136,7 +18136,7 @@ func (s *ProblemDraftAsset) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("object_id")
-		json.EncodeUUID(e, s.ObjectID)
+		json.EncodeUUIDOf(e, s.ObjectID)
 	}
 }
 
@@ -18169,7 +18169,7 @@ func (s *ProblemDraftAsset) Decode(d *jx.Decoder) error {
 		case "object_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ObjectID = v
 				if err != nil {
 					return err
@@ -18461,19 +18461,19 @@ func (s *ProblemDraftCheckerTest) Encode(e *jx.Encoder) {
 func (s *ProblemDraftCheckerTest) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("input")
-		json.EncodeUUID(e, s.Input)
+		json.EncodeUUIDOf(e, s.Input)
 	}
 	{
 		e.FieldStart("output")
-		json.EncodeUUID(e, s.Output)
+		json.EncodeUUIDOf(e, s.Output)
 	}
 	{
 		e.FieldStart("answer")
-		json.EncodeUUID(e, s.Answer)
+		json.EncodeUUIDOf(e, s.Answer)
 	}
 	{
 		e.FieldStart("verdict")
@@ -18506,7 +18506,7 @@ func (s *ProblemDraftCheckerTest) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -18518,7 +18518,7 @@ func (s *ProblemDraftCheckerTest) Decode(d *jx.Decoder) error {
 		case "input":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.Input = v
 				if err != nil {
 					return err
@@ -18530,7 +18530,7 @@ func (s *ProblemDraftCheckerTest) Decode(d *jx.Decoder) error {
 		case "output":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.Output = v
 				if err != nil {
 					return err
@@ -18542,7 +18542,7 @@ func (s *ProblemDraftCheckerTest) Decode(d *jx.Decoder) error {
 		case "answer":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.Answer = v
 				if err != nil {
 					return err
@@ -18851,7 +18851,7 @@ func (s *ProblemDraftGroup) Encode(e *jx.Encoder) {
 func (s *ProblemDraftGroup) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("name")
@@ -18869,7 +18869,7 @@ func (s *ProblemDraftGroup) encodeFields(e *jx.Encoder) {
 		e.FieldStart("requires")
 		e.ArrStart()
 		for _, elem := range s.Requires {
-			json.EncodeUUID(e, elem)
+			json.EncodeUUIDOf(e, elem)
 		}
 		e.ArrEnd()
 	}
@@ -18927,7 +18927,7 @@ func (s *ProblemDraftGroup) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -18976,7 +18976,7 @@ func (s *ProblemDraftGroup) Decode(d *jx.Decoder) error {
 				s.Requires = make([]uuid.UUID, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
 					var elem uuid.UUID
-					v, err := json.DecodeUUID(d)
+					v, err := json.DecodeUUIDOf[uuid.UUID](d)
 					elem = v
 					if err != nil {
 						return err
@@ -20418,7 +20418,7 @@ func (s *ProblemDraftTest) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("ordinal")
@@ -20426,7 +20426,7 @@ func (s *ProblemDraftTest) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("group_id")
-		json.EncodeUUID(e, s.GroupID)
+		json.EncodeUUIDOf(e, s.GroupID)
 	}
 	{
 		e.FieldStart("sample")
@@ -20491,7 +20491,7 @@ func (s *ProblemDraftTest) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -20515,7 +20515,7 @@ func (s *ProblemDraftTest) Decode(d *jx.Decoder) error {
 		case "group_id":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.GroupID = v
 				if err != nil {
 					return err
@@ -20686,7 +20686,7 @@ func (s *ProblemDraftValidator) encodeFields(e *jx.Encoder) {
 		e.FieldStart("groups")
 		e.ArrStart()
 		for _, elem := range s.Groups {
-			json.EncodeUUID(e, elem)
+			json.EncodeUUIDOf(e, elem)
 		}
 		e.ArrEnd()
 	}
@@ -20802,7 +20802,7 @@ func (s *ProblemDraftValidator) Decode(d *jx.Decoder) error {
 				s.Groups = make([]uuid.UUID, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
 					var elem uuid.UUID
-					v, err := json.DecodeUUID(d)
+					v, err := json.DecodeUUIDOf[uuid.UUID](d)
 					elem = v
 					if err != nil {
 						return err
@@ -20901,11 +20901,11 @@ func (s *ProblemDraftValidatorTest) Encode(e *jx.Encoder) {
 func (s *ProblemDraftValidatorTest) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("input")
-		json.EncodeUUID(e, s.Input)
+		json.EncodeUUIDOf(e, s.Input)
 	}
 	{
 		e.FieldStart("valid")
@@ -20936,7 +20936,7 @@ func (s *ProblemDraftValidatorTest) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -20948,7 +20948,7 @@ func (s *ProblemDraftValidatorTest) Decode(d *jx.Decoder) error {
 		case "input":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.Input = v
 				if err != nil {
 					return err
@@ -21088,11 +21088,11 @@ func (s *ProblemImport) Encode(e *jx.Encoder) {
 func (s *ProblemImport) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("archive_name")
@@ -21160,7 +21160,7 @@ func (s *ProblemImport) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -21172,7 +21172,7 @@ func (s *ProblemImport) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -21339,7 +21339,7 @@ func (s *ProblemImportProblemsItem) Encode(e *jx.Encoder) {
 func (s *ProblemImportProblemsItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("title")
@@ -21364,7 +21364,7 @@ func (s *ProblemImportProblemsItem) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -21871,11 +21871,11 @@ func (s *ProblemMemberModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -21922,7 +21922,7 @@ func (s *ProblemMemberModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -21934,7 +21934,7 @@ func (s *ProblemMemberModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -22092,11 +22092,11 @@ func (s *ProblemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("organization_login")
@@ -22175,7 +22175,7 @@ func (s *ProblemModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -22187,7 +22187,7 @@ func (s *ProblemModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -22372,15 +22372,15 @@ func (s *ProblemPackage) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("build_id")
-		json.EncodeUUID(e, s.BuildID)
+		json.EncodeUUIDOf(e, s.BuildID)
 	}
 	{
 		e.FieldStart("revision")
@@ -22430,7 +22430,7 @@ func (s *ProblemPackage) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -22442,7 +22442,7 @@ func (s *ProblemPackage) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -22454,7 +22454,7 @@ func (s *ProblemPackage) Decode(d *jx.Decoder) error {
 		case "build_id":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.BuildID = v
 				if err != nil {
 					return err
@@ -23744,11 +23744,11 @@ func (s *ProblemsListItemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		e.FieldStart("organization_login")
@@ -23822,7 +23822,7 @@ func (s *ProblemsListItemModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -23834,7 +23834,7 @@ func (s *ProblemsListItemModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -25104,7 +25104,7 @@ func (s *ScoreboardItemModel) Encode(e *jx.Encoder) {
 func (s *ScoreboardItemModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -25181,7 +25181,7 @@ func (s *ScoreboardItemModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -25364,7 +25364,7 @@ func (s *ScoreboardProblemHeaderModel) Encode(e *jx.Encoder) {
 func (s *ScoreboardProblemHeaderModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("title")
@@ -25404,7 +25404,7 @@ func (s *ScoreboardProblemHeaderModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -25528,7 +25528,7 @@ func (s *ScoreboardProblemResultModel) Encode(e *jx.Encoder) {
 func (s *ScoreboardProblemResultModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("solved")
@@ -25598,7 +25598,7 @@ func (s *ScoreboardProblemResultModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -25761,7 +25761,7 @@ func (s *ScoreboardResponseModel) Encode(e *jx.Encoder) {
 func (s *ScoreboardResponseModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("contest_login")
@@ -25836,7 +25836,7 @@ func (s *ScoreboardResponseModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -26387,11 +26387,11 @@ func (s *SubmissionModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -26451,7 +26451,7 @@ func (s *SubmissionModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("problem_title")
@@ -26463,7 +26463,7 @@ func (s *SubmissionModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("contest_login")
@@ -26565,7 +26565,7 @@ func (s *SubmissionModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -26577,7 +26577,7 @@ func (s *SubmissionModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -26693,7 +26693,7 @@ func (s *SubmissionModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -26729,7 +26729,7 @@ func (s *SubmissionModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -27032,11 +27032,11 @@ func (s *SubmissionsListItemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("username")
@@ -27084,7 +27084,7 @@ func (s *SubmissionsListItemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("problem_id")
-		json.EncodeUUID(e, s.ProblemID)
+		json.EncodeUUIDOf(e, s.ProblemID)
 	}
 	{
 		e.FieldStart("problem_title")
@@ -27096,7 +27096,7 @@ func (s *SubmissionsListItemModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("contest_id")
-		json.EncodeUUID(e, s.ContestID)
+		json.EncodeUUIDOf(e, s.ContestID)
 	}
 	{
 		e.FieldStart("contest_login")
@@ -27209,7 +27209,7 @@ func (s *SubmissionsListItemModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -27221,7 +27221,7 @@ func (s *SubmissionsListItemModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -27317,7 +27317,7 @@ func (s *SubmissionsListItemModel) Decode(d *jx.Decoder) error {
 		case "problem_id":
 			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ProblemID = v
 				if err != nil {
 					return err
@@ -27353,7 +27353,7 @@ func (s *SubmissionsListItemModel) Decode(d *jx.Decoder) error {
 		case "contest_id":
 			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ContestID = v
 				if err != nil {
 					return err
@@ -28207,11 +28207,11 @@ func (s *TeamMemberModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("user_id")
-		json.EncodeUUID(e, s.UserID)
+		json.EncodeUUIDOf(e, s.UserID)
 	}
 	{
 		e.FieldStart("team_id")
-		json.EncodeUUID(e, s.TeamID)
+		json.EncodeUUIDOf(e, s.TeamID)
 	}
 	{
 		e.FieldStart("username")
@@ -28258,7 +28258,7 @@ func (s *TeamMemberModel) Decode(d *jx.Decoder) error {
 		case "user_id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.UserID = v
 				if err != nil {
 					return err
@@ -28270,7 +28270,7 @@ func (s *TeamMemberModel) Decode(d *jx.Decoder) error {
 		case "team_id":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.TeamID = v
 				if err != nil {
 					return err
@@ -28424,7 +28424,7 @@ func (s *TeamModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("name")
@@ -28432,7 +28432,7 @@ func (s *TeamModel) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("organization_id")
-		json.EncodeUUID(e, s.OrganizationID)
+		json.EncodeUUIDOf(e, s.OrganizationID)
 	}
 	{
 		if s.Description.Set {
@@ -28482,7 +28482,7 @@ func (s *TeamModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err
@@ -28506,7 +28506,7 @@ func (s *TeamModel) Decode(d *jx.Decoder) error {
 		case "organization_id":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.OrganizationID = v
 				if err != nil {
 					return err
@@ -30440,7 +30440,7 @@ func (s *UploadAvatarOK) Encode(e *jx.Encoder) {
 func (s *UploadAvatarOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("img_id")
-		json.EncodeUUID(e, s.ImgID)
+		json.EncodeUUIDOf(e, s.ImgID)
 	}
 }
 
@@ -30460,7 +30460,7 @@ func (s *UploadAvatarOK) Decode(d *jx.Decoder) error {
 		case "img_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ImgID = v
 				if err != nil {
 					return err
@@ -30536,7 +30536,7 @@ func (s *UserModel) Encode(e *jx.Encoder) {
 func (s *UserModel) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
-		json.EncodeUUID(e, s.ID)
+		json.EncodeUUIDOf(e, s.ID)
 	}
 	{
 		e.FieldStart("username")
@@ -30618,7 +30618,7 @@ func (s *UserModel) Decode(d *jx.Decoder) error {
 		case "id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := json.DecodeUUID(d)
+				v, err := json.DecodeUUIDOf[uuid.UUID](d)
 				s.ID = v
 				if err != nil {
 					return err

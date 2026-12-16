@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func (uc *DraftUseCase) uploadImport(ctx context.Context, org uuid.UUID, plan *draftImport, progress *importProgress) ([]model.StoredObject, error) {
@@ -39,15 +39,15 @@ func (uc *DraftUseCase) uploadImport(ctx context.Context, org uuid.UUID, plan *d
 
 // creationOrg defaults to the user's first organization.
 func (uc *DraftUseCase) creationOrg(ctx context.Context, user, org uuid.UUID) (uuid.UUID, error) {
-	if org != uuid.Nil {
+	if org != uuid.Nil() {
 		return org, nil
 	}
 	organizations, err := uc.Organizations.GetUserOrganizations(ctx, user)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if len(organizations) == 0 {
-		return uuid.Nil, pkg.Wrap(pkg.ErrNotOrgMember, nil, "user has no organization")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrNotOrgMember, nil, "user has no organization")
 	}
 	return organizations[0].ID, nil
 }
@@ -55,14 +55,14 @@ func (uc *DraftUseCase) creationOrg(ctx context.Context, user, org uuid.UUID) (u
 func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreateProblemInput) (uuid.UUID, error) {
 	user, err := accessmodel.RequireUser(ctx)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if input == nil || strings.TrimSpace(input.Title) == "" {
-		return uuid.Nil, pkg.AtField("/title", pkg.Invalid(pkg.ErrRequired, "title is required", nil))
+		return uuid.Nil(), pkg.AtField("/title", pkg.Invalid(pkg.ErrRequired, "title is required", nil))
 	}
 	org, err := uc.creationOrg(ctx, user.Id, input.OrganizationID)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	ctx, cancel := context.WithTimeout(ctx, uc.UploadTTL)
 	defer cancel()
@@ -71,55 +71,55 @@ func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreatePr
 	if strings.HasPrefix(input.TemplateID, "builtin:") {
 		data, err := templates.GetBuiltinTemplateZip(input.TemplateID)
 		if err != nil {
-			return uuid.Nil, pkg.Wrap(pkg.ErrNotFound, err, "unknown builtin template")
+			return uuid.Nil(), pkg.Wrap(pkg.ErrNotFound, err, "unknown builtin template")
 		}
 		plan, err = uc.parseImport(ctx, bytes.NewReader(data), id)
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		defer plan.Close()
 	} else {
 		tid, err := uuid.Parse(input.TemplateID)
 		if err != nil {
-			return uuid.Nil, pkg.Wrap(pkg.ErrNotFound, err, "unknown template")
+			return uuid.Nil(), pkg.Wrap(pkg.ErrNotFound, err, "unknown template")
 		}
 		template, err := uc.authorize(ctx, tid, false)
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		if template.OrganizationID != org {
-			return uuid.Nil, pkg.ErrForbidden
+			return uuid.Nil(), pkg.ErrForbidden
 		}
 		ready, err := uc.Templates.GetReadyPackage(ctx, tid)
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		descriptor, err := uc.PackageContent.Repo.GetPackageDescriptor(ctx, ready.ID)
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		archive, _, err := uc.Store.DownloadFile(ctx, uc.Bucket, descriptor.Object.Key, nil)
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		plan, err = uc.parseImport(ctx, archive, id)
 		closeErr := archive.Close()
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		defer plan.Close()
 		if closeErr != nil {
-			return uuid.Nil, fmt.Errorf("close: %w", closeErr)
+			return uuid.Nil(), fmt.Errorf("close: %w", closeErr)
 		}
 	}
 	plan.draft.Title = input.Title
 	plan.draft.ShortName = "problem-" + id.String()[:8]
 	objects, err := uc.uploadImport(ctx, org, plan, nil)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := uc.Repo.FinalizeCreate(ctx, org, user.Id, []model.CreatedDraft{{Draft: plan.draft, Objects: objects}}, nil); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return id, nil
 }

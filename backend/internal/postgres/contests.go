@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
@@ -13,7 +14,6 @@ import (
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -181,12 +181,12 @@ func (r *ContestsRepo) CreateContestProblem(ctx context.Context, c contestsmodel
 }
 
 func (r *ContestsRepo) ResolveContestProblemPackage(ctx context.Context, problemID, packageID uuid.UUID, allowLatest bool) (contestsmodel.PackageRef, error) {
-	if packageID == uuid.Nil && !allowLatest {
+	if packageID == uuid.Nil() && !allowLatest {
 		return contestsmodel.PackageRef{}, pkg.Wrap(pkg.ErrRequired, nil, "package is required")
 	}
 	var row sqlc.ProblemPackage
 	var err error
-	if packageID == uuid.Nil {
+	if packageID == uuid.Nil() {
 		row, err = r.queries.GetReadyPackage(ctx, problemID)
 	} else {
 		row, err = r.queries.GetProblemPackageByID(ctx, packageID)

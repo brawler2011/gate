@@ -3,12 +3,12 @@ package notifications
 import (
 	"context"
 	"log/slog"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 	"github.com/brawler2011/gate/backend/pkg/email"
-	"github.com/google/uuid"
 )
 
 type NotificationsUseCase struct {

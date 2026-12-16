@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 
@@ -31,7 +32,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
-	"github.com/google/uuid"
 	"golang.org/x/sys/unix"
 )
 
@@ -151,18 +151,18 @@ type generatorRun struct {
 func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID, error) {
 	s := b.Snapshot
 	if s.Limits.DiskBytes <= 0 || s.Limits.FileCount <= 0 || s.Limits.ObjectBytes <= 0 || s.Limits.TestOutputBytes <= 0 {
-		return uuid.Nil, fail("limits", 0, "infrastructure", fmt.Errorf("invalid fixed build budgets"))
+		return uuid.Nil(), fail("limits", 0, "infrastructure", fmt.Errorf("invalid fixed build budgets"))
 	}
 	var stat unix.Statfs_t
 	if err := unix.Statfs(p.TempDir, &stat); err != nil {
-		return uuid.Nil, fail("materialize", 0, "infrastructure", err)
+		return uuid.Nil(), fail("materialize", 0, "infrastructure", err)
 	}
 	if stat.Type == unix.TMPFS_MAGIC {
-		return uuid.Nil, fail("materialize", 0, "infrastructure", fmt.Errorf("build directory must reside on disk"))
+		return uuid.Nil(), fail("materialize", 0, "infrastructure", fmt.Errorf("build directory must reside on disk"))
 	}
 	root, err := os.MkdirTemp(p.TempDir, "build-"+b.ID.String()+"-"+b.LeaseToken.String()+"-")
 	if err != nil {
-		return uuid.Nil, fail("materialize", 0, "infrastructure", err)
+		return uuid.Nil(), fail("materialize", 0, "infrastructure", err)
 	}
 	defer func() {
 		if err := os.RemoveAll(root); err != nil {
@@ -176,12 +176,12 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 	}()
 	work := filepath.Join(root, "work")
 	if err := os.Mkdir(work, 0700); err != nil {
-		return uuid.Nil, fmt.Errorf("mkdir: %w", err)
+		return uuid.Nil(), fmt.Errorf("mkdir: %w", err)
 	}
 	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
 	defer e.releaseComponents()
 	if err := e.materialize(ctx); err != nil {
-		return uuid.Nil, fail("materialize", 0, "infrastructure", err)
+		return uuid.Nil(), fail("materialize", 0, "infrastructure", err)
 	}
 	e.tests = testFiles(e.build.Snapshot.Draft)
 	local := map[uuid.UUID]archive.BuiltTest{}
@@ -189,45 +189,45 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 		local[id] = archive.BuiltTest{Input: filepath.Join(work, t.Input), Answer: filepath.Join(work, t.Answer)}
 	}
 	if e.pkg, err = archive.Layout(e.build.Snapshot.Draft, p.Languages, local); err != nil {
-		return uuid.Nil, fail("package", 0, "infrastructure", err)
+		return uuid.Nil(), fail("package", 0, "infrastructure", err)
 	}
 	if err := e.compile(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := e.checkPrograms(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := e.prepareInputs(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := e.runTests(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := e.checkSolutions(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	// After runTests, so PDFs print the time limit it may derive.
 	statements, pdfs, err := e.typeset(ctx)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	f, err := os.OpenFile(filepath.Join(root, "package.zip"), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
-		return uuid.Nil, fail("archive", 0, "infrastructure", err)
+		return uuid.Nil(), fail("archive", 0, "infrastructure", err)
 	}
 	defer f.Close()
 	digest, size, err := e.archive(f)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	object := model.NewStoredObject(b.OrganizationID, model.UploadSpec{Purpose: "package", SHA256: digest, Size: size})
 	if err := p.Store.UploadFileWithSHA256(ctx, p.Bucket, object.Key, io.NewSectionReader(f, 0, size), "application/octet-stream", digest); err != nil {
-		return uuid.Nil, fail("upload", 0, "infrastructure", err)
+		return uuid.Nil(), fail("upload", 0, "infrastructure", err)
 	}
 	var files *model.StoredObject
 	if s.Draft.Type == "output-only" || len(s.Draft.Attachments) > 0 {
 		if files, err = e.uploadFiles(ctx, filepath.Join(root, "files.zip")); err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 	}
 	// The run may have derived the time limit into the execution's draft.
@@ -237,7 +237,7 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 	}
 	pid, err := p.Repo.PublishBuild(ctx, b.ID, *b.LeaseToken, object, index)
 	if err != nil {
-		return uuid.Nil, fail("publish", 0, "infrastructure", err)
+		return uuid.Nil(), fail("publish", 0, "infrastructure", err)
 	}
 	return pid, nil
 }

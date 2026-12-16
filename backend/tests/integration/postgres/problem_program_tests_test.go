@@ -6,10 +6,10 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

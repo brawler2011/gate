@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/problems/archive"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
-	"github.com/google/uuid"
 )
 
 // Export writes the draft as a gfmt author package that Import accepts.

@@ -1,7 +1,7 @@
 package problemsmodel
 
 import (
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type UpdateFileRequest struct {

@@ -2,12 +2,12 @@ package contests
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
-	"github.com/google/uuid"
 )
 
 type AnnouncementReads interface {

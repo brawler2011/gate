@@ -5,6 +5,7 @@ import (
 	"io"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -14,7 +15,6 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/outputs"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

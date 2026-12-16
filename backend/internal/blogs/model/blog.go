@@ -2,8 +2,7 @@ package blogsmodel
 
 import (
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type Post struct {

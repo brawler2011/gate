@@ -2,12 +2,12 @@ package problems
 
 import (
 	"context"
+	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/google/uuid"
 )
 
 type OrganizationsRepo interface {

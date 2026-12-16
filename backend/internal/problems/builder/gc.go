@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 )
 
 type GCRepository interface {

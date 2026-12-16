@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
@@ -21,7 +22,6 @@ import (
 	"github.com/brawler2011/gate/backend/internal/submissions"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -42,19 +42,19 @@ func newConcurrencyFixture(t *testing.T) *concurrencyFixture {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(cancel)
 	f := &concurrencyFixture{pool: getTestPool(t), ctx: ctx, contest: uuid.New(), problem: uuid.New(), start: time.Now().Add(-time.Hour).Truncate(time.Second)}
-	org := helperCreateOrg(t, ctx, f.pool, uuid.NewString(), "Concurrency")
+	org := helperCreateOrg(t, ctx, f.pool, uuid.New().String(), "Concurrency")
 	for i := range f.users {
 		f.users[i] = uuid.New()
 		role := "user"
 		if i == 0 {
 			role = "admin"
 		}
-		_, err := f.pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES ($1,$2,'unused',$3)`, f.users[i], uuid.NewString(), role)
+		_, err := f.pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES ($1,$2,'unused',$3)`, f.users[i], uuid.New().String(), role)
 		require.NoError(t, err)
 	}
 	end := f.start.Add(3 * time.Hour)
 	repo := postgres.NewContestsRepo(f.pool)
-	require.NoError(t, dbfixtures.CreateContest(ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: org, Title: "Concurrent", Login: uuid.NewString(), Visibility: contestsmodel.ContestVisibilityPublic, StartTime: &f.start, EndTime: &end}, f.users[0]))
+	require.NoError(t, dbfixtures.CreateContest(ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: org, Title: "Concurrent", Login: uuid.New().String(), Visibility: contestsmodel.ContestVisibilityPublic, StartTime: &f.start, EndTime: &end}, f.users[0]))
 	for _, user := range f.users[1:] {
 		require.NoError(t, repo.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{ContestId: f.contest, UserId: user, Role: accessmodel.ContestParticipant}))
 	}

@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -80,7 +80,7 @@ type blockerPool struct {
 
 func newBlockerPool(t *testing.T) blockerPool {
 	t.Helper()
-	name := "gate-test-blocker-" + uuid.NewString()
+	name := "gate-test-blocker-" + uuid.New().String()
 	pool := newTestPool(t, func(config *pgxpool.Config) { config.ConnConfig.RuntimeParams["application_name"] = name })
 	return blockerPool{Pool: pool, name: name}
 }

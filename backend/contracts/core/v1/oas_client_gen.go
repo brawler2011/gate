@@ -1023,7 +1023,7 @@ func (c *Client) sendAddOrganizationMember(ctx context.Context, params AddOrgani
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -1126,7 +1126,7 @@ func (c *Client) sendAddTeamMember(ctx context.Context, params AddTeamMemberPara
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1149,7 +1149,7 @@ func (c *Client) sendAddTeamMember(ctx context.Context, params AddTeamMemberPara
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -1641,7 +1641,7 @@ func (c *Client) sendAnswerContestClarification(ctx context.Context, request *An
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1660,7 +1660,7 @@ func (c *Client) sendAnswerContestClarification(ctx context.Context, request *An
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ClarificationID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ClarificationID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1856,7 +1856,7 @@ func (c *Client) sendBlockProblemForUser(ctx context.Context, request OptBlockPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1875,7 +1875,7 @@ func (c *Client) sendBlockProblemForUser(ctx context.Context, request OptBlockPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1894,7 +1894,7 @@ func (c *Client) sendBlockProblemForUser(ctx context.Context, request OptBlockPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1992,7 +1992,7 @@ func (c *Client) sendBuildProblemPackage(ctx context.Context, request *BuildProb
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2090,7 +2090,7 @@ func (c *Client) sendCancelContestJoinRequest(ctx context.Context, params Cancel
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2109,7 +2109,7 @@ func (c *Client) sendCancelContestJoinRequest(ctx context.Context, params Cancel
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2203,7 +2203,7 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2316,7 +2316,7 @@ func (c *Client) sendCancelOrganizationJoinRequest(ctx context.Context, params C
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2410,7 +2410,7 @@ func (c *Client) sendCancelProblemBuild(ctx context.Context, request *CancelProb
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2429,7 +2429,7 @@ func (c *Client) sendCancelProblemBuild(ctx context.Context, request *CancelProb
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.BuildId))
+			return e.EncodeValue(conv.UUIDOfToString(params.BuildId))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2843,7 +2843,7 @@ func (c *Client) sendCreateContestAnnouncement(ctx context.Context, request *Cre
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2941,7 +2941,7 @@ func (c *Client) sendCreateContestClarification(ctx context.Context, request *Cr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3039,7 +3039,7 @@ func (c *Client) sendCreateContestDraft(ctx context.Context, request *CreateCont
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3137,7 +3137,7 @@ func (c *Client) sendCreateContestJoinRequest(ctx context.Context, request OptCr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3235,7 +3235,7 @@ func (c *Client) sendCreateContestProblem(ctx context.Context, params CreateCont
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3258,7 +3258,7 @@ func (c *Client) sendCreateContestProblem(ctx context.Context, params CreateCont
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -3273,7 +3273,7 @@ func (c *Client) sendCreateContestProblem(ctx context.Context, params CreateCont
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.PackageID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -3364,7 +3364,7 @@ func (c *Client) sendCreateContestTeam(ctx context.Context, params CreateContest
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3387,7 +3387,7 @@ func (c *Client) sendCreateContestTeam(ctx context.Context, params CreateContest
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.TeamID))
+			return e.EncodeValue(conv.UUIDOfToString(params.TeamID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -3723,7 +3723,7 @@ func (c *Client) sendCreateOutputsSubmission(ctx context.Context, request *Creat
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -3737,7 +3737,7 @@ func (c *Client) sendCreateOutputsSubmission(ctx context.Context, request *Creat
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -3927,7 +3927,7 @@ func (c *Client) sendCreateProblem(ctx context.Context, params CreateProblemPara
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -4032,7 +4032,7 @@ func (c *Client) sendCreateProblemMember(ctx context.Context, params CreateProbl
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4055,7 +4055,7 @@ func (c *Client) sendCreateProblemMember(ctx context.Context, params CreateProbl
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -4165,7 +4165,7 @@ func (c *Client) sendCreateSubmission(ctx context.Context, request *CreateSubmis
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -4179,7 +4179,7 @@ func (c *Client) sendCreateSubmission(ctx context.Context, request *CreateSubmis
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -4459,7 +4459,7 @@ func (c *Client) sendDeleteContest(ctx context.Context, params DeleteContestPara
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4553,7 +4553,7 @@ func (c *Client) sendDeleteContestAnnouncement(ctx context.Context, params Delet
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4572,7 +4572,7 @@ func (c *Client) sendDeleteContestAnnouncement(ctx context.Context, params Delet
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.AnnouncementID))
+			return e.EncodeValue(conv.UUIDOfToString(params.AnnouncementID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4666,7 +4666,7 @@ func (c *Client) sendDeleteContestDraft(ctx context.Context, params DeleteContes
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4685,7 +4685,7 @@ func (c *Client) sendDeleteContestDraft(ctx context.Context, params DeleteContes
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.DraftID))
+			return e.EncodeValue(conv.UUIDOfToString(params.DraftID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4779,7 +4779,7 @@ func (c *Client) sendDeleteContestMember(ctx context.Context, params DeleteConte
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4802,7 +4802,7 @@ func (c *Client) sendDeleteContestMember(ctx context.Context, params DeleteConte
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -4891,7 +4891,7 @@ func (c *Client) sendDeleteContestProblem(ctx context.Context, params DeleteCont
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -4910,7 +4910,7 @@ func (c *Client) sendDeleteContestProblem(ctx context.Context, params DeleteCont
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5004,7 +5004,7 @@ func (c *Client) sendDeleteContestTeam(ctx context.Context, params DeleteContest
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5027,7 +5027,7 @@ func (c *Client) sendDeleteContestTeam(ctx context.Context, params DeleteContest
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.TeamID))
+			return e.EncodeValue(conv.UUIDOfToString(params.TeamID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -5210,7 +5210,7 @@ func (c *Client) sendDeletePostById(ctx context.Context, params DeletePostByIdPa
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5304,7 +5304,7 @@ func (c *Client) sendDeleteProblem(ctx context.Context, params DeleteProblemPara
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5398,7 +5398,7 @@ func (c *Client) sendDeleteProblemMember(ctx context.Context, params DeleteProbl
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5421,7 +5421,7 @@ func (c *Client) sendDeleteProblemMember(ctx context.Context, params DeleteProbl
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -5510,7 +5510,7 @@ func (c *Client) sendDeleteTeam(ctx context.Context, params DeleteTeamParams) (r
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5604,7 +5604,7 @@ func (c *Client) sendDisableContestJoinLink(ctx context.Context, params DisableC
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5699,7 +5699,7 @@ func (c *Client) sendDisableTeamJoinLink(ctx context.Context, params DisableTeam
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5795,7 +5795,7 @@ func (c *Client) sendDownloadContestProblemFiles(ctx context.Context, params Dow
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5814,7 +5814,7 @@ func (c *Client) sendDownloadContestProblemFiles(ctx context.Context, params Dow
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5910,7 +5910,7 @@ func (c *Client) sendDownloadContestProblemStatementPdf(ctx context.Context, par
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -5929,7 +5929,7 @@ func (c *Client) sendDownloadContestProblemStatementPdf(ctx context.Context, par
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6045,7 +6045,7 @@ func (c *Client) sendDownloadContestStatementsPdf(ctx context.Context, params Do
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6158,7 +6158,7 @@ func (c *Client) sendDownloadProblemFiles(ctx context.Context, params DownloadPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6255,7 +6255,7 @@ func (c *Client) sendDownloadProblemPackage(ctx context.Context, params Download
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6274,7 +6274,7 @@ func (c *Client) sendDownloadProblemPackage(ctx context.Context, params Download
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.PackageId))
+			return e.EncodeValue(conv.UUIDOfToString(params.PackageId))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6369,7 +6369,7 @@ func (c *Client) sendDownloadProblemStatementPdf(ctx context.Context, params Dow
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6485,7 +6485,7 @@ func (c *Client) sendDownloadSubmissionOutputs(ctx context.Context, params Downl
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.SubmissionID))
+			return e.EncodeValue(conv.UUIDOfToString(params.SubmissionID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6580,7 +6580,7 @@ func (c *Client) sendExportProblemDraft(ctx context.Context, params ExportProble
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6675,7 +6675,7 @@ func (c *Client) sendFinishVirtualRun(ctx context.Context, request *FinishVirtua
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7062,7 +7062,7 @@ func (c *Client) sendGetContestJoinLink(ctx context.Context, params GetContestJo
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7157,7 +7157,7 @@ func (c *Client) sendGetContestProblem(ctx context.Context, params GetContestPro
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7176,7 +7176,7 @@ func (c *Client) sendGetContestProblem(ctx context.Context, params GetContestPro
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7272,7 +7272,7 @@ func (c *Client) sendGetContestProblemAsset(ctx context.Context, params GetConte
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7291,7 +7291,7 @@ func (c *Client) sendGetContestProblemAsset(ctx context.Context, params GetConte
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7405,7 +7405,7 @@ func (c *Client) sendGetContestScoreboard(ctx context.Context, params GetContest
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7956,7 +7956,7 @@ func (c *Client) sendGetPostById(ctx context.Context, params GetPostByIdParams) 
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8051,7 +8051,7 @@ func (c *Client) sendGetPostImage(ctx context.Context, params GetPostImageParams
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8163,7 +8163,7 @@ func (c *Client) sendGetProblem(ctx context.Context, params GetProblemParams) (r
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8258,7 +8258,7 @@ func (c *Client) sendGetProblemAsset(ctx context.Context, params GetProblemAsset
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8372,7 +8372,7 @@ func (c *Client) sendGetProblemBlockStatusForUser(ctx context.Context, params Ge
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8391,7 +8391,7 @@ func (c *Client) sendGetProblemBlockStatusForUser(ctx context.Context, params Ge
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8410,7 +8410,7 @@ func (c *Client) sendGetProblemBlockStatusForUser(ctx context.Context, params Ge
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8505,7 +8505,7 @@ func (c *Client) sendGetProblemBuild(ctx context.Context, params GetProblemBuild
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8524,7 +8524,7 @@ func (c *Client) sendGetProblemBuild(ctx context.Context, params GetProblemBuild
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.BuildId))
+			return e.EncodeValue(conv.UUIDOfToString(params.BuildId))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8618,7 +8618,7 @@ func (c *Client) sendGetProblemDraft(ctx context.Context, params GetProblemDraft
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8713,7 +8713,7 @@ func (c *Client) sendGetProblemDraftObject(ctx context.Context, params GetProble
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8732,7 +8732,7 @@ func (c *Client) sendGetProblemDraftObject(ctx context.Context, params GetProble
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ObjectId))
+			return e.EncodeValue(conv.UUIDOfToString(params.ObjectId))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8826,7 +8826,7 @@ func (c *Client) sendGetProblemImport(ctx context.Context, params GetProblemImpo
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -8997,7 +8997,7 @@ func (c *Client) sendGetSubmission(ctx context.Context, params GetSubmissionPara
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.SubmissionID))
+			return e.EncodeValue(conv.UUIDOfToString(params.SubmissionID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -9168,7 +9168,7 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res *Ge
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -9262,7 +9262,7 @@ func (c *Client) sendGetTeamJoinLink(ctx context.Context, params GetTeamJoinLink
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -9640,7 +9640,7 @@ func (c *Client) sendInviteContestParticipant(ctx context.Context, request *Invi
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -9836,7 +9836,7 @@ func (c *Client) sendListContestAnnouncements(ctx context.Context, params ListCo
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -9969,7 +9969,7 @@ func (c *Client) sendListContestBooklets(ctx context.Context, params ListContest
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10065,7 +10065,7 @@ func (c *Client) sendListContestClarifications(ctx context.Context, params ListC
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10089,7 +10089,7 @@ func (c *Client) sendListContestClarifications(ctx context.Context, params ListC
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ProblemID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -10231,7 +10231,7 @@ func (c *Client) sendListContestDrafts(ctx context.Context, params ListContestDr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10363,7 +10363,7 @@ func (c *Client) sendListContestInvitations(ctx context.Context, params ListCont
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10458,7 +10458,7 @@ func (c *Client) sendListContestJoinRequests(ctx context.Context, params ListCon
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10553,7 +10553,7 @@ func (c *Client) sendListContestMembers(ctx context.Context, params ListContestM
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10685,7 +10685,7 @@ func (c *Client) sendListContestSubmissions(ctx context.Context, params ListCont
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -10743,7 +10743,7 @@ func (c *Client) sendListContestSubmissions(ctx context.Context, params ListCont
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.UserId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -10760,7 +10760,7 @@ func (c *Client) sendListContestSubmissions(ctx context.Context, params ListCont
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ProblemId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -10902,7 +10902,7 @@ func (c *Client) sendListContestTeams(ctx context.Context, params ListContestTea
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -11053,7 +11053,7 @@ func (c *Client) sendListContests(ctx context.Context, params ListContestsParams
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -11070,7 +11070,7 @@ func (c *Client) sendListContests(ctx context.Context, params ListContestsParams
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.TeamID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -12002,7 +12002,7 @@ func (c *Client) sendListProblemBuilds(ctx context.Context, params ListProblemBu
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -12097,7 +12097,7 @@ func (c *Client) sendListProblemMembers(ctx context.Context, params ListProblemM
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -12229,7 +12229,7 @@ func (c *Client) sendListProblemPackages(ctx context.Context, params ListProblem
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -12366,7 +12366,7 @@ func (c *Client) sendListProblemTemplates(ctx context.Context, params ListProble
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -12547,7 +12547,7 @@ func (c *Client) sendListProblems(ctx context.Context, params ListProblemsParams
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -12695,7 +12695,7 @@ func (c *Client) sendListSubmissions(ctx context.Context, params ListSubmissions
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ContestId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -12712,7 +12712,7 @@ func (c *Client) sendListSubmissions(ctx context.Context, params ListSubmissions
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.UserId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -12729,7 +12729,7 @@ func (c *Client) sendListSubmissions(ctx context.Context, params ListSubmissions
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ProblemId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -12871,7 +12871,7 @@ func (c *Client) sendListTeamMembers(ctx context.Context, params ListTeamMembers
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -13059,7 +13059,7 @@ func (c *Client) sendListTeams(ctx context.Context, params ListTeamsParams) (res
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -13208,7 +13208,7 @@ func (c *Client) sendListUserSubmissions(ctx context.Context, params ListUserSub
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ContestId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -13225,7 +13225,7 @@ func (c *Client) sendListUserSubmissions(ctx context.Context, params ListUserSub
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ProblemId.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -13730,7 +13730,7 @@ func (c *Client) sendMarkNotificationAsRead(ctx context.Context, params MarkNoti
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -13825,7 +13825,7 @@ func (c *Client) sendPatchPostById(ctx context.Context, request OptPatchPostById
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -13922,7 +13922,7 @@ func (c *Client) sendPreviewProblemDraftStatement(ctx context.Context, request *
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -14020,7 +14020,7 @@ func (c *Client) sendPreviewProblemDraftStatementPdf(ctx context.Context, reques
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -14198,7 +14198,7 @@ func (c *Client) sendRejudgeContest(ctx context.Context, request OptRejudgeConte
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -14319,7 +14319,7 @@ func (c *Client) sendRemoveOrganizationMember(ctx context.Context, params Remove
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -14408,7 +14408,7 @@ func (c *Client) sendRemoveTeamMember(ctx context.Context, params RemoveTeamMemb
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -14431,7 +14431,7 @@ func (c *Client) sendRemoveTeamMember(ctx context.Context, params RemoveTeamMemb
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -14520,7 +14520,7 @@ func (c *Client) sendReorderContestProblems(ctx context.Context, request *Reorde
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -14777,7 +14777,7 @@ func (c *Client) sendResetContestJoinLink(ctx context.Context, params ResetConte
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -14952,7 +14952,7 @@ func (c *Client) sendResetTeamJoinLink(ctx context.Context, params ResetTeamJoin
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15047,7 +15047,7 @@ func (c *Client) sendResolveContestJoinRequest(ctx context.Context, request *Res
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15066,7 +15066,7 @@ func (c *Client) sendResolveContestJoinRequest(ctx context.Context, request *Res
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15182,7 +15182,7 @@ func (c *Client) sendResolveOrganizationJoinRequest(ctx context.Context, request
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15279,7 +15279,7 @@ func (c *Client) sendRespondInvitation(ctx context.Context, request *RespondInvi
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15376,7 +15376,7 @@ func (c *Client) sendSaveProblemDraft(ctx context.Context, request *ProblemDraft
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15497,7 +15497,7 @@ func (c *Client) sendStartProblemImport(ctx context.Context, request *StartProbl
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.OrganizationID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
+				return e.EncodeValue(conv.UUIDOfToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -15591,7 +15591,7 @@ func (c *Client) sendStartVirtualRun(ctx context.Context, params StartVirtualRun
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15686,7 +15686,7 @@ func (c *Client) sendUnblockProblemForUser(ctx context.Context, params UnblockPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15705,7 +15705,7 @@ func (c *Client) sendUnblockProblemForUser(ctx context.Context, params UnblockPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15724,7 +15724,7 @@ func (c *Client) sendUnblockProblemForUser(ctx context.Context, params UnblockPr
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15839,7 +15839,7 @@ func (c *Client) sendUpdateContest(ctx context.Context, request *UpdateContestRe
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15936,7 +15936,7 @@ func (c *Client) sendUpdateContestMember(ctx context.Context, params UpdateConte
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -15959,7 +15959,7 @@ func (c *Client) sendUpdateContestMember(ctx context.Context, params UpdateConte
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -16062,7 +16062,7 @@ func (c *Client) sendUpdateContestProblem(ctx context.Context, request *UpdateCo
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16081,7 +16081,7 @@ func (c *Client) sendUpdateContestProblem(ctx context.Context, request *UpdateCo
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ProblemID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ProblemID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16178,7 +16178,7 @@ func (c *Client) sendUpdateContestTeam(ctx context.Context, params UpdateContest
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ContestID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ContestID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16201,7 +16201,7 @@ func (c *Client) sendUpdateContestTeam(ctx context.Context, params UpdateContest
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.TeamID))
+			return e.EncodeValue(conv.UUIDOfToString(params.TeamID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -16401,7 +16401,7 @@ func (c *Client) sendUpdateProblem(ctx context.Context, request *UpdateProblemRe
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16498,7 +16498,7 @@ func (c *Client) sendUpdateProblemMember(ctx context.Context, params UpdateProbl
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16521,7 +16521,7 @@ func (c *Client) sendUpdateProblemMember(ctx context.Context, params UpdateProbl
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -16624,7 +16624,7 @@ func (c *Client) sendUpdateSubmission(ctx context.Context, request *UpdateSubmis
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.SubmissionID))
+			return e.EncodeValue(conv.UUIDOfToString(params.SubmissionID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16721,7 +16721,7 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequestM
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16818,7 +16818,7 @@ func (c *Client) sendUpdateTeamMemberRole(ctx context.Context, params UpdateTeam
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -16841,7 +16841,7 @@ func (c *Client) sendUpdateTeamMemberRole(ctx context.Context, params UpdateTeam
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.UUIDToString(params.UserID))
+			return e.EncodeValue(conv.UUIDOfToString(params.UserID))
 		}); err != nil {
 			return res, errors.Wrap(err, "encode query")
 		}
@@ -17139,7 +17139,7 @@ func (c *Client) sendUploadProblemDraft(ctx context.Context, request *UploadProb
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.UUIDToString(params.ID))
+			return e.EncodeValue(conv.UUIDOfToString(params.ID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}

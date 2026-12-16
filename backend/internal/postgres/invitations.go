@@ -3,12 +3,12 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/invitations"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -45,7 +45,7 @@ func deref(s *string) string {
 func (r *InvitationsRepo) OrganizationID(ctx context.Context, login string) (uuid.UUID, error) {
 	org, err := r.q.GetOrganizationByLogin(ctx, login)
 	if err != nil {
-		return uuid.Nil, dbError("get organization", err)
+		return uuid.Nil(), dbError("get organization", err)
 	}
 	return org.ID, nil
 }

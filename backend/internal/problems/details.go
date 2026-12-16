@@ -2,11 +2,11 @@ package problems
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/google/uuid"
 )
 
 func (uc *ProblemsUseCase) GetProblemDetails(ctx context.Context, id uuid.UUID) (*problemsmodel.ProblemDetails, error) {

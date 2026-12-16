@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestListContests() {
@@ -52,10 +52,10 @@ func (s *IntegrationTestSuite) TestListContests() {
 }
 
 func (s *IntegrationTestSuite) TestListContestsPagination() {
-	user := s.createUser("contest_paged_user_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("contest-paged-org-"+uuid.NewString()[:8], "Contest Paged Org", user.Id)
+	user := s.createUser("contest_paged_user_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("contest-paged-org-"+uuid.New().String()[:8], "Contest Paged Org", user.Id)
 
-	prefix := "page-pub-" + uuid.NewString()[:6]
+	prefix := "page-pub-" + uuid.New().String()[:6]
 	for i := range 3 {
 		id := uuid.New()
 		err := s.createContest(contestsmodel.CreateContestParams{
@@ -90,12 +90,12 @@ func (s *IntegrationTestSuite) TestListContestsPagination() {
 }
 
 func (s *IntegrationTestSuite) TestClarificationsLifecycle() {
-	owner := s.createUser("clar_owner_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	participant := s.createUser("clar_part_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("clar-org-"+uuid.NewString()[:8], "Clar Org", owner.Id)
+	owner := s.createUser("clar_owner_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	participant := s.createUser("clar_part_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("clar-org-"+uuid.New().String()[:8], "Clar Org", owner.Id)
 
 	contestID := uuid.New()
-	login := "clar-contest-" + uuid.NewString()[:6]
+	login := "clar-contest-" + uuid.New().String()[:6]
 	err := s.createContest(contestsmodel.CreateContestParams{
 		ID:             contestID,
 		OrganizationID: org.ID,

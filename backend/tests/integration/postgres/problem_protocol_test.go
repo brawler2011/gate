@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
@@ -18,7 +19,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 )
@@ -70,14 +70,14 @@ func TestBuildRequestSnapshotsOneRevisionWhileEditing(t *testing.T) {
 		current, err := repo.GetDraft(ctx, d.ProblemID)
 		require.NoError(t, err)
 		before := current
-		before.Title = "before " + uuid.NewString()
+		before.Title = "before " + uuid.New().String()
 		_, err = repo.SaveDraft(ctx, before)
 		require.NoError(t, err)
 		requested, err := repo.GetDraft(ctx, d.ProblemID)
 		require.NoError(t, err)
 
 		edited := requested
-		edited.Title = "after " + uuid.NewString()
+		edited.Title = "after " + uuid.New().String()
 		var buildErr, editErr error
 		var wg sync.WaitGroup
 		start := make(chan struct{})
@@ -205,7 +205,7 @@ func TestGCKeepsReferencedObjects(t *testing.T) {
 func TestDraftRejectsObjectsItDoesNotHold(t *testing.T) {
 	t.Parallel()
 	ctx, pool, repo, org, d := draftFixture(t)
-	other := helperCreateOrg(t, ctx, pool, "other-"+uuid.NewString(), "Other")
+	other := helperCreateOrg(t, ctx, pool, "other-"+uuid.New().String(), "Other")
 	for name, object := range map[string]uuid.UUID{
 		"another organization's object": insertAvailableObject(t, ctx, pool, other),
 		"an unattached object":          insertAvailableObject(t, ctx, pool, org),

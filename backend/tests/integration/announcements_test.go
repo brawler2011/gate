@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 
@@ -20,11 +21,10 @@ import (
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestListContestAnnouncements() {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	owner := s.createUser("ann_owner_"+suffix, accessmodel.UserRoleUser)
 	outsider := s.createUser("ann_outsider_"+suffix, accessmodel.UserRoleUser)
 	org := s.createOrganization("ann-org-"+suffix, "Announcements", owner.Id)
@@ -42,7 +42,7 @@ func (s *IntegrationTestSuite) TestListContestAnnouncements() {
 	path := "/contests/" + contestID.String() + "/announcements"
 	get := func(path string, userID uuid.UUID, status int) map[string]json.RawMessage {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		if userID != uuid.Nil {
+		if userID != uuid.Nil() {
 			req.Header.Set("X-Test-User-ID", userID.String())
 		}
 		recorder := httptest.NewRecorder()
@@ -53,7 +53,7 @@ func (s *IntegrationTestSuite) TestListContestAnnouncements() {
 		return payload
 	}
 	assertPage := func(query string, page, total int32, ids []uuid.UUID) {
-		payload := get(path+query, uuid.Nil, http.StatusOK)
+		payload := get(path+query, uuid.Nil(), http.StatusOK)
 		var pagination corev1.PaginationModel
 		s.Require().NoError(json.Unmarshal(payload["pagination"], &pagination))
 		s.Equal(page, pagination.Page)
@@ -77,7 +77,7 @@ func (s *IntegrationTestSuite) TestListContestAnnouncements() {
 		id := uuid.New()
 		title := fmt.Sprintf("Problem %d", i)
 		if i == 4 {
-			id, title = uuid.Nil, ""
+			id, title = uuid.Nil(), ""
 		}
 		ownerID := owner.Id
 		err := dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: id, OrganizationID: org.ID, Owner: ownerID,
@@ -155,18 +155,18 @@ func (s *IntegrationTestSuite) TestListContestAnnouncements() {
 		get(path+query, owner.Id, http.StatusBadRequest)
 	}
 	privatePath := "/contests/" + otherContestID.String() + "/announcements"
-	get(privatePath, uuid.Nil, http.StatusUnauthorized)
+	get(privatePath, uuid.Nil(), http.StatusUnauthorized)
 	get(privatePath, outsider.Id, http.StatusNotFound)
 	get(privatePath, owner.Id, http.StatusOK)
 	get(path, outsider.Id, http.StatusOK)
-	get("/contests/"+uuid.NewString()+"/announcements", owner.Id, http.StatusNotFound)
+	get("/contests/"+uuid.New().String()+"/announcements", owner.Id, http.StatusNotFound)
 
 	// The fixture crosses a page boundary to expose an incorrect default limit.
 	_, err = s.dbPool.Exec(s.ctx, `
 		INSERT INTO contest_announcements (contest_id, author_id, title, body)
 		SELECT $1, $2, 'Extra announcement', 'Body' FROM generate_series(1, 45)`, contestID, owner.Id)
 	s.Require().NoError(err)
-	payload = get(path, uuid.Nil, http.StatusOK)
+	payload = get(path, uuid.Nil(), http.StatusOK)
 	s.Require().NoError(json.Unmarshal(payload["announcements"], &items))
 	s.Len(items, 50)
 	var pagination corev1.PaginationModel

@@ -2,8 +2,7 @@ package organizationsmodel
 
 import (
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type BatchCreateOrganizationUsersInput struct {

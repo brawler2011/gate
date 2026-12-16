@@ -3,10 +3,10 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -51,7 +51,7 @@ func (r *SubmissionsRepo) CreateSubmission(ctx context.Context, creation *submis
 		Outputs:   creation.Outputs,
 	})
 	if err != nil {
-		return uuid.Nil, dbError("create submission", err)
+		return uuid.Nil(), dbError("create submission", err)
 	}
 	return id, nil
 }

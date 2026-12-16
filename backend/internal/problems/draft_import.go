@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"uuid"
 
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -29,7 +30,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/statement"
 	"github.com/brawler2011/gate/backend/pkg/syslib"
 	"github.com/brawler2011/gate/backend/pkg/ziputil"
-	"github.com/google/uuid"
 )
 
 type importObject struct {
@@ -1132,17 +1132,17 @@ func (c *importConverter) object(path, purpose string) (uuid.UUID, error) {
 	}
 	full, err := c.file(path)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if c.textTests && purpose != "asset" && purpose != "library" {
 		if full, err = c.toLF(full); err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 	}
 	oid := uuid.New()
 	object, err := c.uc.importObject(full, purpose, oid)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	c.result.objects = append(c.result.objects, object)
 	c.objects[path] = oid

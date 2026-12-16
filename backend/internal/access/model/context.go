@@ -3,9 +3,9 @@ package accessmodel
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type callerKey struct{}
@@ -63,4 +63,3 @@ func ReadTime(ctx context.Context) time.Time {
 	}
 	return time.Now().UTC()
 }
-

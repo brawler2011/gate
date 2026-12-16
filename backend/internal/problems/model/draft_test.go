@@ -3,10 +3,10 @@ package problemsmodel
 import (
 	"slices"
 	"testing"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

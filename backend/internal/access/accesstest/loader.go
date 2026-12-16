@@ -3,11 +3,11 @@ package accesstest
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // Loader returns the caller from the context unless Users overrides it; Roles grants per resource and actor.

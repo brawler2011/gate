@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"time"
+	"uuid"
 
 	access "github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -20,12 +21,11 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/internal/transport/ws/observer"
-	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 )
 
 func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	owner := s.createUser("ws_owner_"+suffix, accessmodel.UserRoleUser)
 	orgOwner := s.createUser("ws_org_owner_"+suffix, accessmodel.UserRoleUser)
 	org := s.createOrganization("ws-"+suffix, "Observer", orgOwner.Id)

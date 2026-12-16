@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -41,7 +41,7 @@ func TestAuthFailureKinds(t *testing.T) {
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			req := httptest.NewRequest(http.MethodGet, "/x", nil)
-			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: uuid.NewString()})
+			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: uuid.New().String()})
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			require.Equal(t, tc.status, rr.Code)

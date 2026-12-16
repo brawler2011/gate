@@ -6,12 +6,12 @@ import (
 	"errors"
 	"log/slog"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/email"
-	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -37,13 +37,13 @@ func NewUsersUseCase(
 
 func (u *UsersUseCase) CreateUser(ctx context.Context, input identitymodel.CreateUserInput) (uuid.UUID, error) {
 	if err := accessmodel.RequireAdmin(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	id := uuid.New()
 
 	hashed, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return uuid.Nil, pkg.Wrap(pkg.ErrInternal, err, "failed to hash password")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrInternal, err, "failed to hash password")
 	}
 
 	params := identitymodel.CreateUserParams{
@@ -57,14 +57,14 @@ func (u *UsersUseCase) CreateUser(ctx context.Context, input identitymodel.Creat
 		IsEmailVerified: true,
 	}
 	if err := params.Validate(); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 
-	err = withinAccount(ctx, u.txManager, uuid.Nil, true, func(store IdentityTxStore) error {
+	err = withinAccount(ctx, u.txManager, uuid.Nil(), true, func(store IdentityTxStore) error {
 		return store.CreateUser(ctx, params)
 	})
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 
 	return id, nil

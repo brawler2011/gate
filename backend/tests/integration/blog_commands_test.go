@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"sync"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -19,7 +20,6 @@ import (
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 )
 
 type blogUploadHook struct {
@@ -84,7 +84,7 @@ func (s *IntegrationTestSuite) TestBlogCommandsAuthorizeAfterUploadAndSerializeI
 }
 
 func (s *IntegrationTestSuite) TestListPostsPagination() {
-	admin := s.createUser("blog_page_admin_"+uuid.NewString()[:8], accessmodel.UserRoleAdmin)
+	admin := s.createUser("blog_page_admin_"+uuid.New().String()[:8], accessmodel.UserRoleAdmin)
 	ids := make([]uuid.UUID, 3)
 	for i := range ids {
 		ids[i] = uuid.New()

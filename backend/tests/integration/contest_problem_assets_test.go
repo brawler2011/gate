@@ -13,11 +13,11 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 )
 

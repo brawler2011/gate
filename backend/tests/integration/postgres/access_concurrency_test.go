@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/postgres"
@@ -15,7 +16,6 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,7 +24,7 @@ func TestOwnerRemovalRaceKeepsAnOwner(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := getTestPool(t)
-	org := helperCreateOrg(t, ctx, pool, "owners-"+uuid.NewString(), "Owners")
+	org := helperCreateOrg(t, ctx, pool, "owners-"+uuid.New().String(), "Owners")
 	uc := problems.NewProblemsUseCase(postgres.NewProblemsRepo(pool), postgres.NewProblemTransactions(pool), postgres.NewOrganizationsRepo(pool), postgres.NewAccess(pool), postgres.NewPackagesRepo(pool))
 	for _, tc := range []struct {
 		name string
@@ -40,7 +40,7 @@ func TestOwnerRemovalRaceKeepsAnOwner(t *testing.T) {
 				var owners [2]uuid.UUID
 				for i := range owners {
 					owners[i] = uuid.New()
-					_, err := pool.Exec(ctx, `INSERT INTO users(id,username,password_hash) VALUES ($1,$2,'unused')`, owners[i], uuid.NewString())
+					_, err := pool.Exec(ctx, `INSERT INTO users(id,username,password_hash) VALUES ($1,$2,'unused')`, owners[i], uuid.New().String())
 					require.NoError(t, err)
 					_, err = pool.Exec(ctx, `INSERT INTO organization_members(organization_id,user_id,role) VALUES ($1,$2,'member')`, org, owners[i])
 					require.NoError(t, err)
@@ -85,7 +85,7 @@ func TestCommandWaitsForAccountExpiry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := getTestPool(t)
-	org := helperCreateOrg(t, ctx, pool, "expiry-"+uuid.NewString(), "Expiry")
+	org := helperCreateOrg(t, ctx, pool, "expiry-"+uuid.New().String(), "Expiry")
 	owner, problem := helperOrgOwner(t, ctx, pool, org), uuid.New()
 	require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Expiry", ShortName: problem.String()}))
 	uc := problems.NewProblemsUseCase(postgres.NewProblemsRepo(pool), postgres.NewProblemTransactions(pool), postgres.NewOrganizationsRepo(pool), postgres.NewAccess(pool), postgres.NewPackagesRepo(pool))

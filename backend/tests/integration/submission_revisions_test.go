@@ -7,13 +7,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -36,7 +36,7 @@ func (t *submissionSnapshotTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Con
 }
 
 func (s *IntegrationTestSuite) TestSubmissionRevisionSnapshot() {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	user := s.createUser("revision_"+suffix, accessmodel.UserRoleAdmin)
 	org := s.createOrganization("revision-"+suffix, "Revisions", user.Id)
 	problem, err := s.client.CreateProblem(withTestUser(s.ctx, user.Id), corev1.CreateProblemParams{

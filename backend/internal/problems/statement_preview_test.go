@@ -3,8 +3,8 @@ package problems
 import (
 	"context"
 	"testing"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	model "github.com/brawler2011/gate/backend/internal/problems/model"

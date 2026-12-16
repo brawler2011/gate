@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/outputs"
 
@@ -20,7 +21,6 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/requestid"
-	"github.com/google/uuid"
 )
 
 type SubmissionsUseCase struct {
@@ -66,18 +66,18 @@ func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creat
 	input.Solution, input.Language, input.Outputs = "", submissionsmodel.OutputsLanguage, &sha
 	a, err := access.Contest(ctx, uc.access, input.ContestId, accessmodel.ContestView)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if _, err := submissionKind(a, input.UserId); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := checkSubmissionProblem(ctx, uc.problems, &input); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 
 	// A retry must not repeat the upload. Other submissions may share the key even if this one fails.
 	if err := uc.outputs.Store.UploadFile(ctx, uc.outputs.Bucket, outputs.Key(sha), bytes.NewReader(archive), "application/zip"); err != nil {
-		return uuid.Nil, err //nolint:wrapcheck // storage errors carry their kind
+		return uuid.Nil(), err //nolint:wrapcheck // storage errors carry their kind
 	}
 	return uc.CreateSubmission(ctx, &input)
 }
@@ -205,7 +205,7 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 		return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: id})
 	})
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 
 	slog.InfoContext(ctx, "submission_accepted", "event", "submission_accepted", "submission_id", id, "request_id", requestid.Get(ctx))
@@ -293,7 +293,7 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 }
 
 func (uc *SubmissionsUseCase) RejudgeSubmissions(ctx context.Context, filter submissionsmodel.RejudgeFilter) (int, error) {
-	if filter.ContestID == uuid.Nil {
+	if filter.ContestID == uuid.Nil() {
 		return 0, pkg.AtField("/contest_id", pkg.Invalid(pkg.ErrRequired, "contest id is required", nil))
 	}
 
@@ -301,7 +301,7 @@ func (uc *SubmissionsUseCase) RejudgeSubmissions(ctx context.Context, filter sub
 	var rejudgedIDs []uuid.UUID
 
 	err := access.WithinContest(ctx, uc.transactor, filter.ContestID, accessmodel.ContestManage, func(tx SubmissionTxStore, _ access.ContestAccess) error {
-		if filter.SubmissionID != nil && *filter.SubmissionID != uuid.Nil {
+		if filter.SubmissionID != nil && *filter.SubmissionID != uuid.Nil() {
 			sub, err := tx.GetSubmission(ctx, *filter.SubmissionID)
 			if err != nil {
 				return err

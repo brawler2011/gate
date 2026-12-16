@@ -21,12 +21,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/go-faster/jx"
-	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 	_ "golang.org/x/image/webp"
 )
@@ -139,7 +139,7 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		req := httptest.NewRequest(http.MethodPost, "/posts", body)
 		req.Header.Set("Content-Type", writer.FormDataContentType())
 		req.Header.Set("X-Test-User-ID", admin.Id.String())
-		req.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 
 		rec := httptest.NewRecorder()
 		s.handler.ServeHTTP(rec, req)
@@ -154,7 +154,7 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		impReq := httptest.NewRequest(http.MethodPost, "/problem-imports", impBody)
 		impReq.Header.Set("Content-Type", impWriter.FormDataContentType())
 		impReq.Header.Set("X-Test-User-ID", admin.Id.String())
-		impReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+		impReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 
 		impRec := httptest.NewRecorder()
 		s.handler.ServeHTTP(impRec, impReq)
@@ -197,7 +197,7 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		badOrgReq := httptest.NewRequest(http.MethodPost,
 			fmt.Sprintf("/organizations/%s/members?user_id=%s&role=viewer", org.Login, other.Id), nil)
 		badOrgReq.Header.Set("X-Test-User-ID", owner.Id.String())
-		badOrgReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+		badOrgReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 		badOrgRec := httptest.NewRecorder()
 		s.handler.ServeHTTP(badOrgRec, badOrgReq)
 		s.Equal(http.StatusBadRequest, badOrgRec.Code, "invalid org role must return 400")
@@ -220,7 +220,7 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		badTeamReq := httptest.NewRequest(http.MethodPatch,
 			fmt.Sprintf("/teams/%s/members?user_id=%s&role=admin", teamID, other.Id), nil)
 		badTeamReq.Header.Set("X-Test-User-ID", owner.Id.String())
-		badTeamReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+		badTeamReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 		badTeamRec := httptest.NewRecorder()
 		s.handler.ServeHTTP(badTeamRec, badTeamReq)
 		s.Equal(http.StatusBadRequest, badTeamRec.Code, "invalid team role must return 400")
@@ -239,7 +239,7 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		badContestReq := httptest.NewRequest(http.MethodPatch,
 			fmt.Sprintf("/contests/%s/members?user_id=%s&role=viewer", contestID, other.Id), nil)
 		badContestReq.Header.Set("X-Test-User-ID", owner.Id.String())
-		badContestReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+		badContestReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 		badContestRec := httptest.NewRecorder()
 		s.handler.ServeHTTP(badContestRec, badContestReq)
 		s.Equal(http.StatusBadRequest, badContestRec.Code, "invalid contest role must return 400")
@@ -248,14 +248,14 @@ func (s *IntegrationTestSuite) TestOpenAPIAlignment() {
 		badContestTeamReq := httptest.NewRequest(http.MethodPatch,
 			fmt.Sprintf("/contests/%s/teams?team_id=%s&role=invalid_role", contestID, teamID), nil)
 		badContestTeamReq.Header.Set("X-Test-User-ID", owner.Id.String())
-		badContestTeamReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+		badContestTeamReq.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 		badContestTeamRec := httptest.NewRecorder()
 		s.handler.ServeHTTP(badContestTeamRec, badContestTeamReq)
 		s.Equal(http.StatusBadRequest, badContestTeamRec.Code, "invalid contest team role must return 400")
 	})
 
 	s.Run("ErrorEnvelopeFormat", func() {
-		req := httptest.NewRequest(http.MethodGet, "/posts/"+uuid.NewString(), nil)
+		req := httptest.NewRequest(http.MethodGet, "/posts/"+uuid.New().String(), nil)
 		req.Header.Set("X-Request-ID", "envelope-test-id")
 
 		rec := httptest.NewRecorder()

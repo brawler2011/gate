@@ -3,10 +3,10 @@ package access
 import (
 	"context"
 	"time"
+	"uuid"
 
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 // Facts carry the actor's effective role from the *_access views; site administration is applied by the policy.

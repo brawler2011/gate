@@ -3,8 +3,8 @@ package problemsmodel
 import (
 	"encoding/json"
 	"testing"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,7 +36,9 @@ func TestSavedInputsFollowAuthorRecipe(t *testing.T) {
 		{"language", func(d *Draft, _ map[uuid.UUID]string) { d.Generators[0].Language = "cpp20" }, false},
 		{"arguments", func(d *Draft, _ map[uuid.UUID]string) { d.Tests[0].Input.Steps[0].Args = []string{"new seed"} }, false},
 		{"library", func(d *Draft, _ map[uuid.UUID]string) { d.Library["lib.h"] = DraftLibraryFile{Content: "changed"} }, false},
-		{"generator file", func(d *Draft, _ map[uuid.UUID]string) { d.Generators[0].Files["gen.h"] = DraftLibraryFile{Content: "changed"} }, false},
+		{"generator file", func(d *Draft, _ map[uuid.UUID]string) {
+			d.Generators[0].Files["gen.h"] = DraftLibraryFile{Content: "changed"}
+		}, false},
 		{"binary", func(_ *Draft, hashes map[uuid.UUID]string) { hashes[blob] = "new binary" }, false},
 		{"file selector", func(d *Draft, _ map[uuid.UUID]string) { d.Tests[0].Input.File = "b.in" }, false},
 		{"explicit regeneration", func(d *Draft, _ map[uuid.UUID]string) { d.Tests[0].Input.ObjectID = nil; d.Tests[0].Input.Key = "" }, false},

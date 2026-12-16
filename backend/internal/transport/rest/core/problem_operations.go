@@ -3,13 +3,13 @@ package core
 import (
 	"context"
 	"io"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type PackagesReader interface {
@@ -55,7 +55,7 @@ func (h *CoreServer) StartProblemImport(ctx context.Context, req *corev1.StartPr
 	if req == nil || req.Package.File == nil {
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "expected 'package' field")
 	}
-	imp, err := h.ProblemDrafts.StartImport(ctx, params.OrganizationID.Or(uuid.Nil), req.Title.Or(""), req.Package.Name, req.Package.File)
+	imp, err := h.ProblemDrafts.StartImport(ctx, params.OrganizationID.Or(uuid.Nil()), req.Title.Or(""), req.Package.Name, req.Package.File)
 	if err != nil {
 		return nil, err
 	}

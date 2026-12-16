@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/outputs"
 
@@ -10,7 +11,6 @@ import (
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSubmissionRequestModel, params corev1.CreateSubmissionParams) (*corev1.CreationResponseModel, error) {

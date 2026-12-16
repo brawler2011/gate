@@ -2,9 +2,9 @@ package notifications
 
 import (
 	"context"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/google/uuid"
 )
 
 type NotificationsRepo interface {

@@ -1,9 +1,10 @@
 package access
 
 import (
+	"uuid"
+
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 // rank is the actor's strength on a resource: guests hold nothing and site administrators hold the top role.

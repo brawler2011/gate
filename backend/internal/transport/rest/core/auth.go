@@ -2,10 +2,10 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
-	"github.com/google/uuid"
 )
 
 func (h *CoreServer) Register(ctx context.Context, req *corev1.RegisterRequestModel) (*corev1.AuthResponseModel, error) {
@@ -52,7 +52,7 @@ func (h *CoreServer) VerifyEmail(ctx context.Context, req *corev1.VerifyEmailReq
 
 	var cookie corev1.OptString
 	var sessOpt corev1.OptUUID
-	if sessionID != uuid.Nil {
+	if sessionID != uuid.Nil() {
 		cookie = corev1.NewOptString(h.sessionCookie(sessionID))
 		sessOpt = corev1.NewOptUUID(sessionID)
 	}

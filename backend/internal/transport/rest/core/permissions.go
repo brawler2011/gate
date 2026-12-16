@@ -2,11 +2,11 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/google/uuid"
 )
 
 type PermissionLoader interface {

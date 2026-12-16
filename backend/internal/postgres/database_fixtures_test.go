@@ -13,9 +13,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -82,7 +82,7 @@ func migratedSchema(tb testing.TB) *pgxpool.Config {
 	tb.Cleanup(func() { require.NoError(tb, admin.Close(ctx)) })
 	_, err = admin.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public")
 	require.NoError(tb, err)
-	schema := "bench_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	schema := "bench_" + strings.ReplaceAll(uuid.New().String(), "-", "")
 	_, err = admin.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize())
 	require.NoError(tb, err)
 	tb.Cleanup(func() {

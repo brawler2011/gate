@@ -5,9 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"math"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/google/uuid"
 )
 
 // Hash collisions only add contention; fixed-width UUIDs and namespaces separate lock domains.

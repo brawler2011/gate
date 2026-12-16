@@ -5,18 +5,18 @@ package integration
 import (
 	"net/http"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 // An olympiad with paper statements hides participants' own results until the end so a remote helper learns nothing.
 func (s *IntegrationTestSuite) TestHiddenOwnResultsUntilTheEnd() {
-	admin := s.createUser("admin_hidden_"+uuid.NewString()[:8], accessmodel.UserRoleAdmin)
-	participant := s.createUser("participant_hidden_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("hidden-"+uuid.NewString()[:8], "Hidden Results", admin.Id)
+	admin := s.createUser("admin_hidden_"+uuid.New().String()[:8], accessmodel.UserRoleAdmin)
+	participant := s.createUser("participant_hidden_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("hidden-"+uuid.New().String()[:8], "Hidden Results", admin.Id)
 	problem, err := s.client.CreateProblem(withTestUser(s.ctx, admin.Id), corev1.CreateProblemParams{
 		Title: "Hidden", OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
 	s.Require().NoError(err)
@@ -76,9 +76,9 @@ func (s *IntegrationTestSuite) TestHiddenOwnResultsUntilTheEnd() {
 
 // A group whose policy shows only points must not reveal which of its tests failed, in lists either.
 func (s *IntegrationTestSuite) TestGroupFeedbackHidesFailedTestInLists() {
-	admin := s.createUser("admin_groups_"+uuid.NewString()[:8], accessmodel.UserRoleAdmin)
-	participant := s.createUser("participant_groups_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("groups-"+uuid.NewString()[:8], "Group Feedback", admin.Id)
+	admin := s.createUser("admin_groups_"+uuid.New().String()[:8], accessmodel.UserRoleAdmin)
+	participant := s.createUser("participant_groups_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("groups-"+uuid.New().String()[:8], "Group Feedback", admin.Id)
 	problem, err := s.client.CreateProblem(withTestUser(s.ctx, admin.Id), corev1.CreateProblemParams{
 		Title: "Groups", OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
 	s.Require().NoError(err)

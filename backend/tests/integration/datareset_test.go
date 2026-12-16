@@ -14,11 +14,11 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/datareset"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	"github.com/docker/go-connections/nat"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
@@ -93,7 +93,7 @@ func newResetStores(t *testing.T, ctx context.Context) datareset.Stores {
 	t.Helper()
 
 	admin := sharedPostgres(t)
-	name := "t_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	name := "t_" + strings.ReplaceAll(uuid.New().String(), "-", "")
 	conn, err := pgx.Connect(ctx, admin)
 	require.NoError(t, err)
 	_, err = conn.Exec(ctx, "CREATE DATABASE "+name)

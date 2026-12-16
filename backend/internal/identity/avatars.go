@@ -13,12 +13,12 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 	_ "golang.org/x/image/webp"
 )
 
@@ -65,11 +65,11 @@ func (uc *AvatarsUseCase) UploadAvatar(
 ) (uuid.UUID, error) {
 	user, err := uc.usersRepo.GetUserByUsername(ctx, username)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to get user: %w", err)
+		return uuid.Nil(), fmt.Errorf("failed to get user: %w", err)
 	}
 
 	if err := accessmodel.RequireSelfOrAdmin(ctx, user.Id); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 
 	ext := strings.ToLower(filepath.Ext(filename))
@@ -81,17 +81,17 @@ func (uc *AvatarsUseCase) UploadAvatar(
 		".webp": true,
 	}
 	if !allowedExts[ext] {
-		return uuid.Nil, pkg.Wrap(pkg.ErrUnsupportedImage, nil, "invalid avatar file extension")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrUnsupportedImage, nil, "invalid avatar file extension")
 	}
 
 	img, _, err := image.Decode(fileReader)
 	if err != nil {
-		return uuid.Nil, pkg.Wrap(pkg.ErrUnsupportedImage, err, "failed to decode avatar image")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrUnsupportedImage, err, "failed to decode avatar image")
 	}
 
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
-		return uuid.Nil, fmt.Errorf("failed to encode avatar to PNG: %w", err)
+		return uuid.Nil(), fmt.Errorf("failed to encode avatar to PNG: %w", err)
 	}
 
 	imgID := uuid.New()
@@ -99,7 +99,7 @@ func (uc *AvatarsUseCase) UploadAvatar(
 
 	err = uc.storage.UploadFile(ctx, uc.avatarBucket, key, &buf, "image/png")
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to upload avatar: %w", err)
+		return uuid.Nil(), fmt.Errorf("failed to upload avatar: %w", err)
 	}
 
 	var oldAvatar *string
@@ -114,7 +114,7 @@ func (uc *AvatarsUseCase) UploadAvatar(
 
 	if err != nil {
 		uc.deleteAvatarFile(ctx, key)
-		return uuid.Nil, fmt.Errorf("failed to update user avatar: %w", err)
+		return uuid.Nil(), fmt.Errorf("failed to update user avatar: %w", err)
 	}
 
 	if oldAvatar != nil && *oldAvatar != "" {

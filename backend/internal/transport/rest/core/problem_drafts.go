@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type ProblemDraftUC interface {

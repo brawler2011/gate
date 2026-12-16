@@ -2,11 +2,11 @@ package postgres
 
 import (
 	"context"
+	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -27,7 +27,7 @@ func (r *DraftsRepo) CreateDraft(ctx context.Context, userID uuid.UUID, creation
 		Code:      creation.Code,
 	})
 	if err != nil {
-		return uuid.Nil, dbError("create draft", err)
+		return uuid.Nil(), dbError("create draft", err)
 	}
 	return id, nil
 }

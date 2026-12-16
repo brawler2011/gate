@@ -7,8 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // GenerationKey excludes the environment so Gate updates cannot replace saved inputs.

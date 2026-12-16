@@ -7,15 +7,15 @@ import (
 	"net/http"
 	"sort"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestListTeamsSearchVisibilityAndPagination() {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	owner := s.createUser("list_owner_"+suffix, accessmodel.UserRoleUser)
 	member := s.createUser("list_member_"+suffix, accessmodel.UserRoleUser)
 	orgAdmin := s.createUser("list_org_admin_"+suffix, accessmodel.UserRoleUser)
@@ -29,7 +29,7 @@ func (s *IntegrationTestSuite) TestListTeamsSearchVisibilityAndPagination() {
 	createdAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	create := func(orgID uuid.UUID, name string) organizationsmodel.Team {
 		team, err := s.teamsRepo.CreateTeam(s.ctx, &organizationsmodel.CreateTeamInput{
-			OrganizationID: orgID, Name: name, Slug: uuid.NewString(),
+			OrganizationID: orgID, Name: name, Slug: uuid.New().String(),
 		})
 		s.Require().NoError(err)
 		_, err = s.dbPool.Exec(s.ctx, "UPDATE teams SET created_at = $2 WHERE id = $1", team.ID, createdAt)
@@ -160,7 +160,7 @@ func (s *IntegrationTestSuite) TestListTeamsSearchVisibilityAndPagination() {
 }
 
 func (s *IntegrationTestSuite) TestListTeamsDefaultPageSize() {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	user := s.createUser("list_default_"+suffix, accessmodel.UserRoleUser)
 	org := s.createOrganization("list_default_"+suffix, "Default page size", user.Id)
 	_, err := s.dbPool.Exec(s.ctx, `WITH inserted AS (

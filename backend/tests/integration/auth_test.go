@@ -8,17 +8,17 @@ import (
 	"encoding/hex"
 	"net/http"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	identity "github.com/brawler2011/gate/backend/internal/identity"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestAuth() {
 	s.Run("Register", func() {
-		username := "testauth_" + uuid.NewString()[:8]
+		username := "testauth_" + uuid.New().String()[:8]
 		email := username + "@example.com"
 		password := "password123"
 
@@ -75,7 +75,7 @@ func (s *IntegrationTestSuite) TestAuth() {
 	})
 
 	s.Run("Login", func() {
-		username := "loginuser_" + uuid.NewString()[:8]
+		username := "loginuser_" + uuid.New().String()[:8]
 		email := username + "@example.com"
 		password := "securepassword"
 
@@ -143,7 +143,7 @@ func (s *IntegrationTestSuite) TestAuth() {
 	})
 
 	s.Run("Logout", func() {
-		username := "logoutuser_" + uuid.NewString()[:8]
+		username := "logoutuser_" + uuid.New().String()[:8]
 		email := username + "@example.com"
 		password := "anotherpassword"
 
@@ -181,7 +181,7 @@ func (s *IntegrationTestSuite) TestAuth() {
 	})
 
 	s.Run("Sliding Session authentication", func() {
-		username := "slidinguser_" + uuid.NewString()[:8]
+		username := "slidinguser_" + uuid.New().String()[:8]
 		email := username + "@example.com"
 		password := "slidingpass"
 
@@ -226,7 +226,7 @@ func (s *IntegrationTestSuite) TestAuth() {
 	})
 
 	s.Run("Session lifetimes and cleanup", func() {
-		username := "lifetimesuser_" + uuid.NewString()[:8]
+		username := "lifetimesuser_" + uuid.New().String()[:8]
 		email := username + "@example.com"
 		password := "lifetimespass"
 
@@ -350,7 +350,7 @@ func (s *IntegrationTestSuite) requireSessionCookie(value string, maxAge int) {
 }
 
 func (s *IntegrationTestSuite) TestSessionCookieLifecycle() {
-	username := "cookie_" + uuid.NewString()[:8]
+	username := "cookie_" + uuid.New().String()[:8]
 	registered, err := s.client.Register(s.ctx, &corev1.RegisterRequestModel{
 		Username: username, Email: username + "@example.com", Password: "Password123!",
 	})
@@ -359,7 +359,7 @@ func (s *IntegrationTestSuite) TestSessionCookieLifecycle() {
 
 	repo := pgstore.NewAuthRepo(s.dbPool)
 	createToken := func(tokenType identitymodel.AuthTokenType) string {
-		token := uuid.NewString()
+		token := uuid.New().String()
 		digest := sha256.Sum256([]byte(token))
 		s.Require().NoError(repo.CreateAuthToken(s.ctx, identitymodel.CreateAuthTokenParams{
 			ID: uuid.New(), UserID: registered.User.ID, TokenType: tokenType,

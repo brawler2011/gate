@@ -5,20 +5,20 @@ package integration
 import (
 	"net/http"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/internal/judging"
-	"github.com/google/uuid"
+	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 )
 
 // Contest submissions are judged on pretests until the end; system testing then rejudges them on all tests once.
 func (s *IntegrationTestSuite) TestSystemTestingAfterPretests() {
-	admin := s.createUser("admin_pretests_"+uuid.NewString()[:8], accessmodel.UserRoleAdmin)
-	participant := s.createUser("participant_pretests_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("pretests-"+uuid.NewString()[:8], "Pretests", admin.Id)
+	admin := s.createUser("admin_pretests_"+uuid.New().String()[:8], accessmodel.UserRoleAdmin)
+	participant := s.createUser("participant_pretests_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("pretests-"+uuid.New().String()[:8], "Pretests", admin.Id)
 	problem, err := s.client.CreateProblem(withTestUser(s.ctx, admin.Id), corev1.CreateProblemParams{
 		Title: "Pretests", OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
 	s.Require().NoError(err)

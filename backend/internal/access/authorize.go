@@ -2,17 +2,17 @@ package access
 
 import (
 	"context"
+	"uuid"
 
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // Actor reloads the caller so role and expiry changes apply to the next request; guests stay guests.
 func Actor(ctx context.Context, l Loader) (m.User, error) {
 	id := m.UserFromContext(ctx).Id
-	if id == uuid.Nil {
+	if id == uuid.Nil() {
 		return m.Guest, nil
 	}
 	actor, err := l.Actor(ctx, id)
@@ -188,7 +188,7 @@ func (a ContestAccess) ChangeMember(target uuid.UUID, current, next m.ContestRol
 
 // ChangeTeam authorizes a team grant on the contest; a team is never the caller.
 func (a ContestAccess) ChangeTeam(current, next m.ContestRole) error {
-	return changeMember(a.Actor, uuid.Nil, a.Can(m.ContestManage), a.Facts.Role, current, next)
+	return changeMember(a.Actor, uuid.Nil(), a.Can(m.ContestManage), a.Facts.Role, current, next)
 }
 
 func changeMember[R m.Role](actor m.User, target uuid.UUID, manage bool, role, current, next R) error {

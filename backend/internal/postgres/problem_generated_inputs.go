@@ -3,11 +3,11 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func (r *ProblemDraftsRepo) RecordGeneratedInputs(ctx context.Context, id, token uuid.UUID, inputs []model.GeneratedInput) error {

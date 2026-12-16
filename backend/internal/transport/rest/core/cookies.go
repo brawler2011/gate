@@ -2,8 +2,7 @@ package core
 
 import (
 	"net/http"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 func (h *CoreServer) sessionCookie(sessionID uuid.UUID) string {
