@@ -18,7 +18,7 @@ tasks:
     deps: [be:dev, fe:dev]
 
   infra:up:
-    desc: Start local Docker Compose services (PostgreSQL, SeaweedFS, go-judge, typeset)
+    desc: Start local Docker Compose services (PostgreSQL, Valkey, SeaweedFS, go-judge, typeset)
     deps: [judge:image, typeset:image]
     vars:
       JUDGE_IMAGE:
@@ -35,7 +35,7 @@ tasks:
     desc: Stop local services, keeping volumes (pass -- -v to wipe data)
     cmds:
       - >-
-        POSTGRES_PASSWORD=_ S3_ACCESS_KEY=_ S3_SECRET_KEY=_ JUDGE_IMAGE=_ TYPESET_IMAGE=_
+        POSTGRES_PASSWORD=_ VALKEY_PASSWORD=_ S3_ACCESS_KEY=_ S3_SECRET_KEY=_ JUDGE_IMAGE=_ TYPESET_IMAGE=_
         docker compose -f deploy/local/compose.yaml down {{.CLI_ARGS}}
 
   # --- Verification ---
@@ -183,11 +183,11 @@ tasks:
     desc: Validate Docker Compose files
     cmds:
       - >-
-        POSTGRES_PASSWORD=lint S3_ACCESS_KEY=lint S3_SECRET_KEY=lint
+        POSTGRES_PASSWORD=lint VALKEY_PASSWORD=lint S3_ACCESS_KEY=lint S3_SECRET_KEY=lint
         JUDGE_IMAGE=lint TYPESET_IMAGE=lint
         docker compose -f deploy/local/compose.yaml config -q
       - >-
-        IMAGE_TAG=lint POSTGRES_PASSWORD=lint POSTGRES_DSN=lint
+        IMAGE_TAG=lint POSTGRES_PASSWORD=lint VALKEY_PASSWORD=lint POSTGRES_DSN=lint
         S3_ACCESS_KEY=lint S3_SECRET_KEY=lint RESEND_API_KEY=lint
         docker compose -f deploy/prod/compose.yaml config -q
 

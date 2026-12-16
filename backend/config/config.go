@@ -15,6 +15,7 @@ import (
 )
 
 type Config struct {
+	Valkey   Valkey        `yaml:"valkey"`
 	HTTP     HTTP          `yaml:"http"`
 	GoJudge  GoJudge       `yaml:"go_judge"`
 	Typeset  Typeset       `yaml:"typeset"`
@@ -24,6 +25,10 @@ type Config struct {
 	Problems ProblemPolicy `yaml:"problems"`
 
 	Secrets Secrets `yaml:"-"`
+}
+
+type Valkey struct {
+	Address string `yaml:"address"`
 }
 
 type HTTP struct {
@@ -154,10 +159,11 @@ func (m Mode) Worker() bool { return m != ModeAPI }
 
 // Secrets come only from the environment.
 type Secrets struct {
-	PostgresDSN  string `env:"POSTGRES_DSN"`
-	S3AccessKey  string `env:"S3_ACCESS_KEY"`
-	S3SecretKey  string `env:"S3_SECRET_KEY"`
-	ResendAPIKey string `env:"RESEND_API_KEY"`
+	ValkeyPassword string `env:"VALKEY_PASSWORD"`
+	PostgresDSN    string `env:"POSTGRES_DSN"`
+	S3AccessKey    string `env:"S3_ACCESS_KEY"`
+	S3SecretKey    string `env:"S3_SECRET_KEY"`
+	ResendAPIKey   string `env:"RESEND_API_KEY"`
 }
 
 // Read decodes a config file without secrets or validation, so tests can share the deploy configs.
@@ -195,6 +201,10 @@ func Load(path string, mode Mode) (Config, error) {
 func (c Config) Validate(mode Mode) error {
 	var v validator
 	v.required("http.address", c.HTTP.Address)
+	if mode.API() {
+		v.required("valkey.address", c.Valkey.Address)
+		v.required("VALKEY_PASSWORD", c.Secrets.ValkeyPassword)
+	}
 	if mode.Worker() {
 		v.url("go_judge.http_url", c.GoJudge.HTTPURL)
 		v.check(filepath.IsAbs(c.GoJudge.WorkDir), "go_judge.work_dir", "must be an absolute path")

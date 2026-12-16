@@ -145,8 +145,8 @@ func runIsolated(t *testing.T, name string, fn func(*IntegrationTestSuite)) {
 
 func (s *IntegrationTestSuite) initApp() {
 	s.rateClock = &rateClock{}
-	s.limiter = ratelimit.New(pgstore.NewRateLimits(s.dbPool))
-	s.limiter.Clock = s.rateClock.now
+	s.limiter = ratelimit.New(newValkey(s.T()))
+	s.limiter.KeyPrefix = uuid.New().String() + ":"
 	s.usersRepo = pgstore.NewUsersRepo(s.dbPool)
 	s.contestsRepo = pgstore.NewContestsRepo(s.dbPool)
 	s.organizationsRepo = pgstore.NewOrganizationsRepo(s.dbPool)

@@ -10,11 +10,16 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	"github.com/brawler2011/gate/backend/internal/ratelimit"
+	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/stretchr/testify/require"
+	"github.com/valkey-io/valkey-go"
 )
 
 // rateClock is the limiter's clock; the zero time means the real one.
@@ -48,6 +53,9 @@ func (s *IntegrationTestSuite) requireRateLimited(err error) {
 }
 
 func (s *IntegrationTestSuite) TestRateLimitedLogin() {
+	s.limiter.Clock = s.rateClock.now
+	now := time.Now()
+	s.rateClock.set(now)
 	name := "limited_login"
 	password := "Password12345"
 	registered, err := s.client.Register(s.ctx, &corev1.RegisterRequestModel{Username: name, Email: name + "@example.com", Password: password})
@@ -59,6 +67,9 @@ func (s *IntegrationTestSuite) TestRateLimitedLogin() {
 		_, err := s.client.Login(s.ctx, &corev1.LoginRequestModel{Identifier: identifier, Password: password})
 		return err
 	}
+	s.rateClock.set(now.Add(-5 * time.Minute))
+	s.Equal(http.StatusUnauthorized, s.getStatusCode(login("wrong-password")))
+	s.rateClock.set(now)
 	for attempt := range 15 {
 		identifier = name
 		if attempt%2 == 0 {
@@ -76,7 +87,10 @@ func (s *IntegrationTestSuite) TestRateLimitedLogin() {
 		s.Equal(http.StatusUnauthorized, s.getStatusCode(login("wrong-password")))
 	}
 	s.requireRateLimited(login("wrong-password"))
-	s.rateClock.set(time.Now().Add(2 * time.Minute))
+	s.rateClock.set(now.Add(time.Minute + 500*time.Millisecond))
+	s.requireRateLimited(login("wrong-password"))
+	s.Equal("60", s.transport.lastResponse.Header.Get("Retry-After"))
+	s.rateClock.set(now.Add(2 * time.Minute))
 	s.Equal(http.StatusUnauthorized, s.getStatusCode(login("wrong-password")))
 	// Unverified accounts are rejected after the password check and do not consume failure quota.
 	other, err := s.client.Register(s.ctx, &corev1.RegisterRequestModel{Username: "unverified_limit", Email: "unverified_limit@example.com", Password: password})
@@ -86,10 +100,13 @@ func (s *IntegrationTestSuite) TestRateLimitedLogin() {
 }
 
 func (s *IntegrationTestSuite) TestRateLimitedEmail() {
+	s.limiter.Clock = s.rateClock.now
 	for _, endpoint := range []string{"register", "forgot-password"} {
 		s.Run(endpoint, func() {
 			name := "email_limit_" + uuid.New().String()[:8]
 			email := name + "@example.com"
+			now := time.Now()
+			s.rateClock.set(now)
 			register := func() error {
 				_, err := s.client.Register(s.ctx, &corev1.RegisterRequestModel{Username: name, Email: email, Password: "Password12345"})
 				return err
@@ -107,7 +124,6 @@ func (s *IntegrationTestSuite) TestRateLimitedEmail() {
 			}
 			s.requireRateLimited(send())
 			// Moving through short windows still enforces hourly and daily quotas.
-			now := time.Now()
 			for batch := 1; batch < 4; batch++ {
 				s.rateClock.set(now.Add(time.Duration(batch) * 5 * time.Minute))
 				for range 5 {
@@ -116,6 +132,7 @@ func (s *IntegrationTestSuite) TestRateLimitedEmail() {
 			}
 			s.rateClock.set(now.Add(20 * time.Minute))
 			s.requireRateLimited(send())
+			s.Equal("2400", s.transport.lastResponse.Header.Get("Retry-After"))
 			s.rateClock.set(now.Add(time.Hour))
 			for batch := 0; batch < 4; batch++ {
 				s.rateClock.set(now.Add(time.Hour + time.Duration(batch)*5*time.Minute))
@@ -139,7 +156,44 @@ func (s *IntegrationTestSuite) TestRateLimitedEmail() {
 	}
 }
 
+func TestSharedEmailQuota(t *testing.T) {
+	ctx := t.Context()
+	client := newValkey(t)
+	replicas := []*ratelimit.Limiter{ratelimit.New(client), ratelimit.New(newValkey(t))}
+	now := time.Now()
+	for _, l := range replicas {
+		l.Clock = func() time.Time { return now }
+	}
+	email := uuid.New().String() + "@example.com"
+	addresses := []string{email, strings.ToUpper(email)}
+	results := make(chan error, 32)
+	for i := range cap(results) {
+		go func() {
+			results <- replicas[i%2].Email(ctx, addresses[i%2])
+		}()
+	}
+	accepted := 0
+	for range cap(results) {
+		if err := <-results; err == nil {
+			accepted++
+		} else {
+			var limited *pkg.RateLimitError
+			require.ErrorAs(t, err, &limited)
+			require.Equal(t, 5*time.Minute, limited.RetryAfter)
+		}
+	}
+	require.Equal(t, 5, accepted)
+	ttl, err := client.Do(ctx, client.B().Pttl().Key("email:"+email).Build()).ToInt64()
+	require.NoError(t, err)
+	require.InDelta(t, (24 * time.Hour).Milliseconds(), ttl, 5000)
+
+	client.Close()
+	require.ErrorIs(t, replicas[0].Email(ctx, "other@example.com"), valkey.ErrClosing)
+	require.NoError(t, replicas[0].Allow(ctx, "local", ratelimit.SubmissionQuotas...))
+}
+
 func (s *IntegrationTestSuite) TestRateLimitedSubmissions() {
+	s.limiter.Clock = s.rateClock.now
 	user := s.createUser("limited_submitter", accessmodel.UserRoleUser)
 	other := s.createUser("other_submitter", accessmodel.UserRoleUser)
 	// Exhausted quotas return 429 before a missing problem can reach the handler.

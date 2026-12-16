@@ -1,4 +1,6 @@
 # Secrets and connection strings: deploy/local/.env.example.
+valkey:
+  address: 127.0.0.1:6379
 http:
   address: 0.0.0.0:8080
   trusted_proxy: ""

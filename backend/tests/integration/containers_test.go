@@ -20,6 +20,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
 
 	"github.com/brawler2011/gate/backend/pkg/cpus"
@@ -36,6 +37,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/valkey-io/valkey-go"
 )
 
 // Shared containers keep startup costs low; separate databases and buckets allow parallel tests.
@@ -48,6 +50,7 @@ type sharedContainers struct {
 	containers []testcontainers.Container
 	postgres   string // Empty until the shared container starts.
 	s3Endpoint string
+	valkeyAddr string
 	judge      *goJudge
 	judgeDir   string // host side of judgeMount
 }
@@ -150,6 +153,29 @@ func withDatabase(t *testing.T, connString, database string) string {
 	require.NoError(t, err)
 	u.Path = "/" + database
 	return u.String()
+}
+
+func newValkey(t *testing.T) valkey.Client {
+	t.Helper()
+	ctx := context.Background()
+	sharedMu.Lock()
+	defer sharedMu.Unlock()
+	const password = "integration"
+	if shared.valkeyAddr == "" {
+		c, err := startShared(ctx, "Valkey", testcontainers.ContainerRequest{
+			Image:        "valkey/valkey:8-alpine",
+			ExposedPorts: []string{"6379/tcp"},
+			Cmd:          []string{"valkey-server", "--requirepass", password},
+			WaitingFor:   wait.ForListeningPort("6379/tcp"),
+		})
+		require.NoError(t, err)
+		shared.valkeyAddr, err = c.PortEndpoint(ctx, "6379/tcp", "")
+		require.NoError(t, err)
+	}
+	client, err := ratelimit.OpenValkey(shared.valkeyAddr, password)
+	require.NoError(t, err)
+	t.Cleanup(client.Close)
+	return client
 }
 
 func newSeaweedBackedS3Storage(t *testing.T) (*storage.S3Storage, string) {

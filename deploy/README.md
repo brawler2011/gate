@@ -30,6 +30,7 @@ PostgreSQL, SeaweedFS, and container images share the host filesystem. SeaweedFS
 |---|---|---|
 | `SSH_HOST`, `SSH_USER`, `SSH_KEY` | repository secrets | SSH access as the deploy user |
 | `SSH_KNOWN_HOSTS` | `prod` variable | the server's host key as `gate-server <type> <key>` |
+| `VALKEY_PASSWORD` | `prod` secret | random string shared by Valkey and API instances |
 | `POSTGRES_PASSWORD` | `prod` secret | random string; the deploy workflow URI-escapes it into `POSTGRES_DSN` |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `prod` secrets | random strings shared by SeaweedFS and the backend |
 | `RESEND_API_KEY` | `prod` secret | Resend API key for email |
@@ -46,7 +47,7 @@ Workers pull jobs from PostgreSQL and objects from SeaweedFS and do not accept i
 
 ```sh
 cp deploy/local/.env.example deploy/local/.env
-task infra:up                   # PostgreSQL, SeaweedFS, go-judge, typeset on 127.0.0.1
+task infra:up                   # PostgreSQL, Valkey, SeaweedFS, go-judge, typeset on 127.0.0.1
 task be:migrate
 task dev
 ```

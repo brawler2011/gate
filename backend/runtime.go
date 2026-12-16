@@ -180,7 +180,12 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 				return err
 			}
 		}
-		api, err := apiServices(shared, languages)
+		client, err := ratelimit.OpenValkey(cfg.Valkey.Address, cfg.Secrets.ValkeyPassword)
+		if err != nil {
+			return err
+		}
+		defer client.Close()
+		api, err := apiServices(shared, languages, ratelimit.New(client))
 		if err != nil {
 			return err
 		}
@@ -326,7 +331,7 @@ func workerHandler(ready func() (bool, []string)) http.Handler {
 	return mux
 }
 
-func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) {
+func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Limiter) ([]appService, error) {
 	cfg, logger, pool, store := d.cfg, d.logger, d.pool, d.store
 
 	usersRepo := pgstore.NewUsersRepo(pool)
@@ -351,7 +356,6 @@ func apiServices(d sharedDeps, languages *sandbox.Config) ([]appService, error) 
 		}
 	}
 
-	limiter := ratelimit.New(pgstore.NewRateLimits(pool))
 	authRepo := pgstore.NewAuthRepo(pool)
 	emailService := email.NewEmailService(cfg.Email.Provider == config.EmailProviderResend, cfg.Secrets.ResendAPIKey, cfg.Email.From, cfg.Email.AppBaseURL)
 

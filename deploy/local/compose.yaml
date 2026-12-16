@@ -16,6 +16,21 @@ services:
       timeout: 5s
       retries: 10
 
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    environment:
+      REDISCLI_AUTH: ${VALKEY_PASSWORD:?}
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?}", "--appendonly", "yes"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q '^PONG'"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   seaweedfs:
     image: chrislusf/seaweedfs:4.53_full
     environment:
@@ -67,6 +82,7 @@ services:
 
 volumes:
   postgres-data:
+  valkey-data:
   seaweedfs-data:
   judge-data:
   typeset-data:
