@@ -8,42 +8,11 @@ import (
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	"github.com/brawler2011/gate/backend/pkg"
 )
-
-var (
-	contestLoginRegex     = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	reservedContestLogins = map[string]struct{}{
-		"problems":      {},
-		"teams":         {},
-		"members":       {},
-		"settings":      {},
-		"submit":        {},
-		"mysubmissions": {},
-		"submissions":   {},
-		"monitor":       {},
-	}
-)
-
-func isReservedContestLogin(login string) bool {
-	_, isReserved := reservedContestLogins[login]
-	return isReserved
-}
-
-func validateContestLogin(login string) error {
-	if len(login) < 3 || len(login) > 64 {
-		return pkg.AtField("/login", pkg.Invalid(pkg.ErrLength, "contest login must be between 3 and 64 characters", map[string]any{"min": 3, "max": 64}))
-	}
-	if !contestLoginRegex.MatchString(login) {
-		return pkg.AtField("/login", pkg.Invalid(pkg.ErrFormat, "contest login must contain only lowercase alphanumeric characters and hyphens, and cannot start or end with a hyphen", nil))
-	}
-	if isReservedContestLogin(login) {
-		return pkg.AtField("/login", pkg.Invalid(pkg.ErrReserved, fmt.Sprintf("contest login '%s' is reserved", login), nil))
-	}
-	return nil
-}
 
 func lengthError(pointer string, min, max int) error {
 	field := pointer[1:]
@@ -66,7 +35,7 @@ func validateCreateContestParams(title string, login corev1.OptString) error {
 	}
 
 	if login.IsSet() && login.Value != "" {
-		if err := validateContestLogin(login.Value); err != nil {
+		if err := contestsmodel.ValidateLogin(login.Value); err != nil {
 			return err
 		}
 	}
@@ -89,7 +58,7 @@ func validateUpdateContestRequest(params *corev1.UpdateContestRequestModel) erro
 	}
 
 	if params.Login.IsSet() {
-		if err := validateContestLogin(params.Login.Value); err != nil {
+		if err := contestsmodel.ValidateLogin(params.Login.Value); err != nil {
 			return err
 		}
 	}

@@ -1,4 +1,4 @@
-package core
+package contestsmodel
 
 import (
 	"testing"
@@ -37,9 +37,9 @@ func TestSlugifyContestTitle(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := slugifyContestTitle(tt.title)
+			result := LoginFromTitle(tt.title)
 			assert.Equal(t, tt.expected, result)
-			err := validateContestLogin(result)
+			err := ValidateLogin(result)
 			require.NoError(t, err)
 		})
 	}
@@ -54,7 +54,7 @@ func TestValidateContestLogin(t *testing.T) {
 	}
 
 	for _, login := range validLogins {
-		err := validateContestLogin(login)
+		err := ValidateLogin(login)
 		require.NoError(t, err, "expected login '%s' to be valid", login)
 	}
 
@@ -76,7 +76,7 @@ func TestValidateContestLogin(t *testing.T) {
 	}
 
 	for _, login := range invalidLogins {
-		err := validateContestLogin(login)
+		err := ValidateLogin(login)
 		require.Error(t, err, "expected login '%s' to be invalid", login)
 	}
 }

@@ -2,6 +2,7 @@
 -- name: CreateContest :one
 INSERT INTO contests (id, organization_id, visibility, title, login, description, start_time, end_time)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (organization_id, lower(login)) DO NOTHING
 RETURNING *;
 
 -- name: GetContestByID :one

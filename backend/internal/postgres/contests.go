@@ -51,6 +51,9 @@ func (r *ContestsRepo) CreateContest(ctx context.Context, params *contestsmodel.
 		StartTime:      params.StartTime,
 		EndTime:        params.EndTime,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return pkg.Wrap(pkg.ErrContestLoginTaken, nil, "contest login is taken")
+	}
 	if err != nil {
 		return dbError("create contest", err)
 	}

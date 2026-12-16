@@ -40,7 +40,7 @@ type AuthUC interface {
 
 type ContestsUC interface {
 	GetContest(ctx context.Context, id uuid.UUID) (contestsmodel.Contest, error)
-	CreateContest(ctx context.Context, c *contestsmodel.CreateContestInput) (uuid.UUID, error)
+	CreateContest(ctx context.Context, c *contestsmodel.CreateContestInput) (uuid.UUID, string, error)
 	UpdateContest(ctx context.Context, c contestsmodel.ContestUpdateInput) error
 	DeleteContest(ctx context.Context, id uuid.UUID) error
 

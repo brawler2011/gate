@@ -53,7 +53,7 @@ func (uc *ContestsUseCase) SetNotificationsUC(n NotificationsUC) {
 func (uc *ContestsUseCase) CreateContest(
 	ctx context.Context,
 	c *contestsmodel.CreateContestInput,
-) (uuid.UUID, error) {
+) (uuid.UUID, string, error) {
 	params := &contestsmodel.CreateContestParams{
 		ID:             uuid.New(),
 		OrganizationID: c.OrganizationID,
@@ -65,17 +65,27 @@ func (uc *ContestsUseCase) CreateContest(
 		EndTime:        c.EndTime,
 	}
 
+	if c.Login == "" {
+		params.Login = contestsmodel.LoginFromTitle(c.Title)
+	}
+	base := params.Login
 	err := access.WithinOrganization(ctx, uc.transactions, c.OrganizationID, accessmodel.OrganizationCreate, func(tx CommandTxStore, org access.OrganizationAccess) error {
-		if err := tx.CreateContest(ctx, params); err != nil {
+		params.Login = base
+		err := tx.CreateContest(ctx, params)
+		if c.Login == "" && errors.Is(err, pkg.ErrContestLoginTaken) {
+			params.Login = contestsmodel.SuffixedLogin(base)
+			err = tx.CreateContest(ctx, params)
+		}
+		if err != nil {
 			return fmt.Errorf("create contest: %w", err)
 		}
 		return tx.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{ContestId: params.ID, UserId: org.Actor.Id, Role: accessmodel.ContestOwner})
 	})
 	if err != nil {
-		return uuid.Nil(), err
+		return uuid.Nil(), "", err
 	}
 
-	return params.ID, nil
+	return params.ID, params.Login, nil
 }
 
 func (uc *ContestsUseCase) UpdateContest(ctx context.Context, c contestsmodel.ContestUpdateInput) error {
