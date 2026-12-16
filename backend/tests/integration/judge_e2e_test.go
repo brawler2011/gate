@@ -761,7 +761,9 @@ func TestRuntimeLimitsE2E(t *testing.T) {
 		builds, err := h.drafts.ListBuilds(h.ctx, kept)
 		require.NoError(t, err)
 		require.Len(t, builds, 1)
-		assert.Equal(t, []string{"no accepted solution runs, so the package's time limit of 60000 ms is not checked on this host"}, builds[0].Warnings)
+		report, err := h.drafts.GetBuild(h.ctx, builds[0].ID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"no accepted solution runs, so the package's time limit of 60000 ms is not checked on this host"}, report.Warnings)
 	})
 }
 

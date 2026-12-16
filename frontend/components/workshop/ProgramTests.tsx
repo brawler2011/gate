@@ -19,7 +19,7 @@ import {IconTrash} from "@tabler/icons-react";
 import {useState} from "react";
 
 import {SectionPaper} from "@/components/workshop/SectionPaper";
-import {useProblemBuilds} from "@/components/workshop/WorkshopPackagesTab";
+import {useBuildReport, useProblemBuilds} from "@/components/workshop/useProblemBuilds";
 
 import {
   removeCheckerTest,
@@ -72,9 +72,8 @@ const useProgramTestResults = (
   revision: number;
   results: Map<string, ProblemBuildProgramTest>;
 } | null => {
-  const build = useProblemBuilds(problemId, true).data?.find(
-    (item) => item.program_tests,
-  );
+  const summary = useProblemBuilds(problemId).data?.find((item) => item.has_program_tests);
+  const build = useBuildReport(problemId, summary?.id).data;
   return build?.program_tests
     ? {
       revision: build.revision,

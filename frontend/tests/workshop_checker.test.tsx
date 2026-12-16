@@ -42,7 +42,12 @@ const mockApi = (stored: ProblemDraft, builds: ProblemBuild[] = []): ProblemDraf
         return Promise.resolve(Response.json({languages: [{id: "cpp20", name: "C++20", extensions: ["cpp"], syntax: "cpp"}]}));
       }
       if (url.pathname === "/api/problems/problem/builds") {
-        return Promise.resolve(Response.json(builds));
+        return Promise.resolve(Response.json(builds.map((build) => ({
+          id: build.id, state: build.state, has_program_tests: build.program_tests !== null,
+        }))));
+      }
+      if (url.pathname.startsWith("/api/problems/problem/builds/")) {
+        return Promise.resolve(Response.json(builds.find((build) => url.pathname.endsWith(`/${build.id}`))));
       }
       if (init?.method === "PUT") {
         const saved = JSON.parse(String(init.body)) as ProblemDraft;

@@ -66,9 +66,32 @@ func (r *ProblemDraftsRepo) enqueueBuild(ctx context.Context, id uuid.UUID, expe
 }
 
 func mapProblemBuild(b sqlc.ProblemBuild) (model.ProblemBuild, error) {
-	result := model.ProblemBuild{ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision, State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts), LeaseToken: b.LeaseToken, LeaseDeadline: b.LeaseDeadline, Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, Diagnostic: b.Diagnostic, Warnings: b.Warnings}
+	result := model.ProblemBuild{
+		ProblemBuildMetadata: model.ProblemBuildMetadata{
+			ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
+			State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts),
+			Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
+		},
+		LeaseToken: b.LeaseToken, LeaseDeadline: b.LeaseDeadline,
+	}
 	if err := json.Unmarshal(b.Snapshot, &result.Snapshot); err != nil {
 		return result, dbError("decode build snapshot", err)
+	}
+	return result, nil
+}
+
+func (r *ProblemDraftsRepo) GetBuild(ctx context.Context, id uuid.UUID) (model.ProblemBuildReport, error) {
+	b, err := sqlc.New(r.pool).ReadProblemBuildReport(ctx, id)
+	if err != nil {
+		return model.ProblemBuildReport{}, dbError("get build", err)
+	}
+	result := model.ProblemBuildReport{
+		ProblemBuildMetadata: model.ProblemBuildMetadata{
+			ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
+			State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts),
+			Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
+		},
+		Diagnostic: b.Diagnostic, Warnings: b.Warnings,
 	}
 	if b.Solutions != nil {
 		if err := json.Unmarshal(b.Solutions, &result.Solutions); err != nil {
@@ -81,14 +104,6 @@ func mapProblemBuild(b sqlc.ProblemBuild) (model.ProblemBuild, error) {
 		}
 	}
 	return result, nil
-}
-
-func (r *ProblemDraftsRepo) GetBuild(ctx context.Context, id uuid.UUID) (model.ProblemBuild, error) {
-	row, err := sqlc.New(r.pool).ReadProblemBuild(ctx, id)
-	if err != nil {
-		return model.ProblemBuild{}, dbError("get build", err)
-	}
-	return mapProblemBuild(row)
 }
 
 func (r *ProblemDraftsRepo) ClaimBuild(ctx context.Context, lease time.Duration) (model.ProblemBuild, error) {
@@ -283,18 +298,21 @@ func (r *ProblemDraftsRepo) cancelBuild(ctx context.Context, id uuid.UUID) error
 	return commitTx(ctx, tx)
 }
 
-func (r *ProblemDraftsRepo) ListBuilds(ctx context.Context, id uuid.UUID) ([]model.ProblemBuild, error) {
-	ids, err := sqlc.New(r.pool).ListProblemBuildIDs(ctx, id)
+func (r *ProblemDraftsRepo) ListBuilds(ctx context.Context, id uuid.UUID) ([]model.ProblemBuildSummary, error) {
+	rows, err := sqlc.New(r.pool).ListProblemBuildSummaries(ctx, id)
 	if err != nil {
 		return nil, dbError("list builds", err)
 	}
-	result := make([]model.ProblemBuild, 0, len(ids))
-	for _, bid := range ids {
-		b, err := r.GetBuild(ctx, bid)
-		if err != nil {
-			return nil, err
+	result := make([]model.ProblemBuildSummary, len(rows))
+	for i, b := range rows {
+		result[i] = model.ProblemBuildSummary{
+			ProblemBuildMetadata: model.ProblemBuildMetadata{
+				ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
+				State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts),
+				Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
+			},
+			HasMessages: b.HasMessages, HasSolutions: b.HasSolutions, HasProgramTests: b.HasProgramTests,
 		}
-		result = append(result, b)
 	}
 	return result, nil
 }

@@ -19,8 +19,8 @@ type ProblemDraftUC interface {
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, uuid.UUID, int64, model.Draft) (model.Draft, error)
 	RequestBuild(context.Context, uuid.UUID, int64) (uuid.UUID, error)
-	GetBuild(context.Context, uuid.UUID, uuid.UUID) (model.ProblemBuild, error)
-	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuild, error)
+	GetBuild(context.Context, uuid.UUID, uuid.UUID) (model.ProblemBuildReport, error)
+	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuildSummary, error)
 	CancelBuild(context.Context, uuid.UUID, uuid.UUID) error
 	Upload(context.Context, uuid.UUID, int64, model.UploadChange, map[string]io.Reader) (model.Draft, error)
 	StartImport(ctx context.Context, org uuid.UUID, title, name string, archive io.Reader) (model.ProblemImport, error)
@@ -97,16 +97,24 @@ func (h *CoreServer) GetProblemBuild(ctx context.Context, p corev1.GetProblemBui
 	}
 	return draftContract[corev1.ProblemBuild](b)
 }
-func (h *CoreServer) ListProblemBuilds(ctx context.Context, p corev1.ListProblemBuildsParams) ([]corev1.ProblemBuild, error) {
+func (h *CoreServer) ListProblemBuilds(ctx context.Context, p corev1.ListProblemBuildsParams) ([]corev1.ProblemBuildSummary, error) {
 	builds, err := h.ProblemDrafts.ListBuilds(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
-	result, err := draftContract[[]corev1.ProblemBuild](builds)
-	if err != nil {
-		return nil, err
+	result := make([]corev1.ProblemBuildSummary, len(builds))
+	for i, b := range builds {
+		result[i] = corev1.ProblemBuildSummary{
+			ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
+			State: corev1.ProblemBuildSummaryState(b.State), Attempt: int64(b.Attempt), MaxAttempts: int64(b.MaxAttempts),
+			Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: corev1.NilDateTime{Null: b.FinishedAt == nil},
+			HasMessages: b.HasMessages, HasSolutions: b.HasSolutions, HasProgramTests: b.HasProgramTests,
+		}
+		if b.FinishedAt != nil {
+			result[i].FinishedAt.SetTo(*b.FinishedAt)
+		}
 	}
-	return *result, nil
+	return result, nil
 }
 func (h *CoreServer) CancelProblemBuild(ctx context.Context, _ *corev1.CancelProblemBuildRequestModel, p corev1.CancelProblemBuildParams) (*corev1.ProblemBuildCancelled, error) {
 	if err := h.ProblemDrafts.CancelBuild(ctx, p.ID, p.BuildId); err != nil {

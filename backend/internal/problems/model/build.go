@@ -18,24 +18,39 @@ type BuildOptions struct {
 	Lease       time.Duration
 }
 
+type ProblemBuildMetadata struct {
+	ID             uuid.UUID  `json:"id"`
+	ProblemID      uuid.UUID  `json:"problem_id"`
+	OrganizationID uuid.UUID  `json:"organization_id"`
+	Revision       int64      `json:"revision"`
+	State          string     `json:"state"`
+	Attempt        int        `json:"attempt"`
+	MaxAttempts    int        `json:"max_attempts"`
+	Deadline       time.Time  `json:"deadline"`
+	CreatedAt      time.Time  `json:"created_at"`
+	FinishedAt     *time.Time `json:"finished_at"`
+}
+
+type ProblemBuildSummary struct {
+	ProblemBuildMetadata
+	HasMessages     bool
+	HasSolutions    bool
+	HasProgramTests bool
+}
+
+type ProblemBuildReport struct {
+	ProblemBuildMetadata
+	Diagnostic   json.RawMessage     `json:"diagnostic"`
+	Solutions    []SolutionResult    `json:"solutions"`
+	ProgramTests []ProgramTestResult `json:"program_tests"`
+	Warnings     []string            `json:"warnings"`
+}
+
 type ProblemBuild struct {
-	ID             uuid.UUID           `json:"id"`
-	ProblemID      uuid.UUID           `json:"problem_id"`
-	OrganizationID uuid.UUID           `json:"organization_id"`
-	Revision       int64               `json:"revision"`
-	Snapshot       BuildSnapshot       `json:"-"`
-	State          string              `json:"state"`
-	Attempt        int                 `json:"attempt"`
-	MaxAttempts    int                 `json:"max_attempts"`
-	LeaseToken     *uuid.UUID          `json:"-"`
-	LeaseDeadline  *time.Time          `json:"-"`
-	Deadline       time.Time           `json:"deadline"`
-	CreatedAt      time.Time           `json:"created_at"`
-	FinishedAt     *time.Time          `json:"finished_at"`
-	Diagnostic     json.RawMessage     `json:"diagnostic"`
-	Solutions      []SolutionResult    `json:"solutions"`
-	ProgramTests   []ProgramTestResult `json:"program_tests"`
-	Warnings       []string            `json:"warnings"`
+	ProblemBuildMetadata
+	Snapshot      BuildSnapshot `json:"-"`
+	LeaseToken    *uuid.UUID    `json:"-"`
+	LeaseDeadline *time.Time    `json:"-"`
 }
 
 type StoredObject struct {

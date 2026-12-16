@@ -3,7 +3,7 @@
 import {Alert, Anchor, Badge, Box, Button, Code, Group, List, Loader, Pagination, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconDownload} from "@tabler/icons-react";
-import {useMutation, useQuery, useQueryClient, type UseQueryResult} from "@tanstack/react-query";
+import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {useEffect, useState} from "react";
 
 import {SectionPaper} from "@/components/workshop/SectionPaper";
@@ -11,6 +11,7 @@ import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 
 import {errorMessage, useProblemDraft} from "./draft/useDraft";
+import {isBuildActive, useBuildReport, useProblemBuilds} from "./useProblemBuilds";
 
 import type {ProblemBuild} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -26,8 +27,6 @@ const STATE_BADGES: Record<ProblemBuild["state"], {color: string; label: string}
   failed: {color: "red", label: "Ошибка"},
   cancelled: {color: "yellow", label: "Отменена"},
 };
-
-const ACTIVE_STATES = new Set<ProblemBuild["state"]>(["queued", "running"]);
 
 const formatDateTime = (iso: string | null): string =>
   iso ? new Date(iso).toLocaleString("ru-RU", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "—";
@@ -56,24 +55,36 @@ const DiagnosticView = ({diagnostic}: {diagnostic: ProblemBuild["diagnostic"]}):
   );
 };
 
-// Polls while a build is queued or running.
-export const useProblemBuilds = (problemId: string, enabled = true): UseQueryResult<ProblemBuild[]> =>
-  useQuery({
-    queryKey: ["problem-builds", problemId],
-    queryFn: () => unwrap(api.GET("/problems/{id}/builds", {params: {path: {id: problemId}}})),
-    refetchInterval: (query) => (query.state.data?.some((build) => ACTIVE_STATES.has(build.state)) ? 2000 : false),
-    enabled,
-  });
+const BuildMessages = ({problemId, buildId}: Props & {buildId: string}): ReactNode => {
+  const report = useBuildReport(problemId, buildId);
+  if (report.isPending) {
+    return <Loader size="xs" />;
+  }
+  if (report.error) {
+    return <Text size="sm" c="red">{report.error.message}</Text>;
+  }
+  return (
+    <>
+      <DiagnosticView diagnostic={report.data.diagnostic} />
+      {report.data.warnings.map((warning) => (
+        <Text key={warning} size="xs" c="orange">
+          {warning}
+        </Text>
+      ))}
+    </>
+  );
+};
 
 export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
   const queryClient = useQueryClient();
   const draft = useProblemDraft(problemId);
   const [problems, setProblems] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<string>();
 
   const builds = useProblemBuilds(problemId);
   const {refetch: refetchDraft} = draft;
   useEffect(() => {
-    if (builds.data && !builds.data.some((item) => ACTIVE_STATES.has(item.state))) {
+    if (builds.data && !builds.data.some(isBuildActive)) {
       void refetchDraft();
     }
   }, [builds.data, refetchDraft]);
@@ -133,7 +144,7 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
     onError: (error: Error) => notifications.show({title: "Не удалось отменить сборку", message: error.message, color: "red"}),
   });
 
-  const hasActive = builds.data?.some((item) => ACTIVE_STATES.has(item.state)) ?? false;
+  const hasActive = builds.data?.some(isBuildActive) ?? false;
   const packageItems = packages.data?.packages ?? [];
 
   return (
@@ -204,7 +215,7 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
                       <Badge color={STATE_BADGES[item.state].color} variant="light">
                         {STATE_BADGES[item.state].label}
                       </Badge>
-                      {ACTIVE_STATES.has(item.state) && item.attempt > 0 && (
+                      {isBuildActive(item) && item.attempt > 0 && (
                         <Text size="xs" c="dimmed">
                           попытка {item.attempt} из {item.max_attempts}
                         </Text>
@@ -212,15 +223,20 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
                     </Table.Td>
                     <Table.Td>{formatDateTime(item.created_at)}</Table.Td>
                     <Table.Td>
-                      <DiagnosticView diagnostic={item.diagnostic} />
-                      {item.warnings.map((warning) => (
-                        <Text key={warning} size="xs" c="orange">
-                          {warning}
-                        </Text>
-                      ))}
+                      {item.has_messages && (
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          aria-expanded={expanded === item.id}
+                          onClick={() => setExpanded(expanded === item.id ? undefined : item.id)}
+                        >
+                          {expanded === item.id ? "Скрыть" : "Подробности"}
+                        </Button>
+                      )}
+                      {expanded === item.id && <BuildMessages problemId={problemId} buildId={item.id} />}
                     </Table.Td>
                     <Table.Td>
-                      {ACTIVE_STATES.has(item.state) && (
+                      {isBuildActive(item) && (
                         <Button size="xs" variant="subtle" color="red" loading={cancel.isPending && cancel.variables === item.id} onClick={() => cancel.mutate(item.id)}>
                           Отменить
                         </Button>
