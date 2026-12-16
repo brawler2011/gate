@@ -92,6 +92,12 @@ func (p *Problem) CheckBuilt(regular func(string) error) error {
 	}
 	roles := map[string]int{}
 	for path, source := range p.Sources {
+		if strings.HasPrefix(path, GraderFolder+"/") {
+			if err := regular(path); err != nil {
+				return err
+			}
+			continue
+		}
 		role := folderRole(strings.SplitN(path, "/", 2)[0])
 		if role != "checker" && role != "interactor" {
 			continue

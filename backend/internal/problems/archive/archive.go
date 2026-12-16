@@ -143,7 +143,11 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 	files(gfmt.LibraryFolder, d.Library)
 	for folder, files := range map[string][]model.DraftFile{gfmt.GraderFolder: d.Graders, gfmt.AttachmentFolder: d.Attachments} {
 		for _, f := range files {
-			p.files = append(p.files, file{name: folder + "/" + f.Name, text: f.Content})
+			path := folder + "/" + f.Name
+			if built != nil && folder == gfmt.GraderFolder {
+				m.Sources[path] = gfmt.Source{}
+			}
+			p.files = append(p.files, file{name: path, text: f.Content})
 		}
 	}
 	for _, s := range d.Statements {

@@ -6024,10 +6024,14 @@ components:
         is_truncated:
           type: boolean
           example: false
+    CompilationReason:
+      description: Reason for the CE verdict, including limits reached during compilation.
+      type: string
+      enum: [compile_error, time_limit, memory_limit, artifact_size_limit]
+      example: compile_error
     SubmissionTestDetailsModel:
       description: "Submission test details data."
       example:
-        compiler_output: example
         tests:
         - test_index: 1
           verdict: OK
@@ -6045,9 +6049,15 @@ components:
           is_truncated: false
       type: object
       properties:
+        compilation_reason:
+          $ref: "#/components/schemas/CompilationReason"
         compiler_output:
           type: string
           nullable: true
+        compiler_output_truncated:
+          description: The compiler diagnostics exceeded their capture limit.
+          type: boolean
+          example: true
         tests:
           type: array
           items:

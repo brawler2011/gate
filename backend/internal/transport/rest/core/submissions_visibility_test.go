@@ -89,9 +89,12 @@ func TestSubmissionRESTMaskAndStateFilter(t *testing.T) {
 	_, err = h.ListContestSubmissions(ctx, corev1.ListContestSubmissionsParams{ContestID: contestID, State: corev1.NewOptInt32(200), UserId: corev1.NewOptUUID(viewer)})
 	require.NoError(t, err)
 	loader.Grant(contestID, viewer, string(accessmodel.ContestModerator))
+	stub.submission.State = submissionsmodel.GotCE
+	stub.submission.TestDetails = &submissionsmodel.SubmissionTestDetails{CompilationReason: "time_limit"}
 	get, err := h.GetSubmission(ctx, corev1.GetSubmissionParams{SubmissionID: stub.submission.ID})
 	require.NoError(t, err)
-	require.Equal(t, int32(200), get.Submission.State.Value)
+	require.Equal(t, submissionsmodel.GotCE, get.Submission.State.Value)
+	require.Equal(t, corev1.CompilationReasonTimeLimit, get.Submission.TestDetails.Value.CompilationReason.Value)
 	require.True(t, get.Submission.Submission.IsSet())
 	_, err = h.ListContestSubmissions(ctx, corev1.ListContestSubmissionsParams{ContestID: contestID, State: corev1.NewOptInt32(200)})
 	require.NoError(t, err)

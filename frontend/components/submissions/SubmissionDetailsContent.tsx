@@ -11,7 +11,14 @@ import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateStri
 import {SubmissionKindBadge} from "./SubmissionKindBadge";
 import {SubmissionSanctionsModal, type SanctionActionType} from "./SubmissionSanctionsModal";
 
-import type {SubmissionModel} from "@/contracts/core/v1/schema";
+import type {CompilationReason, SubmissionModel} from "@/contracts/core/v1/schema";
+
+const compilationReasons: Record<CompilationReason, string> = {
+  compile_error: "Ошибка компиляции или компоновки",
+  time_limit: "Превышено время компиляции",
+  memory_limit: "Превышен лимит памяти при компиляции",
+  artifact_size_limit: "Превышен допустимый размер скомпилированного файла",
+};
 
 interface SubmissionDetailsContentProps {
   submission: SubmissionModel;
@@ -144,6 +151,10 @@ export const SubmissionDetailsContent = ({
   const testDetails = submission.test_details;
   const failedDetails = testDetails?.failed_test_details;
   const compilerOutput = testDetails?.compiler_output;
+  const compilationReason = testDetails?.compilation_reason;
+  const verdict = submission.state === 101 && compilationReason
+    ? compilationReasons[compilationReason]
+    : StateString(submission.state, submission.failed_test, submission.pretests);
   const tests = testDetails?.tests;
   const scoredTests = tests?.some((t) => t.points !== undefined) ?? false;
   // The unnamed group is the testset, whose score is the submission's.
@@ -206,7 +217,7 @@ export const SubmissionDetailsContent = ({
                 {submission.result_hidden ? "Скрыто" : ShortVerdictString(submission.state, submission.failed_test, submission.pretests)}
               </Badge>
               <Text size="xs" c={StateColor(submission.state)} fw={500}>
-                {submission.result_hidden ? "Результат скрыт" : StateString(submission.state, submission.failed_test, submission.pretests)}
+                {submission.result_hidden ? "Результат скрыт" : verdict}
               </Text>
             </Group>
           </Box>
@@ -350,6 +361,9 @@ export const SubmissionDetailsContent = ({
           >
             {compilerOutput}
           </Box>
+          {testDetails?.compiler_output_truncated && (
+            <Text size="xs" c="dimmed" mt="xs">Показано только начало вывода компилятора.</Text>
+          )}
         </Card>
       )}
 

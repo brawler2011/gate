@@ -546,14 +546,21 @@ func (e *execution) compile(ctx context.Context) error {
 			return err
 		}
 		compiled, err := e.pipeline.Programs.Get(ctx, program, s.Limits.Compile)
-		if err != nil && judged[p.key] && processKind(err) == "author" {
-			mu.Lock()
-			e.uncompiled[strings.TrimPrefix(p.key, "solution/")] = true
-			mu.Unlock()
-			return nil
-		}
 		if err != nil {
-			return fail("compile", 0, processKind(err), fmt.Errorf("%s: %w", p.path, err))
+			if failure, ok := errors.AsType[*sandbox.CompilationFailure](err); ok {
+				if judged[p.key] {
+					mu.Lock()
+					e.uncompiled[strings.TrimPrefix(p.key, "solution/")] = true
+					mu.Unlock()
+					return nil
+				}
+				return fail("compile", 0, "author", fmt.Errorf("%s: %w", p.path, failure))
+			}
+			kind := "infrastructure"
+			if errors.Is(err, sandbox.ErrUnknownLanguage) || errors.Is(err, sandbox.ErrGradersUnsupported) {
+				kind = "configuration"
+			}
+			return fail("compile", 0, kind, fmt.Errorf("%s: %w", p.path, err))
 		}
 		executable, err := e.pipeline.Files.UploadCompiled(ctx, compiled.Dir(), int64(s.Limits.Compile.Output))
 		compiled.Release()
