@@ -104,7 +104,7 @@ func newResetStores(t *testing.T, ctx context.Context) datareset.Stores {
 	t.Cleanup(func() { _ = db.Close() })
 
 	s3Addr := startResetContainer(t, ctx, testcontainers.ContainerRequest{
-		Image:        "chrislusf/seaweedfs:4.53_full",
+		Image:        "ghcr.io/chrislusf/seaweedfs:4.53_full",
 		ExposedPorts: []string{seaweedS3Port},
 		Cmd:          []string{"server", "-s3", "-filer", "-ip.bind=0.0.0.0", "-volume.max=10", "-master.volumeSizeLimitMB=32", "-dir=/data"},
 		WaitingFor:   wait.ForHTTP("/").WithPort(seaweedS3Port).WithStartupTimeout(60 * time.Second),

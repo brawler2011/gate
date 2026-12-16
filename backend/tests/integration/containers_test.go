@@ -195,7 +195,7 @@ func sharedSeaweedEndpoint(t *testing.T) string {
 	defer sharedMu.Unlock()
 	if shared.s3Endpoint == "" {
 		c, err := startShared(ctx, "SeaweedFS", testcontainers.ContainerRequest{
-			Image:        "chrislusf/seaweedfs:4.53_full",
+			Image:        "ghcr.io/chrislusf/seaweedfs:4.53_full",
 			ExposedPorts: []string{seaweedS3Port},
 			Cmd:          []string{"server", "-s3", "-filer", "-ip.bind=0.0.0.0", "-volume.max=1000", "-master.volumeSizeLimitMB=32", "-dir=/data"},
 			WaitingFor:   wait.ForHTTP("/").WithPort(seaweedS3Port).WithStartupTimeout(60 * time.Second),

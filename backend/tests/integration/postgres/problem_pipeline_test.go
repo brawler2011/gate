@@ -60,7 +60,7 @@ func startPipelineServices(t *testing.T) pipelineServices {
 	defer shared.Unlock()
 	if shared.client == nil {
 		s3container, err := startShared(ctx, testcontainers.ContainerRequest{
-			Image: "chrislusf/seaweedfs:4.53_full", ExposedPorts: []string{"8333/tcp"},
+			Image: "ghcr.io/chrislusf/seaweedfs:4.53_full", ExposedPorts: []string{"8333/tcp"},
 			Cmd:        []string{"server", "-s3", "-filer", "-ip.bind=0.0.0.0", "-volume.max=1000", "-master.volumeSizeLimitMB=1024", "-dir=/data"},
 			WaitingFor: wait.ForHTTP("/").WithPort("8333/tcp").WithStartupTimeout(time.Minute)})
 		require.NoError(t, err)
