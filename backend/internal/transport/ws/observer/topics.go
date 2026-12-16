@@ -11,15 +11,18 @@ import (
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/internal/submissions"
+	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
 type topicProjection struct{ submissions, scoreboard [][]byte }
 
-func contestTopic(id uuid.UUID, audience string) string {
-	return "contest/" + id.String() + "/" + audience
+func contestTopic(id uuid.UUID, audience access.ContestAudience) string {
+	return "contest/" + id.String() + "/" + string(audience)
 }
-func ownTopic(id, user uuid.UUID) string { return contestTopic(id, "own/"+user.String()) }
+func ownTopic(id, user uuid.UUID) string {
+	return contestTopic(id, access.AudienceOwn) + "/" + user.String()
+}
 
 // Project payloads before history or enqueue; delivery must not redact them again.
 func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissionEvent) error {
@@ -49,26 +52,15 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissi
 	now := m.ReadTime(ctx)
 	e.configuration = topicConfigurationAt(c, now)
 	e.topics = map[string]topicProjection{}
-	// Each audience is projected for a representative actor; the policy is pure, so no grants are read.
-	for _, audience := range []string{"public", "participants", "managers", "own"} {
-		actor, role := m.Guest, m.ContestRole("")
-		switch audience {
-		case "participants":
-			actor, role = m.User{Id: uuid.New(), Role: m.UserRoleUser}, m.ContestParticipant
-		case "managers":
-			actor, role = m.User{Id: uuid.New(), Role: m.UserRoleUser}, m.ContestModerator
-		case "own":
-			if meta.UserId == nil {
-				continue
-			}
-			actor, role = m.User{Id: *meta.UserId, Role: m.UserRoleUser}, m.ContestParticipant
+	for _, audience := range []access.ContestAudience{access.AudiencePublic, access.AudienceParticipants, access.AudienceManagers, access.AudienceOwn} {
+		if audience == access.AudienceOwn && meta.UserId == nil {
+			continue
 		}
-		a := access.ContestAccess{Actor: actor, Facts: access.ContestFacts{Contest: c, Role: role, Now: now}}
-		allowed := a.Can
+		permissions := audience.EventPermissions(access.ContestFacts{Contest: c, Now: now}, meta.Kind == submissionsmodel.KindVirtual)
 		projection := topicProjection{}
-		if audience == "own" || allowed(m.ContestListSubmissions) {
-			view := submissions.SubmissionView(a, meta.UserId, meta.CreatedAt, meta.Kind)
-			if audience != "own" && audience != "managers" && c.IsFrozenAt(now) {
+		if permissions.Submissions {
+			view := submissions.VisibilityFromGrant(permissions.Grant)
+			if audience != access.AudienceOwn && !permissions.Unfrozen && c.IsFrozenAt(now) {
 				view.Hide()
 			}
 			payload, err := projectSubmission(e.EventType, event, view)
@@ -79,17 +71,17 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissi
 				projection.submissions = append(projection.submissions, payload)
 			}
 		}
-		if audience != "own" && allowed(m.ContestViewScoreboard) {
+		if permissions.Scoreboard {
 			if len(e.scoreboardPublic) > 0 {
 				projection.scoreboard = append(projection.scoreboard, e.scoreboardPublic)
 			}
-			if allowed(m.ContestManage) && len(e.scoreboardUnfrozen) > 0 {
+			if permissions.Unfrozen && len(e.scoreboardUnfrozen) > 0 {
 				projection.scoreboard = append(projection.scoreboard, e.scoreboardUnfrozen)
 			}
 		}
 		topic := contestTopic(c.ID, audience)
-		if audience == "own" {
-			topic = ownTopic(c.ID, actor.Id)
+		if audience == access.AudienceOwn {
+			topic = ownTopic(c.ID, *meta.UserId)
 		}
 		e.topics[topic] = projection
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
@@ -27,12 +28,12 @@ func (s *Observer) admit(ctx context.Context, filter *SubmissionsFilter, contest
 		} else if !submissionAccess(user, a, filter) {
 			return "", pkg.ErrForbidden
 		}
-		audience := "public"
+		audience := access.AudiencePublic
 		if a.Participates() {
-			audience = "participants"
+			audience = access.AudienceParticipants
 		}
 		if can(accessmodel.ContestManage) {
-			audience = "managers"
+			audience = access.AudienceManagers
 		}
 		topics := []string{}
 		if contestEvents || can(accessmodel.ContestListSubmissions) || can(accessmodel.ContestViewScoreboard) {

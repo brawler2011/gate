@@ -122,11 +122,7 @@ func (v *contestViews) apply(ctx context.Context, sub submissionsmodel.Submissio
 		}
 		v.access[*sub.ContestID] = a
 	}
-	var author uuid.UUID
-	if sub.CreatedBy != nil {
-		author = *sub.CreatedBy
-	}
-	if requireRead && !a.Submission(author, sub.Kind == submissionsmodel.KindVirtual).Open {
+	if requireRead && !a.Submission(a.SubmissionRelation(sub.CreatedBy), sub.Kind == submissionsmodel.KindVirtual).Open {
 		return submissionsmodel.Submission{}, pkg.ErrForbidden
 	}
 	return SubmissionView(a, sub.CreatedBy, sub.CreatedAt, sub.Kind).Apply(sub), nil
@@ -260,11 +256,11 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 			if !ownOnly && a.Facts.Contest.IsFrozenAt(a.Facts.Now) {
 				return nil, pkg.Wrap(pkg.ErrScoreboardFrozen, nil, "state filter is unavailable during freeze")
 			}
-			author := uuid.New()
+			relation := access.SubmissionOther
 			if ownOnly {
-				author = a.Actor.Id
+				relation = access.SubmissionOwn
 			}
-			if a.Submission(author, false).Results == contestsmodel.FeedbackHidden || a.Submission(author, true).Results == contestsmodel.FeedbackHidden {
+			if a.Submission(relation, false).Results == contestsmodel.FeedbackHidden || a.Submission(relation, true).Results == contestsmodel.FeedbackHidden {
 				return nil, pkg.Wrap(pkg.ErrForbidden, nil, "state filter is unavailable while results are hidden")
 			}
 		}

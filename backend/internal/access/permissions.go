@@ -142,13 +142,13 @@ func (s *PermissionSet) Contest(id uuid.UUID) (ContestPermissions, error) {
 	if err != nil {
 		return ContestPermissions{}, err
 	}
-	details := func(author uuid.UUID) bool { return a.Submission(author, false).Results.Tests() }
+	details := func(relation SubmissionRelation) bool { return a.Submission(relation, false).Results.Tests() }
 	return ContestPermissions{
 		ViewProblems:          a.Can(m.ContestViewProblems),
 		Submit:                a.Can(m.ContestSubmit),
 		ListOwnSubmissions:    a.Can(m.ContestListOwnSubmissions),
 		ListSubmissions:       a.Can(m.ContestListSubmissions),
-		ViewSubmissionDetails: details(uuid.New()) || details(a.Actor.Id),
+		ViewSubmissionDetails: details(SubmissionOther) || details(SubmissionOwn),
 		ViewScoreboard:        a.Can(m.ContestViewScoreboard),
 		Manage:                a.Can(m.ContestManage),
 		Delete:                a.Can(m.ContestDelete),

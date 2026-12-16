@@ -19,15 +19,10 @@ type SubmissionVisibility struct {
 
 // SubmissionView hides what the viewer may not see; results after the freeze stay hidden from other non-managers.
 func SubmissionView(a access.ContestAccess, author *uuid.UUID, createdAt time.Time, kind submissionsmodel.Kind) SubmissionVisibility {
-	var owner uuid.UUID
-	if author != nil {
-		owner = *author
-	}
-	grant := a.Submission(owner, kind == submissionsmodel.KindVirtual)
-	view := SubmissionVisibility{Source: grant.Source, Results: grant.Results, Groups: grant.Groups}
-	own := author != nil && owner == a.Actor.Id
+	relation := a.SubmissionRelation(author)
+	view := VisibilityFromGrant(a.Submission(relation, kind == submissionsmodel.KindVirtual))
 	contest := a.Facts.Contest
-	if !own && !a.Can(accessmodel.ContestManage) && contest.IsFrozenAt(a.Facts.Now) {
+	if relation != access.SubmissionOwn && !a.Can(accessmodel.ContestManage) && contest.IsFrozenAt(a.Facts.Now) {
 		if boundary := contest.GetFreezeTime(); boundary == nil || !createdAt.Before(*boundary) {
 			view.Hide()
 		}
@@ -133,4 +128,8 @@ func limitGroups(report submissionsmodel.SubmissionTestDetails) submissionsmodel
 	}
 	report.Tests = tests
 	return report
+}
+
+func VisibilityFromGrant(g access.SubmissionGrant) SubmissionVisibility {
+	return SubmissionVisibility{Source: g.Source, Results: g.Results, Groups: g.Groups}
 }

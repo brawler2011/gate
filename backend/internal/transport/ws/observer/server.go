@@ -54,7 +54,7 @@ func (s *Observer) Handler() http.Handler {
 
 type SubmissionsFilter struct {
 	Topics        []string
-	audience      string
+	audience      access.ContestAudience
 	viewer        uuid.UUID
 	configuration string
 	ContestId     *uuid.UUID

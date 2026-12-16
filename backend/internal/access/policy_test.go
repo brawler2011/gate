@@ -317,7 +317,8 @@ func TestSubmissionPolicy(t *testing.T) {
 	} {
 		c, now := contest(tc.phase, tc.change)
 		check(t, tc.name, cols, tc.want, func(a actor) bool {
-			return tc.see(access.SubmissionAllows(a.user, access.ContestFacts{Contest: c, Role: m.ContestRole(a.role), Now: now}, tc.author, tc.virtual))
+			viewer := access.ContestAccess{Actor: a.user, Facts: access.ContestFacts{Contest: c, Role: m.ContestRole(a.role), Now: now}}
+			return tc.see(viewer.Submission(viewer.SubmissionRelation(&tc.author), tc.virtual))
 		})
 	}
 }
@@ -352,6 +353,30 @@ func TestChangeRole(t *testing.T) {
 	} {
 		if got := access.ChangeRole(tc.actor, tc.role, tc.target, tc.current, tc.next); got != tc.want {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestEventAudienceSeparatesAuthorFeedback(t *testing.T) {
+	c, now := contest(running, public)
+	c.Settings.Feedback = cm.Same(cm.FeedbackFull)
+	c.Settings.Submissions = cm.Same(cm.ScopeParticipant)
+	c.Settings.Reports = cm.Same(cm.ScopeModerator)
+	c.Settings.Sources = cm.Same(cm.ScopeModerator)
+	facts := access.ContestFacts{Contest: c, Now: now}
+	for _, tc := range []struct {
+		audience     access.ContestAudience
+		list, source bool
+		results      cm.FeedbackLevel
+	}{
+		{access.AudiencePublic, false, false, cm.FeedbackHidden},
+		{access.AudienceParticipants, true, false, cm.FeedbackVerdict},
+		{access.AudienceOwn, true, true, cm.FeedbackFull},
+		{access.AudienceManagers, true, true, cm.FeedbackFull},
+	} {
+		got := tc.audience.EventPermissions(facts, false)
+		if got.Submissions != tc.list || got.Grant.Source != tc.source || got.Grant.Results != tc.results {
+			t.Errorf("%s: unexpected event permissions %+v", tc.audience, got)
 		}
 	}
 }
