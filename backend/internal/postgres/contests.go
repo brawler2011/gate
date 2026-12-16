@@ -168,8 +168,20 @@ func (r *ContestsRepo) listScopedContests(ctx context.Context, params sqlc.Scope
 	if params.ViewerID, params.All, err = (Access{q: r.queries}).visibility(ctx); err != nil {
 		return nil, err
 	}
-	params.PageSize, params.PageOffset = size, (int64(page)-1)*int64(size)
-	items, total, err := scopeContests(ctx, r.queries, params)
+	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(page)-1)*int64(size), size, func(q *sqlc.Queries, offset int64, size int32) ([]contestsmodel.Contest, int64, error) {
+		params.PageOffset, params.PageSize = offset, size
+		rows, err := q.ScopeContests(ctx, params)
+		if err != nil {
+			return nil, 0, err
+		}
+		items := make([]contestsmodel.Contest, len(rows))
+		var total int64
+		for i, row := range rows {
+			total = row.TotalItems
+			items[i] = mapContest(row.Contest, row.OrgLogin)
+		}
+		return items, total, nil
+	})
 	if err != nil {
 		return nil, err
 	}

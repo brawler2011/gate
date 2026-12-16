@@ -2,56 +2,31 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 
-	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Discard the null empty-page sentinel; visibility was already filtered by SQL.
-func emptyScopeRow(data []byte) bool { return len(data) == 0 || string(data) == "null" }
-
-func scopeProblems(ctx context.Context, q *sqlc.Queries, params sqlc.ScopeProblemsParams) ([]problemsmodel.Problem, int32, error) {
-	rows, err := q.ScopeProblems(ctx, params)
+// A window count has no carrier on an empty page. Read one row from the same
+// snapshot only when the offset could have skipped visible rows.
+func visiblePage[T any](ctx context.Context, pool *pgxpool.Pool, q *sqlc.Queries, offset int64, size int32,
+	read func(*sqlc.Queries, int64, int32) ([]T, int64, error),
+) ([]T, int32, error) {
+	if offset > 0 && pool != nil {
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+		if err != nil {
+			return nil, 0, dbError("begin page", err)
+		}
+		defer rollback(ctx, tx)
+		q = sqlc.New(tx)
+	}
+	items, total, err := read(q, offset, size)
+	if err == nil && len(items) == 0 && offset > 0 {
+		_, total, err = read(q, 0, 1)
+	}
 	if err != nil {
-		return nil, 0, dbError("scope problems", err)
+		return nil, 0, dbError("read visible page", err)
 	}
-	items := make([]problemsmodel.Problem, 0, len(rows))
-	var total int32
-	for _, row := range rows {
-		total = safeInt32(row.TotalItems)
-		if emptyScopeRow(row.Resource) {
-			continue
-		}
-		var resource sqlc.GetProblemByIDRow
-		if err := json.Unmarshal(row.Resource, &resource); err != nil {
-			return nil, 0, dbError("decode scoped resource", err)
-		}
-		items = append(items, mapGetProblemByIDRow(resource))
-	}
-	return items, total, nil
-}
-func scopeContests(ctx context.Context, q *sqlc.Queries, params sqlc.ScopeContestsParams) ([]contestsmodel.Contest, int32, error) {
-	rows, err := q.ScopeContests(ctx, params)
-	if err != nil {
-		return nil, 0, dbError("scope contests", err)
-	}
-	items := make([]contestsmodel.Contest, 0, len(rows))
-	var total int32
-	for _, row := range rows {
-		total = safeInt32(row.TotalItems)
-		if emptyScopeRow(row.Resource) {
-			continue
-		}
-		var resource struct {
-			sqlc.Contest
-			OrgLogin string `json:"org_login"`
-		}
-		if err := json.Unmarshal(row.Resource, &resource); err != nil {
-			return nil, 0, dbError("decode scoped contest", err)
-		}
-		items = append(items, mapContest(resource.Contest, resource.OrgLogin))
-	}
-	return items, total, nil
+	return items, safeInt32(total), nil
 }
