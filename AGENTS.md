@@ -9,7 +9,16 @@ changes delivered quickly; skip ceremony that does not catch real problems.
   cleanup, refactors, or features.
 - Decide routine implementation details yourself. Ask only when a choice
   changes behavior or scope the owner would notice.
-- Breaking changes are fine unless the issue has the `backward-compatible` label.
+- Breaking changes are fine unless the task explicitly asks for backward
+  compatibility.
+
+## Layout
+
+- `backend/` — Go API, workers, SQL migrations (`backend/migrations/`), and tests.
+- `frontend/` — React + TypeScript SPA.
+- `contracts/` — OpenAPI specs (`core`, `observer`); source of truth for generated API code.
+- `judge/` and `typeset/` — sandbox runtime configs and language definitions.
+- `deploy/` — local `.env` templates and production deployment setup.
 
 ## Conventions
 
@@ -33,7 +42,7 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 - A comment says only what the code cannot: a non-obvious reason, a
   constraint, a trap. One line is the default.
 - Do not restate the code, narrate history, or record measurements; those go
-  in the issue or PR.
+  in the commit message or PR.
 - Explain a thing in one place: no copies across config files, between a field
   and its users, or between code and READMEs.
 
@@ -62,47 +71,47 @@ without new tests is normal when nothing above applies.
 - While working, run only what covers the change: the affected Go package
   (`go test ./backend/<pkg>/...`), the affected frontend test file, or
   `bun run typecheck`. Do not run the full suite after every edit.
-- Once, before pushing a PR: `task check`.
+- Once, before finishing a task or pushing: `task check`.
 - Integration tests (`task be:test:integration`) are slow; run them locally only
   when the change touches judging, queues, storage, or SQL they exercise.
   Otherwise let CI run them.
-- After review fixes, rerun only the checks the fix touches; CI covers the rest.
-- Docs, comments, and CI/deploy config changes need no test run beyond what CI
-  does.
+- After small follow-up fixes, rerun only the checks the fix touches.
+- Docs, comments, and CI/deploy config changes need no local test run.
 
-## GitHub workflow
+## Task Execution & Delegation
 
-**Size.** A change is *small* if it is obviously correct from the diff: docs,
-config, copy, dependency bumps, or a localized fix of roughly under 100 changed
-lines with no schema, API-contract, security, or judging changes. Everything
-else is *normal*.
+- **Spec before coding.** For non-trivial tasks (e.g., from a task `.md` file),
+  briefly align on an unambiguous spec before editing: goal, affected areas,
+  invariants / out-of-scope boundaries, and the verification command. Keep
+  planning light — avoid reading large parts of the repo before delegating.
+- **Delegating to Codex.** When a coordinator (e.g. Antigravity/Neon) delegates
+  implementation to Codex, pass a self-contained spec plus exact check commands,
+  and let the worker do the deep codebase reading, edits, and test runs. Use
+  isolated worktrees (`isolation: "worktree"`) when running independent tasks in
+  parallel. Ask the worker to reply concisely: changed files, checks run, and
+  any deviations or open risks.
+- **Model & effort policy (Codex).** Default model: `gpt-6.3-astra`. Unless the
+  owner specifies otherwise, pick `reasoningEffort` by task complexity:
+  - `low` / `medium`: small fixes, boilerplate, mechanical edits, targeted
+    research.
+  - `medium` (default) / `high`: standard features and bug fixes with a clear
+    spec.
+  - `high` / `xhigh`: tricky bugs, concurrency, judging/queue logic, or
+    non-obvious refactors (`max` / `ultra` only when stuck).
+- **Lightweight verification.** After a worker finishes, verify the diff and
+  check results against the spec. Fix small issues directly instead of spawning
+  extra delegation rounds. Skip separate review passes unless asked.
 
-**Issues.** Normal changes start from an issue unless the user asks to go
-straight to a PR (or we are already discussing the PR); small ones may always
-go straight to a PR. Write issues with the templates in `.github/ISSUE_TEMPLATE/`: the problem
-and the intended result, plus constraints or open questions if any. Do not
-invent acceptance checklists. Labels: `bug`, `enhancement`, or
-`technical-task`.
+## Git & GitHub
 
-**Branches and commits.** Never commit to `main`. Branch as
-`issue/<number>-<slug>` (or `<type>/<slug>` with no issue). Commit subjects and
-PR titles follow Conventional Commits, at most 65 characters, no trailing period.
-
-**PRs.** Create with `gh pr create --body-file <path>`. When an issue exists,
-link it (`Closes #N`, or `Refs #N` for partial work). Explain only what the diff
-does not: why, trade-offs, breaking changes, checks that failed or were skipped.
-Do not list the checks that passed.
-
-**Review.** Normal PRs get one independent review in a fresh context against the
-issue and the diff. Small PRs need no review. The reviewer reports only real
-problems — bugs, behavior that misses the issue, risky design — each with a
-file/line pointer. Long or restating comments count as real problems (see
-Comments). No style nits the linters accept; ask for a test only when naming a
-concrete behavior that could break unnoticed. Post the verdict
-(`APPROVE` or `REQUEST_CHANGES`) with `gh pr review --comment --body-file <path>`.
-Fixes that only address the review's findings do not need another review;
-re-review only when the fix changes the design or adds new behavior.
-
-**Merge** only when the owner says so, with green CI on the current head (and an
-approval for normal PRs): `gh pr merge --squash --delete-branch
---match-head-commit <head-sha>`.
+- **Branches and commits.** Never commit directly to `main`; work on a
+  descriptive branch (e.g. `<type>/<slug>` or the active worktree branch).
+  Commit subjects and PR titles follow Conventional Commits, at most 65
+  characters, no trailing period (enforced by CI).
+- **No unasked ceremony.** Do not create GitHub issues, PRs, formal reviews, or
+  merges unless the owner asks.
+- **PRs (when asked).** Create with `gh pr create --body-file <path>`. Explain
+  only what the diff does not: why, trade-offs, breaking changes, and any
+  checks that failed or were skipped.
+- **Merge (when asked).** Merge only with green CI on the current head:
+  `gh pr merge --squash --delete-branch --match-head-commit <head-sha>`.
