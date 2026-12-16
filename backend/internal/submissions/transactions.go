@@ -13,9 +13,13 @@ import (
 	"github.com/google/uuid"
 )
 
+type ContestProblemReader interface {
+	GetContestProblem(context.Context, contestsmodel.ContestProblemGet) (contestsmodel.ContestProblem, error)
+}
+
 type SubmissionTxStore interface {
 	access.Loader
-	GetContestProblem(context.Context, contestsmodel.ContestProblemGet) (contestsmodel.ContestProblem, error)
+	ContestProblemReader
 	GetContestUserProblemBlock(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*contestsmodel.ContestUserProblemBlock, error)
 	LockSubmissionTuple(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)
