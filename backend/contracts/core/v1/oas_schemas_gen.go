@@ -5,6 +5,7 @@ package corev1
 import (
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"github.com/go-faster/errors"
@@ -2942,13 +2943,13 @@ func (s *ContestTieBreak) UnmarshalText(data []byte) error {
 }
 
 type CookieAuth struct {
-	APIKey string
-	Roles  []string
+	Request *http.Request
+	Roles   []string
 }
 
-// GetAPIKey returns the value of APIKey.
-func (s *CookieAuth) GetAPIKey() string {
-	return s.APIKey
+// GetRequest returns the value of Request.
+func (s *CookieAuth) GetRequest() *http.Request {
+	return s.Request
 }
 
 // GetRoles returns the value of Roles.
@@ -2956,9 +2957,9 @@ func (s *CookieAuth) GetRoles() []string {
 	return s.Roles
 }
 
-// SetAPIKey sets the value of APIKey.
-func (s *CookieAuth) SetAPIKey(val string) {
-	s.APIKey = val
+// SetRequest sets the value of Request.
+func (s *CookieAuth) SetRequest(val *http.Request) {
+	s.Request = val
 }
 
 // SetRoles sets the value of Roles.

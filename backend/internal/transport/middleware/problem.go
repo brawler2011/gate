@@ -32,6 +32,9 @@ func ProblemBody(ctx context.Context, err error) corev1.Problem {
 }
 
 func newProblem(ctx context.Context, err error) *corev1.ProblemStatusCodeWithHeaders {
+	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
+		err = pkg.ErrUnauthenticated
+	}
 	code := pkg.CodeOf(err)
 	status := pkg.HTTPStatus(code)
 	detail := ""

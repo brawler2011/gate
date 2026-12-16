@@ -22,6 +22,7 @@ const statusClientClosedRequest = 499
 
 // requestLog lets the error handler attach its error to the request's single log line.
 type requestLog struct {
+	route       string
 	err         error
 	written     bool
 	writeFailed bool
@@ -38,7 +39,7 @@ func (s *requestLog) recordWriteError(err error) {
 }
 
 // RequestLoggerMiddleware preserves the writer's optional interfaces for streaming and upgrades.
-func RequestLoggerMiddleware(logger *slog.Logger, route func(*http.Request) string) func(http.Handler) http.Handler {
+func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Request) string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -87,10 +88,13 @@ func RequestLoggerMiddleware(logger *slog.Logger, route func(*http.Request) stri
 				},
 			})
 			defer func() {
+				if state.route == "" {
+					state.route = fallbackRoute(r)
+				}
 				attrs := []slog.Attr{
 					slog.String("event", "http_request_completed"),
 					slog.String("method", r.Method),
-					slog.String("route", route(r)),
+					slog.String("route", state.route),
 				}
 				recovered := recover()
 				recoveredErr, _ := recovered.(error)

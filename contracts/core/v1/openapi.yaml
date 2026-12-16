@@ -30,6 +30,9 @@ tags:
 - name: system
   description: Service health and supported languages.
 
+security:
+  - cookieAuth: []
+
 paths:
   /problems/{id}/draft:
     get:
@@ -314,6 +317,9 @@ paths:
     get:
       tags: [system]
       operationId: GetLanguages
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get supported programming languages
       responses:
         default:
@@ -328,6 +334,9 @@ paths:
     get:
       tags: [system]
       operationId: GetStatementLanguages
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get the languages statements can be written in
       responses:
         default:
@@ -342,6 +351,9 @@ paths:
     get:
       tags: [system]
       operationId: GetSystemLibrary
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get the system library files
       description: The files auto-updated library files of problem drafts build with, such as testlib.h.
       responses:
@@ -358,6 +370,9 @@ paths:
       summary: "List problems"
       tags: [problems]
       operationId: ListProblems
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/PageQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
@@ -500,6 +515,9 @@ paths:
       summary: "Get problem"
       tags: [problems]
       operationId: GetProblem
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/ProblemIDPath"
       responses:
@@ -548,6 +566,9 @@ paths:
       description: "Contests visible to the caller; administrators see all."
       tags: [contests]
       operationId: ListContests
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/PageQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
@@ -669,6 +690,9 @@ paths:
       summary: "Get contest"
       tags: [contests]
       operationId: GetContest
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/OrgLoginPath"
         - $ref: "#/components/parameters/ContestLoginPath"
@@ -715,6 +739,9 @@ paths:
     get:
       tags: [contests]
       operationId: ListContestBooklets
+      security:
+        - cookieAuth: []
+        - {}
       summary: List contest booklets, one per statement language
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -731,6 +758,9 @@ paths:
     get:
       tags: [contests]
       operationId: DownloadContestStatementsPdf
+      security:
+        - cookieAuth: []
+        - {}
       summary: Download the PDF booklet built for the contest's current problems and settings
       description: Answers booklet_not_ready until that booklet is built.
       parameters:
@@ -795,6 +825,9 @@ paths:
       summary: "Get contest problem"
       tags: [contests]
       operationId: GetContestProblem
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDPathBySnakeName"
@@ -844,6 +877,9 @@ paths:
       description: "Serves a statement image of the problem package the contest currently uses, addressed by content hash, so the response never changes."
       tags: [contests]
       operationId: GetContestProblemAsset
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDPathBySnakeName"
@@ -880,6 +916,9 @@ paths:
       description: "The PDF the build of the package the contest uses printed; it is visible with the statement."
       tags: [contests]
       operationId: DownloadContestProblemStatementPdf
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDPathBySnakeName"
@@ -904,6 +943,9 @@ paths:
       description: "Attachments and, for an output-only problem, every test input named <ordinal>.in, from the package the contest uses; visible with the statement."
       tags: [contests]
       operationId: DownloadContestProblemFiles
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDPathBySnakeName"
@@ -1206,6 +1248,9 @@ paths:
       summary: "Get contest scoreboard"
       tags: [contests]
       operationId: GetContestScoreboard
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - name: unfrozen
@@ -1396,6 +1441,9 @@ paths:
     get:
       tags: [contests]
       operationId: ListContestAnnouncements
+      security:
+        - cookieAuth: []
+        - {}
       summary: List contest announcements
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1686,6 +1734,9 @@ paths:
       summary: "Get health"
       tags: [system]
       operationId: GetHealth
+      security:
+        - cookieAuth: []
+        - {}
       responses:
         default:
           $ref: "#/components/responses/Problem"
@@ -1729,6 +1780,9 @@ paths:
       summary: "Get user"
       tags: [users]
       operationId: GetUser
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/UsernamePath"
       responses:
@@ -1879,6 +1933,9 @@ paths:
     get:
       tags: [users]
       operationId: GetUserAvatar
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get user avatar by username
       parameters:
         - $ref: "#/components/parameters/IfNoneMatchHeader"
@@ -2069,6 +2126,9 @@ paths:
     get:
       tags: [problems]
       operationId: GetProblemAsset
+      security:
+        - cookieAuth: []
+        - {}
       summary: "Get a problem statement image"
       description: "Serves a statement image of the problem's latest package, addressed by content hash."
       parameters:
@@ -2104,6 +2164,9 @@ paths:
     get:
       tags: [problems]
       operationId: DownloadProblemStatementPdf
+      security:
+        - cookieAuth: []
+        - {}
       summary: "Download the statement PDF of the problem's latest package"
       parameters:
         - $ref: '#/components/parameters/ProblemIDPath'
@@ -2126,6 +2189,9 @@ paths:
     get:
       tags: [problems]
       operationId: DownloadProblemFiles
+      security:
+        - cookieAuth: []
+        - {}
       summary: "Download the participants' files of a problem's latest package"
       parameters:
         - $ref: '#/components/parameters/ProblemIDPath'
@@ -2741,6 +2807,9 @@ paths:
     get:
       tags: [posts]
       operationId: ListPosts
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get a list of posts
       parameters:
         - $ref: "#/components/parameters/PageQuery"
@@ -2766,8 +2835,6 @@ paths:
                 $ref: "#/components/schemas/ListPostsResponseModel"
     post:
       tags: [posts]
-      security:
-        - cookieAuth: []
       operationId: CreatePost
       summary: Create a new post
       requestBody:
@@ -2810,6 +2877,9 @@ paths:
     get:
       tags: [posts]
       operationId: GetPostById
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get a single post by ID
       parameters:
         - $ref: "#/components/parameters/PostIDPath"
@@ -2824,8 +2894,6 @@ paths:
                 $ref: "#/components/schemas/PostModel"
     patch:
       tags: [posts]
-      security:
-        - cookieAuth: []
       operationId: PatchPostById
       summary: Partially update a post by ID
       parameters:
@@ -2858,8 +2926,6 @@ paths:
           description: Post partially updated successfully
     delete:
       tags: [posts]
-      security:
-        - cookieAuth: []
       operationId: DeletePostById
       summary: Delete a post by ID
       parameters:
@@ -2873,6 +2939,9 @@ paths:
     get:
       tags: [posts]
       operationId: GetPostImage
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get image of the post by ID
       parameters:
         - $ref: "#/components/parameters/IfNoneMatchHeader"
@@ -2902,6 +2971,9 @@ paths:
       summary: "Register"
       tags: [auth]
       operationId: Register
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for register."
         required: true
@@ -2923,6 +2995,9 @@ paths:
       summary: "Login"
       tags: [auth]
       operationId: Login
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for login."
         required: true
@@ -2950,6 +3025,9 @@ paths:
       summary: "Logout"
       tags: [auth]
       operationId: Logout
+      security:
+        - cookieAuth: []
+        - {}
       responses:
         default:
           $ref: "#/components/responses/Problem"
@@ -2966,6 +3044,9 @@ paths:
       summary: "Verify email"
       tags: [auth]
       operationId: VerifyEmail
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for verify email."
         required: true
@@ -2983,6 +3064,9 @@ paths:
       summary: "Resend verification"
       tags: [auth]
       operationId: ResendVerification
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for resend verification."
         required: true
@@ -3001,6 +3085,9 @@ paths:
       summary: "Forgot password"
       tags: [auth]
       operationId: ForgotPassword
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for forgot password."
         required: true
@@ -3019,6 +3106,9 @@ paths:
       summary: "Reset password"
       tags: [auth]
       operationId: ResetPassword
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for reset password."
         required: true
@@ -3037,6 +3127,9 @@ paths:
       summary: "Confirm email change"
       tags: [auth]
       operationId: ConfirmEmailChange
+      security:
+        - cookieAuth: []
+        - {}
       requestBody:
         description: "Request payload for confirm email change."
         required: true
@@ -3078,6 +3171,7 @@ components:
 
   securitySchemes:
     cookieAuth:
+      x-ogen-custom-security: true
       description: Authenticate using the session_id cookie issued at login.
       type: apiKey
       in: cookie

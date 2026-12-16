@@ -12,3 +12,12 @@ rules:
       function: oasCamelCaseProperties
       functionOptions:
         type: snake
+  operation-cookie-auth:
+    description: Keep cookieAuth on every operation so ogen applies body limits before decoding.
+    howToFix: For public operations allow both cookieAuth and an empty security requirement.
+    given: "$.paths.*.*.security"
+    severity: error
+    then:
+      function: length
+      functionOptions:
+        min: 2

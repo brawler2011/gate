@@ -13,6 +13,7 @@ import (
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/google/uuid"
+	"github.com/ogen-go/ogen/ogenerrors"
 )
 
 type contextKey string
@@ -78,13 +79,49 @@ func GetSession(ctx context.Context) (identitymodel.Session, error) {
 	return session, nil
 }
 
-type SecurityHandler struct{}
-
-func NewSecurityHandler() *SecurityHandler {
-	return &SecurityHandler{}
+type SecurityHandler struct {
+	defaultLimit int64
+	limits       map[corev1.OperationName]int64
 }
 
-func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName corev1.OperationName, t corev1.CookieAuth) (context.Context, error) {
+func NewSecurityHandler(defaultLimit int64, limits map[corev1.OperationName]int64) *SecurityHandler {
+	return &SecurityHandler{defaultLimit: defaultLimit, limits: limits}
+}
+
+func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName corev1.OperationName, auth corev1.CookieAuth) (context.Context, error) {
+	r := auth.Request
+	if state, ok := ctx.Value(requestLogKey{}).(*requestLog); ok {
+		state.route = r.Pattern
+	}
+	limit, ok := s.limits[operationName]
+	if !ok {
+		limit = s.defaultLimit
+	}
+	if r.ContentLength > limit {
+		return ctx, &http.MaxBytesError{Limit: limit}
+	}
+	if r.Body != nil && r.Body != http.NoBody {
+		r.Body = http.MaxBytesReader(nil, r.Body, limit)
+	}
+
+	// AuthMiddleware resolved the session. Only operations with anonymous access accept a skipped scheme.
+	user, err := accessmodel.RequireUser(ctx)
+	if err != nil {
+		return ctx, ogenerrors.ErrSkipServerSecurity
+	}
+	switch operationName {
+	case corev1.CreatePostOperation,
+		corev1.PatchPostByIdOperation,
+		corev1.DeletePostByIdOperation,
+		corev1.ListSubmissionsOperation,
+		corev1.AdminChangeEmailOperation,
+		corev1.AdminSetPasswordOperation,
+		corev1.AdminSendPasswordResetOperation,
+		corev1.AdminResendVerificationOperation:
+		if !user.IsAdmin() {
+			return ctx, pkg.ErrForbidden
+		}
+	}
 	return ctx, nil
 }
 

@@ -16470,6 +16470,7 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 			if err := func() error {
 				switch tt := d.Next(); tt {
 				case jx.Null:
+					s.Solutions = nil
 					if err := d.Skip(); err != nil {
 						return err
 					}
@@ -16495,6 +16496,7 @@ func (s *ProblemBuild) Decode(d *jx.Decoder) error {
 			if err := func() error {
 				switch tt := d.Next(); tt {
 				case jx.Null:
+					s.ProgramTests = nil
 					if err := d.Skip(); err != nil {
 						return err
 					}

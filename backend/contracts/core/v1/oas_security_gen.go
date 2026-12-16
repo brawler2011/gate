@@ -35,9 +35,157 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 
 // operationRolesCookieAuth is a private map storing roles per operation.
 var operationRolesCookieAuth = map[string][]string{
-	CreatePostOperation:     []string{},
-	DeletePostByIdOperation: []string{},
-	PatchPostByIdOperation:  []string{},
+	AddOrganizationMemberOperation:              []string{},
+	AddTeamMemberOperation:                      []string{},
+	AdminChangeEmailOperation:                   []string{},
+	AdminResendVerificationOperation:            []string{},
+	AdminSendPasswordResetOperation:             []string{},
+	AdminSetPasswordOperation:                   []string{},
+	AnswerContestClarificationOperation:         []string{},
+	BatchCreateOrganizationUsersOperation:       []string{},
+	BlockProblemForUserOperation:                []string{},
+	BuildProblemPackageOperation:                []string{},
+	CancelContestJoinRequestOperation:           []string{},
+	CancelInvitationOperation:                   []string{},
+	CancelOrganizationJoinRequestOperation:      []string{},
+	CancelProblemBuildOperation:                 []string{},
+	ChangePasswordOperation:                     []string{},
+	ClaimTemporaryUserOperation:                 []string{},
+	ConfirmEmailChangeOperation:                 []string{},
+	CreateContestOperation:                      []string{},
+	CreateContestAnnouncementOperation:          []string{},
+	CreateContestClarificationOperation:         []string{},
+	CreateContestDraftOperation:                 []string{},
+	CreateContestJoinRequestOperation:           []string{},
+	CreateContestProblemOperation:               []string{},
+	CreateContestTeamOperation:                  []string{},
+	CreateOrganizationOperation:                 []string{},
+	CreateOrganizationJoinRequestOperation:      []string{},
+	CreateOutputsSubmissionOperation:            []string{},
+	CreatePostOperation:                         []string{},
+	CreateProblemOperation:                      []string{},
+	CreateProblemMemberOperation:                []string{},
+	CreateSubmissionOperation:                   []string{},
+	CreateTeamOperation:                         []string{},
+	DeleteAvatarOperation:                       []string{},
+	DeleteContestOperation:                      []string{},
+	DeleteContestAnnouncementOperation:          []string{},
+	DeleteContestDraftOperation:                 []string{},
+	DeleteContestMemberOperation:                []string{},
+	DeleteContestProblemOperation:               []string{},
+	DeleteContestTeamOperation:                  []string{},
+	DeleteOrganizationOperation:                 []string{},
+	DeletePostByIdOperation:                     []string{},
+	DeleteProblemOperation:                      []string{},
+	DeleteProblemMemberOperation:                []string{},
+	DeleteTeamOperation:                         []string{},
+	DisableContestJoinLinkOperation:             []string{},
+	DisableTeamJoinLinkOperation:                []string{},
+	DownloadContestProblemFilesOperation:        []string{},
+	DownloadContestProblemStatementPdfOperation: []string{},
+	DownloadContestStatementsPdfOperation:       []string{},
+	DownloadProblemFilesOperation:               []string{},
+	DownloadProblemPackageOperation:             []string{},
+	DownloadProblemStatementPdfOperation:        []string{},
+	DownloadSubmissionOutputsOperation:          []string{},
+	ExportProblemDraftOperation:                 []string{},
+	FinishVirtualRunOperation:                   []string{},
+	FollowJoinLinkOperation:                     []string{},
+	ForgotPasswordOperation:                     []string{},
+	GetContestOperation:                         []string{},
+	GetContestJoinLinkOperation:                 []string{},
+	GetContestProblemOperation:                  []string{},
+	GetContestProblemAssetOperation:             []string{},
+	GetContestScoreboardOperation:               []string{},
+	GetHealthOperation:                          []string{},
+	GetJoinLinkTargetOperation:                  []string{},
+	GetLanguagesOperation:                       []string{},
+	GetMeOperation:                              []string{},
+	GetOrganizationOperation:                    []string{},
+	GetPostByIdOperation:                        []string{},
+	GetPostImageOperation:                       []string{},
+	GetProblemOperation:                         []string{},
+	GetProblemAssetOperation:                    []string{},
+	GetProblemBlockStatusForUserOperation:       []string{},
+	GetProblemBuildOperation:                    []string{},
+	GetProblemDraftOperation:                    []string{},
+	GetProblemDraftObjectOperation:              []string{},
+	GetProblemImportOperation:                   []string{},
+	GetStatementLanguagesOperation:              []string{},
+	GetSubmissionOperation:                      []string{},
+	GetSystemLibraryOperation:                   []string{},
+	GetTeamOperation:                            []string{},
+	GetTeamJoinLinkOperation:                    []string{},
+	GetUnreadNotificationsCountOperation:        []string{},
+	GetUserOperation:                            []string{},
+	GetUserAvatarOperation:                      []string{},
+	InviteContestParticipantOperation:           []string{},
+	InviteOrganizationMemberOperation:           []string{},
+	ListContestAnnouncementsOperation:           []string{},
+	ListContestBookletsOperation:                []string{},
+	ListContestClarificationsOperation:          []string{},
+	ListContestDraftsOperation:                  []string{},
+	ListContestInvitationsOperation:             []string{},
+	ListContestJoinRequestsOperation:            []string{},
+	ListContestMembersOperation:                 []string{},
+	ListContestSubmissionsOperation:             []string{},
+	ListContestTeamsOperation:                   []string{},
+	ListContestsOperation:                       []string{},
+	ListMyClaimedAccountsOperation:              []string{},
+	ListNotificationsOperation:                  []string{},
+	ListOrganizationInvitationsOperation:        []string{},
+	ListOrganizationJoinRequestsOperation:       []string{},
+	ListOrganizationMembersOperation:            []string{},
+	ListOrganizationsOperation:                  []string{},
+	ListPostsOperation:                          []string{},
+	ListProblemBuildsOperation:                  []string{},
+	ListProblemMembersOperation:                 []string{},
+	ListProblemPackagesOperation:                []string{},
+	ListProblemTemplatesOperation:               []string{},
+	ListProblemsOperation:                       []string{},
+	ListSubmissionsOperation:                    []string{},
+	ListTeamMembersOperation:                    []string{},
+	ListTeamsOperation:                          []string{},
+	ListUserSubmissionsOperation:                []string{},
+	ListUsersOperation:                          []string{},
+	LoginOperation:                              []string{},
+	LogoutOperation:                             []string{},
+	MarkAllNotificationsAsReadOperation:         []string{},
+	MarkNotificationAsReadOperation:             []string{},
+	PatchPostByIdOperation:                      []string{},
+	PreviewProblemDraftStatementOperation:       []string{},
+	PreviewProblemDraftStatementPdfOperation:    []string{},
+	RegisterOperation:                           []string{},
+	RejudgeContestOperation:                     []string{},
+	RemoveOrganizationMemberOperation:           []string{},
+	RemoveTeamMemberOperation:                   []string{},
+	ReorderContestProblemsOperation:             []string{},
+	RequestEmailChangeOperation:                 []string{},
+	ResendVerificationOperation:                 []string{},
+	ResetContestJoinLinkOperation:               []string{},
+	ResetPasswordOperation:                      []string{},
+	ResetTeamJoinLinkOperation:                  []string{},
+	ResolveContestJoinRequestOperation:          []string{},
+	ResolveOrganizationJoinRequestOperation:     []string{},
+	RespondInvitationOperation:                  []string{},
+	SaveProblemDraftOperation:                   []string{},
+	StartProblemImportOperation:                 []string{},
+	StartVirtualRunOperation:                    []string{},
+	UnblockProblemForUserOperation:              []string{},
+	UpdateContestOperation:                      []string{},
+	UpdateContestMemberOperation:                []string{},
+	UpdateContestProblemOperation:               []string{},
+	UpdateContestTeamOperation:                  []string{},
+	UpdateOrganizationOperation:                 []string{},
+	UpdateProblemOperation:                      []string{},
+	UpdateProblemMemberOperation:                []string{},
+	UpdateSubmissionOperation:                   []string{},
+	UpdateTeamOperation:                         []string{},
+	UpdateTeamMemberRoleOperation:               []string{},
+	UpdateUserOperation:                         []string{},
+	UploadAvatarOperation:                       []string{},
+	UploadProblemDraftOperation:                 []string{},
+	VerifyEmailOperation:                        []string{},
 }
 
 // GetRolesForCookieAuth returns the required roles for the given operation.
@@ -63,17 +211,7 @@ func GetRolesForCookieAuth(operation string) []string {
 
 func (s *Server) securityCookieAuth(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {
 	var t CookieAuth
-	const parameterName = "session_id"
-	var value string
-	switch cookie, err := req.Cookie(parameterName); {
-	case err == nil: // if NO error
-		value = cookie.Value
-	case errors.Is(err, http.ErrNoCookie):
-		return ctx, false, nil
-	default:
-		return nil, false, errors.Wrap(err, "get cookie value")
-	}
-	t.APIKey = value
+	t.Request = req
 	t.Roles = operationRolesCookieAuth[operationName]
 	rctx, err := s.sec.HandleCookieAuth(ctx, operationName, t)
 	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
@@ -88,17 +226,12 @@ func (s *Server) securityCookieAuth(ctx context.Context, operationName Operation
 type SecuritySource interface {
 	// CookieAuth provides cookieAuth security value.
 	// Authenticate using the session_id cookie issued at login.
-	CookieAuth(ctx context.Context, operationName OperationName) (CookieAuth, error)
+	CookieAuth(ctx context.Context, operationName OperationName, req *http.Request) error
 }
 
 func (s *Client) securityCookieAuth(ctx context.Context, operationName OperationName, req *http.Request) error {
-	t, err := s.sec.CookieAuth(ctx, operationName)
-	if err != nil {
+	if err := s.sec.CookieAuth(ctx, operationName, req); err != nil {
 		return errors.Wrap(err, "security source \"CookieAuth\"")
 	}
-	req.AddCookie(&http.Cookie{
-		Name:  "session_id",
-		Value: t.APIKey,
-	})
 	return nil
 }
