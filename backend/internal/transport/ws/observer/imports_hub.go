@@ -7,11 +7,11 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"uuid"
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // ImportReader admits a subscriber to an import only if it may read it.
@@ -88,7 +88,7 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 	if len(values) == 1 {
 		id, err = uuid.Parse(values[0])
 	}
-	if len(values) != 1 || err != nil || id == uuid.Nil {
+	if len(values) != 1 || err != nil || id == uuid.Nil() {
 		subscriptionError(w, r, pkg.Wrap(pkg.ErrInvalid, err, "invalid importId"))
 		return
 	}

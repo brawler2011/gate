@@ -2,13 +2,13 @@ package contests
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // Lists contests visible to the caller; a team filter also requires seeing the team.

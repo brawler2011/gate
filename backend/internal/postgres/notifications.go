@@ -3,13 +3,13 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

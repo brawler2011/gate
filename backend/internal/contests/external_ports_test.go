@@ -3,13 +3,13 @@ package contests_test
 import (
 	"context"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 )
 
 type ContestsRepo interface {

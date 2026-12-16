@@ -3,12 +3,12 @@ package submissions
 import (
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 )
 
 type SubmissionVisibility struct {

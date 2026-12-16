@@ -2,13 +2,13 @@ package problemsmodel
 
 import (
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
-	"github.com/google/uuid"
 )
 
 type ProblemManifest struct {
@@ -96,11 +96,11 @@ type Problem struct {
 	Title             string
 	ShortName         string
 	// TimeLimitMs is the draft's, nil while builds derive it.
-	TimeLimitMs       *int
-	MemoryLimitMb     int
-	IsTemplate        bool
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	TimeLimitMs   *int
+	MemoryLimitMb int
+	IsTemplate    bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type ProblemMember struct {

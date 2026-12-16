@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"io"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/invitations"
 
@@ -21,7 +22,6 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 )
 
 type AuthUC interface {

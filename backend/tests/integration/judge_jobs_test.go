@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 
@@ -22,7 +23,6 @@ import (
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	submissions "github.com/brawler2011/gate/backend/internal/submissions"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -50,7 +50,7 @@ func (s *IntegrationTestSuite) judgeJobCount(sub uuid.UUID) int {
 }
 
 func (s *IntegrationTestSuite) newJobSubmission() (uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	user := s.createUser("job_"+suffix, accessmodel.UserRoleUser)
 	org := s.createOrganization("job-"+suffix, "Jobs", user.Id)
 	problem, contest := uuid.New(), uuid.New()

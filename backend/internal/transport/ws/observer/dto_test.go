@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
-	"github.com/google/uuid"
 )
 
 type NotificationType string

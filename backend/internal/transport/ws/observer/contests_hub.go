@@ -4,9 +4,9 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 type ContestSubscriber struct {

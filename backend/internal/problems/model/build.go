@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
-	"github.com/google/uuid"
 )
 
 type BuildOptions struct {

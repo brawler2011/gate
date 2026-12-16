@@ -13,13 +13,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	blogsmodel "github.com/brawler2011/gate/backend/internal/blogs/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 )
 
 type BlogsUseCase struct {
@@ -65,11 +65,11 @@ func (uc *BlogsUseCase) CreatePost(
 	filename string,
 ) (uuid.UUID, error) {
 	if err := accessmodel.RequireAdmin(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	imageKey, err := uc.uploadImage(ctx, imageReader, filename)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to upload image: %w", err)
+		return uuid.Nil(), fmt.Errorf("failed to upload image: %w", err)
 	}
 
 	var postID uuid.UUID
@@ -83,7 +83,7 @@ func (uc *BlogsUseCase) CreatePost(
 
 	if err != nil {
 		uc.deleteImage(ctx, imageKey)
-		return uuid.Nil, fmt.Errorf("failed to create post: %w", err)
+		return uuid.Nil(), fmt.Errorf("failed to create post: %w", err)
 	}
 
 	return postID, nil

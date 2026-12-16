@@ -2,8 +2,7 @@ package problemsmodel
 
 import (
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 const (

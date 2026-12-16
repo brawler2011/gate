@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 
@@ -19,7 +20,6 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 )
 
@@ -137,7 +137,7 @@ func (s *IntegrationTestSuite) TestUsers() {
 	})
 
 	s.Run("ListUsers", func() {
-		searchPrefix := "pagetest" + uuid.NewString()[:8]
+		searchPrefix := "pagetest" + uuid.New().String()[:8]
 		searchUser1 := s.createUser(searchPrefix+"alpha", accessmodel.UserRoleUser)
 		searchUser2 := s.createUser(searchPrefix+"beta", accessmodel.UserRoleAdmin)
 		search := searchPrefix
@@ -169,7 +169,7 @@ func (s *IntegrationTestSuite) TestUsers() {
 }
 
 func (s *IntegrationTestSuite) TestUsersPaginationDefaultsAndBounds() {
-	admin := s.createUser("pagination_admin_"+uuid.NewString()[:8], accessmodel.UserRoleAdmin)
+	admin := s.createUser("pagination_admin_"+uuid.New().String()[:8], accessmodel.UserRoleAdmin)
 	resp, err := s.client.ListUsers(withTestUser(s.ctx, admin.Id), corev1.ListUsersParams{})
 	s.Require().NoError(err)
 	s.Require().NotNil(resp)
@@ -192,8 +192,8 @@ func (s *IntegrationTestSuite) TestUsersPaginationDefaultsAndBounds() {
 }
 
 func (s *IntegrationTestSuite) TestListMyClaimedAccounts() {
-	owner := s.createUser("claim_owner_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	claimed := s.createUser("claimed_user_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
+	owner := s.createUser("claim_owner_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	claimed := s.createUser("claimed_user_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
 	_, err := s.dbPool.Exec(s.ctx, "UPDATE users SET claimed_by_user_id=$1, claimed_at=now(), expires_at=now()+interval '1 day' WHERE id=$2", owner.Id, claimed.Id)
 	s.Require().NoError(err)
 

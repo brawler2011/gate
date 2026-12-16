@@ -2,13 +2,13 @@ package organizations
 
 import (
 	"context"
+	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	"github.com/google/uuid"
 )
 
 type NotificationsUC interface {

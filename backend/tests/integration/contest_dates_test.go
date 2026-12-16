@@ -9,15 +9,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestUpdateContestDates() {
-	suffix := uuid.NewString()[:8]
+	suffix := uuid.New().String()[:8]
 	owner := s.createUser("dates_owner_"+suffix, accessmodel.UserRoleUser)
 	outsider := s.createUser("dates_outsider_"+suffix, accessmodel.UserRoleUser)
 	org := s.createOrganization("contest-dates-org-"+suffix, "Contest dates", owner.Id)
@@ -111,8 +111,8 @@ func (s *IntegrationTestSuite) TestUpdateContestDates() {
 }
 
 func (s *IntegrationTestSuite) TestContestPatchSettingsPresence() {
-	owner := s.createUser("settings_owner_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("settings-"+uuid.NewString()[:8], "Settings", owner.Id)
+	owner := s.createUser("settings_owner_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("settings-"+uuid.New().String()[:8], "Settings", owner.Id)
 	for _, tc := range []struct {
 		name, body   string
 		status       int
@@ -162,8 +162,8 @@ func (s *IntegrationTestSuite) TestContestPatchSettingsPresence() {
 }
 
 func (s *IntegrationTestSuite) TestContestPatchRejectsNullFreezeStatus() {
-	owner := s.createUser("freeze_owner_"+uuid.NewString()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("freeze-"+uuid.NewString()[:8], "Freeze status", owner.Id)
+	owner := s.createUser("freeze_owner_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
+	org := s.createOrganization("freeze-"+uuid.New().String()[:8], "Freeze status", owner.Id)
 	id := uuid.New()
 	login := "null-freeze-status"
 	s.Require().NoError(s.createContest(contestsmodel.CreateContestParams{

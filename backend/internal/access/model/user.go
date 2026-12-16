@@ -3,8 +3,7 @@ package accessmodel
 import (
 	"errors"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type UserRole = string
@@ -39,7 +38,7 @@ type User struct {
 }
 
 var Guest = User{
-	Id:   uuid.Nil,
+	Id:   uuid.Nil(),
 	Role: UserRoleGuest,
 }
 

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
@@ -11,7 +12,6 @@ import (
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -336,9 +336,9 @@ func (r *OrganizationsRepo) ResolveUserOrganizationID(ctx context.Context, userI
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, false, nil
+			return uuid.Nil(), false, nil
 		}
-		return uuid.Nil, false, dbError("resolve user organization", err)
+		return uuid.Nil(), false, dbError("resolve user organization", err)
 	}
 
 	return orgID, true, nil

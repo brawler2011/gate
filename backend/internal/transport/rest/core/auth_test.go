@@ -8,12 +8,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -103,7 +103,7 @@ func TestAuthHTTPCookies(t *testing.T) {
 				t.Run(map[bool]string{false: "local", true: "secure"}[secure]+"/"+transport.name+"/"+operation.name, func(t *testing.T) {
 					identity := &cookieIdentityStub{user: accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}, sessionID: uuid.New()}
 					if operation.noSession {
-						identity.sessionID = uuid.Nil
+						identity.sessionID = uuid.Nil()
 					}
 					if operation.failure {
 						identity.err = pkg.ErrInvalid
@@ -116,7 +116,7 @@ func TestAuthHTTPCookies(t *testing.T) {
 					req.Header.Set("X-Forwarded-Proto", transport.forwarded)
 					req.Header.Set("Forwarded", "proto="+transport.forwarded)
 					if !operation.noSession {
-						req.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.NewString()})
+						req.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 					}
 					rr := httptest.NewRecorder()
 					middleware.AuthMiddleware(identity, middleware.ResponseErrorHandler(slog.Default()))(server).ServeHTTP(rr, req)

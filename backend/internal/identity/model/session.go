@@ -2,8 +2,7 @@ package identitymodel
 
 import (
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type Session struct {

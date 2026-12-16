@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

@@ -2,4 +2,3 @@ generator:
   features:
     disable:
       - ogen/otel
-      - format/stdlib_uuid

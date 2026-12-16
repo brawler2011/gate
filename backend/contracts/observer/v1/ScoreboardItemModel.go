@@ -4,8 +4,7 @@ package observerv1
 
 import (
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type ScoreboardItemModel struct {

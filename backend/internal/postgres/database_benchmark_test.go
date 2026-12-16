@@ -11,9 +11,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"uuid"
 
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 )
@@ -132,7 +132,7 @@ func BenchmarkSubmissions(b *testing.B) {
 							if err != nil {
 								return err
 							}
-							if id == uuid.Nil {
+							if id == uuid.Nil() {
 								return fmt.Errorf("create returned nil ID")
 							}
 						case "UpdateRevision":

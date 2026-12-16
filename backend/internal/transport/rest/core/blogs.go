@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
@@ -12,7 +13,6 @@ import (
 	blogsmodel "github.com/brawler2011/gate/backend/internal/blogs/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 )
 
 type BlogsReader interface {

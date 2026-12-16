@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -33,7 +33,7 @@ func TestRateLimit(t *testing.T) {
 			send := func(addr string) *httptest.ResponseRecorder {
 				req := httptest.NewRequest(http.MethodPost, tc.path, nil).WithContext(ctx)
 				req.RemoteAddr = addr
-				req.Header.Set("X-Forwarded-For", uuid.NewString())
+				req.Header.Set("X-Forwarded-For", uuid.New().String())
 				rr := httptest.NewRecorder()
 				handler.ServeHTTP(rr, req)
 				return rr

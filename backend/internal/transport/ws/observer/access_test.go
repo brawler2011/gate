@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	"github.com/brawler2011/gate/backend/internal/access/accesstest"
@@ -20,7 +21,6 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )
@@ -418,7 +418,7 @@ func TestFiltersNarrowAccessAndRequireMetadata(t *testing.T) {
 	for _, filter := range []*SubmissionsFilter{{ContestId: ptrUUID(uuid.New())}, {UserId: ptrUUID(uuid.New())}, {ProblemId: ptrUUID(uuid.New())}} {
 		require.False(t, filter.Matches(&WrappedEvent{RawEvent: &submissionsmodel.SubmissionCompletedEvent{}}))
 	}
-	_, resp, err := f.dial(t, f.path("submissions")+"&userId="+uuid.NewString(), true)
+	_, resp, err := f.dial(t, f.path("submissions")+"&userId="+uuid.New().String(), true)
 	require.Error(t, err)
 	require.Equal(t, 403, resp.StatusCode)
 	require.NoError(t, resp.Body.Close())

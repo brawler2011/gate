@@ -3,7 +3,7 @@
 package observerv1
 
 import (
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type MessageScoreboardUpdated struct {

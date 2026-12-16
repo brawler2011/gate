@@ -3,10 +3,10 @@ package identity
 import (
 	"context"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
-	"github.com/google/uuid"
 )
 
 type AuthRepo interface {

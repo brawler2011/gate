@@ -26,7 +26,7 @@ const go = new GoGenerator({
     String: args => {
       switch (args.constrainedModel.originalInput.format) {
         case 'uuid':
-          args.dependencyManager.addDependency('github.com/google/uuid');
+          args.dependencyManager.addDependency('uuid');
           return scalar('uuid.UUID', args);
         case 'date-time':
           args.dependencyManager.addDependency('time');

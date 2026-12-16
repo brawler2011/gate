@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/postgres"
@@ -18,7 +19,6 @@ import (
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 )
@@ -27,7 +27,7 @@ func draftFixture(t *testing.T) (context.Context, *pgxpool.Pool, *postgres.Probl
 	t.Helper()
 	ctx := context.Background()
 	pool := getTestPool(t)
-	org := helperCreateOrg(t, ctx, pool, "draft-"+uuid.NewString(), "Drafts")
+	org := helperCreateOrg(t, ctx, pool, "draft-"+uuid.New().String(), "Drafts")
 	id, owner := uuid.New(), helperOrgOwner(t, ctx, pool, org)
 	// Draft writes authorize the caller, so the fixture acts as the problem owner.
 	ctx = accessmodel.WithUser(ctx, accessmodel.User{Id: owner, Role: accessmodel.UserRoleUser})

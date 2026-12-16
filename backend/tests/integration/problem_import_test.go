@@ -14,11 +14,11 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
-	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 )
 

@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
-	"github.com/google/uuid"
 )
 
 type IdentityTxStore interface {
@@ -71,7 +71,7 @@ func withinAccount(ctx context.Context, transactions IdentityTransactions, targe
 
 func lockAccounts(ctx context.Context, store IdentityTxStore, actor, target uuid.UUID) error {
 	ids := []uuid.UUID{actor}
-	if target != uuid.Nil && target != actor {
+	if target != uuid.Nil() && target != actor {
 		if bytes.Compare(target[:], actor[:]) < 0 {
 			ids = []uuid.UUID{target, actor}
 		} else {

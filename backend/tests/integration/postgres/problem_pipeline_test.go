@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/internal/problems"
@@ -28,7 +29,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/brawler2011/gate/backend/tests/judgeimage"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -89,7 +89,7 @@ func startPipelineServices(t *testing.T) pipelineServices {
 		shared.endpoint, shared.client, shared.files = fmt.Sprintf("http://%s:%s", s3host, s3port.Port()), client, files
 	}
 	store := storage.NewS3Storage(storage.S3Config{Endpoint: shared.endpoint, AccessKey: "test", SecretKey: "test", Region: "us-east-1"})
-	bucket := "t-" + uuid.NewString()
+	bucket := "t-" + uuid.New().String()
 	require.NoError(t, store.EnsureBucket(ctx, bucket))
 	cfg, err := sandbox.LoadConfig("../../../../judge/langs.toml", sandbox.VariantMinimal)
 	require.NoError(t, err)
@@ -135,7 +135,7 @@ func TestProblemPipelineRealServices(t *testing.T) {
 	require.NoError(t, err)
 	b, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
-	require.NotEqual(t, uuid.Nil, b.ID)
+	require.NotEqual(t, uuid.Nil(), b.ID)
 	temp := dbfixtures.DiskTempDir(t)
 	pipeline := builder.Pipeline{Repo: repo, Store: store, Bucket: services.bucket, TempDir: temp, Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, sandbox.Image{Config: cfg}), Parallelism: 2, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	pid, err := pipeline.Execute(ctx, b)

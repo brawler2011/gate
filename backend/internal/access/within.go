@@ -2,10 +2,10 @@ package access
 
 import (
 	"context"
+	"uuid"
 
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // Transactions runs fn in one serializable transaction and reruns it after a lost race.

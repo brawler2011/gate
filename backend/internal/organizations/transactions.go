@@ -2,6 +2,7 @@ package organizations
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -10,7 +11,6 @@ import (
 
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	"github.com/google/uuid"
 )
 
 type TeamTxStore interface {

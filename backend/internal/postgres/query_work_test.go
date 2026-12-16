@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"uuid"
 
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -150,7 +150,7 @@ func workScenarios(pool *pgxpool.Pool, f submissionBenchFixture) []workScenario 
 	return []workScenario{
 		{name: "Submissions/Create", write: true, run: func(ctx context.Context, tx pgx.Tx) error {
 			id, err := submissions.WithTx(tx).CreateSubmission(ctx, &creation)
-			if err == nil && id == uuid.Nil {
+			if err == nil && id == uuid.Nil() {
 				err = errors.New("create returned nil ID")
 			}
 			return err

@@ -3,13 +3,13 @@ package postgres
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	judgingmodel "github.com/brawler2011/gate/backend/internal/judging/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 
 	judging "github.com/brawler2011/gate/backend/internal/judging"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

@@ -3,13 +3,13 @@ package contests
 import (
 	"context"
 	"io"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type ContestDetails struct {
@@ -63,7 +63,7 @@ func (r *DetailsReader) GetContestDetails(ctx context.Context, org, login string
 			return nil, err
 		}
 	}
-	if a.Actor.Id != uuid.Nil {
+	if a.Actor.Id != uuid.Nil() {
 		if result.JoinRequest, err = r.contests.GetPendingContestJoinRequest(ctx, contest.ID, a.Actor.Id); err != nil {
 			return nil, err
 		}

@@ -2,12 +2,12 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/invitations"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func invitationDTO(inv invitations.Invitation) corev1.InvitationModel {

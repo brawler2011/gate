@@ -3,8 +3,7 @@ package events
 
 import (
 	"context"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // Notice names a changed row; receivers load its current state because NOTIFY payloads are capped at 8 KB.

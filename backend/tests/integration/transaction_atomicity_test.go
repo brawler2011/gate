@@ -7,12 +7,12 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	problems "github.com/brawler2011/gate/backend/internal/problems"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestTransactionsWithinRollback() {

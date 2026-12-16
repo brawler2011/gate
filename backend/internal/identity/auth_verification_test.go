@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -262,7 +262,7 @@ func TestLoginRejectsPasswordChangedBeforeSessionCommit(t *testing.T) {
 	uc := NewAuthUseCase(users, sessions, testTransactions[IdentityTxStore]{store}, nil, nil)
 	_, id, err := uc.Login(context.Background(), "login_race", "OldPassword123")
 	require.ErrorIs(t, err, pkg.ErrUnauthenticated)
-	require.Equal(t, uuid.Nil, id)
+	require.Equal(t, uuid.Nil(), id)
 	require.Empty(t, sessions.sessions)
 }
 

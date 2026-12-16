@@ -10,7 +10,7 @@ import (
 	"time"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/google/uuid"
+	"uuid"
 )
 
 const createInvitation = `-- name: CreateInvitation :one

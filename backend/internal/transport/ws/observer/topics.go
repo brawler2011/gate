@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
@@ -12,7 +13,6 @@ import (
 	"github.com/brawler2011/gate/backend/internal/submissions"
 	sm "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type topicProjection struct{ submissions, scoreboard [][]byte }
@@ -154,7 +154,7 @@ func projectContestTopics(e *WrappedEvent) {
 	}
 	p := topicProjection{submissions: [][]byte{e.DTOPayload}}
 	e.topics = map[string]topicProjection{contestTopic(contest, "managers"): p}
-	if owner != uuid.Nil {
+	if owner != uuid.Nil() {
 		e.topics[ownTopic(contest, owner)] = p
 	} else {
 		e.topics[contestTopic(contest, "public")] = p

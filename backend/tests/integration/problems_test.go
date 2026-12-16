@@ -5,10 +5,10 @@ package integration
 
 import (
 	"net/http"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestProblems() {
@@ -147,7 +147,7 @@ func (s *IntegrationTestSuite) TestProblemTemplates() {
 
 	s.Run("BuildPackage", func() {
 		s.onlyMainSolution(admin.Id, problemID)
-		s.Require().NotEqual(uuid.Nil, s.buildPackage(admin.Id, problemID))
+		s.Require().NotEqual(uuid.Nil(), s.buildPackage(admin.Id, problemID))
 	})
 
 	// Forking needs ProblemRead on the source, not the template flag; public visibility is not enough.

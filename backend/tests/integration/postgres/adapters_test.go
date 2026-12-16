@@ -15,6 +15,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/pkg/points"
@@ -27,7 +28,6 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -63,7 +63,7 @@ func testDSN(t *testing.T) string {
 	if dsn, ok := testDBs[root]; ok {
 		return dsn
 	}
-	name := "t_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	name := "t_" + strings.ReplaceAll(uuid.New().String(), "-", "")
 	conn, err := pgx.Connect(ctx, adminDSN)
 	require.NoError(t, err)
 	_, err = conn.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+templateDatabase)
@@ -137,7 +137,7 @@ func helperCreateOrg(t *testing.T, ctx context.Context, pool *pgxpool.Pool, logi
 	_, err := pool.Exec(ctx, `WITH u AS (INSERT INTO users (id, username, password_hash) VALUES ($4, $5, 'unused') RETURNING id),
 o AS (INSERT INTO organizations (id, login, name) VALUES ($1, $2, $3) RETURNING id)
 INSERT INTO organization_members (organization_id, user_id, role) SELECT o.id, u.id, 'owner' FROM o, u`,
-		orgID, login, name, uuid.New(), "owner_"+strings.ReplaceAll(uuid.NewString(), "-", "")[:20],
+		orgID, login, name, uuid.New(), "owner_"+strings.ReplaceAll(uuid.New().String(), "-", "")[:20],
 	)
 	require.NoError(t, err)
 	return orgID
@@ -163,7 +163,7 @@ func TestUsersRepo_Integration(t *testing.T) {
 	repo := postgres.NewUsersRepo(pool)
 	ctx := context.Background()
 
-	suffix := strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	suffix := strings.ReplaceAll(uuid.New().String()[:8], "-", "")
 	username := "u_" + suffix
 	email := "u_" + suffix + "@example.com"
 	avatar := "https://example.com/avatar_" + suffix + ".png"
@@ -240,7 +240,7 @@ func TestProblemsRepo_Integration(t *testing.T) {
 	repo := postgres.NewProblemsRepo(pool)
 	ctx := context.Background()
 
-	suffix := strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	suffix := strings.ReplaceAll(uuid.New().String()[:8], "-", "")
 	orgID := helperCreateOrg(t, ctx, pool, "org_prob_"+suffix, "Problem Org "+suffix)
 
 	probID := uuid.New()
@@ -302,7 +302,7 @@ func TestContestsRepo_Integration(t *testing.T) {
 	repo := postgres.NewContestsRepo(pool)
 	ctx := context.Background()
 
-	suffix := strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	suffix := strings.ReplaceAll(uuid.New().String()[:8], "-", "")
 	orgID := helperCreateOrg(t, ctx, pool, "org_c_"+suffix, "Contest Org "+suffix)
 
 	contestID := uuid.New()
@@ -404,7 +404,7 @@ func TestSubmissionsRepo_Integration(t *testing.T) {
 	repo := postgres.NewSubmissionsRepo(pool)
 	ctx := context.Background()
 
-	suffix := strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	suffix := strings.ReplaceAll(uuid.New().String()[:8], "-", "")
 	orgID := helperCreateOrg(t, ctx, pool, "org_sub_"+suffix, "Sub Org "+suffix)
 
 	userID := uuid.New()
@@ -440,7 +440,7 @@ func TestSubmissionsRepo_Integration(t *testing.T) {
 		Penalty:   10,
 	})
 	require.NoError(t, err)
-	require.NotEqual(t, uuid.Nil, subID)
+	require.NotEqual(t, uuid.Nil(), subID)
 
 	sub, err := repo.GetSubmission(ctx, subID)
 	require.NoError(t, err)
@@ -502,7 +502,7 @@ func TestBlogsRepo_Integration(t *testing.T) {
 	repo := postgres.NewBlogsRepo(pool)
 	ctx := context.Background()
 
-	suffix := strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	suffix := strings.ReplaceAll(uuid.New().String()[:8], "-", "")
 	authorID := uuid.New()
 	authorName := "author_" + suffix
 	_, err := pool.Exec(ctx, `INSERT INTO users (id, username, password_hash) VALUES ($1, $2, 'unused')`, authorID, authorName)
@@ -517,7 +517,7 @@ func TestBlogsRepo_Integration(t *testing.T) {
 		ImageKey:    imgKey,
 	})
 	require.NoError(t, err)
-	require.NotEqual(t, uuid.Nil, postID)
+	require.NotEqual(t, uuid.Nil(), postID)
 
 	post, err := repo.GetPostByID(ctx, postID)
 	require.NoError(t, err)

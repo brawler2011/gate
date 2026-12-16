@@ -3,11 +3,11 @@ package observer
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	sm "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

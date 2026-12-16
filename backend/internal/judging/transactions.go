@@ -2,12 +2,12 @@ package judging
 
 import (
 	"context"
+	"uuid"
 
 	judgingmodel "github.com/brawler2011/gate/backend/internal/judging/model"
 
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 )
 
 type JudgeTxStore interface {

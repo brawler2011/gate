@@ -3,11 +3,11 @@ package judging
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/events"
 	judgingmodel "github.com/brawler2011/gate/backend/internal/judging/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

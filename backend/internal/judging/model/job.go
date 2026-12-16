@@ -2,8 +2,7 @@ package judgingmodel
 
 import (
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type Job struct {

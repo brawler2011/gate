@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -15,7 +16,6 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 )
 
 var nonAlphaNumRegex = regexp.MustCompile(`[^a-z0-9]+`)
@@ -286,7 +286,7 @@ func (h *CoreServer) DeleteContest(ctx context.Context, params corev1.DeleteCont
 }
 
 func (h *CoreServer) CreateContestProblem(ctx context.Context, params corev1.CreateContestProblemParams) error {
-	pkgID := uuid.Nil
+	pkgID := uuid.Nil()
 	if params.PackageID.IsSet() {
 		pkgID = params.PackageID.Value
 	}

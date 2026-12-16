@@ -2,13 +2,12 @@ package problems
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-
-	"github.com/google/uuid"
 
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 )

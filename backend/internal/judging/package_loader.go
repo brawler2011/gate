@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/outputs"
 
@@ -21,7 +22,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	"github.com/brawler2011/gate/backend/pkg/ziputil"
-	"github.com/google/uuid"
 )
 
 type PackageObjects interface {

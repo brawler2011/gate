@@ -9,7 +9,7 @@ import (
 	"context"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
+	"uuid"
 )
 
 const draftObjectIDs = `-- name: DraftObjectIDs :one

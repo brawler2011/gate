@@ -2,13 +2,13 @@ package contests
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 const (
@@ -44,14 +44,14 @@ func NewDraftsUseCase(transactions DraftTransactions, reads DraftReads, loader a
 
 func (uc *DraftsUseCase) CreateDraft(ctx context.Context, creation *contestsmodel.ContestDraftCreation) (uuid.UUID, error) {
 	if len(creation.Code) == 0 {
-		return uuid.Nil, pkg.Wrap(pkg.ErrRequired, nil, "draft code is empty")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrRequired, nil, "draft code is empty")
 	}
 	if len(creation.Code) > maxDraftCodeSize {
-		return uuid.Nil, pkg.Invalid(pkg.ErrTooLarge, "draft code is too large", map[string]any{"max": maxDraftCodeSize})
+		return uuid.Nil(), pkg.Invalid(pkg.ErrTooLarge, "draft code is too large", map[string]any{"max": maxDraftCodeSize})
 	}
 	user, err := accessmodel.RequireUser(ctx)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	var id uuid.UUID
 	err = access.WithinContest(ctx, uc.transactions, creation.ContestID, accessmodel.ContestView, func(tx DraftTxStore, a access.ContestAccess) error {
@@ -76,7 +76,7 @@ func (uc *DraftsUseCase) CreateDraft(ctx context.Context, creation *contestsmode
 		return err
 	})
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return id, nil
 }

@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/statement"
-	"github.com/google/uuid"
 )
 
 type BookletState string

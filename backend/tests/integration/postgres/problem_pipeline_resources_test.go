@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/judging"
 	"github.com/brawler2011/gate/backend/internal/postgres"
@@ -28,7 +29,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/hostcheck"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 )
@@ -124,7 +124,7 @@ func (h *pipelineHarness) enqueueAndClaim(t *testing.T) model.ProblemBuild {
 	// Without a heartbeat, the lease must cover the whole build.
 	build, err := h.repo.ClaimBuild(h.ctx, max(h.options.Lease, 5*time.Minute))
 	require.NoError(t, err)
-	require.NotEqual(t, uuid.Nil, build.ID)
+	require.NotEqual(t, uuid.Nil(), build.ID)
 	return build
 }
 

@@ -2,25 +2,25 @@ package contests
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 // usableProblemPackage checks the source problem inside the contest command and resolves the package to pin.
 func usableProblemPackage(ctx context.Context, tx CommandTxStore, problemID, packageID uuid.UUID, allowLatest bool) (uuid.UUID, error) {
 	if _, err := access.Problem(ctx, tx, problemID, accessmodel.ProblemUse); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	pack, err := tx.ResolveContestProblemPackage(ctx, problemID, packageID, allowLatest)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
-	if pack.ID == uuid.Nil || pack.ProblemID != problemID {
-		return uuid.Nil, pkg.ErrInvalid
+	if pack.ID == uuid.Nil() || pack.ProblemID != problemID {
+		return uuid.Nil(), pkg.ErrInvalid
 	}
 	return pack.ID, nil
 }

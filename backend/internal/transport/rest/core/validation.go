@@ -5,12 +5,12 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 var (
@@ -199,7 +199,7 @@ func validateCreateTeamRequest(name string, organizationID uuid.UUID) error {
 		return lengthError("/name", 3, 64)
 	}
 
-	if organizationID == uuid.Nil {
+	if organizationID == uuid.Nil() {
 		return pkg.AtField("/organization_id", pkg.Invalid(pkg.ErrRequired, "organization_id is required", nil))
 	}
 

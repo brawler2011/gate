@@ -7,6 +7,7 @@ import (
 	"io"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -16,7 +17,6 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 )
@@ -34,14 +34,14 @@ func newContestProblemFixture(t *testing.T) *contestProblemFixture {
 	t.Helper()
 	f := &contestProblemFixture{pool: getTestPool(t), actor: uuid.New(), problem: uuid.New(), other: uuid.New(), contest: uuid.New()}
 	f.ctx = accessmodel.WithUser(context.Background(), accessmodel.User{Id: f.actor, Role: accessmodel.UserRoleUser})
-	_, err := f.pool.Exec(f.ctx, `INSERT INTO users(id, username, password_hash) VALUES ($1,$2,'unused')`, f.actor, uuid.NewString())
+	_, err := f.pool.Exec(f.ctx, `INSERT INTO users(id, username, password_hash) VALUES ($1,$2,'unused')`, f.actor, uuid.New().String())
 	require.NoError(t, err)
-	destination := helperCreateOrg(t, f.ctx, f.pool, uuid.NewString(), "Destination")
-	f.sourceOrg = helperCreateOrg(t, f.ctx, f.pool, uuid.NewString(), "Source")
+	destination := helperCreateOrg(t, f.ctx, f.pool, uuid.New().String(), "Destination")
+	f.sourceOrg = helperCreateOrg(t, f.ctx, f.pool, uuid.New().String(), "Source")
 	f.repo = postgres.NewContestsRepo(f.pool)
-	require.NoError(t, dbfixtures.CreateContest(f.ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: destination, Title: "Attachment", Login: uuid.NewString(), Visibility: contestsmodel.ContestVisibilityPublic}, f.actor))
+	require.NoError(t, dbfixtures.CreateContest(f.ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: destination, Title: "Attachment", Login: uuid.New().String(), Visibility: contestsmodel.ContestVisibilityPublic}, f.actor))
 	for _, problem := range []uuid.UUID{f.problem, f.other} {
-		err = dbfixtures.InsertProblem(f.ctx, f.pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: f.sourceOrg, Owner: helperOrgOwner(t, f.ctx, f.pool, f.sourceOrg), Title: "Source problem", ShortName: uuid.NewString()})
+		err = dbfixtures.InsertProblem(f.ctx, f.pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: f.sourceOrg, Owner: helperOrgOwner(t, f.ctx, f.pool, f.sourceOrg), Title: "Source problem", ShortName: uuid.New().String()})
 		require.NoError(t, err)
 	}
 	f.original = f.pack(t, f.problem, time.Now().Add(-time.Hour))
@@ -155,7 +155,7 @@ func TestContestProblemAcceptsReadableSourcesAndPreservesOrdinal(t *testing.T) {
 			require.NoError(t, f.create(f.original))
 			require.Equal(t, f.original, f.pinned(t))
 			newer := f.pack(t, f.problem, time.Now().Add(-time.Minute))
-			require.NoError(t, f.create(uuid.Nil))
+			require.NoError(t, f.create(uuid.Nil()))
 			require.Equal(t, newer, f.pinned(t))
 			problems, err := f.repo.GetContestProblems(f.ctx, f.contest)
 			require.NoError(t, err)
@@ -163,7 +163,7 @@ func TestContestProblemAcceptsReadableSourcesAndPreservesOrdinal(t *testing.T) {
 			require.Equal(t, 1, problems[0].Ordinal)
 			require.NoError(t, f.uc.UpdateContestProblemPackage(f.ctx, f.contest, f.problem, f.original))
 			require.Equal(t, f.original, f.pinned(t))
-			require.ErrorIs(t, f.uc.UpdateContestProblemPackage(f.ctx, f.contest, f.problem, uuid.Nil), pkg.ErrInvalid)
+			require.ErrorIs(t, f.uc.UpdateContestProblemPackage(f.ctx, f.contest, f.problem, uuid.Nil()), pkg.ErrInvalid)
 			require.Equal(t, f.original, f.pinned(t))
 		})
 	}
@@ -175,7 +175,7 @@ func TestContestProblemAutomaticSelectionRequiresAPackage(t *testing.T) {
 	// f.other has never been built, so there is nothing to pin.
 	_, err := f.pool.Exec(f.ctx, `INSERT INTO problem_members(problem_id,user_id,role) VALUES ($1,$2,'viewer')`, f.other, f.actor)
 	require.NoError(t, err)
-	err = f.uc.CreateContestProblem(f.ctx, contestsmodel.ContestProblemCreation{ContestId: f.contest, ProblemId: f.other, PackageId: uuid.Nil})
+	err = f.uc.CreateContestProblem(f.ctx, contestsmodel.ContestProblemCreation{ContestId: f.contest, ProblemId: f.other, PackageId: uuid.Nil()})
 	require.ErrorIs(t, err, pkg.ErrInvalid)
 	_, err = f.repo.GetContestProblem(f.ctx, contestsmodel.ContestProblemGet{ContestId: f.contest, ProblemId: f.other})
 	require.ErrorIs(t, err, pkg.ErrNotFound)

@@ -2,12 +2,12 @@ package postgres
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
 
 	blogsmodel "github.com/brawler2011/gate/backend/internal/blogs/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -29,7 +29,7 @@ func (r *BlogsRepo) CreatePost(ctx context.Context, params blogsmodel.CreatePost
 	})
 
 	if err != nil {
-		return uuid.Nil, dbError("create post", err)
+		return uuid.Nil(), dbError("create post", err)
 	}
 
 	return id, nil

@@ -2,11 +2,11 @@ package submissionsmodel
 
 import (
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
-	"github.com/google/uuid"
 )
 
 type State = int32

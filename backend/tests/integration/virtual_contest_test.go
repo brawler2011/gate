@@ -6,11 +6,11 @@ import (
 	"context"
 	"net/http"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-	"github.com/google/uuid"
 )
 
 // A virtual runner sees the official field replayed at its own elapsed time; others see runs only when asking for them.
@@ -59,7 +59,7 @@ func (s *IntegrationTestSuite) TestVirtualContest() {
 		resp, err := s.client.CreateSubmission(as(runner.Id), &corev1.CreateSubmissionRequestModel{Submission: "print(1)"},
 			corev1.CreateSubmissionParams{ProblemID: problem.ID, ContestID: contestID, Language: "python3"})
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		return resp.ID, nil
 	}

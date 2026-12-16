@@ -7,10 +7,10 @@ import (
 	"io"
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/go-faster/errors"
 	"github.com/go-faster/jx"
-	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 )
 

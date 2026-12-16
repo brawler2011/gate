@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )
@@ -38,7 +38,7 @@ func (s *scoreboardStub) GetContestScoreboardUser(_ context.Context, _, userID u
 
 func (s *scoreboardStub) ProjectScoreboard(_ context.Context, _ uuid.UUID, unfrozen bool) (*contestsmodel.ScoreboardResponse, error) {
 	s.snapshots++
-	return s.result(uuid.Nil, unfrozen), nil
+	return s.result(uuid.Nil(), unfrozen), nil
 }
 
 func TestScoreboardProjectionIsSharedAcrossSpectators(t *testing.T) {

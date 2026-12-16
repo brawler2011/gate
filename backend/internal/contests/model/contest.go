@@ -3,13 +3,13 @@ package contestsmodel
 import (
 	"slices"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 )
 
 type ContestVisibility = string
@@ -247,16 +247,16 @@ type ContestProblem struct {
 	// Languages a submission may use; empty allows every language.
 	Languages []string
 	// Files reports that participants can download the package's files archive.
-	Files     bool
-	UpdatedAt time.Time
-	ContestID     uuid.UUID
-	ProblemID     uuid.UUID
-	PackageID     uuid.UUID
-	Ordinal       int
-	Title         string
-	ShortName     string
-	Visibility    string
-	CreatedAt     time.Time
+	Files      bool
+	UpdatedAt  time.Time
+	ContestID  uuid.UUID
+	ProblemID  uuid.UUID
+	PackageID  uuid.UUID
+	Ordinal    int
+	Title      string
+	ShortName  string
+	Visibility string
+	CreatedAt  time.Time
 }
 
 type ContestMember struct {
@@ -456,10 +456,10 @@ type ScoreboardItem struct {
 }
 
 type ScoreboardProblemHeader struct {
-	ProblemID uuid.UUID `json:"problem_id"`
-	Title     string    `json:"title"`
-	ShortName string    `json:"short_name"`
-	Ordinal   int32     `json:"ordinal"`
+	ProblemID uuid.UUID    `json:"problem_id"`
+	Title     string       `json:"title"`
+	ShortName string       `json:"short_name"`
+	Ordinal   int32        `json:"ordinal"`
 	MaxScore  points.Value `json:"max_score"`
 }
 

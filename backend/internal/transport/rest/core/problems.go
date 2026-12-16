@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
@@ -10,7 +11,6 @@ import (
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 func (h *CoreServer) ListProblems(ctx context.Context, params corev1.ListProblemsParams) (*corev1.ListProblemsResponseModel, error) {
@@ -56,7 +56,7 @@ func (h *CoreServer) ListProblems(ctx context.Context, params corev1.ListProblem
 }
 
 func (h *CoreServer) ListProblemTemplates(ctx context.Context, params corev1.ListProblemTemplatesParams) ([]corev1.ProblemTemplateModel, error) {
-	templates, err := h.Problems.ListTemplates(ctx, params.OrganizationID.Or(uuid.Nil))
+	templates, err := h.Problems.ListTemplates(ctx, params.OrganizationID.Or(uuid.Nil()))
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (h *CoreServer) ListProblemTemplates(ctx context.Context, params corev1.Lis
 }
 
 func (h *CoreServer) CreateProblem(ctx context.Context, params corev1.CreateProblemParams) (*corev1.CreationResponseModel, error) {
-	id, err := h.ProblemDrafts.CreateProblem(ctx, &problemsmodel.CreateProblemInput{OrganizationID: params.OrganizationID.Or(uuid.Nil), Title: params.Title, TemplateID: params.TemplateID})
+	id, err := h.ProblemDrafts.CreateProblem(ctx, &problemsmodel.CreateProblemInput{OrganizationID: params.OrganizationID.Or(uuid.Nil()), Title: params.Title, TemplateID: params.TemplateID})
 	if err != nil {
 		return nil, err
 	}

@@ -3,10 +3,10 @@ package postgres
 import (
 	"context"
 	"time"
+	"uuid"
 
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

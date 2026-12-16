@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/google/uuid"
 )
 
 // rateClock is the limiter's clock; the zero time means the real one.
@@ -88,7 +88,7 @@ func (s *IntegrationTestSuite) TestRateLimitedLogin() {
 func (s *IntegrationTestSuite) TestRateLimitedEmail() {
 	for _, endpoint := range []string{"register", "forgot-password"} {
 		s.Run(endpoint, func() {
-			name := "email_limit_" + uuid.NewString()[:8]
+			name := "email_limit_" + uuid.New().String()[:8]
 			email := name + "@example.com"
 			register := func() error {
 				_, err := s.client.Register(s.ctx, &corev1.RegisterRequestModel{Username: name, Email: email, Password: "Password12345"})
@@ -144,7 +144,7 @@ func (s *IntegrationTestSuite) TestRateLimitedSubmissions() {
 	other := s.createUser("other_submitter", accessmodel.UserRoleUser)
 	// Exhausted quotas return 429 before a missing problem can reach the handler.
 	send := func(id uuid.UUID) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodPost, "/submissions?problem_id="+uuid.NewString()+"&contest_id="+uuid.NewString()+"&language=python3", strings.NewReader(`{"submission":"print(1)"}`))
+		r := httptest.NewRequest(http.MethodPost, "/submissions?problem_id="+uuid.New().String()+"&contest_id="+uuid.New().String()+"&language=python3", strings.NewReader(`{"submission":"print(1)"}`))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Test-User-ID", id.String())
 		rr := httptest.NewRecorder()

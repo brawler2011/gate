@@ -3,11 +3,11 @@ package observer
 import (
 	"encoding/json"
 	"fmt"
+	"uuid"
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 )
 
 func strPtrIfNotEmpty(v string) *string {
@@ -279,7 +279,7 @@ func ContestEnvelopeDTO(eventType string, event any) ([]byte, error) {
 			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
 		}
 		var ansBy *uuid.UUID
-		if e.AnsweredBy != uuid.Nil {
+		if e.AnsweredBy != uuid.Nil() {
 			ansBy = &e.AnsweredBy
 		}
 		var ansByUsername *string

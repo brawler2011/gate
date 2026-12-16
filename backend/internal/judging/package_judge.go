@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+	"uuid"
 
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 
@@ -20,7 +21,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
-	"github.com/google/uuid"
 )
 
 type PackageJudge struct {

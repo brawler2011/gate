@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"uuid"
 
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/statement"
-	"github.com/google/uuid"
 )
 
 // PreviewStatement typesets an edited statement of the draft as the site shows it.

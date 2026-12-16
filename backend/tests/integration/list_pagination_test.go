@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestListPaginationAndPackageHistory() {

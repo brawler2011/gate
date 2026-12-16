@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/storage"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -16,9 +16,9 @@ type sweepRepo struct {
 	looked      [][]string
 }
 
-func (r *sweepRepo) RecoverBuilds(context.Context) error                { return nil }
-func (r *sweepRepo) PrunePackages(context.Context, time.Duration) error { return nil }
-func (r *sweepRepo) PruneBuilds(context.Context, time.Duration) error   { return nil }
+func (r *sweepRepo) RecoverBuilds(context.Context) error                         { return nil }
+func (r *sweepRepo) PrunePackages(context.Context, time.Duration) error          { return nil }
+func (r *sweepRepo) PruneBuilds(context.Context, time.Duration) error            { return nil }
 func (r *sweepRepo) DeleteUnreferencedObjects(context.Context) ([]string, error) { return nil, nil }
 func (r *sweepRepo) ActiveBuildAttempt(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil

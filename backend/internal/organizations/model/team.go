@@ -2,11 +2,11 @@ package organizationsmodel
 
 import (
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
-	"github.com/google/uuid"
 )
 
 type Team struct {

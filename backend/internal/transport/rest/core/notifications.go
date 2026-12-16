@@ -2,12 +2,12 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
-	"github.com/google/uuid"
 )
 
 type NotificationsReader interface {

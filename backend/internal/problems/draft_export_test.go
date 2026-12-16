@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	"github.com/brawler2011/gate/backend/internal/access/accesstest"
@@ -23,7 +25,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/ziputil"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )
@@ -353,16 +354,20 @@ func clonePointer[T any](p *T) *T {
 // normalized replaces identifiers with ordinals and object IDs with content hashes.
 func normalized(i *draftImport) model.Draft {
 	d := i.draft
-	d.ProblemID, d.Revision, d.ShortName = uuid.Nil, 0, ""
+	d.ProblemID, d.Revision, d.ShortName = uuid.Nil(), 0, ""
+	stableID := func(key string) uuid.UUID {
+		sum := sha256.Sum256([]byte(key))
+		return uuid.UUID(sum[:16])
+	}
 	hashes := map[uuid.UUID]uuid.UUID{}
 	for _, o := range i.objects {
-		hashes[o.temporaryID] = uuid.NewSHA1(uuid.Nil, []byte(o.spec.SHA256))
+		hashes[o.temporaryID] = stableID(o.spec.SHA256)
 	}
 	groups := map[uuid.UUID]uuid.UUID{}
 	n := 0
 	for g := range d.Testset.All() {
 		n++
-		groups[g.ID] = uuid.NewSHA1(uuid.Nil, []byte(strconv.Itoa(n)))
+		groups[g.ID] = stableID(strconv.Itoa(n))
 	}
 	var clone func(model.DraftGroup) model.DraftGroup
 	clone = func(g model.DraftGroup) model.DraftGroup {
@@ -383,7 +388,7 @@ func normalized(i *draftImport) model.Draft {
 	d.Tests = append([]model.DraftTest(nil), d.Tests...)
 	for n := range d.Tests {
 		t := &d.Tests[n]
-		t.ID, t.GroupID = uuid.Nil, groups[t.GroupID]
+		t.ID, t.GroupID = uuid.Nil(), groups[t.GroupID]
 		t.Input.ObjectID, t.Answer.ObjectID = clonePointer(t.Input.ObjectID), clonePointer(t.Answer.ObjectID)
 	}
 	d.Assets = slices.Clone(d.Assets)
@@ -391,7 +396,7 @@ func normalized(i *draftImport) model.Draft {
 		checker := *d.Checker
 		checker.Tests = slices.Clone(checker.Tests)
 		for n := range checker.Tests {
-			checker.Tests[n].ID = uuid.Nil
+			checker.Tests[n].ID = uuid.Nil()
 		}
 		d.Checker = &checker
 	}
@@ -399,7 +404,7 @@ func normalized(i *draftImport) model.Draft {
 	for n := range d.Validators {
 		d.Validators[n].Tests = slices.Clone(d.Validators[n].Tests)
 		for k := range d.Validators[n].Tests {
-			d.Validators[n].Tests[k].ID = uuid.Nil
+			d.Validators[n].Tests[k].ID = uuid.Nil()
 		}
 	}
 	d.EachObject(func(_ string, id *uuid.UUID) { *id = hashes[*id] })

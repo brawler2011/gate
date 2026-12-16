@@ -5,13 +5,13 @@ package integration
 import (
 	"net/http"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/contests"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestOrganizationContestReadVisibilityAndPagination() {

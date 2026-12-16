@@ -3,6 +3,7 @@ package contests
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
@@ -16,7 +17,6 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 )
 
 type ContestEventsTxStore interface {

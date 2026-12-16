@@ -3,6 +3,7 @@ package problems
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -10,12 +11,11 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 )
 
 type Template struct {
 	ID, Title, Description, ProblemType, Grading string
-	IsBuiltin                           bool
+	IsBuiltin                                    bool
 }
 
 func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmodel.ProblemsFilter) (*problemsmodel.ProblemsList, error) {
@@ -51,7 +51,7 @@ func (uc *ProblemsUseCase) ListTemplates(ctx context.Context, orgID uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
-	if orgID == uuid.Nil {
+	if orgID == uuid.Nil() {
 		organizations, err := uc.organizations.GetUserOrganizations(ctx, user.Id)
 		if err != nil {
 			return nil, err
@@ -64,7 +64,7 @@ func (uc *ProblemsUseCase) ListTemplates(ctx context.Context, orgID uuid.UUID) (
 	for _, b := range templates.ListBuiltinTemplates() {
 		result = append(result, Template{ID: b.ID, Title: b.Title, Description: b.Description, ProblemType: b.ProblemType, Grading: b.Grading, IsBuiltin: true})
 	}
-	if orgID == uuid.Nil {
+	if orgID == uuid.Nil() {
 		return result, nil
 	}
 	isTemplate := true

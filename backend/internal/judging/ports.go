@@ -2,9 +2,9 @@ package judging
 
 import (
 	"context"
+	"uuid"
 
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/google/uuid"
 )
 
 type SubmissionsRepo interface {

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -16,7 +17,6 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/go-faster/jx"
-	"github.com/google/uuid"
 )
 
 func safeInt32[T ~int | ~int64](v T) int32 {
@@ -65,7 +65,7 @@ func stringToOptString(s string) corev1.OptString {
 }
 
 func uuidPtrToOptUUID(u *uuid.UUID) corev1.OptUUID {
-	if u == nil || *u == uuid.Nil {
+	if u == nil || *u == uuid.Nil() {
 		return corev1.OptUUID{}
 	}
 	return corev1.NewOptUUID(*u)
@@ -96,7 +96,7 @@ func PaginationDTO(p paging.Pagination) corev1.PaginationModel {
 
 func uuidPtrToUUID(ptr *uuid.UUID) uuid.UUID {
 	if ptr == nil {
-		return uuid.Nil
+		return uuid.Nil()
 	}
 	return *ptr
 }

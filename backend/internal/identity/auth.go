@@ -12,13 +12,13 @@ import (
 	"runtime"
 	"sync"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/email"
-	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -226,7 +226,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 	}()
 	user, lookupErr := uc.usersRepo.GetUserByUsernameOrEmail(ctx, identifier)
 	if lookupErr != nil && !errors.Is(lookupErr, pkg.ErrNotFound) {
-		return accessmodel.User{}, uuid.Nil, lookupErr
+		return accessmodel.User{}, uuid.Nil(), lookupErr
 	}
 	// A missing account still pays for bcrypt so timing does not reveal which identifiers exist.
 	hash := []byte(user.PasswordHash)
@@ -239,21 +239,21 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 	select {
 	case uc.bcryptSlots <- struct{}{}:
 	case <-ctx.Done():
-		return accessmodel.User{}, uuid.Nil, ctx.Err()
+		return accessmodel.User{}, uuid.Nil(), ctx.Err()
 	}
 	err := bcrypt.CompareHashAndPassword(hash, []byte(password))
 	<-uc.bcryptSlots
 	if lookupErr != nil {
-		return accessmodel.User{}, uuid.Nil, pkg.Wrap(pkg.ErrUnauthenticated, lookupErr, "invalid credentials")
+		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrUnauthenticated, lookupErr, "invalid credentials")
 	}
 	if err != nil {
-		return accessmodel.User{}, uuid.Nil, pkg.Wrap(pkg.ErrUnauthenticated, err, "invalid credentials")
+		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrUnauthenticated, err, "invalid credentials")
 	}
 	if user.IsExpired() {
-		return accessmodel.User{}, uuid.Nil, pkg.Wrap(pkg.ErrAccountExpired, nil, "account has expired")
+		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrAccountExpired, nil, "account has expired")
 	}
 	if !user.IsEmailVerified {
-		return accessmodel.User{}, uuid.Nil, pkg.Wrap(pkg.ErrEmailNotVerified, nil, "email not verified")
+		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrEmailNotVerified, nil, "email not verified")
 	}
 
 	sessionID := uuid.New()
@@ -277,7 +277,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 		return store.CreateSession(ctx, sessionID, user.Id, expiresAt)
 	})
 	if err != nil {
-		return accessmodel.User{}, uuid.Nil, err
+		return accessmodel.User{}, uuid.Nil(), err
 	}
 
 	return user, sessionID, nil
@@ -369,35 +369,35 @@ func (uc *AuthUseCase) verifyEmailWithin(ctx context.Context, store IdentityTxSt
 
 	tok, err := store.GetAuthTokenByHash(ctx, tokenHash, identitymodel.AuthTokenTypeEmailVerification)
 	if err != nil {
-		return accessmodel.User{}, uuid.Nil, pkg.OnNotFound(err, pkg.ErrLinkInvalid, "invalid or expired verification link")
+		return accessmodel.User{}, uuid.Nil(), pkg.OnNotFound(err, pkg.ErrLinkInvalid, "invalid or expired verification link")
 	}
 
 	if time.Now().After(tok.ExpiresAt) {
 		if err := store.DeleteAuthToken(ctx, tok.ID); err != nil {
-			return accessmodel.User{}, uuid.Nil, err
+			return accessmodel.User{}, uuid.Nil(), err
 		}
-		return accessmodel.User{}, uuid.Nil, pkg.Wrap(pkg.ErrLinkInvalid, nil, "verification link has expired")
+		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrLinkInvalid, nil, "verification link has expired")
 	}
 
 	err = store.SetUserEmailVerified(ctx, tok.UserID, true)
 	if err != nil {
-		return accessmodel.User{}, uuid.Nil, err
+		return accessmodel.User{}, uuid.Nil(), err
 	}
 
 	if err := store.DeleteAuthToken(ctx, tok.ID); err != nil {
-		return accessmodel.User{}, uuid.Nil, err
+		return accessmodel.User{}, uuid.Nil(), err
 	}
 
 	user, err := store.GetUserById(ctx, tok.UserID)
 	if err != nil {
-		return accessmodel.User{}, uuid.Nil, err
+		return accessmodel.User{}, uuid.Nil(), err
 	}
 
 	sessionID := uuid.New()
 	expiresAt := time.Now().Add(sessionSoftLifetime)
 	err = store.CreateSession(ctx, sessionID, user.Id, expiresAt)
 	if err != nil {
-		return accessmodel.User{}, uuid.Nil, err
+		return accessmodel.User{}, uuid.Nil(), err
 	}
 
 	return user, sessionID, nil
@@ -520,21 +520,21 @@ func (uc *AuthUseCase) resetPasswordWithin(ctx context.Context, store IdentityTx
 
 func (uc *AuthUseCase) ChangePassword(ctx context.Context, userID uuid.UUID, oldPassword, newPassword string) (uuid.UUID, error) {
 	if err := accessmodel.RequireSelfOrAdmin(ctx, userID); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := identitymodel.PasswordValidate(newPassword); err != nil {
-		return uuid.Nil, pkg.AtField("/new_password", err)
+		return uuid.Nil(), pkg.AtField("/new_password", err)
 	}
 	user, err := uc.usersRepo.GetUserById(ctx, userID)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(oldPassword)); err != nil {
-		return uuid.Nil, pkg.AtField("/old_password", pkg.Wrap(pkg.ErrWrongPassword, err, "incorrect current password"))
+		return uuid.Nil(), pkg.AtField("/old_password", pkg.Wrap(pkg.ErrWrongPassword, err, "incorrect current password"))
 	}
 	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
 	if err != nil {
-		return uuid.Nil, pkg.Wrap(pkg.ErrInternal, err, "failed to hash password")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrInternal, err, "failed to hash password")
 	}
 	sessionID := uuid.New()
 	err = withinAccount(ctx, uc.txManager, userID, false, func(store IdentityTxStore) error {
@@ -554,7 +554,7 @@ func (uc *AuthUseCase) ChangePassword(ctx context.Context, userID uuid.UUID, old
 		return store.CreateSession(ctx, sessionID, userID, time.Now().Add(sessionSoftLifetime))
 	})
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return sessionID, nil
 }

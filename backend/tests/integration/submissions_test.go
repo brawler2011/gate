@@ -6,13 +6,13 @@ package integration
 import (
 	"net/http"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/contests"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
-	"github.com/google/uuid"
 )
 
 func (s *IntegrationTestSuite) TestSubmissions() {
@@ -77,9 +77,9 @@ func (s *IntegrationTestSuite) TestSubmissions() {
 		resp, err := s.client.CreateSubmission(withTestUser(s.ctx, user.Id), &corev1.CreateSubmissionRequestModel{
 			Submission: "print('hello')",
 		}, corev1.CreateSubmissionParams{
-			ProblemID:         problemID,
+			ProblemID: problemID,
 			ContestID: contestID,
-			Language:          "python3",
+			Language:  "python3",
 		})
 		s.Require().NoError(err)
 		s.Require().NotNil(resp)
@@ -186,7 +186,7 @@ func (s *IntegrationTestSuite) TestUpsolving() {
 		resp, err := s.client.CreateSubmission(withTestUser(s.ctx, user), &corev1.CreateSubmissionRequestModel{Submission: "print(1)"},
 			corev1.CreateSubmissionParams{ProblemID: problem.ID, ContestID: contestID, Language: "python3"})
 		if err != nil {
-			return uuid.Nil, err
+			return uuid.Nil(), err
 		}
 		return resp.ID, nil
 	}

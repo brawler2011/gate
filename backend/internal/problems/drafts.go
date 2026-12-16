@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -17,7 +18,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
-	"github.com/google/uuid"
 )
 
 type DraftRepository interface {
@@ -96,7 +96,7 @@ func (uc *DraftUseCase) SaveDraft(ctx context.Context, id uuid.UUID, expected in
 }
 func (uc *DraftUseCase) RequestBuild(ctx context.Context, id uuid.UUID, expected int64) (uuid.UUID, error) {
 	if _, err := uc.authorize(ctx, id, true); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return uc.Repo.EnqueueBuild(ctx, id, expected, uc.BuildOptions)
 }

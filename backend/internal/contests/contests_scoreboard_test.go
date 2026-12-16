@@ -5,6 +5,7 @@ import (
 	"sort"
 	"testing"
 	"time"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

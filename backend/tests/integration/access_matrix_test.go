@@ -8,12 +8,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"time"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/google/uuid"
 )
 
 // TestAccessMatrix sends each request as every kind of actor through HTTP and the real schema.
@@ -46,14 +46,14 @@ func (s *IntegrationTestSuite) TestAccessMatrix() {
 	actors := []struct {
 		name string
 		id   uuid.UUID
-	}{{"guest", uuid.Nil}, {"outsider", outsider}, {"org member", member}, {"problem viewer", viewer}, {"team member", teamUser},
+	}{{"guest", uuid.Nil()}, {"outsider", outsider}, {"org member", member}, {"problem viewer", viewer}, {"team member", teamUser},
 		{"participant", participant}, {"org maintainer", maintainer}, {"org admin", orgAdmin}, {"owner", owner}, {"site admin", siteAdmin}}
 	send := func(actor uuid.UUID, method, path, body string) int {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		if actor != uuid.Nil {
+		if actor != uuid.Nil() {
 			req.Header.Set("X-Test-User-ID", actor.String())
 		}
 		w := httptest.NewRecorder()
@@ -118,7 +118,7 @@ func (s *IntegrationTestSuite) TestAccessMatrix() {
 		editProblem, manageContest, removeMember := make([]byte, len(actors)), make([]byte, len(actors)), make([]byte, len(actors))
 		for i, a := range actors {
 			ctx := s.ctx
-			if a.id != uuid.Nil {
+			if a.id != uuid.Nil() {
 				ctx = withTestUser(ctx, a.id)
 			}
 			editProblem[i], manageContest[i], removeMember[i] = '-', '-', '-'
@@ -145,7 +145,7 @@ func (s *IntegrationTestSuite) TestAccessMatrix() {
 		got := make([]byte, len(actors))
 		for i, a := range actors {
 			ctx := s.ctx
-			if a.id != uuid.Nil {
+			if a.id != uuid.Nil() {
 				ctx = withTestUser(ctx, a.id)
 			}
 			got[i] = '0'

@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"uuid"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,7 +22,7 @@ type takenLogins struct {
 func (c *takenLogins) CreateContest(_ context.Context, input *contestsmodel.CreateContestInput) (uuid.UUID, error) {
 	c.tried = append(c.tried, input.Login)
 	if c.taken[input.Login] {
-		return uuid.Nil, pkg.Wrap(pkg.ErrContestLoginTaken, nil, "contest login is taken")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrContestLoginTaken, nil, "contest login is taken")
 	}
 	return uuid.New(), nil
 }

@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -17,7 +17,7 @@ type ProblemBuildOptions = model.BuildOptions
 
 func (r *ProblemDraftsRepo) EnqueueBuild(ctx context.Context, id uuid.UUID, expected int64, options ProblemBuildOptions) (uuid.UUID, error) {
 	if options.MaxAttempts < 1 || options.Duration <= 0 || options.Lease <= 0 {
-		return uuid.Nil, pkg.ErrInvalid
+		return uuid.Nil(), pkg.ErrInvalid
 	}
 	return serializableRetry(func() (uuid.UUID, error) { return r.enqueueBuild(ctx, id, expected, options) })
 }
@@ -25,42 +25,42 @@ func (r *ProblemDraftsRepo) EnqueueBuild(ctx context.Context, id uuid.UUID, expe
 func (r *ProblemDraftsRepo) enqueueBuild(ctx context.Context, id uuid.UUID, expected int64, options ProblemBuildOptions) (uuid.UUID, error) {
 	tx, err := beginSerializable(ctx, r.pool)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	defer rollback(ctx, tx)
 	q := sqlc.New(tx)
 	if err := authorizeEdit(ctx, q, id); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	revision, err := q.LockProblemDraft(ctx, id)
 	if err != nil {
-		return uuid.Nil, dbError("enqueue build", err)
+		return uuid.Nil(), dbError("enqueue build", err)
 	}
 	if revision != expected {
-		return uuid.Nil, pkg.ErrStaleRevision
+		return uuid.Nil(), pkg.ErrStaleRevision
 	}
 	org, err := q.ProblemOrganizationID(ctx, id)
 	if err != nil {
-		return uuid.Nil, dbError("enqueue build", err)
+		return uuid.Nil(), dbError("enqueue build", err)
 	}
 	draft, err := readProblemDraft(ctx, q, id)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	if err := draft.ValidateBuild(r.quotas, options.Languages); err != nil {
-		return uuid.Nil, pkg.Wrap(pkg.ErrInvalid, err, "draft cannot be built")
+		return uuid.Nil(), pkg.Wrap(pkg.ErrInvalid, err, "draft cannot be built")
 	}
 	snapshot := model.BuildSnapshot{OrganizationID: org, Draft: draft, Limits: options.Limits, InputObjects: draft.InputObjects()}
 	data, err := json.Marshal(snapshot)
 	if err != nil {
-		return uuid.Nil, dbError("encode build snapshot", err)
+		return uuid.Nil(), dbError("encode build snapshot", err)
 	}
 	buildID := uuid.New()
 	if err := q.InsertProblemBuild(ctx, sqlc.InsertProblemBuildParams{
 		ID: buildID, ProblemID: id, OrganizationID: org, Revision: revision, Snapshot: data,
 		MaxAttempts: int32(options.MaxAttempts), DurationMs: options.Duration.Milliseconds(), //nolint:gosec // validated small attempt count
 	}); err != nil {
-		return uuid.Nil, dbError("insert build", err)
+		return uuid.Nil(), dbError("insert build", err)
 	}
 	return buildID, commitTx(ctx, tx)
 }

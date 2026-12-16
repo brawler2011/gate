@@ -11,13 +11,13 @@ import (
 	"log/slog"
 	"slices"
 	"time"
+	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/internal/problems"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
-	"github.com/google/uuid"
 )
 
 type BookletQueue interface {
