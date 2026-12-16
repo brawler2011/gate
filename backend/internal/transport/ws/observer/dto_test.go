@@ -19,9 +19,9 @@ func TestDiscriminatedEnvelopes(t *testing.T) {
 		encode func(string, any) ([]byte, error)
 	}{
 		{submissionsmodel.SubmissionEventCreated, &submissionsmodel.SubmissionCreatedEvent{Id: id}, adminSubmission},
-		{submissionsmodel.SubmissionEventQueued, &submissionsmodel.SubmissionQueuedEvent{Id: id}, adminSubmission},
-		{submissionsmodel.SubmissionEventCompilingStarted, &submissionsmodel.SubmissionCompilingStartedEvent{Id: id}, adminSubmission},
-		{submissionsmodel.SubmissionEventTestingStarted, &submissionsmodel.SubmissionTestingStartedEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventQueued, &submissionsmodel.SubmissionProgressEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventCompilingStarted, &submissionsmodel.SubmissionProgressEvent{Id: id}, adminSubmission},
+		{submissionsmodel.SubmissionEventTestingStarted, &submissionsmodel.SubmissionProgressEvent{Id: id}, adminSubmission},
 		{submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{Id: id, Number: 7}, adminSubmission},
 		{submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: id}, adminSubmission},
 		{contestsmodel.ContestEventAnnouncementCreated, &contestsmodel.ContestAnnouncementCreatedEvent{ID: id}, ContestEnvelopeDTO},

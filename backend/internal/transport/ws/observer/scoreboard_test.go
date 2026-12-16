@@ -58,9 +58,7 @@ func TestScoreboardProjectionIsSharedAcrossSpectators(t *testing.T) {
 				h.subscribers[id] = &Subscriber{subscription: &subscription{id: id, outbox: make(chan *WrappedEvent, 2)}, filter: &SubmissionsFilter{ContestId: &contestID}}
 			}
 			event := submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), SubmissionEventMeta: submissionsmodel.SubmissionEventMeta{ContestId: &contestID, UserId: &userID}}
-			payload, err := json.Marshal(event)
-			require.NoError(t, err)
-			require.NoError(t, h.Handle(context.Background(), submissionsmodel.SubmissionEventCompleted, payload))
+			require.NoError(t, h.Handle(context.Background(), submissionsmodel.SubmissionEventCompleted, &event))
 			expected := 1
 			if frozen {
 				expected = 2
@@ -78,7 +76,7 @@ func TestScoreboardProjectionIsSharedAcrossSpectators(t *testing.T) {
 			require.NotEmpty(t, first.scoreboardPublic)
 			require.NotEmpty(t, first.scoreboardUnfrozen)
 			source.contest.Settings = contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, Scoreboard: contestsmodel.Same(contestsmodel.ScopePublic), Submissions: contestsmodel.Same(contestsmodel.ScopePublic), FreezeStatus: contestsmodel.FreezeStatusUnfrozen, Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}
-			require.NoError(t, h.Handle(context.Background(), submissionsmodel.SubmissionEventCompleted, payload))
+			require.NoError(t, h.Handle(context.Background(), submissionsmodel.SubmissionEventCompleted, &event))
 			require.Equal(t, 1, source.snapshots)
 			for _, sub := range h.subscribers {
 				received := <-sub.outbox

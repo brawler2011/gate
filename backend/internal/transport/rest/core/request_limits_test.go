@@ -15,7 +15,6 @@ import (
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/stretchr/testify/require"
@@ -232,35 +231,5 @@ func TestRequestLimitRouting(t *testing.T) {
 				require.NotContains(t, rr.Body.String(), "security")
 			}
 		})
-	}
-}
-
-func TestSubmissionQuotaBeforeDecode(t *testing.T) {
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	limiter := ratelimit.New(nil)
-	server, err := NewHTTPHandler(&bodyLimitHandler{}, logger, limiter, 512, 1<<20)
-	require.NoError(t, err)
-	handler := middleware.RateLimit(limiter, "", middleware.ResponseErrorHandler(logger))(server)
-	ctx := accessmodel.WithUser(t.Context(), accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser})
-	query := "?problem_id=" + uuid.New().String() + "&contest_id=" + uuid.New().String()
-	for pair := range 31 {
-		for _, endpoint := range []struct{ path, contentType string }{
-			{"/submissions" + query + "&language=python3", "application/json"},
-			{"/submissions/outputs" + query, "multipart/form-data; boundary=test"},
-		} {
-			body := &countedBody{Reader: strings.NewReader("{")}
-			req := httptest.NewRequestWithContext(ctx, http.MethodPost, endpoint.path, body)
-			req.Header.Set("Content-Type", endpoint.contentType)
-			rr := httptest.NewRecorder()
-			handler.ServeHTTP(rr, req)
-			if pair < 30 {
-				require.Equal(t, http.StatusBadRequest, rr.Code)
-				require.Positive(t, body.read)
-				continue
-			}
-			require.Equal(t, http.StatusTooManyRequests, rr.Code)
-			require.NotEmpty(t, rr.Header().Get("Retry-After"))
-			require.Zero(t, body.read)
-		}
 	}
 }

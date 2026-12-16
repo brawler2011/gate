@@ -2,9 +2,6 @@ package observer
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"log/slog"
 	"sync"
 	"time"
 	"uuid"
@@ -51,47 +48,14 @@ func NewHub(contests ContestReader, scoreboard Scoreboard) *Hub {
 	}
 }
 
-func parseEvent[T any](payload []byte) (*T, error) {
-	var e T
-	if err := json.Unmarshal(payload, &e); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal event payload: %w", err)
-	}
-	return &e, nil
+type submissionEvent interface {
+	Metadata() submissionsmodel.SubmissionEventMeta
 }
 
-func (h *Hub) Handle(ctx context.Context, eventType string, payload []byte) error {
+func (h *Hub) Handle(ctx context.Context, eventType string, event submissionEvent) error {
 	ctx = m.WithReadTime(ctx, time.Now().UTC())
-	var event any
-	var err error
-
-	switch eventType {
-	case submissionsmodel.SubmissionEventCreated:
-		event, err = parseEvent[submissionsmodel.SubmissionCreatedEvent](payload)
-	case submissionsmodel.SubmissionEventQueued:
-		event, err = parseEvent[submissionsmodel.SubmissionQueuedEvent](payload)
-	case submissionsmodel.SubmissionEventCompilingStarted:
-		event, err = parseEvent[submissionsmodel.SubmissionCompilingStartedEvent](payload)
-	case submissionsmodel.SubmissionEventTestingStarted:
-		event, err = parseEvent[submissionsmodel.SubmissionTestingStartedEvent](payload)
-	case submissionsmodel.SubmissionEventTestStarted:
-		event, err = parseEvent[submissionsmodel.SubmissionTestStartedEvent](payload)
-	case submissionsmodel.SubmissionEventCompleted:
-		event, err = parseEvent[submissionsmodel.SubmissionCompletedEvent](payload)
-	default:
-		slog.WarnContext(ctx, "unknown event type", "type", eventType)
-		return nil
-	}
-
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to unmarshal event", "type", eventType, "error", err)
-		return nil
-	}
-
 	// Only routing metadata and the projected frames belong in the subscriber queue.
-	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: submissionMeta(event)}
-	if wrapped.submissionMeta == nil {
-		return fmt.Errorf("missing submission metadata for %s", eventType)
-	}
+	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: new(event.Metadata())}
 	if err := h.projectScoreboard(ctx, wrapped); err != nil {
 		return err
 	}
@@ -101,25 +65,6 @@ func (h *Hub) Handle(ctx context.Context, eventType string, payload []byte) erro
 	h.broadcast(wrapped)
 
 	return nil
-}
-
-func submissionMeta(event any) *submissionsmodel.SubmissionEventMeta {
-	switch e := event.(type) {
-	case *submissionsmodel.SubmissionCreatedEvent:
-		return new(e.SubmissionEventMeta)
-	case *submissionsmodel.SubmissionQueuedEvent:
-		return new(e.SubmissionEventMeta)
-	case *submissionsmodel.SubmissionCompilingStartedEvent:
-		return new(e.SubmissionEventMeta)
-	case *submissionsmodel.SubmissionTestingStartedEvent:
-		return new(e.SubmissionEventMeta)
-	case *submissionsmodel.SubmissionTestStartedEvent:
-		return new(e.SubmissionEventMeta)
-	case *submissionsmodel.SubmissionCompletedEvent:
-		return new(e.SubmissionEventMeta)
-	default:
-		return nil
-	}
 }
 
 func (h *Hub) subscribe(filter *SubmissionsFilter) *Subscriber {

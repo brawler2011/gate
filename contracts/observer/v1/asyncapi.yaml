@@ -119,8 +119,12 @@ components:
     SubmissionEventMeta:
       type: object
       required:
+        - id
         - revision
       properties:
+        id:
+          type: string
+          format: uuid
         revision:
           description: Revision local to this submission.
           type: integer
@@ -214,58 +218,20 @@ components:
         - $ref: "#/components/schemas/SubmissionEventMeta"
         - type: object
           required:
-            - id
             - state
           properties:
-            id:
-              type: string
-              format: uuid
             state:
               type: integer
               format: int32
             source:
               type: string
-    MessageSubmissionQueued:
-      allOf:
-        - $ref: "#/components/schemas/SubmissionEventMeta"
-        - type: object
-          required:
-            - id
-          properties:
-            id:
-              type: string
-              format: uuid
-    MessageSubmissionCompilingStarted:
-      allOf:
-        - $ref: "#/components/schemas/SubmissionEventMeta"
-        - type: object
-          required:
-            - id
-          properties:
-            id:
-              type: string
-              format: uuid
-    MessageSubmissionTestingStarted:
-      allOf:
-        - $ref: "#/components/schemas/SubmissionEventMeta"
-        - type: object
-          required:
-            - id
-          properties:
-            id:
-              type: string
-              format: uuid
     MessageSubmissionTestStarted:
       allOf:
         - $ref: "#/components/schemas/SubmissionEventMeta"
         - type: object
           required:
-            - id
             - number
           properties:
-            id:
-              type: string
-              format: uuid
             number:
               type: integer
               format: int32
@@ -274,7 +240,6 @@ components:
         - $ref: "#/components/schemas/SubmissionEventMeta"
         - type: object
           required:
-            - id
             - state
             - score
             - penalty
@@ -284,9 +249,6 @@ components:
           properties:
             pretests:
               type: boolean
-            id:
-              type: string
-              format: uuid
             state:
               type: integer
               format: int32
@@ -499,7 +461,7 @@ components:
           type: string
           const: submissions.queued
         payload:
-          $ref: "#/components/schemas/MessageSubmissionQueued"
+          $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionCompilingStartedMessage:
       type: object
       additionalProperties: false
@@ -512,7 +474,7 @@ components:
           type: string
           const: submissions.compiling_started
         payload:
-          $ref: "#/components/schemas/MessageSubmissionCompilingStarted"
+          $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionTestingStartedMessage:
       type: object
       additionalProperties: false
@@ -525,7 +487,7 @@ components:
           type: string
           const: submissions.testing_started
         payload:
-          $ref: "#/components/schemas/MessageSubmissionTestingStarted"
+          $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionTestStartedMessage:
       type: object
       additionalProperties: false

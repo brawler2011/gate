@@ -227,6 +227,8 @@ type SubmissionReset struct {
 	PreviousState State
 }
 
+func (m SubmissionEventMeta) Metadata() SubmissionEventMeta { return m }
+
 type SubmissionCreatedEvent struct {
 	SubmissionEventMeta
 
@@ -235,22 +237,9 @@ type SubmissionCreatedEvent struct {
 	Source string    `json:"source"`
 }
 
-type SubmissionQueuedEvent struct {
+type SubmissionProgressEvent struct {
 	SubmissionEventMeta
-
-	Id uuid.UUID `json:"id"`
-}
-
-type SubmissionCompilingStartedEvent struct {
-	SubmissionEventMeta
-
-	Id uuid.UUID `json:"id"`
-}
-
-type SubmissionTestingStartedEvent struct {
-	SubmissionEventMeta
-
-	Id uuid.UUID `json:"id"`
+	Id uuid.UUID
 }
 
 type SubmissionTestStartedEvent struct {

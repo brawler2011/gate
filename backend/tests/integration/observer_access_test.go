@@ -3,7 +3,6 @@
 package integration
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -84,9 +83,7 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 			s.Require().NoError(dialErr)
 			defer conn.Close()
 			event := submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: submissionsmodel.SubmissionEventMeta{ContestId: &contestID, UserId: &owner.Id, CreatedAt: time.Now()}, Id: uuid.New(), State: 200, Score: 100}
-			payload, marshalErr := json.Marshal(event)
-			s.Require().NoError(marshalErr)
-			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, payload))
+			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
 			s.Require().NoError(conn.SetReadDeadline(time.Now().Add(3 * time.Second)))
 			var msg struct {
 				Payload map[string]any `json:"payload"`
@@ -119,7 +116,7 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				s.Require().NoError(dialErr)
 				s.Require().NoError(response.Body.Close())
 				defer conn.Close()
-				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, payload))
+				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
 				s.Require().NoError(conn.SetReadDeadline(time.Now().Add(3 * time.Second)))
 				// Decoding into a fresh struct prevents absent fields from surviving a previous frame.
 				var downgraded struct {
@@ -139,7 +136,7 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				s.Equal(before.ExpiresAt, after.ExpiresAt)
 			}
 			s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
-			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, payload))
+			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
 			_, _, readErr := conn.ReadMessage()
 			s.Require().True(websocket.IsCloseError(readErr, 1008), "%v", readErr)
 		})

@@ -22,7 +22,7 @@ func contestTopic(id uuid.UUID, audience string) string {
 func ownTopic(id, user uuid.UUID) string { return contestTopic(id, "own/"+user.String()) }
 
 // Project payloads before history or enqueue; delivery must not redact them again.
-func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event any) error {
+func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissionEvent) error {
 	meta := e.submissionMeta
 	if meta.ContestId == nil {
 		// Submissions outside a contest are only available on the global admin stream.

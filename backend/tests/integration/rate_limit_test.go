@@ -196,23 +196,33 @@ func (s *IntegrationTestSuite) TestRateLimitedSubmissions() {
 	s.limiter.Clock = s.rateClock.now
 	user := s.createUser("limited_submitter", accessmodel.UserRoleUser)
 	other := s.createUser("other_submitter", accessmodel.UserRoleUser)
-	// Exhausted quotas return 429 before a missing problem can reach the handler.
-	send := func(id uuid.UUID) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodPost, "/submissions?problem_id="+uuid.New().String()+"&contest_id="+uuid.New().String()+"&language=python3", strings.NewReader(`{"submission":"print(1)"}`))
-		r.Header.Set("Content-Type", "application/json")
+	query := "?problem_id=" + uuid.New().String() + "&contest_id=" + uuid.New().String()
+	send := func(id uuid.UUID, outputs bool) *httptest.ResponseRecorder {
+		path, contentType := "/submissions"+query+"&language=python3", "application/json"
+		if outputs {
+			path, contentType = "/submissions/outputs"+query, "multipart/form-data; boundary=test"
+		}
+		body := strings.NewReader(`{"submission":"print(1)"}`)
+		r := httptest.NewRequest(http.MethodPost, path, body)
+		r.Header.Set("Content-Type", contentType)
 		r.Header.Set("X-Test-User-ID", id.String())
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, r)
+		if rr.Code == http.StatusTooManyRequests {
+			s.Equal(body.Size(), int64(body.Len()), "rejected submissions must not read the body")
+		}
 		return rr
 	}
 	now := time.Now()
 	s.rateClock.set(now)
 	for batch := 0; batch < 5; batch++ {
 		s.rateClock.set(now.Add(time.Duration(batch) * 5 * time.Minute))
-		for range 60 {
-			s.Require().Equal(http.StatusNotFound, send(user.Id).Code)
+		// Malformed output uploads and ordinary submissions share both windows.
+		for range 30 {
+			s.Require().Equal(http.StatusNotFound, send(user.Id, false).Code)
+			s.Require().Equal(http.StatusBadRequest, send(user.Id, true).Code)
 		}
-		rr := send(user.Id)
+		rr := send(user.Id, batch%2 == 0)
 		s.Require().Equal(http.StatusTooManyRequests, rr.Code)
 		s.NotEmpty(rr.Header().Get("Retry-After"))
 		var body map[string]any
@@ -220,10 +230,10 @@ func (s *IntegrationTestSuite) TestRateLimitedSubmissions() {
 		s.Equal("rate_limited", body["code"])
 	}
 	s.rateClock.set(now.Add(25 * time.Minute))
-	s.Equal(http.StatusTooManyRequests, send(user.Id).Code)
-	s.Equal(http.StatusNotFound, send(other.Id).Code)
+	s.Equal(http.StatusTooManyRequests, send(user.Id, false).Code)
+	s.Equal(http.StatusBadRequest, send(other.Id, true).Code)
 	s.rateClock.set(now.Add(time.Hour))
-	s.Equal(http.StatusNotFound, send(user.Id).Code)
+	s.Equal(http.StatusNotFound, send(user.Id, false).Code)
 }
 
 func (s *IntegrationTestSuite) TestRateLimitedProxyClients() {

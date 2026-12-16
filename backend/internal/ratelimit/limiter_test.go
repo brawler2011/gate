@@ -29,24 +29,6 @@ func requireLimited(t *testing.T, err error, retry time.Duration) {
 	require.Equal(t, retry, limited.RetryAfter)
 }
 
-func TestSubmissionQuotas(t *testing.T) {
-	ctx := t.Context()
-	for _, q := range SubmissionQuotas {
-		l, _ := testLimiter()
-		// Relax shorter windows to test each quota tier independently.
-		quotas := append([]Quota(nil), SubmissionQuotas...)
-		for i := range quotas {
-			if quotas[i].Window < q.Window {
-				quotas[i].Limit = q.Limit + 1
-			}
-		}
-		for range q.Limit {
-			require.NoError(t, l.Allow(ctx, "quota", quotas...))
-		}
-		requireLimited(t, l.Allow(ctx, "quota", quotas...), q.Window)
-	}
-}
-
 func TestSlidingWindowExpiryAndIsolation(t *testing.T) {
 	l, c := testLimiter()
 	ctx := context.Background()

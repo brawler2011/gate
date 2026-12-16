@@ -2,7 +2,6 @@ package observer
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -204,13 +203,10 @@ func (f *wsFixture) path(kind string) string {
 
 func (f *wsFixture) publish(t *testing.T, eventType string, event any) {
 	t.Helper()
-	payload, err := json.Marshal(event)
-	require.NoError(t, err)
-	ctx := context.Background()
-	if strings.HasPrefix(eventType, "submissions.") {
-		require.NoError(t, f.hub.Handle(ctx, eventType, payload))
+	if submission, ok := event.(submissionEvent); ok {
+		require.NoError(t, f.hub.Handle(t.Context(), eventType, submission))
 	} else {
-		require.NoError(t, f.contests.Handle(ctx, eventType, payload))
+		require.NoError(t, f.contests.publish(eventType, event))
 	}
 }
 
