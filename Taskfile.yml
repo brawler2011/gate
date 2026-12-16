@@ -2,10 +2,6 @@
 version: "3"
 
 vars:
-  GENERATED_PATHS: >-
-    backend/contracts
-    frontend/contracts
-    backend/internal/postgres/sqlc
   # Judge image variant for local runs: minimal or full (task infra:up VARIANT=full).
   VARIANT: minimal
   NIX_VERSION: 2.35.6
@@ -48,7 +44,6 @@ tasks:
     desc: Run all fast CI checks (everything except integration tests and image builds)
     cmds:
       - task: contracts:lint
-      - task: gen:check
       - task: be:lint
       - task: be:test
       - task: deploy:lint
@@ -58,43 +53,50 @@ tasks:
 
   be:dev:
     desc: Run Go backend with live reload
+    deps: [gen]
     cmds:
       - air -c .air.toml
 
   be:migrate:
     desc: Apply the schema, resetting local data if it changed
+    deps: [gen]
     cmds:
       - go run ./backend -config=deploy/local/config.yaml -env=deploy/local/.env -migrate
 
   be:lint:
     desc: Run golangci-lint and unused sqlc query check
+    deps: [gen]
     cmds:
       - golangci-lint run ./backend/...
       - go run ./tools/unusedsqlc
 
   be:test:
     desc: Run backend unit tests
+    deps: [gen]
     cmds:
       - go test ./backend/...
 
   be:test:integration:
     desc: Run backend integration tests
-    deps: [judge:image, typeset:image]
+    deps: [gen, judge:image, typeset:image]
     cmds:
       - go test -v -timeout 15m -tags=integration {{.CLI_ARGS | default "./backend/tests/integration/..."}}
 
   be:querywork:
     desc: Check PostgreSQL query-work budgets
+    deps: [gen]
     cmds:
       - go test -v -count=1 -tags=integration -run='^TestQueryWork$' ./backend/internal/postgres
 
   be:querywork:update:
     desc: Raise PostgreSQL query-work budgets to current measurements
+    deps: [gen]
     cmds:
       - go test -count=1 -tags=integration -run='^TestQueryWork$' ./backend/internal/postgres -update
 
   be:bench:
     desc: Run PostgreSQL and scoreboard benchmarks
+    deps: [gen]
     cmds:
       - go test -p 1 -tags=benchmark -run='^$' -bench=Benchmark -benchmem -benchtime=100x -cpu=2 ./backend/internal/postgres ./backend/internal/contests {{.CLI_ARGS}}
 
@@ -102,11 +104,13 @@ tasks:
 
   fe:dev:
     desc: Run Vite dev server
+    deps: [gen]
     cmds:
       - bun dev
 
   fe:check:
     desc: Run frontend typecheck, lint, knip, tests, and production build
+    deps: [gen]
     cmds:
       - bun run typecheck
       - bun run lint
@@ -118,19 +122,10 @@ tasks:
 
   gen:
     desc: Generate all code (contracts, sqlc)
+    run: once
     cmds:
       - task: contracts:gen
       - task: sqlc:gen
-
-  gen:check:
-    desc: Regenerate code and fail if generated files changed
-    cmds:
-      - task: gen
-      - |
-        if [ -n "$(git status --porcelain {{.GENERATED_PATHS}})" ]; then
-          echo "ERROR: Generated code is out of date."
-          exit 1
-        fi
 
   contracts:lint:
     desc: Validate OpenAPI and AsyncAPI contracts
@@ -145,6 +140,18 @@ tasks:
 
   contracts:gen:
     desc: Generate Go and TypeScript contracts from OpenAPI and AsyncAPI
+    sources:
+      - mise.toml
+      - ogen.yaml
+      - contracts/**/*.yaml
+      - tools/generate-observer.ts
+      - package.json
+      - bun.lock
+    generates:
+      - backend/contracts/core/v1/*.go
+      - backend/contracts/observer/v1/*.go
+      - frontend/contracts/core/v1/schema.ts
+      - frontend/contracts/observer/v1/*.ts
     cmds:
       - mkdir -p backend/contracts/core/v1 backend/contracts/observer/v1
       - >-
@@ -159,6 +166,7 @@ tasks:
   sqlc:gen:
     desc: Generate sqlc queries
     sources:
+      - mise.toml
       - sqlc.yaml
       - backend/migrations/*.sql
       - backend/internal/postgres/*.sql

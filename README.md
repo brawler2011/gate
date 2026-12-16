@@ -14,7 +14,11 @@ Install [mise](https://mise.jdx.dev) and [Docker](https://docs.docker.com/get-do
 ```sh
 mise install                    # Go, Bun, Task and the other tools pinned in mise.toml
 bun install --frozen-lockfile
+task gen                        # Generate Go and TypeScript for editors and direct Go/Bun commands
 ```
+
+Generated files are ignored by Git. Run `task gen` again after changing contracts,
+SQL, or generator settings. Development and check tasks generate them automatically.
 
 ## Running locally
 

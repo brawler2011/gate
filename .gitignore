@@ -17,3 +17,7 @@ node_modules/
 
 dist/
 *.tsbuildinfo
+
+backend/contracts/
+frontend/contracts/
+backend/internal/postgres/sqlc/
