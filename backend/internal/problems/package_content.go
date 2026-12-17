@@ -67,6 +67,7 @@ func selectStatement(title string, statements []model.BuiltStatement, language s
 	statement := model.Statement{Title: title}
 	if s := pickStatement(statements, language); s != nil {
 		statement.Language = s.Language
+		statement.PDF = s.PDF
 		statement.Legend, statement.InputFormat, statement.OutputFormat = s.HTML["legend"], s.HTML["input"], s.HTML["output"]
 		statement.Notes, statement.Interaction, statement.Scoring = s.HTML["notes"], s.HTML["interaction"], s.HTML["scoring"]
 		if s.Title != "" {

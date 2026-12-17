@@ -76,6 +76,7 @@ type request struct {
 
 type result struct {
 	Status     string            `json:"status"`
+	ExitOrder  int               `json:"exitOrder"`
 	ExitStatus int               `json:"exitStatus"`
 	Error      string            `json:"error"`
 	Time       uint64            `json:"time"`

@@ -22,10 +22,29 @@ type Host struct {
 	Sys, Proc string
 	// Container runtimes mask /proc/interrupts, so it is read where it is not.
 	Interrupts func(context.Context) ([]byte, error)
+	// MaxBusyPercent and MaxFrequencyDrift override the default strict-mode tolerances when positive.
+	MaxBusyPercent    uint64
+	MaxFrequencyDrift float64
 }
 
-// Placeholder until the strict-mode PoC measures real noise.
-const maxBusyPercent = 2
+const (
+	DefaultMaxBusyPercent    uint64  = 2
+	DefaultMaxFrequencyDrift float64 = 0.02
+)
+
+func (h Host) maxBusyPercent() uint64 {
+	if h.MaxBusyPercent > 0 {
+		return h.MaxBusyPercent
+	}
+	return DefaultMaxBusyPercent
+}
+
+func (h Host) maxFrequencyDrift() float64 {
+	if h.MaxFrequencyDrift > 0 {
+		return h.MaxFrequencyDrift
+	}
+	return DefaultMaxFrequencyDrift
+}
 
 type findings []string
 
@@ -250,7 +269,7 @@ func (h Host) Activity(ctx context.Context, cores []int, window time.Duration, i
 	if err != nil {
 		return []string{err.Error()}
 	}
-	return compare(before, after, cores, idle)
+	return compare(before, after, cores, idle, h.maxBusyPercent())
 }
 
 // stat returns each CPU's /proc/stat jiffies: user nice system idle iowait irq softirq steal.
@@ -342,7 +361,7 @@ func parseInterrupts(text string, cores []int) (map[string]map[int]uint64, error
 	return irqs, nil
 }
 
-func compare(before, after sample, cores []int, idle bool) []string {
+func compare(before, after sample, cores []int, idle bool, maxBusy uint64) []string {
 	var f findings
 	for _, c := range cores {
 		b, a := before.stat[c], after.stat[c]
@@ -360,7 +379,7 @@ func compare(before, after sample, cores []int, idle bool) []string {
 			f.add("cpu%d: %d jiffies stolen by the hypervisor", c, d[7])
 		}
 		busy := total - d[3] - d[4]
-		if idle && total > 0 && busy*100 > total*maxBusyPercent {
+		if idle && total > 0 && busy*100 > total*maxBusy {
 			f.add("cpu%d is busy %d%% while nothing is judged", c, busy*100/total)
 		}
 	}

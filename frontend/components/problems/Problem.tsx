@@ -29,6 +29,7 @@ type ProblemModelProps = {
   interaction?: string;
   scoring: string;
   tutorial?: string;
+  pdf?: string;
   created_at: string;
   updated_at: string;
   samples?: Array<{
@@ -101,15 +102,25 @@ const ProblemComponent = ({
         </Alert>
       ) : (
         <>
-          {problem.legend && <StatementHtml html={problem.legend} assetUrl={assetUrl} />}
-          <Section title="Входные данные" html={problem.input_format} assetUrl={assetUrl} />
-          <Section title="Выходные данные" html={problem.output_format} assetUrl={assetUrl} />
-          <Section title="Протокол взаимодействия" html={problem.interaction} assetUrl={assetUrl} />
-          <Section title="Система оценки" html={problem.scoring} assetUrl={assetUrl} />
-          {problem.samples && problem.samples.length > 0 && (
-            <ProblemSamples samples={problem.samples} />
+          {problem.pdf && pdfUrl ? (
+            <iframe
+              src={pdfUrl}
+              title={problem.title}
+              style={{width: "100%", height: "80vh", border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-sm)"}}
+            />
+          ) : (
+            <>
+              {problem.legend && <StatementHtml html={problem.legend} assetUrl={assetUrl} />}
+              <Section title="Входные данные" html={problem.input_format} assetUrl={assetUrl} />
+              <Section title="Выходные данные" html={problem.output_format} assetUrl={assetUrl} />
+              <Section title="Протокол взаимодействия" html={problem.interaction} assetUrl={assetUrl} />
+              <Section title="Система оценки" html={problem.scoring} assetUrl={assetUrl} />
+              {problem.samples && problem.samples.length > 0 && (
+                <ProblemSamples samples={problem.samples} />
+              )}
+              <Section title="Примечание" html={problem.notes} assetUrl={assetUrl} />
+            </>
           )}
-          <Section title="Примечание" html={problem.notes} assetUrl={assetUrl} />
           <Section title="Разбор" html={problem.tutorial} assetUrl={assetUrl} />
         </>
       )}

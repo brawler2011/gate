@@ -21,7 +21,6 @@ int main(void) {
 		default: s -= 12345; break;
 		}
 	}
-	printf("%llu\n", (unsigned long long)s);
-	fprintf(stderr, "%d\n", sched_getcpu());
+	printf("%d %llu\n", sched_getcpu(), (unsigned long long)s);
 	return 0;
 }

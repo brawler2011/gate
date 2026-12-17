@@ -167,6 +167,16 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 			}
 			m.Titles[s.Language] = s.Title
 		}
+		if s.PDF != "" {
+			if m.StatementPDFs == nil {
+				m.StatementPDFs = map[string]string{}
+			}
+			m.StatementPDFs[s.Language] = s.PDF
+			if s.Tutorial != "" {
+				p.files = append(p.files, file{name: gfmt.StatementPath(s.Language, "tutorial"), text: s.Tutorial})
+			}
+			continue
+		}
 		for _, section := range model.StatementSections {
 			// Legend is always written so that a statement with empty sections survives.
 			if text := *s.Section(section); text != "" || section == "legend" {

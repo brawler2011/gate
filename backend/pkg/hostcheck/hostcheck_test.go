@@ -129,14 +129,14 @@ func TestActivity(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			after := parse(t, stat(tc.cpu2, "10 0 10 1100 0 0 0 0"), interrupts(tc.irq))
-			got := compare(idle, after, []int{2, 3}, tc.idle)
+			got := compare(idle, after, []int{2, 3}, tc.idle, DefaultMaxBusyPercent)
 			require.Len(t, got, len(tc.want), strings.Join(got, "; "))
 			for i, w := range tc.want {
 				assert.Contains(t, got[i], w)
 			}
 		})
 	}
-	offline := compare(idle, idle, []int{5}, true)
+	offline := compare(idle, idle, []int{5}, true, DefaultMaxBusyPercent)
 	assert.Equal(t, []string{"cpu5 is not in /proc/stat"}, offline)
 }
 

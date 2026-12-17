@@ -532,7 +532,7 @@
 \newcommand{\thecontestdate}{Once upon a time}
 \newcommand{\therevision}{undefined}
 
-\DeclareRobustCommand{\contestname}{\thecontestname\par\thecontestlocation\unskip, \thecontestdate}
+\DeclareRobustCommand{\contestname}{\thecontestname\if\relax\detokenize\expandafter{\thecontestlocation}\relax\else\par\thecontestlocation\fi\if\relax\detokenize\expandafter{\thecontestdate}\relax\else\if\relax\detokenize\expandafter{\thecontestlocation}\relax\par\else\unskip, \fi\thecontestdate\fi\strut}
 
 \DeclareRobustCommand{\contest}[3]{
     \renewcommand{\thecontestname}{#1}

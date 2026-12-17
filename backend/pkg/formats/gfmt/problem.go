@@ -15,7 +15,9 @@ type Problem struct {
 	FormatVersion string            `yaml:"format_version" json:"format_version"`
 	Title         string            `yaml:"title" json:"title"`
 	// Titles by statement language override Title for that statement.
-	Titles  map[string]string `yaml:"titles,omitempty" json:"titles,omitempty"`
+	Titles map[string]string `yaml:"titles,omitempty" json:"titles,omitempty"`
+	// StatementPDFs by language name an asset holding the whole statement as a PDF.
+	StatementPDFs map[string]string `yaml:"statement_pdfs,omitempty" json:"statement_pdfs,omitempty"`
 	Type    string            `yaml:"type" json:"type"`       // one of spec.ProblemTypes
 	Grading string            `yaml:"grading" json:"grading"` // one of spec.Gradings
 	Limits  Limits            `yaml:"limits" json:"limits"`

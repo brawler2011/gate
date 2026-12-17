@@ -43,6 +43,15 @@ Easy.
 
 	bapc := "\\problemname{Sum}\nAdd them.\n\\begin{Input}\n  Two numbers.\n\\end{Input}\n\n\\begin{Output}\n  The sum.\n\\end{Output}\n"
 	require.Equal(t, map[string]string{"legend": "Add them.", "input": "Two numbers.", "output": "The sum."}, SplitTeX(bapc))
+
+	// Comments, verbatim blocks, and escaped braces in \problemname must not split or corrupt sections.
+	tricky := "\\problemname{A \\{B\\} % }\n}\nLegend.\n% \\InputFile\n\\begin{verbatim}\n\\OutputFile\n\\end{verbatim}\n\\InputFile\nReal input."
+	require.Equal(t, map[string]string{
+		"legend": "Legend.\n% \\InputFile\n\\begin{verbatim}\n\\OutputFile\n\\end{verbatim}",
+		"input":  "Real input.",
+	}, SplitTeX(tricky))
+
+	require.Equal(t, "Keep % \\subtasks{1}\n\\verb|\\testfile{x}|\nAfter.", DropCommands("Keep % \\subtasks{1}\n\\subtasks{a{b}c}\n\\verb|\\testfile{x}|\n\\testfile{foo}\nAfter.", []string{"subtasks", "testfile"}))
 }
 
 // pandocStub answers as pandoc does and reports one skipped command, found by its text, and one missing include.
@@ -73,18 +82,17 @@ func TestSplitHTMLReadsPolygonSections(t *testing.T) {
 	require.NoError(t, err)
 	require.ElementsMatch(t, []string{"legend", "input", "output", "notes"}, slices.Collect(maps.Keys(sections)))
 	legend := sections["legend"]
-	require.Contains(t, legend.HTML, "integers GATEMATH0END and")
-	require.Equal(t, `integers \(a\) and`, legend.LaTeX("integers GATEMATH0END and"))
-	require.Contains(t, sections["input"].Math, `\(-100 \le a,b \le 100\)`)
-	require.NotContains(t, sections["input"].HTML, "section-title")
+	require.Contains(t, legend, `integers <span class="math inline">\(a\)</span> and`)
+	require.Contains(t, sections["input"], `<span class="math inline">\(-100 \le a,b \le 100\)</span>`)
+	require.NotContains(t, sections["input"], "section-title")
 	for _, s := range sections {
-		require.NotContains(t, s.HTML, "time limit")
-		require.NotContains(t, s.HTML, "-106")
+		require.NotContains(t, s, "time limit")
+		require.NotContains(t, s, "-106")
 	}
 
-	plain, err := SplitHTML("<p>Just text</p>")
+	plain, err := SplitHTML("<p>Just <code>$$$x$$$</code> text</p>")
 	require.NoError(t, err)
-	require.Equal(t, map[string]HTMLSection{"legend": {HTML: "<p>Just text</p>"}}, plain)
+	require.Equal(t, map[string]string{"legend": "<p>Just <code>$$$x$$$</code> text</p>"}, plain)
 }
 
 func TestHTMLSplitsSectionsAndSanitizes(t *testing.T) {

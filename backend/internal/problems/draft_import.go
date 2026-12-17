@@ -16,7 +16,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -321,8 +320,11 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 	}{{p.Graders, &c.draft.Graders}, {p.Attachments, &c.draft.Attachments}} {
 		for _, f := range list.files {
 			// Draft attachments are text, so archives that some packages give participants stay out.
+			var text string
 			if list.draft == &c.draft.Attachments {
-				binary, err := c.binary(f.Path)
+				var binary bool
+				var err error
+				text, binary, err = c.readTextOrBinary(f.Path)
 				if err != nil {
 					return err
 				}
@@ -330,15 +332,12 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 					slog.WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
 					continue
 				}
-			}
-			text, err := c.readText(f.Path, "")
-			// A PDF can keep its first NUL past the bytes binary looks at.
-			if list.draft == &c.draft.Attachments && errors.Is(err, pkg.ErrNotUTF8) {
-				slog.WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
-				continue
-			}
-			if err != nil {
-				return err
+			} else {
+				var err error
+				text, err = c.readText(f.Path, "")
+				if err != nil {
+					return err
+				}
 			}
 			if err := c.charge(len(text)); err != nil {
 				return err
@@ -437,10 +436,11 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 			}
 			return nil
 		}
-		if binary, err := c.binary(f.Path); err != nil || binary {
-			if err != nil {
-				return err
-			}
+		text, binary, err := c.readTextOrBinary(f.Path)
+		if err != nil {
+			return err
+		}
+		if binary {
 			oid, err := c.object(f.Path, "library")
 			if err != nil {
 				return err
@@ -453,10 +453,6 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 				sources[name] = append(sources[name], f.Path)
 			}
 			return nil
-		}
-		text, err := c.readText(f.Path, "")
-		if err != nil {
-			return err
 		}
 		if !slices.Contains(texts[name], text) {
 			if err := c.charge(len(text)); err != nil {
@@ -478,16 +474,13 @@ func (c *importConverter) addLibrary(p *spec.Problem) error {
 			if f.Kept {
 				continue
 			}
-			if binary, err := c.binary(f.Path); err != nil || binary {
-				binaries[f.Name] = true
-				if err != nil {
-					return err
-				}
-				continue
-			}
-			text, err := c.readText(f.Path, "")
+			text, binary, err := c.readTextOrBinary(f.Path)
 			if err != nil {
 				return err
+			}
+			if binary {
+				binaries[f.Name] = true
+				continue
 			}
 			if !slices.Contains(own[f.Name], text) {
 				own[f.Name] = append(own[f.Name], text)
@@ -654,7 +647,7 @@ func (c *importConverter) ownFiles(list []spec.File, judge bool) (model.DraftFil
 			}
 			continue
 		}
-		binary, err := c.binary(f.Path)
+		text, binary, err := c.readTextOrBinary(f.Path)
 		if err != nil {
 			return nil, err
 		}
@@ -668,10 +661,6 @@ func (c *importConverter) ownFiles(list []spec.File, judge bool) (model.DraftFil
 				return nil, err
 			}
 			continue
-		}
-		text, err := c.readText(f.Path, "")
-		if err != nil {
-			return nil, err
 		}
 		// Upstream copies auto-update, as in the library.
 		file := model.DraftLibraryFile{Content: text}
@@ -753,11 +742,11 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 			return spec.Fail(pkg.ErrFormat, s.HTML, "", "%v", err)
 		}
 		for name, fragment := range fragments {
-			tex, err := c.pandoc(ctx, s.HTML, "html", fragment.HTML)
+			tex, err := c.pandoc(ctx, s.HTML, "html", fragment)
 			if err != nil {
 				return err
 			}
-			sections[name] = fragment.LaTeX(tex)
+			sections[name] = tex
 		}
 	case len(s.Fragments) > 0:
 		for name, fragment := range s.Fragments {
@@ -768,7 +757,7 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 			sections[name] = tex
 		}
 	case s.PDF != "":
-		sections["legend"] = fmt.Sprintf("\\includegraphics{%s}", s.PDF)
+		st.PDF = s.PDF
 	}
 	if s.Tutorial != "" {
 		var err error
@@ -785,9 +774,7 @@ func (c *importConverter) addStatement(ctx context.Context, s spec.Statement) er
 		sections[name] = strings.TrimRightFunc(text, unicode.IsSpace)
 	}
 	for name, text := range sections {
-		for _, command := range s.Drop {
-			text = regexp.MustCompile(`\\`+regexp.QuoteMeta(command)+`\b(\{[^{}]*\})?[ \t]*\n?`).ReplaceAllString(text, "")
-		}
+		text = statement.DropCommands(text, s.Drop)
 		section := st.Section(name)
 		if section == nil {
 			return spec.Fail(pkg.ErrUnknown, "", name, "unknown statement section %s in %s", name, s.Language)
@@ -1088,23 +1075,47 @@ func (c *importConverter) readText(path, charset string) (string, error) {
 	return text, nil
 }
 
-// binary reports a file with a NUL byte near its start, as Git tells binary files from text.
-func (c *importConverter) binary(path string) (bool, error) {
+// readTextOrBinary reads a file once as text, reporting binary=true if it contains NUL or is not decodable text.
+func (c *importConverter) readTextOrBinary(path string) (string, bool, error) {
 	full, err := c.file(path)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	f, err := os.Open(full)
 	if err != nil {
-		return false, fmt.Errorf("open: %w", err)
+		return "", false, fmt.Errorf("open: %w", err)
 	}
 	defer f.Close()
-	head := make([]byte, 8000)
-	n, err := io.ReadFull(f, head)
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return false, fmt.Errorf("read: %w", err)
+	info, err := f.Stat()
+	if err != nil {
+		return "", false, fmt.Errorf("stat: %w", err)
 	}
-	return bytes.IndexByte(head[:n], 0) >= 0, nil
+	if info.Size() > int64(c.uc.DraftQuotas.FileBytes) {
+		head := make([]byte, 8000)
+		n, err := io.ReadFull(f, head)
+		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+			return "", false, fmt.Errorf("read: %w", err)
+		}
+		if bytes.IndexByte(head[:n], 0) >= 0 {
+			return "", true, nil
+		}
+		if _, _, err := spec.DecodeText(head[:n], ""); err != nil {
+			return "", true, nil
+		}
+		return "", false, pkg.ErrPayloadTooLarge
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return "", false, fmt.Errorf("read: %w", err)
+	}
+	text, converted, err := spec.DecodeText(data, "")
+	if err != nil || strings.ContainsRune(text, 0) {
+		return "", true, nil
+	}
+	if converted && !slices.Contains(c.converted, path) {
+		c.converted = append(c.converted, path)
+	}
+	return text, false, nil
 }
 
 func (c *importConverter) digest(oid uuid.UUID) string {

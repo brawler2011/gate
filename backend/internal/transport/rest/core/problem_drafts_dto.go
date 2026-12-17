@@ -128,16 +128,20 @@ func draftFilesFromContract(src corev1.ProblemDraftFiles) model.DraftFiles {
 }
 
 func draftStatementToContract(s model.DraftStatement) corev1.ProblemDraftStatement {
-	return corev1.ProblemDraftStatement{
+	out := corev1.ProblemDraftStatement{
 		Language: s.Language, Title: s.Title, Legend: s.Legend, Input: s.Input, Output: s.Output,
 		Notes: s.Notes, Interaction: s.Interaction, Scoring: s.Scoring, Tutorial: s.Tutorial,
 	}
+	if s.PDF != "" {
+		out.Pdf.SetTo(s.PDF)
+	}
+	return out
 }
 
 func draftStatementFromContract(s corev1.ProblemDraftStatement) model.DraftStatement {
 	return model.DraftStatement{
 		Language: s.Language, Title: s.Title, Legend: s.Legend, Input: s.Input, Output: s.Output,
-		Notes: s.Notes, Interaction: s.Interaction, Scoring: s.Scoring, Tutorial: s.Tutorial,
+		Notes: s.Notes, Interaction: s.Interaction, Scoring: s.Scoring, Tutorial: s.Tutorial, PDF: s.Pdf.Value,
 	}
 }
 

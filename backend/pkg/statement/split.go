@@ -18,7 +18,7 @@ var sectionNames = map[string]string{
 
 // SplitTeX splits a whole-problem LaTeX statement into sections; examples are left out because samples come from tests.
 func SplitTeX(tex string) map[string]string {
-	content := sectionEnd.ReplaceAllString(body(tex), "")
+	content := dropSectionEnds(body(tex))
 	sections := map[string]string{}
 	current, start := "legend", 0
 	add := func(end int) {
@@ -29,30 +29,60 @@ func SplitTeX(tex string) map[string]string {
 			sections[current] = text
 		}
 	}
-	for _, m := range sectionHeading.FindAllStringSubmatchIndex(content, -1) {
-		add(m[0])
-		name := ""
-		switch {
-		case m[2] >= 0:
-			name = content[m[2]:m[3]]
-		case m[4] >= 0:
-			name = content[m[4]:m[5]]
-		case m[6] >= 0:
-			name = content[m[6]:m[7]]
+	texCodeSpans(content, func(spanStart, spanEnd int) bool {
+		for _, m := range sectionHeading.FindAllStringSubmatchIndex(content[spanStart:spanEnd], -1) {
+			add(spanStart + m[0])
+			name := ""
+			switch {
+			case m[2] >= 0:
+				name = content[spanStart+m[2] : spanStart+m[3]]
+			case m[4] >= 0:
+				name = content[spanStart+m[4] : spanStart+m[5]]
+			case m[6] >= 0:
+				name = content[spanStart+m[6] : spanStart+m[7]]
+			}
+			// Unknown names are examples, which are dropped.
+			current, start = sectionNames[strings.ToLower(name)], spanStart+m[1]
 		}
-		// Unknown names are examples, which are dropped.
-		current, start = sectionNames[strings.ToLower(name)], m[1]
-	}
+		return true
+	})
 	add(len(content))
 	return sections
 }
 
+func dropSectionEnds(tex string) string {
+	var b strings.Builder
+	b.Grow(len(tex))
+	last := 0
+	texCodeSpans(tex, func(start, end int) bool {
+		for _, m := range sectionEnd.FindAllStringIndex(tex[start:end], -1) {
+			b.WriteString(tex[last : start+m[0]])
+			last = start + m[1]
+		}
+		return true
+	})
+	b.WriteString(tex[last:])
+	return b.String()
+}
+
+func indexCode(tex, sub string) int {
+	found := -1
+	texCodeSpans(tex, func(start, end int) bool {
+		if idx := strings.Index(tex[start:end], sub); idx >= 0 {
+			found = start + idx
+			return false
+		}
+		return true
+	})
+	return found
+}
+
 // body drops the olymp.sty problem header or ICPC's \problemname.
 func body(tex string) string {
-	start := strings.Index(tex, "\\begin{problem}")
+	start := indexCode(tex, "\\begin{problem}")
 	if start == -1 {
 		for {
-			i := strings.Index(tex, "\\problemname{")
+			i := indexCode(tex, "\\problemname{")
 			if i == -1 {
 				return tex
 			}
@@ -65,7 +95,7 @@ func body(tex string) string {
 	}
 	content := tex[start+len("\\begin{problem}"):]
 	for range 5 {
-		open := strings.Index(content, "{")
+		open := indexCode(content, "{")
 		if open == -1 {
 			return ""
 		}
@@ -75,26 +105,10 @@ func body(tex string) string {
 		}
 		content = content[end+1:]
 	}
-	if end := strings.Index(content, "\\end{problem}"); end != -1 {
+	if end := indexCode(content, "\\end{problem}"); end != -1 {
 		content = content[:end]
 	}
 	return content
-}
-
-func closingBrace(s string, from int) int {
-	depth := 1
-	for i := from; i < len(s); i++ {
-		switch s[i] {
-		case '{':
-			depth++
-		case '}':
-			depth--
-			if depth == 0 {
-				return i
-			}
-		}
-	}
-	return -1
 }
 
 // graphicx tries these extensions after the name as given.

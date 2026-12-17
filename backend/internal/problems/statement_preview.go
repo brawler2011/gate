@@ -33,6 +33,14 @@ func (uc *DraftUseCase) PreviewStatementPDF(ctx context.Context, id uuid.UUID, s
 	if err != nil {
 		return nil, err
 	}
+	if s.PDF != "" {
+		for _, a := range d.Assets {
+			if a.Name == s.PDF {
+				return uc.readObject(ctx, a.ObjectID)
+			}
+		}
+		return nil, pkg.AtField("/pdf", pkg.Invalid(pkg.ErrUnknown, fmt.Sprintf("statement PDF %q is not among the draft's assets", s.PDF), map[string]any{"value": s.PDF}))
+	}
 	samples, _, err := uc.previewSamples(ctx, d)
 	if err != nil {
 		return nil, err
