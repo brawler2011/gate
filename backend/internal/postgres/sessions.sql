@@ -10,7 +10,8 @@ LIMIT 1;
 
 -- name: DeleteSession :exec
 DELETE FROM sessions
-WHERE id = @id::uuid;
+WHERE id = @id::uuid
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: UpdateSessionExpiry :exec
 UPDATE sessions
@@ -24,5 +25,6 @@ WHERE expires_at < NOW()
 
 -- name: DeleteSessionsByUserId :exec
 DELETE FROM sessions
-WHERE user_id = @user_id::uuid;
+WHERE user_id = @user_id::uuid
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 

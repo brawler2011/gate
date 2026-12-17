@@ -37,6 +37,8 @@ type subscription struct {
 	closeOnce    sync.Once
 	queueMu      sync.Mutex
 	verify       func() error
+	wake         chan struct{}
+	nextCheck    time.Time
 	onInvalidate func(error)
 	// Detach must tolerate repeated calls and run outside the hub lock.
 	detach func()
@@ -45,6 +47,7 @@ type subscription struct {
 func newSubscription() *subscription {
 	return &subscription{
 		id:     uuid.New(),
+		wake:   make(chan struct{}, 1),
 		outbox: make(chan *WrappedEvent, eventQueueCapacity),
 		done:   make(chan struct{}),
 	}
@@ -142,10 +145,39 @@ func (s *subscription) run(send func(*WrappedEvent) error) {
 		<-readDone
 	}()
 
-	deliver := func(event *WrappedEvent) bool {
+	var timer *time.Timer
+	var deadline <-chan time.Time
+	arm := func() {
+		if s.nextCheck.IsZero() {
+			deadline = nil
+			return
+		}
+		delay := time.Until(s.nextCheck)
+		if timer == nil {
+			timer = time.NewTimer(delay)
+		} else {
+			timer.Reset(delay)
+		}
+		deadline = timer.C
+	}
+	arm()
+	defer func() {
+		if timer != nil {
+			timer.Stop()
+		}
+	}()
+	for {
+		var event *WrappedEvent
 		select {
 		case <-s.done:
-			return false
+			return
+		case <-deadline:
+		case <-s.wake:
+		case event = <-s.outbox:
+		}
+		select {
+		case <-s.done:
+			return
 		default:
 		}
 		if s.verify != nil {
@@ -155,36 +187,22 @@ func (s *subscription) run(send func(*WrappedEvent) error) {
 				}
 				_ = closeVerification(s.conn, err)
 				s.close("access invalidated", err)
-				return false
+				return
 			}
+			arm()
 		}
-		if err := send(event); err != nil {
-			s.close("write failed", err)
-			return false
-		}
-		return true
-	}
-	ticker := time.NewTicker(250 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			if s.verify != nil {
-				if err := s.verify(); err != nil {
-					if s.onInvalidate != nil {
-						s.onInvalidate(err)
-					}
-					_ = closeVerification(s.conn, err)
-					s.close("access invalidated", err)
-					return
-				}
-			}
-		case <-s.done:
-			return
-		case event := <-s.outbox:
-			if !deliver(event) {
+		if event != nil {
+			if err := send(event); err != nil {
+				s.close("write failed", err)
 				return
 			}
 		}
+	}
+}
+
+func (s *subscription) recheck() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
 	}
 }

@@ -2,11 +2,13 @@ package postgres
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
+	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -97,4 +99,51 @@ func (a Access) ContestFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UU
 // visibility returns the list parameters for the caller's grants.
 func (a Access) visibility(ctx context.Context) (uuid.UUID, bool, error) {
 	return access.Visibility(ctx, a)
+}
+
+func (a Access) ObserverAccess(ctx context.Context, keys []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
+	var params sqlc.ObserverAccessParams
+	for _, key := range keys {
+		params.Sessions = append(params.Sessions, key.Session)
+		params.Viewers = append(params.Viewers, key.User)
+		params.Contests = append(params.Contests, key.Contest)
+	}
+	rows, err := a.q.ObserverAccess(ctx, params)
+	if err != nil {
+		return nil, dbError("load observer access", err)
+	}
+	result := make(map[access.WatchKey]access.WatchStatus, len(rows))
+	for _, r := range rows {
+		key := access.WatchKey{Session: r.SessionID, User: r.ViewerID, Contest: r.ContestID}
+		version := access.WatchVersion{UserRole: accessmodel.UserRoleGuest, Role: accessmodel.ContestRole(r.ContestRole)}
+		var expires time.Time
+		if key.Session != uuid.Nil() {
+			if r.SessionExpiresAt == nil || r.SessionCreatedAt == nil || r.UserRole == "" {
+				continue
+			}
+			version.UserRole = r.UserRole
+			expires = r.SessionCreatedAt.Add(identitymodel.SessionHardLifetime)
+			if r.SessionExpiresAt.Before(expires) {
+				expires = *r.SessionExpiresAt
+			}
+			if r.AccountExpiresAt != nil && r.AccountExpiresAt.Before(expires) {
+				expires = *r.AccountExpiresAt
+			}
+		}
+		if key.Contest != uuid.Nil() {
+			if r.ContestUpdatedAt == nil {
+				continue
+			}
+			version.Updated = r.ContestUpdatedAt.UTC()
+			if r.RunStart != nil && r.RunEnd != nil {
+				version.RunStart = r.RunStart.UTC()
+				version.RunEnd = r.RunEnd.UTC()
+				if r.RunFinished != nil {
+					version.RunEnd = r.RunFinished.UTC()
+				}
+			}
+		}
+		result[key] = access.WatchStatus{Version: version, Expires: expires}
+	}
+	return result, nil
 }

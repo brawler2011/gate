@@ -35,7 +35,8 @@ type Channel struct {
 }
 
 var (
-	EventsChannel    = Channel{"events", (*sqlc.Queries).ListenEvents}
+	AccessChannel = Channel{"access", (*sqlc.Queries).ListenAccess}
+ EventsChannel    = Channel{"events", (*sqlc.Queries).ListenEvents}
 	JudgeJobsChannel = Channel{"judge jobs", (*sqlc.Queries).ListenJudgeJobs}
 	BookletsChannel  = Channel{"booklets", (*sqlc.Queries).ListenBooklets}
 )

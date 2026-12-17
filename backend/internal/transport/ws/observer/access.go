@@ -107,7 +107,7 @@ func (s *Observer) sendSubmission(ctx context.Context, filter *SubmissionsFilter
 		}
 		audience, viewer, configuration = "managers", user.Id, topicConfiguration(a.Facts.Contest)
 	}
-	if meta.ContestId == nil || event.configuration != configuration {
+	if meta.ContestId == nil || !event.configuration.equal(configuration) {
 		return closeVerification(conn, pkg.ErrConflict)
 	}
 	p := event.topics[contestTopic(*meta.ContestId, audience)]

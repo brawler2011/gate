@@ -31,12 +31,14 @@ SET login = COALESCE(sqlc.narg('login'), login),
 WHERE id = $1;
 
 -- name: DeleteOrganization :exec
-DELETE FROM organizations WHERE id = $1;
+DELETE FROM organizations WHERE id = $1
+RETURNING pg_notify('gate_access', 'all');
 
 
 -- name: AddOrganizationMember :exec
 INSERT INTO organization_members (organization_id, user_id, role)
-VALUES ($1, $2, $3);
+VALUES ($1, $2, $3)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: GetOrganizationMember :one
 SELECT * FROM organization_members
@@ -53,21 +55,25 @@ ORDER BY om.created_at;
 -- name: UpdateOrganizationMemberRole :exec
 UPDATE organization_members
 SET role = $3
-WHERE organization_id = $1 AND user_id = $2;
+WHERE organization_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: RemoveOrganizationMember :exec
 DELETE FROM organization_members
-WHERE organization_id = $1 AND user_id = $2;
+WHERE organization_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: RemoveTeamMembersByOrgAndUser :exec
 DELETE FROM team_members
 WHERE user_id = $2
-  AND team_id IN (SELECT id FROM teams WHERE organization_id = $1);
+  AND team_id IN (SELECT id FROM teams WHERE organization_id = $1)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: RemoveContestMembersByOrgAndUser :exec
 DELETE FROM contest_members
 WHERE user_id = $2
-  AND contest_id IN (SELECT id FROM contests WHERE organization_id = $1);
+  AND contest_id IN (SELECT id FROM contests WHERE organization_id = $1)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: RemoveProblemMembersByOrgAndUser :exec
 DELETE FROM problem_members

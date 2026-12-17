@@ -5,6 +5,8 @@ import (
 	"uuid"
 )
 
+const SessionHardLifetime = 7 * 24 * time.Hour
+
 type Session struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID

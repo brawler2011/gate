@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
+	"github.com/brawler2011/gate/backend/internal/access"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
@@ -119,6 +120,7 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 		}
 		return err
 	}
+	defer s.watches.add(ctx, sub.subscription, user.Id, nil, access.WatchVersion{UserRole: user.Role})()
 	sub.run(func(event *WrappedEvent) error {
 		return writeEvent(sub.conn, event.DTOPayload)
 	})

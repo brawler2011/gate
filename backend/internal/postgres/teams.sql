@@ -19,12 +19,14 @@ SET name = COALESCE(sqlc.narg('name'), name),
 WHERE id = $1;
 
 -- name: DeleteTeam :exec
-DELETE FROM teams WHERE id = $1;
+DELETE FROM teams WHERE id = $1
+RETURNING pg_notify('gate_access', 'all');
 
 
 -- name: AddTeamMember :exec
 INSERT INTO team_members (team_id, user_id, role)
-VALUES ($1, $2, $3);
+VALUES ($1, $2, $3)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: GetTeamMember :one
 SELECT * FROM team_members
@@ -42,11 +44,13 @@ LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
 -- name: UpdateTeamMemberRole :exec
 UPDATE team_members
 SET role = $3
-WHERE team_id = $1 AND user_id = $2;
+WHERE team_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: RemoveTeamMember :exec
 DELETE FROM team_members
-WHERE team_id = $1 AND user_id = $2;
+WHERE team_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: GetUserTeamsByOrganization :many
 SELECT t.* FROM teams t

@@ -63,15 +63,18 @@ SET login = COALESCE(sqlc.narg('login'), login),
     languages = COALESCE(sqlc.narg('languages')::text[], languages),
     start_time = CASE WHEN sqlc.arg('start_time_set')::boolean THEN sqlc.narg('start_time')::timestamptz ELSE start_time END,
     end_time = CASE WHEN sqlc.arg('end_time_set')::boolean THEN sqlc.narg('end_time')::timestamptz ELSE end_time END
-WHERE id = $1;
+WHERE id = $1
+RETURNING pg_notify('gate_access', 'contest:' || id);
 
 -- name: DeleteContest :exec
-DELETE FROM contests WHERE id = $1;
+DELETE FROM contests WHERE id = $1
+RETURNING pg_notify('gate_access', 'contest:' || id);
 
 
 -- name: AddContestMember :exec
 INSERT INTO contest_members (contest_id, user_id, role)
-VALUES ($1, $2, $3);
+VALUES ($1, $2, $3)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: ListContestOwners :many
 SELECT user_id FROM contest_members WHERE contest_id = $1 AND role = 'owner' ORDER BY user_id;
@@ -96,11 +99,13 @@ SELECT COUNT(*) FROM contest_members WHERE contest_id = $1;
 -- name: UpdateContestMemberRole :exec
 UPDATE contest_members
 SET role = $3
-WHERE contest_id = $1 AND user_id = $2;
+WHERE contest_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: RemoveContestMember :exec
 DELETE FROM contest_members
-WHERE contest_id = $1 AND user_id = $2;
+WHERE contest_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: ListUserContestMemberships :many
 SELECT contest_id, role
@@ -110,7 +115,8 @@ WHERE user_id = $1;
 -- name: AddContestMemberIfNotExists :exec
 INSERT INTO contest_members (contest_id, user_id, role)
 VALUES ($1, $2, $3)
-ON CONFLICT (contest_id, user_id) DO NOTHING;
+ON CONFLICT (contest_id, user_id) DO NOTHING
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 
 
@@ -147,7 +153,7 @@ WHERE contest_id = $1 AND problem_id = $2;
 
 -- name: UpdateContestProblemPoints :execrows
 -- Touching the contest makes live scoreboards replace their rows on the next update.
-WITH touched AS (UPDATE contests SET updated_at = now() WHERE id = $1)
+WITH touched AS (UPDATE contests SET updated_at = now() WHERE id = $1 RETURNING pg_notify('gate_access', 'contest:' || id))
 UPDATE contest_problems SET points = $3 WHERE contest_id = $1 AND problem_id = $2;
 
 -- name: RemoveContestProblem :exec
@@ -203,11 +209,13 @@ FROM contest_user_problem_blocks
 WHERE contest_id = $1 AND (sqlc.narg('user_id')::uuid IS NULL OR user_id = sqlc.narg('user_id')::uuid);
 
 -- name: CreateVirtualRun :exec
-INSERT INTO contest_virtual_runs (contest_id, user_id, started_at, ends_at) VALUES ($1, $2, $3, $4);
+INSERT INTO contest_virtual_runs (contest_id, user_id, started_at, ends_at) VALUES ($1, $2, $3, $4)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: FinishVirtualRun :exec
 UPDATE contest_virtual_runs SET finished_at = sqlc.arg('finished_at')::timestamptz
-WHERE contest_id = $1 AND user_id = $2 AND finished_at IS NULL AND ends_at > sqlc.arg('finished_at')::timestamptz;
+WHERE contest_id = $1 AND user_id = $2 AND finished_at IS NULL AND ends_at > sqlc.arg('finished_at')::timestamptz
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: ListVirtualRuns :many
 SELECT r.user_id, u.username, r.started_at, r.ends_at, r.finished_at

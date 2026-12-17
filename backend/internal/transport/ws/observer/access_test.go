@@ -124,6 +124,7 @@ func (m *accessStub) GetContest(context.Context, uuid.UUID) (contestsmodel.Conte
 func (m *accessStub) change(fn func()) { m.mu.Lock(); defer m.mu.Unlock(); fn() }
 
 type wsFixture struct {
+	observer *Observer
 	stub     *accessStub
 	hub      *Hub
 	contests *ContestsHub
@@ -136,9 +137,20 @@ func newWSFixture(t *testing.T) *wsFixture {
 	stub := &accessStub{user: accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}, contest: contestsmodel.Contest{ID: uuid.New(), OrganizationID: uuid.New(), Visibility: "public", Settings: contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, FreezeStatus: contestsmodel.FreezeStatusAuto, Scoreboard: contestsmodel.Same(contestsmodel.ScopeParticipant), Submissions: contestsmodel.Same(contestsmodel.ScopeModerator), Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}}, permissions: contestPermissions{GetContest: true, ListOwnSubmissions: true}}
 	f := &wsFixture{stub: stub, hub: NewHub(stub, nil), contests: NewContestsHub(), session: uuid.New()}
 	observer := NewObserver(f.hub, f.contests, NewImportsHub(), middleware.AuthMiddleware(stub, middleware.ResponseErrorHandler(slog.Default())), stub, stub, stub, nil)
+	f.observer = observer
 	f.server = httptest.NewServer(observer.Handler())
 	t.Cleanup(f.server.Close)
 	return f
+}
+
+// Simulate a change notice from the grant reader without delivering a data frame.
+func (f *wsFixture) invalidate() {
+	f.observer.Invalidate("contest:" + f.stub.contest.ID.String())
+	f.observer.watches.check(context.Background(), f)
+}
+
+func (f *wsFixture) ObserverAccess(context.Context, []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
+	return nil, nil
 }
 
 func (f *wsFixture) dial(t *testing.T, path string, authenticated bool) (*websocket.Conn, *http.Response, error) {
@@ -369,6 +381,7 @@ func TestSourceDetailsAndModeratorDemotion(t *testing.T) {
 	f.publish(t, submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{SubmissionEventMeta: meta, Id: id, Number: 7})
 	require.InDelta(t, float64(7), readPayload(t, conn)["number"], 0)
 	f.stub.change(func() { f.stub.permissions = contestPermissions{GetMonitor: true} })
+	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
 	f.requireUnsubscribed(t)
 	conn = f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
@@ -378,6 +391,7 @@ func TestSourceDetailsAndModeratorDemotion(t *testing.T) {
 	f.stub.change(func() {
 		f.stub.contest.Settings = contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, Scoreboard: contestsmodel.Same(contestsmodel.ScopePublic), Submissions: contestsmodel.Same(contestsmodel.ScopePublic), FreezeStatus: contestsmodel.FreezeStatusUnfrozen, Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}
 	})
+	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
 	f.requireUnsubscribed(t)
 	conn = f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
@@ -391,6 +405,7 @@ func TestSourceDetailsAndModeratorDemotion(t *testing.T) {
 	require.InDelta(t, float64(200), readPayload(t, conn)["state"], 0)
 	// A participant can reconnect to the own projection without review permission.
 	f.stub.change(func() { f.stub.permissions.ListOwnSubmissions = true })
+	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
 	f.requireUnsubscribed(t)
 	conn = f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
@@ -409,6 +424,7 @@ func TestClarificationsUseCurrentManagePermission(t *testing.T) {
 	f.publish(t, contestsmodel.ContestEventClarificationCreated, event)
 	require.Equal(t, "private", readPayload(t, conn)["question"])
 	f.stub.change(func() { f.stub.permissions.ManageContest = false; f.stub.permissions.ListOwnSubmissions = true })
+	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
 	f.requireUnsubscribed(t)
 	conn = f.connect(t, "/ws/contests?contestId="+f.stub.contest.ID.String())
@@ -480,6 +496,7 @@ func TestCatchUpAccessLoss(t *testing.T) {
 						require.NoError(t, response.Body.Close())
 					} else {
 						conn := f.connect(t, f.path(kind))
+						f.invalidate()
 						requireClose(t, conn, code)
 					}
 				})

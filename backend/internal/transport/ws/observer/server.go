@@ -16,6 +16,7 @@ import (
 const timeToClose = time.Second * 1
 
 type Observer struct {
+	watches     *watchRegistry
 	upgrader    *websocket.Upgrader
 	handler     http.Handler
 	hub         *Hub
@@ -31,6 +32,7 @@ func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, mid
 	mux := http.NewServeMux()
 
 	observer := &Observer{
+		watches:     newRegistry(),
 		upgrader:    &websocket.Upgrader{},
 		hub:         hub,
 		contestsHub: contestsHub,
@@ -56,7 +58,7 @@ type SubmissionsFilter struct {
 	Topics        []string
 	audience      access.ContestAudience
 	viewer        uuid.UUID
-	configuration string
+	configuration topicConfig
 	ContestId     *uuid.UUID
 	UserId        *uuid.UUID
 	ProblemId     *uuid.UUID
@@ -129,6 +131,7 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.hub.releaseScoreboard(filter.ContestId)
 	sub := s.hub.subscribe(filter)
+	defer s.watchLease(ctx, sub.subscription, filter, lease)()
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)
@@ -136,7 +139,6 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub.attach(conn)
-	sub.verify = lease
 	sub.onInvalidate = func(err error) { s.sendFinalSnapshot(ctx, filter, sub.conn, err) }
 	sub.run(func(event *WrappedEvent) error {
 		return s.sendSubmission(ctx, filter, event, sub.conn)
@@ -159,6 +161,7 @@ func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 	filter := &ContestsFilter{ContestId: *parsed.ContestId, Topics: parsed.Topics}
 
 	sub := s.contestsHub.subscribe(filter)
+	defer s.watchLease(ctx, sub.subscription, parsed, lease)()
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)
@@ -166,7 +169,6 @@ func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub.attach(conn)
-	sub.verify = lease
 	sub.run(func(event *WrappedEvent) error {
 		return s.sendContest(parsed, event, sub.conn)
 	})

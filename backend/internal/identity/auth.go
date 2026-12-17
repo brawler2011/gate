@@ -23,7 +23,6 @@ import (
 )
 
 const (
-	sessionHardLifetime = 7 * 24 * time.Hour
 	sessionSoftLifetime = 40 * time.Minute
 
 	verificationTokenTTL  = 24 * time.Hour
@@ -306,7 +305,7 @@ func (uc *AuthUseCase) authenticate(ctx context.Context, sessionID uuid.UUID, to
 		return accessmodel.User{}, fmt.Errorf("get session: %w", err)
 	}
 
-	hardExpiry := session.CreatedAt.Add(sessionHardLifetime)
+	hardExpiry := session.CreatedAt.Add(identitymodel.SessionHardLifetime)
 	if time.Now().After(hardExpiry) {
 		if touch {
 			uc.deleteExpiredSession(ctx, sessionID)
@@ -351,7 +350,7 @@ func (uc *AuthUseCase) authenticate(ctx context.Context, sessionID uuid.UUID, to
 }
 
 func (uc *AuthUseCase) CleanupExpiredSessions(ctx context.Context) error {
-	cutoff := time.Now().Add(-sessionHardLifetime)
+	cutoff := time.Now().Add(-identitymodel.SessionHardLifetime)
 	return uc.authRepo.CleanupExpiredSessions(ctx, cutoff)
 }
 

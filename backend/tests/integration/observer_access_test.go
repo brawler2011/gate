@@ -3,10 +3,12 @@
 package integration
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/internal/transport/ws/observer"
 	"github.com/gorilla/websocket"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
@@ -40,7 +43,28 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	contests := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
 	hub := observer.NewHub(s.contestsRepo, contests)
 	contestHub := observer.NewContestsHub()
-	server := httptest.NewServer(observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, s.contestsRepo, nil).Handler())
+	ws := observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, s.contestsRepo, nil)
+	ctx, cancel := context.WithCancel(s.ctx)
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	defer cancel()
+	ready := make(chan struct{}, 1)
+	workers.Go(func() { _ = ws.RunAccessChecks(ctx, loader) })
+	workers.Go(func() {
+		_ = pgstore.Listen(ctx, s.dbPool, pgstore.AccessChannel, func() {
+			ws.Invalidate("all")
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		}, func(n *pgconn.Notification) { ws.Invalidate(n.Payload) })
+	})
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		s.FailNow("access listener did not start")
+	}
+	server := httptest.NewServer(ws.Handler())
 	defer server.Close()
 	team, err := s.teamsRepo.CreateTeam(s.ctx, &organizationsmodel.CreateTeamInput{OrganizationID: org.ID, Name: "WS team", Slug: "ws-" + suffix})
 	s.Require().NoError(err)
@@ -127,16 +151,12 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				s.NotContains(downgraded.Payload, "id")
 				s.NotContains(downgraded.Payload, "state")
 				s.Equal(false, downgraded.Payload["unfrozen"])
-				// Lease checks must not keep an idle browser session alive.
-				before, err := authRepo.GetSession(s.ctx, sessionID)
-				s.Require().NoError(err)
-				time.Sleep(300 * time.Millisecond)
-				after, err := authRepo.GetSession(s.ctx, sessionID)
-				s.Require().NoError(err)
-				s.Equal(before.ExpiresAt, after.ExpiresAt)
+				// Simulate a missed change and exercise the same sweep used after reconnect.
+				s.Require().NoError(authRepo.UpdateSessionExpiry(s.ctx, sessionID, time.Now().Add(300*time.Millisecond)))
+				ws.Invalidate("all")
+			} else {
+				s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
 			}
-			s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
-			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
 			_, _, readErr := conn.ReadMessage()
 			s.Require().True(websocket.IsCloseError(readErr, 1008), "%v", readErr)
 		})

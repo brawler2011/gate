@@ -2,8 +2,7 @@ package observer
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
+	"reflect"
 	"time"
 	"uuid"
 
@@ -87,12 +86,22 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissi
 	}
 	return nil
 }
-func topicConfiguration(c contestsmodel.Contest) string {
+
+type topicConfig struct {
+	board      scoreboardConfig
+	visibility contestsmodel.ContestVisibility
+	settings   contestsmodel.ContestSettings
+}
+
+func (c topicConfig) equal(other topicConfig) bool {
+	return c.board == other.board && c.visibility == other.visibility && reflect.DeepEqual(c.settings, other.settings)
+}
+
+func topicConfiguration(c contestsmodel.Contest) topicConfig {
 	return topicConfigurationAt(c, time.Now().UTC())
 }
-func topicConfigurationAt(c contestsmodel.Contest, now time.Time) string {
-	settings, _ := json.Marshal(c.Settings)
-	return fmt.Sprintf("%s/%s/%v/%v/%s", scoreboardConfigurationAt(c, now), c.Visibility, c.StartTime, c.EndTime, settings)
+func topicConfigurationAt(c contestsmodel.Contest, now time.Time) topicConfig {
+	return topicConfig{board: scoreboardConfigurationAt(c, now), visibility: c.Visibility, settings: c.Settings}
 }
 
 func scopeEvent(e *WrappedEvent, topics []string) *WrappedEvent {

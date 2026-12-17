@@ -16,14 +16,29 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
 
-func scoreboardConfiguration(contest contestsmodel.Contest) string {
+type scoreboardConfig struct {
+	Started, Finished, Frozen   bool
+	Start, End, Freeze, Updated time.Time
+	Status                      contestsmodel.FreezeStatus
+}
+
+func instant(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return t.UTC()
+}
+
+func scoreboardConfiguration(contest contestsmodel.Contest) scoreboardConfig {
 	return scoreboardConfigurationAt(contest, time.Now().UTC())
 }
-func scoreboardConfigurationAt(contest contestsmodel.Contest, now time.Time) string {
-	started := contest.StartTime == nil || !now.Before(*contest.StartTime)
-	finished := contest.EndTime != nil && !now.Before(*contest.EndTime)
-	return fmt.Sprintf("%t/%t/%t/%v/%v/%v/%s/%d/%v", started, finished, contest.IsFrozenAt(now), contest.StartTime, contest.EndTime,
-		contest.GetFreezeTime(), contest.Settings.FreezeStatus, contestsmodel.PenaltyPerAttempt, contest.UpdatedAt)
+func scoreboardConfigurationAt(c contestsmodel.Contest, now time.Time) scoreboardConfig {
+	return scoreboardConfig{
+		Started:  c.StartTime == nil || !now.Before(*c.StartTime),
+		Finished: c.EndTime != nil && !now.Before(*c.EndTime),
+		Frozen:   c.IsFrozenAt(now), Start: instant(c.StartTime), End: instant(c.EndTime),
+		Freeze: instant(c.GetFreezeTime()), Updated: c.UpdatedAt.UTC(), Status: c.Settings.FreezeStatus,
+	}
 }
 
 func (h *Hub) trackScoreboard(ctx context.Context, contestID *uuid.UUID) error {
@@ -115,7 +130,7 @@ func (h *Hub) projectScoreboard(ctx context.Context, event *WrappedEvent) error 
 	if err != nil {
 		return err
 	}
-	event.scoreboardConfiguration = configuration
+
 	h.scoreboardConfigurations[*meta.ContestId] = configuration
 	return nil
 }
@@ -136,7 +151,7 @@ func (h *Hub) releaseScoreboard(contestID *uuid.UUID) {
 
 // Contest finish invalidates the lease; publish the shared final snapshot before closing it.
 type finalSnapshot struct {
-	configuration string
+	configuration topicConfig
 	payload       []byte
 }
 
@@ -157,7 +172,7 @@ func (s *Observer) sendFinalSnapshot(ctx context.Context, filter *SubmissionsFil
 	h.scoreboardMu.Lock()
 	configuration := topicConfiguration(c)
 	cached, ok := h.finalSnapshots[c.ID]
-	if !ok || cached.configuration != configuration {
+	if !ok || !cached.configuration.equal(configuration) {
 		snapshot, err := h.scoreboard.ProjectScoreboard(ctx, c.ID, false)
 		if err != nil {
 			h.scoreboardMu.Unlock()

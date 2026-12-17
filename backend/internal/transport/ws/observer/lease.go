@@ -2,85 +2,112 @@ package observer
 
 import (
 	"context"
-	"fmt"
+	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	m "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
-// admit fixes the audience before selecting history; every delivery and idle check recomputes it,
-// so a revoked grant closes the subscription at the next event.
-func (s *Observer) admit(ctx context.Context, filter *SubmissionsFilter, contestEvents bool) (func() error, error) {
-	signature := func() (string, error) {
-		user, a, err := s.currentAccess(ctx, filter)
-		if err != nil {
-			return "", err
-		}
-		if a == nil {
-			return fmt.Sprint(user.Id, user.Role), nil
-		}
-		can := a.Can
-		if contestEvents {
-			if !can(accessmodel.ContestView) {
-				return "", pkg.ErrForbidden
-			}
-		} else if !submissionAccess(user, a, filter) {
-			return "", pkg.ErrForbidden
-		}
-		audience := access.AudiencePublic
-		if a.Participates() {
-			audience = access.AudienceParticipants
-		}
-		if can(accessmodel.ContestManage) {
-			audience = access.AudienceManagers
-		}
-		topics := []string{}
-		if contestEvents || can(accessmodel.ContestListSubmissions) || can(accessmodel.ContestViewScoreboard) {
-			topics = append(topics, contestTopic(*filter.ContestId, audience))
-		}
-		if can(accessmodel.ContestListOwnSubmissions) && !can(accessmodel.ContestManage) {
-			topics = append(topics, ownTopic(*filter.ContestId, user.Id))
-		}
-		if filter.UserId != nil && *filter.UserId != user.Id && !can(accessmodel.ContestListSubmissions) && !can(accessmodel.ContestViewScoreboard) {
-			return "", pkg.ErrForbidden
-		}
-		// Events are projected from the contest reader, so the lease must bind the same configuration.
-		c, err := s.contests.GetContest(ctx, *filter.ContestId)
-		if err != nil {
-			return "", err
-		}
-		configuration := topicConfiguration(c)
-		// Bind only on admission; verification never changes queued audiences.
-		if filter.Topics == nil {
-			filter.Topics = topics
-			filter.audience = audience
-			filter.viewer = user.Id
-			filter.configuration = configuration
-		}
-		// Recheck credentials after the grants: a session can be revoked while they load.
-		current, err := s.sessionActor(ctx)
-		if err != nil {
-			return "", err
-		}
-		if current.Id != user.Id || current.Role != user.Role {
-			return "", pkg.ErrUnauthenticated
-		}
-		return fmt.Sprintf("%s/%s/%s/%v", user.Id, audience, configuration, topics), nil
-	}
-	initial, err := signature()
+type leaseState struct {
+	viewer        uuid.UUID
+	audience      access.ContestAudience
+	shared, own   bool
+	configuration topicConfig
+	version       access.WatchVersion
+	next          time.Time
+}
+
+func (s *Observer) readLease(ctx context.Context, f *SubmissionsFilter, contestEvents bool) (leaseState, error) {
+	user, a, err := s.currentAccess(ctx, f)
 	if err != nil {
-		return nil, err
+		return leaseState{}, err
 	}
-	verify := func() error {
-		current, err := signature()
+	state := leaseState{viewer: user.Id, version: access.WatchVersion{UserRole: user.Role}}
+	if a == nil {
+		return state, nil
+	}
+	if !contestEvents && !submissionAccess(user, a, f) {
+		return leaseState{}, pkg.ErrForbidden
+	}
+	list := a.Can(m.ContestListSubmissions) || a.Can(m.ContestViewScoreboard)
+	if f.UserId != nil && *f.UserId != user.Id && !list {
+		return leaseState{}, pkg.ErrForbidden
+	}
+	state.audience = access.AudiencePublic
+	if a.Participates() {
+		state.audience = access.AudienceParticipants
+	}
+	if a.Can(m.ContestManage) {
+		state.audience = access.AudienceManagers
+	}
+	state.shared = contestEvents || list
+	state.own = a.Can(m.ContestListOwnSubmissions) && state.audience != access.AudienceManagers
+
+	// Events and leases must use the same contest projection.
+	c, err := s.contests.GetContest(ctx, *f.ContestId)
+	if err != nil {
+		return leaseState{}, err
+	}
+	now := time.Now().UTC()
+	state.configuration = topicConfigurationAt(c, now)
+	state.version.Updated = c.UpdatedAt.UTC()
+	state.version.Role = a.Facts.Role
+	if run := a.Facts.Run; run != nil {
+		state.version.RunStart = run.StartedAt.UTC()
+		state.version.RunEnd = run.Over().UTC()
+	}
+	board := state.configuration.board
+	for _, boundary := range []time.Time{board.Start, board.End, board.Freeze, instant(c.Settings.UnfreezeTime), state.version.RunStart, state.version.RunEnd} {
+		if boundary.After(now) && (state.next.IsZero() || boundary.Before(state.next)) {
+			state.next = boundary
+		}
+	}
+	// Credentials can be revoked while grants are loaded.
+	current, err := s.sessionActor(ctx)
+	if err != nil {
+		return leaseState{}, err
+	}
+	if current.Id != user.Id || current.Role != user.Role {
+		return leaseState{}, pkg.ErrUnauthenticated
+	}
+	return state, nil
+}
+
+type lease struct {
+	initial       leaseState
+	contestEvents bool
+}
+
+func (s *Observer) admit(ctx context.Context, f *SubmissionsFilter, contestEvents bool) (lease, error) {
+	initial, err := s.readLease(ctx, f, contestEvents)
+	if err != nil {
+		return lease{}, err
+	}
+	f.viewer, f.audience, f.configuration = initial.viewer, initial.audience, initial.configuration
+	if initial.shared {
+		f.Topics = append(f.Topics, contestTopic(*f.ContestId, initial.audience))
+	}
+	if initial.own {
+		f.Topics = append(f.Topics, ownTopic(*f.ContestId, initial.viewer))
+	}
+	return lease{initial, contestEvents}, nil
+}
+
+func (s *Observer) watchLease(ctx context.Context, sub *subscription, f *SubmissionsFilter, l lease) func() {
+	initial := l.initial
+	sub.nextCheck = initial.next
+	sub.verify = func() error {
+		current, err := s.readLease(m.WithReadTime(ctx, time.Now()), f, l.contestEvents)
 		if err != nil {
 			return err
 		}
-		if initial != current {
+		if current.viewer != initial.viewer || current.audience != initial.audience || current.shared != initial.shared || current.own != initial.own || !current.configuration.equal(initial.configuration) {
 			return pkg.ErrConflict
 		}
+		sub.nextCheck = current.next
 		return nil
 	}
-	return verify, nil
+	return s.watches.add(ctx, sub, initial.viewer, f.ContestId, initial.version)
 }

@@ -13,16 +13,15 @@ import (
 )
 
 type WrappedEvent struct {
-	submissionMeta          *submissionsmodel.SubmissionEventMeta
-	projectionContest       *contestsmodel.Contest
-	topics                  map[string]topicProjection
-	configuration           string
-	EventType               string
-	RawEvent                any
-	DTOPayload              []byte
-	scoreboardPublic        []byte
-	scoreboardUnfrozen      []byte
-	scoreboardConfiguration string
+	submissionMeta     *submissionsmodel.SubmissionEventMeta
+	projectionContest  *contestsmodel.Contest
+	topics             map[string]topicProjection
+	configuration      topicConfig
+	EventType          string
+	RawEvent           any
+	DTOPayload         []byte
+	scoreboardPublic   []byte
+	scoreboardUnfrozen []byte
 }
 
 type Subscriber struct {
@@ -34,7 +33,7 @@ type Hub struct {
 	contests                 ContestReader
 	scoreboard               Scoreboard
 	scoreboardMu             sync.Mutex
-	scoreboardConfigurations map[uuid.UUID]string
+	scoreboardConfigurations map[uuid.UUID]scoreboardConfig
 	scoreboardReferences     map[uuid.UUID]int
 	finalSnapshots           map[uuid.UUID]finalSnapshot
 	subscribers              map[uuid.UUID]*Subscriber
@@ -43,7 +42,7 @@ type Hub struct {
 
 func NewHub(contests ContestReader, scoreboard Scoreboard) *Hub {
 	return &Hub{
-		contests: contests, scoreboard: scoreboard, finalSnapshots: make(map[uuid.UUID]finalSnapshot), scoreboardConfigurations: make(map[uuid.UUID]string), scoreboardReferences: make(map[uuid.UUID]int),
+		contests: contests, scoreboard: scoreboard, finalSnapshots: make(map[uuid.UUID]finalSnapshot), scoreboardConfigurations: make(map[uuid.UUID]scoreboardConfig), scoreboardReferences: make(map[uuid.UUID]int),
 		subscribers: make(map[uuid.UUID]*Subscriber),
 	}
 }
