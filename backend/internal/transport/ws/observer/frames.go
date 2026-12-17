@@ -22,7 +22,7 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 		if err != nil {
 			return err
 		}
-		e.projections = map[access.ContestAudience]*frames{access.AudienceManagers: {payload: payload}}
+		e.projections[access.AudienceManagers] = &frames{payload: payload}
 		return nil
 	}
 	if h.contests == nil {
@@ -39,11 +39,7 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 		}
 	}
 	now := m.ReadTime(ctx)
-	e.projections = make(map[access.ContestAudience]*frames, 4)
-	for _, audience := range []access.ContestAudience{access.AudiencePublic, access.AudienceParticipants, access.AudienceManagers, access.AudienceOwn} {
-		if audience == access.AudienceOwn && meta.UserId == nil {
-			continue
-		}
+	for audience := range e.projections {
 		permissions := audience.EventPermissions(access.ContestFacts{Contest: c, Now: now}, meta.Kind == submissionsmodel.KindVirtual)
 		projection := &frames{}
 		if !e.boardOnly && permissions.Submissions {

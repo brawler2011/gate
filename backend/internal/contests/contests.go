@@ -5,8 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
+	"sort"
 	"time"
 	"uuid"
 
@@ -193,38 +192,59 @@ func (uc *ContestsUseCase) changeMember(ctx context.Context, contestID, userID u
 	})
 }
 
-func (uc *ContestsUseCase) ProjectScoreboard(ctx context.Context, contestID uuid.UUID, unfrozen bool) (*contestsmodel.ScoreboardResponse, error) {
-	contest, err := uc.contestRepo.GetContest(ctx, contestID)
+func (uc *ContestsUseCase) ProjectScoreboard(ctx context.Context, contest contestsmodel.Contest, unfrozen bool) (*contestsmodel.ScoreboardResponse, error) {
+	project, err := uc.LoadScoreboard(ctx, contest, nil)
 	if err != nil {
 		return nil, err
 	}
-	problems, err := uc.contestRepo.GetContestProblems(ctx, contestID)
+	return project(unfrozen), nil
+}
+
+// LoadScoreboard reads one participant's row or the full standings when userID is nil.
+func (uc *ContestsUseCase) LoadScoreboard(ctx context.Context, contest contestsmodel.Contest, userID *uuid.UUID) (contestsmodel.ScoreboardProjection, error) {
+	problems, err := uc.contestRepo.GetContestProblems(ctx, contest.ID)
 	if err != nil {
 		return nil, err
 	}
-	users, err := uc.contestRepo.ListContestParticipants(ctx, contestID)
+	var users map[uuid.UUID]string
+	var subs []contestsmodel.ScoreboardSubmission
+	if userID == nil {
+		users, err = uc.contestRepo.ListContestParticipants(ctx, contest.ID)
+		if err != nil {
+			return nil, err
+		}
+		subs, err = uc.contestRepo.GetContestScoreboardSubmissions(ctx, contest.ID)
+	} else {
+		member, memberErr := uc.contestRepo.GetContestMember(ctx, &contestsmodel.ContestPermissionGet{ContestId: contest.ID, UserId: *userID})
+		if memberErr != nil && !errors.Is(memberErr, pkg.ErrNotFound) {
+			return nil, memberErr
+		}
+		if member.ContestRole == accessmodel.ContestParticipant {
+			users = map[uuid.UUID]string{*userID: member.Username}
+			subs, err = uc.contestRepo.GetUserScoreboardSubmissions(ctx, contest.ID, *userID)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	subs, err := uc.contestRepo.GetContestScoreboardSubmissions(ctx, contestID)
-	if err != nil {
-		return nil, err
-	}
-	isFrozen := contest.IsFrozenAt(accessmodel.ReadTime(ctx))
-	results := scoreboardResults(contest, problems, users, isFrozen && !unfrozen, subs)
-	items := make([]contestsmodel.ScoreboardItem, 0, len(users))
-	for id, username := range users {
-		items = append(items, scoreboardItem(contest.Settings.Ranking, id, username, nonNil(results[id])))
-	}
-	rankItems(items, contest.Settings, func(_ contestsmodel.ScoreboardItem, t *time.Time) *time.Time { return t })
-	response := uc.scoreboardResponse(contest, problems, isFrozen, contest.GetFreezeTime())
-	response.Items = items
-	return response, nil
+	frozen := contest.IsFrozenAt(accessmodel.ReadTime(ctx))
+	return func(unfrozen bool) *contestsmodel.ScoreboardResponse {
+		results := scoreboardResults(contest, problems, users, frozen && !unfrozen, subs)
+		response := uc.scoreboardResponse(contest, problems, frozen, contest.GetFreezeTime())
+		response.Items = make([]contestsmodel.ScoreboardItem, 0, len(users))
+		for id, username := range users {
+			response.Items = append(response.Items, scoreboardItem(contest.Settings.Ranking, id, username, nonNil(results[id])))
+		}
+		if userID == nil {
+			rankItems(response.Items, contest.Settings, func(_ *contestsmodel.ScoreboardItem, t *time.Time) *time.Time { return t })
+		}
+		return response
+	}, nil
 }
 
 // rankItems sorts items and numbers them, rows equal on every ranking key sharing a place; at moves a row's time onto the official timeline.
-func rankItems(items []contestsmodel.ScoreboardItem, s contestsmodel.ContestSettings, at func(contestsmodel.ScoreboardItem, *time.Time) *time.Time) {
-	compare := func(a, b contestsmodel.ScoreboardItem) int {
+func rankItems(items []contestsmodel.ScoreboardItem, s contestsmodel.ContestSettings, at func(*contestsmodel.ScoreboardItem, *time.Time) *time.Time) {
+	compare := func(a, b *contestsmodel.ScoreboardItem) int {
 		if s.Ranking == contestsmodel.RankingPoints {
 			if c := cmp.Compare(*b.Score, *a.Score); c != 0 || s.TieBreak != contestsmodel.TieBreakTime {
 				return c
@@ -239,15 +259,19 @@ func rankItems(items []contestsmodel.ScoreboardItem, s contestsmodel.ContestSett
 		}
 		return compareTimes(at(a, a.LastAcceptedAt), at(b, b.LastAcceptedAt))
 	}
-	slices.SortStableFunc(items, func(a, b contestsmodel.ScoreboardItem) int {
+	sort.Slice(items, func(i, j int) bool {
+		a, b := &items[i], &items[j]
 		if c := compare(a, b); c != 0 {
-			return c
+			return c < 0
 		}
-		return strings.Compare(a.Username, b.Username)
+		if a.Username != b.Username {
+			return a.Username < b.Username
+		}
+		return !a.Virtual && b.Virtual
 	})
 	for i := range items {
 		items[i].Rank = int32(i + 1) // #nosec G115
-		if i > 0 && compare(items[i-1], items[i]) == 0 {
+		if i > 0 && compare(&items[i-1], &items[i]) == 0 {
 			items[i].Rank = items[i-1].Rank
 		}
 	}
@@ -660,7 +684,8 @@ func scoreboardItem(ranking contestsmodel.Ranking, userID uuid.UUID, username st
 	item := contestsmodel.ScoreboardItem{UserID: userID, Username: username, ProblemResults: pResults}
 	if ranking == contestsmodel.RankingPoints {
 		var total points.Value
-		for _, r := range pResults {
+		for i := range pResults {
+			r := &pResults[i]
 			total += *r.Score
 			if r.ScoredAt != nil && (item.ScoredAt == nil || r.ScoredAt.After(*item.ScoredAt)) {
 				item.ScoredAt = r.ScoredAt
@@ -668,7 +693,8 @@ func scoreboardItem(ranking contestsmodel.Ranking, userID uuid.UUID, username st
 		}
 		item.Score = &total
 	}
-	for _, r := range pResults {
+	for i := range pResults {
+		r := &pResults[i]
 		if !r.Solved {
 			continue
 		}
@@ -683,67 +709,45 @@ func scoreboardItem(ranking contestsmodel.Ranking, userID uuid.UUID, username st
 	return item
 }
 
-func (uc *ContestsUseCase) GetContestScoreboardUser(ctx context.Context, contestID, userID uuid.UUID, unfrozen bool) (*contestsmodel.ScoreboardResponse, error) {
-	contest, err := uc.contestRepo.GetContest(ctx, contestID)
-	if err != nil {
-		return nil, err
-	}
-	member, err := uc.contestRepo.GetContestMember(ctx, &contestsmodel.ContestPermissionGet{ContestId: contestID, UserId: userID})
-	if err != nil && !errors.Is(err, pkg.ErrNotFound) {
-		return nil, err
-	}
-	problems, err := uc.contestRepo.GetContestProblems(ctx, contestID)
-	if err != nil {
-		return nil, err
-	}
-	response := uc.scoreboardResponse(contest, problems, contest.IsFrozenAt(accessmodel.ReadTime(ctx)), contest.GetFreezeTime())
-	response.Items = []contestsmodel.ScoreboardItem{}
-	if member.ContestRole != accessmodel.ContestParticipant {
-		return response, nil
-	}
-	subs, err := uc.contestRepo.GetUserScoreboardSubmissions(ctx, contestID, userID)
-	if err != nil {
-		return nil, err
-	}
-	results := scoreboardResults(contest, problems, map[uuid.UUID]string{userID: member.Username}, response.IsFrozen && !unfrozen, subs)[userID]
-	if results == nil {
-		results = []contestsmodel.ContestProblemResult{}
-	}
-	response.Items = append(response.Items, scoreboardItem(contest.Settings.Ranking, userID, member.Username, results))
-	return response, nil
-}
-
 func scoreboardResults(contest contestsmodel.Contest, problems []contestsmodel.ContestProblem, users map[uuid.UUID]string, frozen bool, subs []contestsmodel.ScoreboardSubmission) map[uuid.UUID][]contestsmodel.ContestProblemResult {
 	return rulesResults(newScoreboardRules(contest, frozen), problems, users, subs)
 }
 
 func rulesResults(rules scoreboardRules, problems []contestsmodel.ContestProblem, users map[uuid.UUID]string, subs []contestsmodel.ScoreboardSubmission) map[uuid.UUID][]contestsmodel.ContestProblemResult {
 	ordinals := make(map[uuid.UUID]int, len(problems))
-	for i, problem := range problems {
-		ordinals[problem.ProblemID] = i
+	for i := range problems {
+		ordinals[problems[i].ProblemID] = i
 	}
 	results := make(map[uuid.UUID][]contestsmodel.ContestProblemResult, len(users))
-	for start := 0; start < len(subs); {
-		first := subs[start]
-		end := start + 1
-		for end < len(subs) && subs[end].UserID == first.UserID && subs[end].ProblemID == first.ProblemID {
-			end++
+	// History is ordered by user, problem and time. Reuse the problem slots for each user.
+	attempts := make([][]contestsmodel.ScoreboardSubmission, len(problems))
+	for len(subs) > 0 {
+		user := subs[0].UserID
+		clear(attempts)
+		for len(subs) > 0 && subs[0].UserID == user {
+			problem := subs[0].ProblemID
+			end := 1
+			for end < len(subs) && subs[end].UserID == user && subs[end].ProblemID == problem {
+				end++
+			}
+			if i, ok := ordinals[problem]; ok {
+				attempts[i] = subs[:end]
+			}
+			subs = subs[end:]
 		}
-		_, participant := users[first.UserID]
-		if i, ok := ordinals[first.ProblemID]; ok && participant {
-			if result, ok := calculateScoreboardProblem(rules, first.UserID, problems[i], subs[start:end]); ok {
-				if results[first.UserID] == nil {
-					results[first.UserID] = make([]contestsmodel.ContestProblemResult, 0, len(problems))
-				}
-				results[first.UserID] = append(results[first.UserID], result)
+		if _, ok := users[user]; !ok {
+			continue
+		}
+		row := make([]contestsmodel.ContestProblemResult, 0, len(problems))
+		for i, history := range attempts {
+			if len(history) == 0 {
+				continue
+			}
+			if result, ok := calculateScoreboardProblem(&rules, &problems[i], history); ok {
+				row = append(row, result)
 			}
 		}
-		start = end
-	}
-	for _, row := range results {
-		slices.SortFunc(row, func(a, b contestsmodel.ContestProblemResult) int {
-			return ordinals[a.ProblemID] - ordinals[b.ProblemID]
-		})
+		results[user] = row
 	}
 	return results
 }
@@ -763,7 +767,7 @@ func newScoreboardRules(contest contestsmodel.Contest, frozen bool) scoreboardRu
 }
 
 // earned is what a judged submission scores under points ranking.
-func earned(problem contestsmodel.ContestProblem, sub contestsmodel.SubmissionForScoreboard) points.Value {
+func earned(problem *contestsmodel.ContestProblem, sub *contestsmodel.SubmissionForScoreboard) points.Value {
 	switch {
 	case sub.State == submissionsmodel.Accepted && problem.Grading != spec.GradingPoints:
 		return problem.MaxScore
@@ -773,12 +777,13 @@ func earned(problem contestsmodel.ContestProblem, sub contestsmodel.SubmissionFo
 	return 0
 }
 
-func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem contestsmodel.ContestProblem, subs []contestsmodel.ScoreboardSubmission) (contestsmodel.ContestProblemResult, bool) {
-	contest, frozen, freezeTime := rules.contest, rules.frozen, rules.freezeTime
+func calculateScoreboardProblem(rules *scoreboardRules, problem *contestsmodel.ContestProblem, subs []contestsmodel.ScoreboardSubmission) (contestsmodel.ContestProblemResult, bool) {
+	contest, frozen, freezeTime := &rules.contest, rules.frozen, rules.freezeTime
 	scored := contest.Settings.Ranking == contestsmodel.RankingPoints
 
 	var solved bool
-	var failedAttempts, pendingAttempts, considered int32
+	var failedAttempts, pendingAttempts int32
+	seen := rules.cutoff == nil
 	var firstACTime, scoredAt *time.Time
 	var best points.Value
 	minutes := func(t time.Time) *int32 {
@@ -789,8 +794,8 @@ func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem
 		return &m
 	}
 
-	for _, row := range subs {
-		sub := row.SubmissionForScoreboard
+	for i := range subs {
+		sub := &subs[i].SubmissionForScoreboard
 		if contest.StartTime != nil && sub.CreatedAt.Before(*contest.StartTime) {
 			continue
 		}
@@ -800,12 +805,8 @@ func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem
 		if rules.cutoff != nil && !sub.CreatedAt.Before(*rules.cutoff) {
 			continue
 		}
-		considered++
+		seen = true
 
-		// A later acceptance can still score more, as when the contest switches to a package with a higher max.
-		if solved && !scored {
-			continue
-		}
 		// ICPC freeze: verdicts of submissions made after the freeze stay hidden, earlier ones show whenever judged.
 		if frozen && (freezeTime != nil && !sub.CreatedAt.Before(*freezeTime) || freezeTime == nil && rules.manualFreeze) {
 			if !contest.Settings.FreezeHidesAttempts {
@@ -816,8 +817,10 @@ func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem
 		if sub.State == submissionsmodel.Saved || sub.State == submissionsmodel.GotCE {
 			continue
 		}
-		if score := earned(problem, sub); scored && score > best {
-			best, scoredAt = score, &sub.CreatedAt
+		if scored {
+			if score := earned(problem, sub); score > best {
+				best, scoredAt = score, new(sub.CreatedAt)
+			}
 		}
 
 		if solved {
@@ -825,7 +828,11 @@ func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem
 		}
 		if sub.State == submissionsmodel.Accepted {
 			solved = true
-			firstACTime = &sub.CreatedAt
+			firstACTime = new(sub.CreatedAt)
+			// Only points ranking can benefit from a later acceptance.
+			if !scored {
+				break
+			}
 		} else if sub.State == submissionsmodel.GotTL || sub.State == submissionsmodel.GotIL || sub.State == submissionsmodel.GotML ||
 			sub.State == submissionsmodel.GotRE || sub.State == submissionsmodel.GotPE || sub.State == submissionsmodel.GotWA || sub.State == submissionsmodel.Partial || sub.State == submissionsmodel.GotOL || sub.State == submissionsmodel.Disqualified {
 			failedAttempts++
@@ -833,18 +840,14 @@ func calculateScoreboardProblem(rules scoreboardRules, userID uuid.UUID, problem
 	}
 
 	// A replay must not reveal that a problem will be attempted later.
-	seen := len(subs) > 0
-	if rules.cutoff != nil {
-		seen = considered > 0
-	}
 	if !solved && failedAttempts == 0 && pendingAttempts == 0 && (frozen || !seen) {
 		return contestsmodel.ContestProblemResult{}, false
 	}
-	result := contestsmodel.ContestProblemResult{ContestID: contest.ID, UserID: userID, ProblemID: problem.ProblemID, Solved: solved,
+	result := contestsmodel.ContestProblemResult{ProblemID: problem.ProblemID, Solved: solved,
 		FailedAttempts: failedAttempts, PendingAttempts: pendingAttempts, FirstACTime: firstACTime}
 	switch {
 	case scored:
-		result.Score, result.ScoredAt = &best, scoredAt
+		result.Score, result.ScoredAt = new(best), scoredAt
 		if scoredAt != nil {
 			result.TimeMinutes = minutes(*scoredAt)
 		}

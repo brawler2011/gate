@@ -79,6 +79,9 @@ func metaMatches(meta *submissionsmodel.SubmissionEventMeta, filter *Submissions
 }
 
 func (f *SubmissionsFilter) Matches(event *WrappedEvent) bool {
+	if event.boardOnly {
+		return f.ContestId != nil && *f.ContestId == *event.submissionMeta.ContestId
+	}
 	return event.submissionMeta != nil && metaMatches(event.submissionMeta, f)
 }
 

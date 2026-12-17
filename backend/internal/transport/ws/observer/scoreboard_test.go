@@ -15,87 +15,59 @@ import (
 )
 
 type scoreboardStub struct {
-	*accessStub
 	rows      int
 	snapshots atomic.Int32
 }
 
-func (s *scoreboardStub) result(userID uuid.UUID, unfrozen bool) *contestsmodel.ScoreboardResponse {
-	contest, _ := s.GetContest(context.Background(), s.contest.ID)
-	solved := !contest.IsFrozenAt(time.Now()) || unfrozen
-	var count int32
-	if solved {
-		count = 1
+func (s *scoreboardStub) LoadScoreboard(_ context.Context, contest contestsmodel.Contest, user *uuid.UUID) (contestsmodel.ScoreboardProjection, error) {
+	var id uuid.UUID
+	if user == nil {
+		s.snapshots.Add(1)
+	} else {
+		s.rows++
+		id = *user
 	}
-	return &contestsmodel.ScoreboardResponse{ContestID: contest.ID, IsFrozen: contest.IsFrozenAt(time.Now()),
-		Problems: []contestsmodel.ScoreboardProblemHeader{}, Items: []contestsmodel.ScoreboardItem{{UserID: userID, Username: "alice",
-			ProblemsSolved: count, ProblemResults: []contestsmodel.ContestProblemResult{}}}}
+	frozen := contest.IsFrozenAt(time.Now())
+	return func(unfrozen bool) *contestsmodel.ScoreboardResponse {
+		var count int32
+		if !frozen || unfrozen {
+			count = 1
+		}
+		return &contestsmodel.ScoreboardResponse{ContestID: contest.ID, IsFrozen: frozen,
+			Problems: []contestsmodel.ScoreboardProblemHeader{}, Items: []contestsmodel.ScoreboardItem{{UserID: id, Username: "alice",
+				ProblemsSolved: count, ProblemResults: []contestsmodel.ContestProblemResult{}}}}
+	}, nil
 }
 
-func (s *scoreboardStub) GetContestScoreboardUser(_ context.Context, _, userID uuid.UUID, unfrozen bool) (*contestsmodel.ScoreboardResponse, error) {
-	s.rows++
-	return s.result(userID, unfrozen), nil
-}
+func TestFrozenScoreboardSharedAcrossAudiences(t *testing.T) {
+	f := newWSFixture(t)
+	f.publicSubmissions(contestsmodel.FreezeStatusFrozen)
+	source := &scoreboardStub{}
+	f.hub.scoreboard = source
+	spectator := f.connect(t, f.path("submissions"))
+	f.stub.change(func() { f.stub.role = accessmodel.ContestModerator })
+	manager := f.connect(t, f.path("submissions"))
+	event := &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: f.meta(uuid.New())}
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, event)
+	require.Equal(t, 1, source.rows)
+	require.Zero(t, source.snapshots.Load())
 
-func (s *scoreboardStub) ProjectScoreboard(_ context.Context, _ uuid.UUID, unfrozen bool) (*contestsmodel.ScoreboardResponse, error) {
-	s.snapshots.Add(1)
-	return s.result(uuid.Nil(), unfrozen), nil
-}
+	hidden := readPayload(t, spectator)
+	require.Equal(t, true, hidden["result_hidden"])
+	require.NotContains(t, hidden, "state")
+	require.InDelta(t, submissionsmodel.Accepted, readPayload(t, manager)["state"], 0)
+	public := readPayload(t, spectator)
+	require.Equal(t, public, readPayload(t, manager))
+	require.Equal(t, false, public["unfrozen"])
+	require.InDelta(t, 0, public["scoreboard"].(map[string]any)["items"].([]any)[0].(map[string]any)["problems_solved"], 0)
+	live := readPayload(t, manager)
+	require.Equal(t, true, live["unfrozen"])
+	require.InDelta(t, 1, live["scoreboard"].(map[string]any)["items"].([]any)[0].(map[string]any)["problems_solved"], 0)
 
-func TestScoreboardProjectionIsSharedAcrossSpectators(t *testing.T) {
-	for _, status := range []contestsmodel.FreezeStatus{contestsmodel.FreezeStatusAuto, contestsmodel.FreezeStatusFrozen} {
-		t.Run(string(status), func(t *testing.T) {
-			f := newWSFixture(t)
-			f.publicSubmissions(status)
-			source := &scoreboardStub{accessStub: f.stub}
-			f.hub.scoreboard = source
-			first := f.connect(t, f.path("submissions"))
-			second := f.connect(t, f.path("submissions"))
-			f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), SubmissionEventMeta: f.meta(uuid.New())})
-			require.Equal(t, readPayload(t, first), readPayload(t, second))
-			board := readPayload(t, first)
-			require.Contains(t, board, "scoreboard")
-			require.Equal(t, board, readPayload(t, second))
-			expected := 1
-			if status == contestsmodel.FreezeStatusFrozen {
-				expected = 2
-			}
-			require.Equal(t, expected, source.rows)
-			require.Zero(t, source.snapshots.Load())
-		})
-	}
-}
-
-func TestFrozenScoreboardFramesByAudience(t *testing.T) {
-	for _, manager := range []bool{false, true} {
-		t.Run(map[bool]string{false: "spectator", true: "manager"}[manager], func(t *testing.T) {
-			f := newWSFixture(t)
-			if manager {
-				f.stub.role = accessmodel.ContestModerator
-			}
-			f.publicSubmissions(contestsmodel.FreezeStatusFrozen)
-			source := &scoreboardStub{accessStub: f.stub}
-			f.hub.scoreboard = source
-			conn := f.connect(t, f.path("submissions"))
-			f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: f.meta(uuid.New())})
-			raw := readPayload(t, conn)
-			if manager {
-				require.InDelta(t, submissionsmodel.Accepted, raw["state"], 0)
-			} else {
-				require.Equal(t, true, raw["result_hidden"])
-				require.NotContains(t, raw, "state")
-			}
-			public := readPayload(t, conn)
-			require.Equal(t, false, public["unfrozen"])
-			sb := public["scoreboard"].(map[string]any)
-			require.InDelta(t, 0, sb["items"].([]any)[0].(map[string]any)["problems_solved"], 0)
-			if manager {
-				live := readPayload(t, conn)
-				require.Equal(t, true, live["unfrozen"])
-				require.InDelta(t, 1, live["scoreboard"].(map[string]any)["items"].([]any)[0].(map[string]any)["problems_solved"], 0)
-			}
-		})
-	}
+	// The spectator must receive the next verdict without an intervening live row.
+	event.Id = uuid.New()
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, event)
+	require.Equal(t, event.Id.String(), readPayload(t, spectator)["id"])
 }
 
 func TestFinishPublishesFinalSnapshotWithoutJudgeEvent(t *testing.T) {
@@ -106,7 +78,7 @@ func TestFinishPublishesFinalSnapshotWithoutJudgeEvent(t *testing.T) {
 			f.stub.contest.EndTime = &end
 			f.publicSubmissions(contestsmodel.FreezeStatus(status))
 
-			source := &scoreboardStub{accessStub: f.stub}
+			source := &scoreboardStub{}
 			f.hub.scoreboard = source
 			conn := f.connect(t, f.path("submissions"))
 			other := f.connect(t, f.path("submissions"))
@@ -128,7 +100,7 @@ func TestMonitorAudienceDoesNotPublishModeratorOnlySubmissions(t *testing.T) {
 	f := newWSFixture(t)
 
 	f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusFrozen
-	source := &scoreboardStub{accessStub: f.stub}
+	source := &scoreboardStub{}
 	f.hub.scoreboard = source
 	conn := f.connect(t, f.path("submissions"))
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: 200, SubmissionEventMeta: f.meta(uuid.New())})

@@ -37,7 +37,7 @@ func (uc *ContestsUseCase) FinishVirtualRun(ctx context.Context, contestID uuid.
 func (uc *ContestsUseCase) virtualScoreboard(ctx context.Context, a access.ContestAccess, unfrozen, others bool) (*contestsmodel.ScoreboardResponse, error) {
 	contest, now := a.Facts.Contest, a.Facts.Now
 	if contest.StartTime == nil || contest.EndTime == nil {
-		return uc.ProjectScoreboard(ctx, contest.ID, unfrozen)
+		return uc.ProjectScoreboard(ctx, contest, unfrozen)
 	}
 	var elapsed *time.Duration
 	if a.Replaying() {
@@ -106,7 +106,7 @@ func (uc *ContestsUseCase) virtualScoreboard(ctx context.Context, a access.Conte
 		}
 	}
 	// Time tie-breaks compare elapsed time, so virtual rows move onto the official timeline.
-	rankItems(items, contest.Settings, func(item contestsmodel.ScoreboardItem, t *time.Time) *time.Time {
+	rankItems(items, contest.Settings, func(item *contestsmodel.ScoreboardItem, t *time.Time) *time.Time {
 		if !item.Virtual || t == nil {
 			return t
 		}

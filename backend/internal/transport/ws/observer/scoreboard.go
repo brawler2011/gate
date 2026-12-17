@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
@@ -108,6 +109,10 @@ func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard) {
 	defer cancel()
 	ctx = accessmodel.WithReadTime(ctx, time.Now().UTC())
 	event := &WrappedEvent{boardOnly: true, submissionMeta: &submissionsmodel.SubmissionEventMeta{ContestId: &id}}
+	recipients := h.recipients(event)
+	if len(recipients) == 0 {
+		return
+	}
 	if err := h.loadScoreboard(ctx, event, b); err != nil {
 		slog.Warn("refresh scoreboard", "contest", id, "error", err)
 		if b.timer != nil {
@@ -123,7 +128,7 @@ func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard) {
 		slog.Warn("project scoreboard frames", "contest", id, "error", err)
 		return
 	}
-	h.broadcast(event)
+	event.broadcast(recipients)
 }
 
 func scoreboardEnvelope(scoreboard *contestsmodel.ScoreboardResponse, userID uuid.UUID, unfrozen, replace bool) ([]byte, error) {
@@ -182,26 +187,15 @@ func (h *Hub) loadScoreboard(ctx context.Context, event *WrappedEvent, b *tracke
 		h.schedule(contest.ID, b)
 		return nil
 	}
-	var public *contestsmodel.ScoreboardResponse
+	row := meta.UserId
 	if replace {
-		public, err = h.scoreboard.ProjectScoreboard(ctx, *meta.ContestId, false)
-	} else {
-		public, err = h.scoreboard.GetContestScoreboardUser(ctx, *meta.ContestId, *meta.UserId, false)
+		row = nil
 	}
+	project, err := h.scoreboard.LoadScoreboard(ctx, contest, row)
 	if err != nil {
-		return fmt.Errorf("project public scoreboard: %w", err)
+		return fmt.Errorf("load scoreboard: %w", err)
 	}
-	live := public
-	if public.IsFrozen {
-		if replace {
-			live, err = h.scoreboard.ProjectScoreboard(ctx, *meta.ContestId, true)
-		} else {
-			live, err = h.scoreboard.GetContestScoreboardUser(ctx, *meta.ContestId, *meta.UserId, true)
-		}
-		if err != nil {
-			return fmt.Errorf("project unfrozen scoreboard: %w", err)
-		}
-	}
+	public := project(false)
 	var userID uuid.UUID
 	if meta.UserId != nil {
 		userID = *meta.UserId
@@ -210,9 +204,15 @@ func (h *Hub) loadScoreboard(ctx context.Context, event *WrappedEvent, b *tracke
 	if err != nil {
 		return err
 	}
-	event.scoreboardUnfrozen, err = scoreboardEnvelope(live, userID, true, replace)
-	if err != nil {
-		return err
+	if _, needed := event.projections[access.AudienceManagers]; needed {
+		live := public
+		if public.IsFrozen {
+			live = project(true)
+		}
+		event.scoreboardUnfrozen, err = scoreboardEnvelope(live, userID, true, replace)
+		if err != nil {
+			return err
+		}
 	}
 
 	if replace {

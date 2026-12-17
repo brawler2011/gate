@@ -14,13 +14,15 @@ import (
 )
 
 type fullMockAuthRepo struct {
+	users      *fullMockUsersRepo
 	sessions   map[uuid.UUID]identitymodel.Session
 	tokens     map[uuid.UUID]identitymodel.AuthToken
 	tokenIndex map[string]identitymodel.AuthToken // key: token_hash + ":" + token_type
 }
 
-func newFullMockAuthRepo() *fullMockAuthRepo {
+func newFullMockAuthRepo(users *fullMockUsersRepo) *fullMockAuthRepo {
 	return &fullMockAuthRepo{
+		users:      users,
 		sessions:   make(map[uuid.UUID]identitymodel.Session),
 		tokens:     make(map[uuid.UUID]identitymodel.AuthToken),
 		tokenIndex: make(map[string]identitymodel.AuthToken),
@@ -37,11 +39,12 @@ func (m *fullMockAuthRepo) CreateSession(ctx context.Context, sessionID, userID 
 	return nil
 }
 
-func (m *fullMockAuthRepo) GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, error) {
+func (m *fullMockAuthRepo) GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, accessmodel.User, error) {
 	if s, ok := m.sessions[sessionID]; ok {
-		return s, nil
+		user, err := m.users.GetUserById(ctx, s.UserID)
+		return s, user, err
 	}
-	return identitymodel.Session{}, pkg.ErrNotFound
+	return identitymodel.Session{}, accessmodel.User{}, pkg.ErrNotFound
 }
 
 func (m *fullMockAuthRepo) DeleteSession(ctx context.Context, sessionID uuid.UUID) error {
@@ -254,7 +257,8 @@ func (s changedPasswordStore) GetUserById(ctx context.Context, id uuid.UUID) (ac
 	return user, err
 }
 func TestLoginRejectsPasswordChangedBeforeSessionCommit(t *testing.T) {
-	users, sessions := newFullMockUsersRepo(), newFullMockAuthRepo()
+	users := newFullMockUsersRepo()
+	sessions := newFullMockAuthRepo(users)
 	hash, err := bcrypt.GenerateFromPassword([]byte("OldPassword123"), bcrypt.MinCost)
 	require.NoError(t, err)
 	require.NoError(t, users.CreateUser(context.Background(), identitymodel.CreateUserParams{Id: uuid.New(), Username: "login_race", Role: accessmodel.UserRoleUser, PasswordHash: string(hash), IsEmailVerified: true}))

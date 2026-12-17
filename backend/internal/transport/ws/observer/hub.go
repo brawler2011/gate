@@ -50,15 +50,25 @@ type submissionEvent interface {
 func (h *Hub) Handle(ctx context.Context, eventType string, event submissionEvent) error {
 	ctx = m.WithReadTime(ctx, time.Now().UTC())
 	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: new(event.Metadata())}
+	recipients := h.recipients(wrapped)
+	if len(recipients) == 0 {
+		return nil
+	}
 	if err := h.projectScoreboard(ctx, wrapped); err != nil {
 		return err
 	}
 	if err := h.projectFrames(ctx, wrapped, event); err != nil {
 		return err
 	}
-	h.broadcast(wrapped)
+	wrapped.broadcast(recipients)
 
 	return nil
+}
+
+func (h *Hub) hasSubscribers() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.subscribers) > 0
 }
 
 func (h *Hub) subscribe(filter *SubmissionsFilter) *Subscriber {
@@ -87,20 +97,34 @@ func (h *Hub) closeAll(reason string) {
 	}
 }
 
-func (h *Hub) broadcast(event *WrappedEvent) {
-	var overflow []*subscription
-	h.mu.Lock()
-	for id, sub := range h.subscribers {
-		if event.boardOnly {
-			if sub.filter.ContestId == nil || *sub.filter.ContestId != *event.submissionMeta.ContestId {
-				continue
-			}
-		} else if !sub.filter.Matches(event) {
+// Fix the recipients before projection so only views needed by this event are built.
+func (h *Hub) recipients(event *WrappedEvent) []*Subscriber {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	event.projections = make(map[access.ContestAudience]*frames, 4)
+	recipients := make([]*Subscriber, 0, len(h.subscribers))
+	for _, sub := range h.subscribers {
+		f := sub.filter
+		if !f.Matches(event) {
 			continue
 		}
+		recipients = append(recipients, sub)
+		event.projections[f.audience] = nil
+		if f.owns(event.submissionMeta) {
+			event.projections[access.AudienceOwn] = nil
+		}
+	}
+	return recipients
+}
 
+func (f *SubmissionsFilter) owns(meta *submissionsmodel.SubmissionEventMeta) bool {
+	return f.owner != nil && meta.UserId != nil && *f.owner == *meta.UserId
+}
+
+func (event *WrappedEvent) broadcast(recipients []*Subscriber) {
+	for _, sub := range recipients {
 		out := event.projections[sub.filter.audience]
-		if owner := sub.filter.owner; owner != nil && event.submissionMeta.UserId != nil && *owner == *event.submissionMeta.UserId {
+		if sub.filter.owns(event.submissionMeta) {
 			own := *out
 			own.payload = event.projections[access.AudienceOwn].payload
 			out = &own
@@ -109,13 +133,7 @@ func (h *Hub) broadcast(event *WrappedEvent) {
 			continue
 		}
 		if !sub.enqueue(out) {
-			delete(h.subscribers, id)
-			overflow = append(overflow, sub.subscription)
+			sub.close("event queue overflow", nil)
 		}
-	}
-	h.mu.Unlock()
-
-	for _, sub := range overflow {
-		sub.close("event queue overflow", nil)
 	}
 }

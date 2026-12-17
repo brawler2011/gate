@@ -10,7 +10,7 @@ import (
 )
 
 type AuthRepo interface {
-	GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, error)
+	GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, accessmodel.User, error)
 	DeleteSession(ctx context.Context, sessionID uuid.UUID) error
 	UpdateSessionExpiry(ctx context.Context, sessionID uuid.UUID, expiresAt time.Time) error
 	CleanupExpiredSessions(ctx context.Context, hardLimitCutoff time.Time) error

@@ -32,7 +32,6 @@ type identityAuthStore interface {
 	DeleteAuthToken(context.Context, uuid.UUID) error
 	CleanupExpiredAuthTokens(context.Context) error
 	CreateSession(ctx context.Context, sessionID uuid.UUID, userID uuid.UUID, expiresAt time.Time) error
-	GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, error)
 	DeleteSession(ctx context.Context, sessionID uuid.UUID) error
 	DeleteSessionsByUserID(ctx context.Context, userID uuid.UUID) error
 	UpdateSessionExpiry(ctx context.Context, sessionID uuid.UUID, expiresAt time.Time) error

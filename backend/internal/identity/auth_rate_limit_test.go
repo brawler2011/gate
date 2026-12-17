@@ -15,7 +15,8 @@ import (
 
 func TestLoginBcryptSemaphoreCancellationAndRelease(t *testing.T) {
 	ctx := context.Background()
-	users, sessions := newFullMockUsersRepo(), newFullMockAuthRepo()
+	users := newFullMockUsersRepo()
+	sessions := newFullMockAuthRepo(users)
 	hash, err := bcrypt.GenerateFromPassword([]byte("Password123"), bcrypt.MinCost)
 	require.NoError(t, err)
 	require.NoError(t, users.CreateUser(ctx, identitymodel.CreateUserParams{Id: uuid.New(), Username: "limited", Role: accessmodel.UserRoleUser, PasswordHash: string(hash), IsEmailVerified: true}))

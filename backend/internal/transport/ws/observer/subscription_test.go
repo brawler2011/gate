@@ -111,7 +111,10 @@ func newQueueHarness(kind string) *queueHarness {
 			return sub.subscription
 		}
 		q.broadcast = func(seq uint64) {
-			h.broadcast(&WrappedEvent{submissionMeta: &submissionsmodel.SubmissionEventMeta{ContestId: &id}, projections: map[access.ContestAudience]*frames{access.AudiencePublic: {payload: fmt.Appendf(nil, "%d", seq)}}})
+			event := &WrappedEvent{submissionMeta: &submissionsmodel.SubmissionEventMeta{ContestId: &id}}
+			recipients := h.recipients(event)
+			event.projections[access.AudiencePublic] = &frames{payload: fmt.Appendf(nil, "%d", seq)}
+			event.broadcast(recipients)
 		}
 		q.count = func() int { h.mu.RLock(); defer h.mu.RUnlock(); return len(h.subscribers) }
 	} else {

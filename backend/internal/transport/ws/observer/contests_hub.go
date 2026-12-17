@@ -46,6 +46,12 @@ func (h *ContestsHub) publish(eventType string, event any) error {
 	return nil
 }
 
+func (h *ContestsHub) hasSubscribers() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.subscribers) > 0
+}
+
 func (h *ContestsHub) subscribe(filter *SubmissionsFilter) *ContestSubscriber {
 	h.mu.Lock()
 	defer h.mu.Unlock()

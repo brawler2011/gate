@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,17 +33,18 @@ func (r *AuthRepo) CreateSession(ctx context.Context, sessionID uuid.UUID, userI
 	return nil
 }
 
-func (r *AuthRepo) GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, error) {
-	session, err := r.queries.GetSession(ctx, sessionID)
+func (r *AuthRepo) GetSession(ctx context.Context, sessionID uuid.UUID) (identitymodel.Session, accessmodel.User, error) {
+	row, err := r.queries.GetSession(ctx, sessionID)
 	if err != nil {
-		return identitymodel.Session{}, dbError("get session", err)
+		return identitymodel.Session{}, accessmodel.User{}, dbError("get session", err)
 	}
+	session := row.Session
 	return identitymodel.Session{
 		ID:        session.ID,
 		UserID:    session.UserID,
 		ExpiresAt: session.ExpiresAt,
 		CreatedAt: session.CreatedAt,
-	}, nil
+	}, mapUserToModel(row.User), nil
 }
 
 func (r *AuthRepo) DeleteSession(ctx context.Context, sessionID uuid.UUID) error {
