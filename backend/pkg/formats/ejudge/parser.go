@@ -442,14 +442,27 @@ func (p *problem) judgeProgram(key, cmd string) (*spec.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !strings.Contains(string(text), "testlib") {
+	source := string(text)
+	hasTestlibHeader := spec.IncludesHeader(source, "testlib.h")
+	if !hasTestlibHeader && !usesNonCTestlib(program.Path, source) {
 		return nil, p.fail(pkg.ErrUnsupported, program.Path, cmd, "%s does not use testlib: Gate cannot run programs written for ejudge's checker library or exit codes", program.Path)
 	}
 	// ejudge servers often have testlib.h installed instead of beside the checker.
-	if _, ok := program.Dependencies["testlib.h"]; !ok && strings.Contains(string(text), "testlib.h") {
+	if _, ok := program.Dependencies["testlib.h"]; !ok && hasTestlibHeader {
 		program.Dependencies["testlib.h"] = "testlib.h"
 	}
 	return program, nil
+}
+
+func usesNonCTestlib(filePath, source string) bool {
+	switch strings.ToLower(path.Ext(filePath)) {
+	case ".java":
+		return strings.Contains(source, "ru.ifmo.testlib")
+	case ".py":
+		return strings.Contains(source, "import testlib") || strings.Contains(source, "from testlib")
+	default:
+		return false
+	}
 }
 
 // standardCheckers maps ejudge's checkers to testlib ones that give the same verdicts.

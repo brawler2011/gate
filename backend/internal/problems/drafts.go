@@ -271,7 +271,7 @@ func (uc *DraftUseCase) Upload(ctx context.Context, id uuid.UUID, expected int64
 	}
 	objects := map[string]model.StoredObject{}
 	for slot, u := range uploads {
-		objects[slot], err = uc.storeObject(ctx, p.OrganizationID, u.spec, u.file)
+		objects[slot], err = uc.storeObject(ctx, uuid.New(), p.OrganizationID, u.spec, u.file)
 		if err != nil {
 			return model.Draft{}, err
 		}
@@ -285,8 +285,8 @@ func (uc *DraftUseCase) Upload(ctx context.Context, id uuid.UUID, expected int64
 	return saved, err
 }
 
-func (uc *DraftUseCase) storeObject(ctx context.Context, org uuid.UUID, spec model.UploadSpec, body io.ReaderAt) (model.StoredObject, error) {
-	object := model.NewStoredObject(org, spec)
+func (uc *DraftUseCase) storeObject(ctx context.Context, id, org uuid.UUID, spec model.UploadSpec, body io.ReaderAt) (model.StoredObject, error) {
+	object := model.NewStoredObjectWithID(id, org, spec)
 	if err := uc.Store.UploadFileWithSHA256(ctx, uc.Bucket, object.Key, io.NewSectionReader(body, 0, spec.Size), "application/octet-stream", spec.SHA256); err != nil {
 		return model.StoredObject{}, err
 	}

@@ -3,18 +3,21 @@ package sandbox
 import (
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	"golang.org/x/sync/errgroup"
 )
+
+//go:embed probe/probe.c
+var probeSource string
 
 // manifestDir is where the judge image mounts its manifest inside the sandbox (judge/mount.yaml).
 const manifestDir = "/etc/judge"
@@ -99,45 +102,82 @@ type Probe struct {
 
 // Probes sends n programs at once; each runs for half a second, so the ones go-judge runs together overlap.
 func (c *Client) Probes(ctx context.Context, n int) ([]Probe, error) {
+	probeID, err := c.compileProbe(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer c.release(probeID)
+
 	probes := make([]Probe, n)
 	g, ctx := errgroup.WithContext(ctx)
 	for i := range probes {
 		g.Go(func() error {
-			out, err := c.cat(ctx, "/proc/self/status", "date +%s%N; sleep 0.5; ")
+			results, err := c.run(ctx, request{Cmd: []cmd{{
+				Args:        []string{"./probe"},
+				Files:       []*cmdFile{memoryFile(""), collector("stdout", 4096, false), collector("stderr", 4096, false)},
+				CopyIn:      map[string]cmdFile{"probe": *cachedFile(probeID)},
+				CPULimit:    safeUint64(time.Second.Nanoseconds()),
+				ClockLimit:  safeUint64(5 * time.Second.Nanoseconds()),
+				MemoryLimit: 64 << 20,
+				ProcLimit:   1,
+			}}})
 			if err != nil {
 				return err
 			}
-			start, status, _ := strings.Cut(string(out), "\n")
-			ns, err := strconv.ParseInt(start, 10, 64)
-			if err != nil {
-				return fmt.Errorf("parse probe start %q: %w", start, err)
+			res := results[0]
+			if res.Status != resultAccepted {
+				return fmt.Errorf("run probe: status=%v exit=%d stderr=%s", res.Status, res.ExitStatus, res.Files["stderr"])
 			}
-			probes[i].Start = time.Unix(0, ns)
-			for line := range strings.Lines(status) {
-				if list, ok := strings.CutPrefix(line, "Cpus_allowed_list:"); ok {
-					probes[i].CPUs = strings.TrimSpace(list)
-					return nil
-				}
+			var out struct {
+				StartNS int64  `json:"start_ns"`
+				CPUs    string `json:"cpus"`
 			}
-			return errors.New("no Cpus_allowed_list in /proc/self/status")
+			if err := json.Unmarshal([]byte(res.Files["stdout"]), &out); err != nil {
+				return fmt.Errorf("decode probe output %q: %w", res.Files["stdout"], err)
+			}
+			if out.CPUs == "" {
+				return errors.New("probe reported empty CPU affinity")
+			}
+			probes[i] = Probe{Start: time.Unix(0, out.StartNS), CPUs: out.CPUs}
+			return nil
 		})
 	}
 	return probes, g.Wait() //nolint:wrapcheck // run errors describe themselves
 }
 
-// ReadFile reads a file as programs in the sandbox see it.
-func (c *Client) ReadFile(ctx context.Context, path string) ([]byte, error) {
-	return c.cat(ctx, path, "")
+func (c *Client) compileProbe(ctx context.Context) (string, error) {
+	results, err := c.run(ctx, request{Cmd: []cmd{{
+		Args:          []string{"/usr/bin/gcc", "-O2", "-o", "probe", "probe.c"},
+		Files:         []*cmdFile{memoryFile(""), collector("stdout", 4096, false), collector("stderr", 4096, false)},
+		CopyIn:        map[string]cmdFile{"probe.c": *memoryFile(probeSource)},
+		CopyOutCached: []string{"probe"},
+		CopyOutMax:    16 << 20,
+		CPULimit:      safeUint64(10 * time.Second.Nanoseconds()),
+		ClockLimit:    safeUint64(15 * time.Second.Nanoseconds()),
+		MemoryLimit:   512 << 20,
+		ProcLimit:     32,
+		Env:           []string{"PATH=/usr/bin:/bin"},
+	}}})
+	if err != nil {
+		return "", err
+	}
+	res := results[0]
+	id := res.FileIDs["probe"]
+	if res.Status != resultAccepted || id == "" {
+		c.release(id)
+		return "", fmt.Errorf("compile probe: status=%v exit=%d stderr=%s", res.Status, res.ExitStatus, res.Files["stderr"])
+	}
+	return id, nil
 }
 
-func (c *Client) cat(ctx context.Context, path, before string) ([]byte, error) {
+// ReadFile reads a file as programs in the sandbox see it.
+func (c *Client) ReadFile(ctx context.Context, path string) ([]byte, error) {
 	results, err := c.run(ctx, request{Cmd: []cmd{{
-		Args:        []string{"/bin/bash", "-c", before + `exec cat "$0"`, path},
+		Args:        []string{"/bin/cat", path},
 		Files:       []*cmdFile{memoryFile(""), collector("stdout", manifestFileLimit, false), collector("stderr", 4096, false)},
 		CPULimit:    safeUint64(time.Second.Nanoseconds()),
 		MemoryLimit: 64 << 20,
-		ProcLimit:   2,
-		Env:         []string{"PATH=/usr/bin:/bin"},
+		ProcLimit:   1,
 	}}})
 	if err != nil {
 		return nil, err

@@ -332,7 +332,7 @@ func zipDir(t *testing.T, dir string) []byte {
 
 func (i *draftImport) open(oid uuid.UUID) (io.ReadCloser, error) {
 	for _, o := range i.objects {
-		if o.temporaryID == oid {
+		if o.id == oid {
 			f, err := os.Open(o.path)
 			if err != nil {
 				return nil, fmt.Errorf("open: %w", err)
@@ -361,7 +361,7 @@ func normalized(i *draftImport) model.Draft {
 	}
 	hashes := map[uuid.UUID]uuid.UUID{}
 	for _, o := range i.objects {
-		hashes[o.temporaryID] = stableID(o.spec.SHA256)
+		hashes[o.id] = stableID(o.spec.SHA256)
 	}
 	groups := map[uuid.UUID]uuid.UUID{}
 	n := 0

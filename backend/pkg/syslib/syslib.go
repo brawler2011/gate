@@ -50,6 +50,7 @@ type Checker struct {
 	Name        string
 	Description string
 	Content     string
+	Headers     map[string]string
 }
 
 var checkerDescriptions = map[string]string{
@@ -83,6 +84,7 @@ func loadCheckers() []Checker {
 	if err != nil {
 		panic(err)
 	}
+	testlib, _ := Lookup("testlib.h")
 	list := make([]Checker, 0, len(entries))
 	for _, e := range entries {
 		name := strings.TrimSuffix(e.Name(), ".cpp")
@@ -91,15 +93,18 @@ func loadCheckers() []Checker {
 			panic(err)
 		}
 		description, ok := checkerDescriptions[name]
-		if !ok || !strings.Contains(string(data), testlibInclude) {
-			panic("syslib: standard checker " + name + " has no description or does not include testlib.h")
+		if !ok {
+			panic("syslib: standard checker " + name + " has no description")
 		}
-		list = append(list, Checker{Name: name, Description: description, Content: string(data)})
+		list = append(list, Checker{
+			Name:        name,
+			Description: description,
+			Content:     string(data),
+			Headers:     map[string]string{"testlib.h": testlib.Content},
+		})
 	}
 	return list
 }
-
-const testlibInclude = "#include \"testlib.h\"\n"
 
 func Checkers() []Checker { return checkers }
 
@@ -112,20 +117,13 @@ func LookupChecker(name string) (*Checker, bool) {
 	return nil, false
 }
 
-// Inline system testlib.h so a draft copy cannot change a standard checker.
-func (c *Checker) Standalone() string {
-	testlib, _ := Lookup("testlib.h")
-	return strings.Replace(c.Content, testlibInclude, testlib.Content+"\n", 1)
-}
-
 // Adapter runs a program of another format as a testlib checker, interactor or validator, its Role.
 type Adapter struct {
 	Name    string
 	Role    string
 	Content string
+	Headers map[string]string
 }
-
-const adapterInclude = "#include \"adapter.h\"\n"
 
 var adapters = loadAdapters()
 
@@ -149,10 +147,12 @@ func loadAdapters() []Adapter {
 			panic(err)
 		}
 		_, role, _ := strings.Cut(name, "-")
-		if !strings.Contains(string(data), adapterInclude) {
-			panic("syslib: adapter " + name + " does not include adapter.h")
-		}
-		list = append(list, Adapter{Name: name, Role: role, Content: strings.Replace(string(data), adapterInclude, string(shared), 1)})
+		list = append(list, Adapter{
+			Name:    name,
+			Role:    role,
+			Content: string(data),
+			Headers: map[string]string{"adapter.h": string(shared)},
+		})
 	}
 	return list
 }

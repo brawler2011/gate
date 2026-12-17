@@ -11,11 +11,13 @@ import (
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	"github.com/brawler2011/gate/backend/pkg/statement"
 )
 
 var (
 	hrefDigits   = regexp.MustCompile(`#+`)
 	problemTitle = regexp.MustCompile(`\\begin\{problem\}\{([^}]*)\}`)
+	texLangPkg   = regexp.MustCompile(`\\usepackage\[([^\]]+)\]\{(?:babel|olymp)\}`)
 )
 
 // readClassic reads the NEERC jury layout: judging in a %icpc script, jury files in the root or in solutions/ and
@@ -96,11 +98,7 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 	p.Title = short
 	var list []Statement
 	if tex != "" {
-		language := "en"
-		if strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Cyrillic, r) }) {
-			language = "ru"
-		}
-		list = []Statement{{Language: language, Type: "application/x-tex", File: tex}}
+		list = []Statement{{Language: detectTeXLanguage(text), Type: "application/x-tex", File: tex}}
 	}
 	p.Statements = statements(fsys, p, list)
 	// The English title, else any, names the problem.
@@ -119,6 +117,26 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 	}
 	p.SetExamples(fsys, spec.ExampleDir(fsys, "statements"), func(t spec.Test) (string, string) { return t.Input, t.Answer })
 	return p, nil
+}
+
+func detectTeXLanguage(text string) string {
+	clean := statement.Uncommented(text)
+	for _, m := range texLangPkg.FindAllStringSubmatch(clean, -1) {
+		opts := strings.Split(m[1], ",")
+		for i := len(opts) - 1; i >= 0; i-- {
+			opt := strings.TrimSpace(opts[i])
+			if opt == "" || strings.Contains(opt, "=") {
+				continue
+			}
+			if code := spec.LanguageCode(opt); len(code) == 2 {
+				return code
+			}
+		}
+	}
+	if strings.ContainsFunc(clean, func(r rune) bool { return unicode.Is(unicode.Cyrillic, r) }) {
+		return "ru"
+	}
+	return "en"
 }
 
 // statementText decodes like the importer, so old windows-1251 statements give readable titles.

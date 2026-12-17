@@ -69,7 +69,10 @@ type GeneratedInput struct {
 
 // NewStoredObject reserves a key; insert its row only after upload, atomically with its first reference.
 func NewStoredObject(org uuid.UUID, spec UploadSpec) StoredObject {
-	id := uuid.New()
+	return NewStoredObjectWithID(uuid.New(), org, spec)
+}
+
+func NewStoredObjectWithID(id, org uuid.UUID, spec UploadSpec) StoredObject {
 	return StoredObject{ID: id, OrganizationID: org, Purpose: spec.Purpose, Key: fmt.Sprintf("objects/%s/%s", org, id), SHA256: spec.SHA256, Size: spec.Size}
 }
 

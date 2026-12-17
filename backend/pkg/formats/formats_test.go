@@ -286,7 +286,7 @@ func TestTPS(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "communication", q.Type)
 	require.Equal(t, 2, q.Processes)
-	require.Equal(t, spec.Program{File: spec.File{Name: "manager.cpp", Path: "grader/manager.cpp"}, Dependencies: map[string]string{}, Adapter: "tps-interactor", Args: []string{"scores"}}, *q.Interactor)
+	require.Equal(t, spec.Program{File: spec.File{Name: "manager.cpp", Path: "grader/manager.cpp"}, Dependencies: map[string]string{}, Adapter: "tps-interactor", Args: []string{"--scores"}}, *q.Interactor)
 	require.Nil(t, q.Checker, "without has_checker the manager scores the test")
 	write(t, communication, "problem.json", `{"name": "cup", "type": "Communication", "has_checker": true}`)
 	q, err = Read(communication)

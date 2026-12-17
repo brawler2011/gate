@@ -18,6 +18,7 @@ import (
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/points"
+	"golang.org/x/text/language"
 )
 
 // Syntax reports a metadata file that does not parse, keeping coded errors of custom decoders.
@@ -153,22 +154,125 @@ type Statement struct {
 	Drop []string
 }
 
-// LanguageCode turns Polygon and PCMS2 language names into codes.
+var languageNames = map[string]string{
+	"afrikaans": "af", "arabic": "ar", "armenian": "hy", "azerbaijani": "az",
+	"belarusian": "be", "bulgarian": "bg", "catalan": "ca", "chinese": "zh",
+	"croatian": "hr", "czech": "cs", "danish": "da", "dutch": "nl",
+	"english": "en", "estonian": "et", "finnish": "fi", "french": "fr",
+	"georgian": "ka", "german": "de", "greek": "el", "hebrew": "he",
+	"hindi": "hi", "hungarian": "hu", "icelandic": "is", "indonesian": "id",
+	"italian": "it", "japanese": "ja", "kazakh": "kk", "korean": "ko",
+	"kyrgyz": "ky", "latvian": "lv", "lithuanian": "lt", "malay": "ms",
+	"mongolian": "mn", "norwegian": "nb", "persian": "fa", "polish": "pl",
+	"portuguese": "pt", "romanian": "ro", "russian": "ru", "serbian": "sr",
+	"slovak": "sk", "slovenian": "sl", "spanish": "es", "swedish": "sv",
+	"tajik": "tg", "thai": "th", "turkish": "tr", "turkmen": "tk",
+	"ukrainian": "uk", "uzbek": "uz", "vietnamese": "vi",
+}
+
+// LanguageCode turns Polygon, PCMS2 and ICPC language names or tags into ISO 639-1 codes.
 func LanguageCode(lang string) string {
-	switch strings.ToLower(lang) {
-	case "english":
-		return "en"
-	case "russian":
-		return "ru"
-	case "no":
+	norm := strings.ToLower(strings.TrimSpace(lang))
+	if norm == "" {
+		return ""
+	}
+	if norm == "no" {
 		// Gate writes Norwegian Bokmål, which ICPC packages also label "no".
 		return "nb"
-	default:
-		if len(lang) > 2 {
-			return lang[:2]
-		}
-		return lang
 	}
+	if code, ok := languageNames[norm]; ok {
+		return code
+	}
+	if tag, err := language.Parse(norm); err == nil {
+		if base, conf := tag.Base(); conf >= language.High {
+			code := base.String()
+			if code == "no" {
+				return "nb"
+			}
+			return code
+		}
+	}
+	return norm
+}
+
+// IncludesHeader reports whether C/C++ source has a non-commented #include directive for header.
+func IncludesHeader(source, header string) bool {
+	cleaned := stripCComments(source)
+	for line := range strings.Lines(cleaned) {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		rest := strings.TrimSpace(trimmed[1:])
+		if !strings.HasPrefix(rest, "include") {
+			continue
+		}
+		rest = strings.TrimSpace(rest[len("include"):])
+		if len(rest) < 2 {
+			continue
+		}
+		var closeByte byte
+		switch rest[0] {
+		case '"':
+			closeByte = '"'
+		case '<':
+			closeByte = '>'
+		default:
+			continue
+		}
+		if end := strings.IndexByte(rest[1:], closeByte); end >= 0 && rest[1:1+end] == header {
+			return true
+		}
+	}
+	return false
+}
+
+func stripCComments(src string) string {
+	var b strings.Builder
+	b.Grow(len(src))
+	for i := 0; i < len(src); {
+		switch {
+		case src[i] == '/' && i+1 < len(src) && src[i+1] == '/':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+		case src[i] == '/' && i+1 < len(src) && src[i+1] == '*':
+			i += 2
+			for i+1 < len(src) && (src[i] != '*' || src[i+1] != '/') {
+				if src[i] == '\n' {
+					b.WriteByte('\n')
+				}
+				i++
+			}
+			if i+1 < len(src) {
+				i += 2
+			} else {
+				i = len(src)
+			}
+		case src[i] == '"' || src[i] == '\'':
+			quote := src[i]
+			b.WriteByte(quote)
+			i++
+			for i < len(src) && src[i] != quote {
+				if src[i] == '\\' && i+1 < len(src) {
+					b.WriteByte(src[i])
+					b.WriteByte(src[i+1])
+					i += 2
+					continue
+				}
+				b.WriteByte(src[i])
+				i++
+			}
+			if i < len(src) {
+				b.WriteByte(src[i])
+				i++
+			}
+		default:
+			b.WriteByte(src[i])
+			i++
+		}
+	}
+	return b.String()
 }
 
 // IsImage reports a file \includegraphics can show.

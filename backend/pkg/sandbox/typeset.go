@@ -91,7 +91,7 @@ func (t *Typesetter) copyIn(ctx context.Context, files map[string][]byte) (copyI
 	return copyIn, release, nil
 }
 
-// PDF compiles doc.tex twice, for references, next to files; SVG images become PDF under their own name.
+// PDF compiles doc.tex twice, for references, next to files; SVG images are converted to sibling PDFs without overwriting the originals.
 func (t *Typesetter) PDF(ctx context.Context, doc string, files map[string][]byte) ([]byte, error) {
 	copyIn, release, err := t.copyIn(ctx, files)
 	if err != nil {
@@ -99,20 +99,32 @@ func (t *Typesetter) PDF(ctx context.Context, doc string, files map[string][]byt
 	}
 	defer release()
 	copyIn["doc.tex"] = *memoryFile(doc)
-	latex := "lualatex -no-shell-escape -file-line-error -interaction=nonstopmode -halt-on-error doc.tex >/dev/null"
-	script := `shopt -s globstar nullglob
+	var svgs []string
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if strings.HasSuffix(strings.ToLower(name), ".svg") {
+			svgs = append(svgs, name)
+		}
+	}
+	const script = `set -e
 . /usr/bin/typeset-env
-for f in **/*.svg; do rsvg-convert -f pdf -o "$f.pdf" "$f" && mv "$f.pdf" "$f" || exit 2; done
-{ ` + latex + " && " + latex + fmt.Sprintf("; } || { tail -c %d doc.log; exit 1; }", int64(t.limits.Diagnostic))
-	res, err := t.run(ctx, script, copyIn, nil, nil, []string{"doc.pdf"})
+for f in "$@"; do
+  rsvg-convert -f pdf -o "${f%.*}.pdf" "$f"
+done
+lualatex -no-shell-escape -file-line-error -interaction=nonstopmode -halt-on-error doc.tex >/dev/null
+lualatex -no-shell-escape -file-line-error -interaction=nonstopmode -halt-on-error doc.tex >/dev/null`
+	res, err := t.run(ctx, script, copyIn, svgs, []string{"doc.log?"}, []string{"doc.pdf?"})
 	if err != nil {
 		return nil, err
 	}
 	id := res.FileIDs["doc.pdf"]
 	defer t.client.release(id)
 	switch {
-	case res.Status == resultNonzeroExit && res.ExitStatus == 1:
-		return nil, texError(res.Files["stdout"])
+	case res.Status == resultNonzeroExit && res.Files["doc.log"] != "":
+		log := res.Files["doc.log"]
+		if len(log) > int(t.limits.Diagnostic) {
+			log = log[len(log)-int(t.limits.Diagnostic):]
+		}
+		return nil, texError(log)
 	case res.Status != resultAccepted:
 		return nil, fmt.Errorf("typeset PDF: %s (exit %d): %s", res.Status, res.ExitStatus, res.Files["stderr"])
 	case id == "":
@@ -125,23 +137,50 @@ for f in **/*.svg; do rsvg-convert -f pdf -o "$f.pdf" "$f" && mv "$f.pdf" "$f" |
 	return pdf.Bytes(), nil
 }
 
-// pictureScript builds MetaPost sources into PostScript and TikZ figures into PDF, then prints "name<TAB>base64 SVG" for every PostScript
-// file and figure; pictures that fail are left out. dvisvgm runs Ghostscript without SAFER, so it reads only the EPS that SAFER
-// Ghostscript rewrote.
+// pictureScript builds explicit PostScript and TikZ files into out/<idx>.svg, and MetaPost sources into /tmp/mp.
+// dvisvgm runs Ghostscript without SAFER, so it reads only the EPS that SAFER Ghostscript rewrote.
 const pictureScript = `shopt -s nullglob
-svg() {
-  gs -q -dSAFER -dBATCH -dNOPAUSE -dLastPage=1 -sDEVICE=eps2write -dEPSCrop -o /tmp/safe.eps "$2" </dev/null >/dev/null 2>&1 || return
-  dvisvgm --eps --no-fonts --output=/tmp/out.svg /tmp/safe.eps >/dev/null 2>&1 && [ -s /tmp/out.svg ] || return
-  printf '%s\t' "$1" >> svg; base64 -w0 /tmp/out.svg >> svg; echo >> svg; rm /tmp/out.svg
+mkdir -p out
+to_svg() {
+  gs -q -dSAFER -dBATCH -dNOPAUSE -dLastPage=1 -sDEVICE=eps2write -dEPSCrop -o /tmp/safe.eps "$1" </dev/null >/dev/null 2>&1 || return 1
+  dvisvgm --eps --no-fonts --output="$2" /tmp/safe.eps >/dev/null 2>&1 && [ -s "$2" ]
 }
-for f in *.mp; do mpost -interaction=batchmode -s prologues=3 "./$f" </dev/null >/dev/null 2>&1; done
-for f in *; do
-  [ -f "$f" ] && [ "$(head -c 2 -- "$f")" = '%!' ] && svg "$f" "./$f"
-done
-tex=(*.tex)
-[ ${#tex[@]} -gt 0 ] && . /usr/bin/typeset-env && mkdir -p /tmp/tikz
-for f in "${tex[@]}"; do
-  lualatex -no-shell-escape -interaction=batchmode -halt-on-error -output-directory=/tmp/tikz "./$f" </dev/null >/dev/null 2>&1 && svg "$f" "/tmp/tikz/${f%.tex}.pdf"
+tex_init=0
+while [ $# -gt 0 ]; do
+  kind=$1
+  shift
+  case "$kind" in
+    ps)
+      src=$1 dst=$2; shift 2
+      to_svg "./$src" "$dst" || rm -f "$dst"
+      ;;
+    tex)
+      src=$1 dst=$2; shift 2
+      if [ "$tex_init" -eq 0 ]; then
+        . /usr/bin/typeset-env
+        mkdir -p /tmp/tikz
+        tex_init=1
+      fi
+      if lualatex -no-shell-escape -interaction=batchmode -halt-on-error -output-directory=/tmp/tikz "./$src" </dev/null >/dev/null 2>&1; then
+        to_svg "/tmp/tikz/${src%.tex}.pdf" "$dst" || rm -f "$dst"
+      fi
+      ;;
+    mp)
+      src=$1; shift
+      mkdir -p /tmp/mp
+      mpost -interaction=batchmode -s prologues=3 -output-directory=/tmp/mp "./$src" </dev/null >/dev/null 2>&1 || true
+      stem="${src%.mp}"
+      for out_ps in "/tmp/mp/${stem}."[0-9]*; do
+        name="${out_ps#/tmp/mp/}"
+        if to_svg "$out_ps" /tmp/mp.svg; then
+          printf '%s\t' "$name" >> mp.svg
+          base64 -w0 /tmp/mp.svg >> mp.svg
+          echo >> mp.svg
+          rm -f /tmp/mp.svg
+        fi
+      done
+      ;;
+  esac
 done
 true`
 
@@ -152,7 +191,37 @@ func (t *Typesetter) Pictures(ctx context.Context, files map[string][]byte) (map
 		return nil, err
 	}
 	defer release()
-	res, err := t.run(ctx, pictureScript, copyIn, nil, []string{"svg?"}, nil)
+
+	var args []string
+	var copyOut []string
+	directOutputs := map[string]string{}
+	hasMP := false
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		data := files[name]
+		switch {
+		case strings.HasSuffix(name, ".mp"):
+			hasMP = true
+			args = append(args, "mp", name)
+		case strings.HasSuffix(name, ".tex"):
+			dst := fmt.Sprintf("out/%d.svg", len(directOutputs))
+			directOutputs[dst] = name
+			copyOut = append(copyOut, dst+"?")
+			args = append(args, "tex", name, dst)
+		case bytes.HasPrefix(data, []byte("%!")):
+			dst := fmt.Sprintf("out/%d.svg", len(directOutputs))
+			directOutputs[dst] = name
+			copyOut = append(copyOut, dst+"?")
+			args = append(args, "ps", name, dst)
+		}
+	}
+	if len(args) == 0 {
+		return map[string][]byte{}, nil
+	}
+	if hasMP {
+		copyOut = append(copyOut, "mp.svg?")
+	}
+
+	res, err := t.run(ctx, pictureScript, copyIn, args, copyOut, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -160,16 +229,23 @@ func (t *Typesetter) Pictures(ctx context.Context, files map[string][]byte) (map
 		return nil, fmt.Errorf("convert pictures: %s (exit %d): %s", res.Status, res.ExitStatus, res.Files["stderr"])
 	}
 	svgs := map[string][]byte{}
-	for line := range strings.Lines(res.Files["svg"]) {
-		name, data, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
-		if !ok {
-			continue
+	for dst, name := range directOutputs {
+		if content := res.Files[dst]; content != "" {
+			svgs[name] = []byte(content)
 		}
-		svg, err := base64.StdEncoding.DecodeString(data)
-		if err != nil {
-			return nil, fmt.Errorf("decode SVG of %s: %w", name, err)
+	}
+	if hasMP {
+		for line := range strings.Lines(res.Files["mp.svg"]) {
+			name, data, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+			if !ok {
+				continue
+			}
+			svg, err := base64.StdEncoding.DecodeString(data)
+			if err != nil {
+				return nil, fmt.Errorf("decode SVG of %s: %w", name, err)
+			}
+			svgs[name] = svg
 		}
-		svgs[name] = svg
 	}
 	return svgs, nil
 }
@@ -200,9 +276,9 @@ func (t *Typesetter) LaTeX(ctx context.Context, from, text string) (string, []Pa
 }
 
 func (t *Typesetter) pandoc(ctx context.Context, input string, args ...string) (string, []PandocMessage, error) {
-	args = append([]string{"pandoc", "--wrap=none", "--log=log.json", "-o", "out", "in"}, args...)
+	cmdArgs := append([]string{"/usr/bin/pandoc", "--wrap=none", "--log=log.json", "-o", "out", "in"}, args...)
 	files := map[string]cmdFile{"in": *memoryFile(input), "plain.lua": *memoryFile(plainLaTeX)}
-	res, err := t.run(ctx, `exec "$@"`, files, args, []string{"out?", "log.json?"}, nil)
+	res, err := t.exec(ctx, cmdArgs, files, []string{"out?", "log.json?"}, nil)
 	if err != nil {
 		return "", nil, err
 	}
@@ -218,9 +294,13 @@ func (t *Typesetter) pandoc(ctx context.Context, input string, args ...string) (
 
 // run executes a bash script in the sandbox; go-judge failures, unlike the script's, are ErrUnavailable.
 func (t *Typesetter) run(ctx context.Context, script string, copyIn map[string]cmdFile, args, copyOut, cached []string) (result, error) {
+	return t.exec(ctx, append([]string{"/bin/bash", "-c", script, "typeset"}, args...), copyIn, copyOut, cached)
+}
+
+func (t *Typesetter) exec(ctx context.Context, cmdArgs []string, copyIn map[string]cmdFile, copyOut, cached []string) (result, error) {
 	l := t.limits
 	results, err := t.client.run(ctx, request{Cmd: []cmd{{
-		Args:          append([]string{"/bin/bash", "-c", script, "typeset"}, args...),
+		Args:          cmdArgs,
 		Files:         []*cmdFile{memoryFile(""), collector("stdout", int64(l.Diagnostic), false), collector("stderr", int64(l.Diagnostic), false)},
 		CopyIn:        copyIn,
 		CopyOut:       copyOut,

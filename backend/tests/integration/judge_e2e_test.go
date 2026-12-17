@@ -636,7 +636,7 @@ func TestCommunicationJudgingE2E(t *testing.T) {
 	t.Run("TPSScores", func(t *testing.T) {
 		scorer := tpsManager + "print(1 if reply == a else 0.5 if reply == str(2 * int(a)) else 0)\nsys.stderr.write('scored\\n')\n"
 		problemID := publish("tps-scores", problemsmodel.DraftInteractor{DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: scorer},
-			DraftJury: problemsmodel.DraftJury{Adapter: "tps-interactor", Args: []string{"scores"}}}, nil)
+			DraftJury: problemsmodel.DraftJury{Adapter: "tps-interactor", Args: []string{"--scores"}}}, nil)
 		assert.Equal(t, submissionsmodel.Accepted, h.submit(t, problemID, "python3", correct).State)
 		partial := h.submit(t, problemID, "python3", wrong)
 		assert.Equal(t, submissionsmodel.Partial, partial.State)

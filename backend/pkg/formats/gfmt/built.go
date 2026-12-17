@@ -98,6 +98,9 @@ func (p *Problem) CheckBuilt(regular func(string) error) error {
 			}
 			continue
 		}
+		if strings.Count(path, "/") != 1 {
+			continue
+		}
 		role := folderRole(strings.SplitN(path, "/", 2)[0])
 		if role != "checker" && role != "interactor" {
 			continue

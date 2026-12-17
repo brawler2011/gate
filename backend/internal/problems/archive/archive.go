@@ -102,10 +102,17 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 			source.Tests = append(source.Tests, test)
 		}
 		name := "checker"
-		if _, ok := syslib.LookupChecker(c.Standard); ok {
+		checker, isStandard := syslib.LookupChecker(c.Standard)
+		if isStandard {
 			name = c.Standard
 		}
+		path := ProgramPath(languages, "checker", name, c.Language)
 		program("checker", name, model.DraftProgram{Language: c.Language, Source: c.Text(), Files: c.Files}, source)
+		if isStandard {
+			for _, hName := range slices.Sorted(maps.Keys(checker.Headers)) {
+				p.files = append(p.files, file{name: gfmt.ProgramFiles(path) + "/" + hName, text: checker.Headers[hName]})
+			}
+		}
 	}
 	if d.Interactor != nil {
 		program("interactor", "interactor", d.Interactor.DraftProgram, gfmt.Source{Adapter: d.Interactor.Adapter, Args: d.Interactor.Args})
@@ -126,6 +133,9 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 			path := gfmt.AdapterPath(name)
 			m.Sources[path] = gfmt.Source{Language: languages.ForPath(path)}
 			p.files = append(p.files, file{name: path, text: adapter.Content})
+			for _, hName := range slices.Sorted(maps.Keys(adapter.Headers)) {
+				p.files = append(p.files, file{name: gfmt.ProgramFiles(path) + "/" + hName, text: adapter.Headers[hName]})
+			}
 		}
 	}
 	for _, g := range d.Generators {

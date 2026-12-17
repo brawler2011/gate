@@ -23,7 +23,7 @@ func programs(d model.Draft, languages *sandbox.Config) []placedProgram {
 		result = append(result, placedProgram{key: key, role: role, path: archive.ProgramPath(languages, role, name, p.Language), program: p})
 	}
 	if d.Checker != nil {
-		place("checker", "checker", "checker", model.DraftProgram{Language: d.Checker.Language, Source: d.Checker.Text(), Files: d.Checker.Files})
+		place("checker", "checker", "checker", model.DraftProgram{Language: d.Checker.Language, Source: d.Checker.Text(), Files: d.Checker.ProgramFiles()})
 	}
 	if d.Interactor != nil {
 		place("interactor", "interactor", "interactor", d.Interactor.DraftProgram)
@@ -31,7 +31,11 @@ func programs(d model.Draft, languages *sandbox.Config) []placedProgram {
 	for _, name := range d.Adapters() {
 		if adapter, ok := syslib.LookupAdapter(name); ok {
 			path := gfmt.AdapterPath(name)
-			result = append(result, placedProgram{key: programKey("adapter", name), role: "adapter", path: path, program: model.DraftProgram{Language: languages.ForPath(path), Source: adapter.Content}})
+			headers := model.DraftFiles{}
+			for hName, content := range adapter.Headers {
+				headers[hName] = model.DraftLibraryFile{Content: content}
+			}
+			result = append(result, placedProgram{key: programKey("adapter", name), role: "adapter", path: path, program: model.DraftProgram{Language: languages.ForPath(path), Source: adapter.Content, Files: headers}})
 		}
 	}
 	for _, list := range []struct {
