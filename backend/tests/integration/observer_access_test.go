@@ -23,7 +23,6 @@ import (
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/internal/transport/ws/observer"
 	"github.com/gorilla/websocket"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
@@ -49,15 +48,16 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	defer workers.Wait()
 	defer cancel()
 	ready := make(chan struct{}, 1)
-	workers.Go(func() { _ = ws.RunAccessChecks(ctx, loader) })
 	workers.Go(func() {
-		_ = pgstore.Listen(ctx, s.dbPool, pgstore.AccessChannel, func() {
-			ws.Invalidate("all")
-			select {
-			case ready <- struct{}{}:
-			default:
+		_ = pgstore.ListenAccess(ctx, s.dbPool, func(active bool) {
+			ws.AccessReady(active)
+			if active {
+				select {
+				case ready <- struct{}{}:
+				default:
+				}
 			}
-		}, func(n *pgconn.Notification) { ws.Invalidate(n.Payload) })
+		}, ws.Invalidate)
 	})
 	select {
 	case <-ready:
@@ -151,20 +151,31 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				s.NotContains(downgraded.Payload, "id")
 				s.NotContains(downgraded.Payload, "state")
 				s.Equal(false, downgraded.Payload["unfrozen"])
-				// Simulate a missed change and exercise the same sweep used after reconnect.
-				s.Require().NoError(authRepo.UpdateSessionExpiry(s.ctx, sessionID, time.Now().Add(300*time.Millisecond)))
-				ws.Invalidate("all")
-			} else if source == "team moderator" {
-				// Bypass NOTIFY. The next queued event must still use the current team grant.
-				_, err := s.dbPool.Exec(s.ctx, "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2", team.ID, user.Id)
-				s.Require().NoError(err)
-				event.Id = uuid.New()
-				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
+			}
+			if source == "participant" {
+				thaw := contestsmodel.FreezeStatusUnfrozen
+				s.Require().NoError(s.contestsRepo.UpdateContest(s.ctx, contestsmodel.ContestUpdateInput{ID: contestID, Settings: contestsmodel.ContestSettingsPatch{FreezeStatus: &thaw}}))
+				var update struct {
+					Payload struct {
+						Replace    bool
+						Scoreboard struct {
+							Frozen bool `json:"is_frozen"`
+						}
+					}
+				}
+				s.Require().NoError(conn.ReadJSON(&update))
+				s.True(update.Payload.Replace)
+				s.False(update.Payload.Scoreboard.Frozen)
+			}
+			expected := websocket.ClosePolicyViolation
+			if source == "team moderator" {
+				s.Require().NoError(s.teamsRepo.RemoveTeamMember(s.ctx, team.ID, user.Id))
+				expected = websocket.CloseTryAgainLater
 			} else {
 				s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
 			}
 			_, _, readErr := conn.ReadMessage()
-			s.Require().True(websocket.IsCloseError(readErr, 1008), "%v", readErr)
+			s.Require().True(websocket.IsCloseError(readErr, expected), "%v", readErr)
 		})
 	}
 }

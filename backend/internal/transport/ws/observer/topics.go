@@ -2,8 +2,6 @@ package observer
 
 import (
 	"context"
-	"reflect"
-	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
@@ -49,7 +47,6 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissi
 		}
 	}
 	now := m.ReadTime(ctx)
-	e.configuration = topicConfigurationAt(c, now)
 	e.topics = map[string]topicProjection{}
 	for _, audience := range []access.ContestAudience{access.AudiencePublic, access.AudienceParticipants, access.AudienceManagers, access.AudienceOwn} {
 		if audience == access.AudienceOwn && meta.UserId == nil {
@@ -57,7 +54,7 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissi
 		}
 		permissions := audience.EventPermissions(access.ContestFacts{Contest: c, Now: now}, meta.Kind == submissionsmodel.KindVirtual)
 		projection := topicProjection{}
-		if permissions.Submissions {
+		if !e.boardOnly && permissions.Submissions {
 			view := submissions.VisibilityFromGrant(permissions.Grant)
 			if audience != access.AudienceOwn && !permissions.Unfrozen && c.IsFrozenAt(now) {
 				view.Hide()
@@ -85,23 +82,6 @@ func (h *Hub) projectTopics(ctx context.Context, e *WrappedEvent, event submissi
 		e.topics[topic] = projection
 	}
 	return nil
-}
-
-type topicConfig struct {
-	board      scoreboardConfig
-	visibility contestsmodel.ContestVisibility
-	settings   contestsmodel.ContestSettings
-}
-
-func (c topicConfig) equal(other topicConfig) bool {
-	return c.board == other.board && c.visibility == other.visibility && reflect.DeepEqual(c.settings, other.settings)
-}
-
-func topicConfiguration(c contestsmodel.Contest) topicConfig {
-	return topicConfigurationAt(c, time.Now().UTC())
-}
-func topicConfigurationAt(c contestsmodel.Contest, now time.Time) topicConfig {
-	return topicConfig{board: scoreboardConfigurationAt(c, now), visibility: c.Visibility, settings: c.Settings}
 }
 
 func scopeEvent(e *WrappedEvent, topics []string) *WrappedEvent {

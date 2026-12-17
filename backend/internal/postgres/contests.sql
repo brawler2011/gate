@@ -3,7 +3,7 @@
 INSERT INTO contests (id, organization_id, visibility, title, login, description, start_time, end_time)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (organization_id, lower(login)) DO NOTHING
-RETURNING *;
+RETURNING id;
 
 -- name: GetContestByID :one
 SELECT sqlc.embed(c), o.login as org_login
@@ -64,7 +64,9 @@ SET login = COALESCE(sqlc.narg('login'), login),
     start_time = CASE WHEN sqlc.arg('start_time_set')::boolean THEN sqlc.narg('start_time')::timestamptz ELSE start_time END,
     end_time = CASE WHEN sqlc.arg('end_time_set')::boolean THEN sqlc.narg('end_time')::timestamptz ELSE end_time END
 WHERE id = $1
-RETURNING pg_notify('gate_access', 'contest:' || id);
+RETURNING pg_notify('gate_access', CASE WHEN sqlc.narg('visibility')::contest_visibility IS NOT NULL
+ OR sqlc.narg('join_policy')::join_policy IS NOT NULL OR sqlc.narg('enable_upsolving')::boolean IS NOT NULL
+ THEN 'contest:' ELSE 'phase:' END || id);
 
 -- name: DeleteContest :exec
 DELETE FROM contests WHERE id = $1
@@ -153,7 +155,7 @@ WHERE contest_id = $1 AND problem_id = $2;
 
 -- name: UpdateContestProblemPoints :execrows
 -- Touching the contest makes live scoreboards replace their rows on the next update.
-WITH touched AS (UPDATE contests SET updated_at = now() WHERE id = $1 RETURNING pg_notify('gate_access', 'contest:' || id))
+WITH touched AS (UPDATE contests SET updated_at = now() WHERE id = $1 RETURNING pg_notify('gate_access', 'phase:' || id))
 UPDATE contest_problems SET points = $3 WHERE contest_id = $1 AND problem_id = $2;
 
 -- name: RemoveContestProblem :exec

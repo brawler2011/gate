@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -23,44 +22,30 @@ func subscriptionError(w http.ResponseWriter, r *http.Request, err error) {
 	middleware.ResponseErrorHandler(slog.Default())(r.Context(), w, r, err)
 }
 
-func (s *Observer) sessionActor(ctx context.Context) (accessmodel.User, error) {
-	if err := middleware.AuthenticationError(ctx); err != nil {
-		return accessmodel.User{}, err
+func (s *Observer) validate(ctx context.Context, grant *grant) error {
+	if grant == nil {
+		return pkg.ErrInternal
 	}
-	if accessmodel.UserFromContext(ctx).IsGuest() {
-		return accessmodel.Guest, nil
+	if err := middleware.AuthenticationError(ctx); err != nil {
+		return err
+	}
+	actor := accessmodel.UserFromContext(ctx)
+	if actor.IsGuest() {
+		return nil
 	}
 	session, err := middleware.GetSession(ctx)
 	if err != nil {
-		return accessmodel.User{}, err
+		return err
 	}
-	user, err := s.sessions.ValidateSession(ctx, session.ID)
+	user, expires, err := s.sessions.ValidateSession(ctx, session.ID)
 	if err != nil {
-		return user, err
+		return err
 	}
-	if user.IsGuest() || user.Id != session.UserID {
-		return user, pkg.ErrUnauthenticated
+	if user.Id != actor.Id || user.Role != actor.Role {
+		return pkg.ErrUnauthenticated
 	}
-	return user, nil
-}
-
-// currentAccess is nil for the admin-only feed without a contest.
-func (s *Observer) currentAccess(ctx context.Context, filter *SubmissionsFilter) (accessmodel.User, *access.ContestAccess, error) {
-	user, err := s.sessionActor(ctx)
-	if err != nil {
-		return user, nil, err
-	}
-	if filter.ContestId == nil {
-		if user.IsGuest() {
-			return user, nil, pkg.ErrUnauthenticated
-		}
-		if !user.IsAdmin() {
-			return user, nil, pkg.ErrForbidden
-		}
-		return user, nil, nil
-	}
-	a, err := access.Contest(ctx, s.access, *filter.ContestId, accessmodel.ContestView)
-	return user, &a, err
+	grant.expires = expires
+	return nil
 }
 
 func closeVerification(conn eventConnection, err error) error {
@@ -76,28 +61,15 @@ func closeVerification(conn eventConnection, err error) error {
 	return err
 }
 
-func (s *Observer) sendSubmission(ctx context.Context, filter *SubmissionsFilter, event *WrappedEvent, conn eventConnection) error {
-	if !filter.Matches(event) {
-		return nil
-	}
+func (s *Observer) sendSubmission(filter *SubmissionsFilter, event *WrappedEvent, conn eventConnection) error {
 	meta := event.submissionMeta
 	if meta == nil {
 		return closeVerification(conn, pkg.ErrInternal)
 	}
-	audience, viewer, configuration := filter.audience, filter.viewer, filter.configuration
-	if filter.ContestId == nil {
-		if meta.ContestId == nil {
-			return writeEvent(conn, event.DTOPayload)
-		}
-		a, err := access.Contest(ctx, s.access, *meta.ContestId, accessmodel.ContestManage)
-		if err != nil {
-			return closeVerification(conn, err)
-		}
-		audience, configuration = "managers", topicConfiguration(a.Facts.Contest)
+	if meta.ContestId == nil {
+		return writeEvent(conn, event.DTOPayload)
 	}
-	if meta.ContestId == nil || !event.configuration.equal(configuration) {
-		return closeVerification(conn, pkg.ErrConflict)
-	}
+	audience, viewer := filter.audience, filter.viewer
 	p := event.topics[contestTopic(*meta.ContestId, audience)]
 	if own, ok := event.topics[ownTopic(*meta.ContestId, viewer)]; ok && audience != "managers" {
 		p.submissions = own.submissions

@@ -16,7 +16,7 @@ type WrappedEvent struct {
 	submissionMeta     *submissionsmodel.SubmissionEventMeta
 	projectionContest  *contestsmodel.Contest
 	topics             map[string]topicProjection
-	configuration      topicConfig
+	boardOnly          bool
 	EventType          string
 	RawEvent           any
 	DTOPayload         []byte
@@ -30,19 +30,17 @@ type Subscriber struct {
 }
 
 type Hub struct {
-	contests                 ContestReader
-	scoreboard               Scoreboard
-	scoreboardMu             sync.Mutex
-	scoreboardConfigurations map[uuid.UUID]scoreboardConfig
-	scoreboardReferences     map[uuid.UUID]int
-	finalSnapshots           map[uuid.UUID]finalSnapshot
-	subscribers              map[uuid.UUID]*Subscriber
-	mu                       sync.RWMutex
+	contests     ContestReader
+	scoreboard   Scoreboard
+	scoreboardMu sync.Mutex
+	boards       map[uuid.UUID]*trackedBoard
+	subscribers  map[uuid.UUID]*Subscriber
+	mu           sync.RWMutex
 }
 
 func NewHub(contests ContestReader, scoreboard Scoreboard) *Hub {
 	return &Hub{
-		contests: contests, scoreboard: scoreboard, finalSnapshots: make(map[uuid.UUID]finalSnapshot), scoreboardConfigurations: make(map[uuid.UUID]scoreboardConfig), scoreboardReferences: make(map[uuid.UUID]int),
+		contests: contests, scoreboard: scoreboard, boards: make(map[uuid.UUID]*trackedBoard),
 		subscribers: make(map[uuid.UUID]*Subscriber),
 	}
 }
@@ -96,11 +94,17 @@ func (h *Hub) broadcast(event *WrappedEvent) {
 	var overflow []*subscription
 	h.mu.Lock()
 	for id, sub := range h.subscribers {
-		if sub.filter.Matches(event) {
-			if !sub.enqueue(scopeEvent(event, sub.filter.Topics)) {
-				delete(h.subscribers, id)
-				overflow = append(overflow, sub.subscription)
+		if event.boardOnly {
+			if sub.filter.ContestId == nil || *sub.filter.ContestId != *event.submissionMeta.ContestId {
+				continue
 			}
+		} else if !sub.filter.Matches(event) {
+			continue
+		}
+
+		if !sub.enqueue(scopeEvent(event, sub.filter.Topics)) {
+			delete(h.subscribers, id)
+			overflow = append(overflow, sub.subscription)
 		}
 	}
 	h.mu.Unlock()

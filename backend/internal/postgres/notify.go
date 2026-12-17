@@ -44,8 +44,16 @@ var (
 // Listen calls handle for each notification on channel until ctx ends, reconnecting on failure.
 // connected runs once LISTEN is active after every (re)connect: notifications sent while disconnected are lost.
 func Listen(ctx context.Context, pool *pgxpool.Pool, channel Channel, connected func(), handle func(*pgconn.Notification)) error {
+	return listen(ctx, pool, channel, connected, func() {}, handle)
+}
+
+func ListenAccess(ctx context.Context, pool *pgxpool.Pool, ready func(bool), invalidate func(string)) error {
+	return listen(ctx, pool, AccessChannel, func() { ready(true) }, func() { ready(false) }, func(n *pgconn.Notification) { invalidate(n.Payload) })
+}
+
+func listen(ctx context.Context, pool *pgxpool.Pool, channel Channel, connected, disconnected func(), handle func(*pgconn.Notification)) error {
 	for {
-		err := listenOnce(ctx, pool, channel, connected, handle)
+		err := listenOnce(ctx, pool, channel, connected, disconnected, handle)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -58,7 +66,7 @@ func Listen(ctx context.Context, pool *pgxpool.Pool, channel Channel, connected 
 	}
 }
 
-func listenOnce(ctx context.Context, pool *pgxpool.Pool, channel Channel, connected func(), handle func(*pgconn.Notification)) error {
+func listenOnce(ctx context.Context, pool *pgxpool.Pool, channel Channel, connected, disconnected func(), handle func(*pgconn.Notification)) error {
 	pooled, err := pool.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire listener connection: %w", err)
@@ -70,6 +78,7 @@ func listenOnce(ctx context.Context, pool *pgxpool.Pool, channel Channel, connec
 		return fmt.Errorf("listen: %w", err)
 	}
 	connected()
+	defer disconnected()
 	for {
 		notification, err := conn.WaitForNotification(ctx)
 		if err != nil {

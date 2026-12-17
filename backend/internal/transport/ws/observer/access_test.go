@@ -34,6 +34,7 @@ type accessStub struct {
 	contest       contestsmodel.Contest
 	authErr       error
 	validationErr error
+	expires       time.Time
 	permissionErr error
 	onPermissions func()
 }
@@ -44,10 +45,10 @@ func (m *accessStub) Authenticate(context.Context, uuid.UUID) (accessmodel.User,
 	return m.user, m.authErr
 }
 
-func (m *accessStub) ValidateSession(context.Context, uuid.UUID) (accessmodel.User, error) {
+func (m *accessStub) ValidateSession(context.Context, uuid.UUID) (accessmodel.User, time.Time, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.user, m.validationErr
+	return m.user, m.expires, m.validationErr
 }
 
 func (m *accessStub) Actor(context.Context, uuid.UUID) (accessmodel.User, error) {
@@ -99,7 +100,7 @@ func newWSFixture(t *testing.T) *wsFixture {
 	f := &wsFixture{stub: stub, hub: NewHub(stub, nil), contests: NewContestsHub(), session: uuid.New()}
 	observer := NewObserver(f.hub, f.contests, NewImportsHub(), middleware.AuthMiddleware(stub, middleware.ResponseErrorHandler(slog.Default())), stub, stub, nil)
 	f.observer = observer
-	go func() { _ = observer.RunAccessChecks(t.Context(), f) }()
+	observer.AccessReady(true)
 	f.server = httptest.NewServer(observer.Handler())
 	t.Cleanup(f.server.Close)
 	return f
@@ -115,15 +116,6 @@ func (f *wsFixture) publicSubmissions(status contestsmodel.FreezeStatus) {
 // Simulate a change notice from the grant reader without delivering a data frame.
 func (f *wsFixture) invalidate() {
 	f.observer.Invalidate("contest:" + f.stub.contest.ID.String())
-}
-
-func (f *wsFixture) ObserverAccess(_ context.Context, keys []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
-	// Exercise the full policy path for fixtures whose permissions can change independently of timestamps.
-	states := make(map[access.WatchKey]access.WatchStatus)
-	for _, key := range keys {
-		states[key] = access.WatchStatus{Version: access.WatchVersion{Updated: time.Now()}}
-	}
-	return states, nil
 }
 
 func (f *wsFixture) dial(t *testing.T, path string, authenticated bool) (*websocket.Conn, *http.Response, error) {
@@ -275,13 +267,8 @@ func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
 	meta := f.meta(other)
 	created := &submissionsmodel.SubmissionCreatedEvent{SubmissionEventMeta: meta, Id: uuid.New(), State: submissionsmodel.Saved, Source: "secret code"}
 	completed := &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: created.Id, State: submissionsmodel.Accepted, Score: 100, TimeStat: 42, MemoryStat: 256, Pretests: true}
-	// Run during delivery authorization. Synchronous broadcast proves no hub/subscriber lock is held.
-	f.stub.onPermissions = func() {
-		f.stub.change(func() {
-			f.stub.onPermissions = func() { f.publish(t, submissionsmodel.SubmissionEventCompleted, completed) }
-		})
-	}
 	conn := f.connect(t, f.path("submissions"))
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, completed)
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
 	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
 	var kinds []string
@@ -313,36 +300,28 @@ func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
 		f.stub.role = ""
 		f.stub.contest.Visibility = contestsmodel.ContestVisibilityPrivate
 	})
-	f.publish(t, submissionsmodel.SubmissionEventCompleted, completed)
-	requireClose(t, conn, 1008)
+	f.invalidate()
+	requireClose(t, conn, websocket.CloseTryAgainLater)
 }
 
-func TestDeliveryRevalidates(t *testing.T) {
+func TestConnectionLifetime(t *testing.T) {
 	for _, kind := range []string{"submissions", "contests"} {
-		for _, test := range []struct {
-			name   string
-			code   int
-			change func(*accessStub)
-		}{
-			{"session revoked", 1008, func(m *accessStub) { m.validationErr = pkg.ErrUnauthenticated }},
-			{"membership revoked", 1008, func(m *accessStub) { m.contest.Visibility = contestsmodel.ContestVisibilityPrivate }},
-			{"contest deleted", 1008, func(m *accessStub) { m.permissionErr = pkg.ErrNotFound }},
-			{"permissions database error", 1011, func(m *accessStub) { m.permissionErr = errors.New("db") }},
-			{"session database error", 1011, func(m *accessStub) { m.validationErr = errors.New("db") }},
-		} {
-			t.Run(kind+"/"+test.name, func(t *testing.T) {
-				f := newWSFixture(t)
-
-				conn := f.connect(t, f.path(kind))
-				f.stub.change(func() { test.change(f.stub) })
-				if kind == "submissions" {
-					f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: f.meta(uuid.New()), Id: uuid.New()})
-				} else {
-					f.publish(t, contestsmodel.ContestEventAnnouncementDeleted, &contestsmodel.ContestAnnouncementDeletedEvent{ContestID: f.stub.contest.ID, ID: uuid.New()})
-				}
-				requireClose(t, conn, test.code)
+		t.Run(kind, func(t *testing.T) {
+			f := newWSFixture(t)
+			conn := f.connect(t, f.path(kind))
+			f.stub.change(func() {
+				f.stub.permissionErr = errors.New("access reader unavailable")
+				f.stub.validationErr = errors.New("session reader unavailable")
 			})
-		}
+			if kind == "submissions" {
+				f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: 200, SubmissionEventMeta: f.meta(f.stub.user.Id)})
+			} else {
+				f.publish(t, contestsmodel.ContestEventAnnouncementDeleted, &contestsmodel.ContestAnnouncementDeletedEvent{ContestID: f.stub.contest.ID, ID: uuid.New()})
+			}
+			require.Contains(t, readPayload(t, conn), "id")
+			f.observer.AccessReady(false)
+			requireClose(t, conn, websocket.CloseTryAgainLater)
+		})
 	}
 }
 
@@ -435,54 +414,28 @@ func TestFiltersNarrowAccessAndRequireMetadata(t *testing.T) {
 	require.NoError(t, resp.Body.Close())
 }
 
-func TestCatchUpAccessLoss(t *testing.T) {
-	for _, kind := range []string{"submissions", "contests"} {
-		for _, phase := range []string{"handshake", "queue"} {
-			for _, code := range []int{1008, 1011} {
-				t.Run(fmt.Sprintf("%s/%s/%d", kind, phase, code), func(t *testing.T) {
-					f := newWSFixture(t)
+func TestRevocationDuringAdmission(t *testing.T) {
+	f := newWSFixture(t)
+	f.stub.onPermissions = f.invalidate
+	conn := f.connect(t, f.path("submissions"))
+	requireClose(t, conn, websocket.CloseTryAgainLater)
+}
 
-					publish := func() {
-						if kind == "submissions" {
-							f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: f.meta(uuid.New()), Id: uuid.New(), State: 200})
-						} else {
-							f.publish(t, contestsmodel.ContestEventAnnouncementDeleted, &contestsmodel.ContestAnnouncementDeletedEvent{ContestID: f.stub.contest.ID, ID: uuid.New()})
-						}
-					}
-					publish()
-					revoke := func() {
-						f.stub.change(func() {
-							if code == 1008 {
-								f.stub.validationErr = pkg.ErrUnauthenticated
-							} else {
-								f.stub.validationErr = errors.New("db")
-							}
-						})
-					}
-					if phase == "handshake" {
-						f.stub.onPermissions = revoke
-					} else {
-						f.stub.onPermissions = func() { f.stub.change(func() { f.stub.onPermissions = func() { publish(); revoke() } }) }
-					}
-					if phase == "handshake" {
-						conn, response, err := f.dial(t, f.path(kind), true)
-						require.Error(t, err)
-						require.Nil(t, conn)
-						expected := 500
-						if code == 1008 {
-							expected = 401
-						}
-						require.Equal(t, expected, response.StatusCode)
-						require.NoError(t, response.Body.Close())
-					} else {
-						conn := f.connect(t, f.path(kind))
-						f.invalidate()
-						requireClose(t, conn, code)
-					}
-				})
-			}
-		}
-	}
+func TestExpiredSessionDuringAdmission(t *testing.T) {
+	f := newWSFixture(t)
+	f.stub.onPermissions = func() { f.stub.change(func() { f.stub.validationErr = pkg.ErrUnauthenticated }) }
+	conn, resp, err := f.dial(t, f.path("submissions"), true)
+	require.Error(t, err)
+	require.Nil(t, conn)
+	require.Equal(t, 401, resp.StatusCode)
+	require.NoError(t, resp.Body.Close())
+}
+
+func TestIdleSessionDeadline(t *testing.T) {
+	f := newWSFixture(t)
+	f.stub.expires = time.Now().Add(150 * time.Millisecond)
+	conn := f.connect(t, f.path("contests"))
+	requireClose(t, conn, websocket.ClosePolicyViolation)
 }
 
 func TestFreezeBoundaryJSON(t *testing.T) {

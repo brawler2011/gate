@@ -53,14 +53,14 @@ func (s *Observer) Handler() http.Handler {
 }
 
 type SubmissionsFilter struct {
-	Topics        []string
-	audience      access.ContestAudience
-	viewer        uuid.UUID
-	configuration topicConfig
-	ContestId     *uuid.UUID
-	UserId        *uuid.UUID
-	ProblemId     *uuid.UUID
-	Language      *string
+	Topics    []string
+	audience  access.ContestAudience
+	viewer    uuid.UUID
+	board     scoreboardConfig
+	ContestId *uuid.UUID
+	UserId    *uuid.UUID
+	ProblemId *uuid.UUID
+	Language  *string
 }
 
 func metaMatches(meta *submissionsmodel.SubmissionEventMeta, filter *SubmissionsFilter) bool {
@@ -118,15 +118,17 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 		subscriptionError(w, r, pkg.Wrap(pkg.ErrInvalid, err, "invalid filter"))
 		return
 	}
-	lease, err := s.admit(ctx, filter, false)
+	grant, release := s.watch(ctx, filter.ContestId)
+	defer release()
+	err = s.admit(ctx, filter, false, grant)
 	if err != nil {
 		subscriptionError(w, r, err)
 		return
 	}
+	sub := s.hub.subscribe(filter)
 	s.hub.trackScoreboard(filter)
 	defer s.hub.releaseScoreboard(filter.ContestId)
-	sub := s.hub.subscribe(filter)
-	defer s.watchLease(ctx, sub.subscription, filter, lease)()
+	sub.grant = grant
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)
@@ -134,9 +136,8 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub.attach(conn)
-	sub.onInvalidate = func(err error) { s.sendFinalSnapshot(ctx, filter, sub.conn, err) }
 	sub.run(func(event *WrappedEvent) error {
-		return s.sendSubmission(ctx, filter, event, sub.conn)
+		return s.sendSubmission(filter, event, sub.conn)
 	})
 }
 
@@ -148,7 +149,9 @@ func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 		subscriptionError(w, r, pkg.Wrap(pkg.ErrInvalid, err, "invalid filter"))
 		return
 	}
-	lease, err := s.admit(ctx, parsed, true)
+	grant, release := s.watch(ctx, parsed.ContestId)
+	defer release()
+	err = s.admit(ctx, parsed, true, grant)
 	if err != nil {
 		subscriptionError(w, r, err)
 		return
@@ -156,7 +159,7 @@ func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 	filter := &ContestsFilter{ContestId: *parsed.ContestId, Topics: parsed.Topics}
 
 	sub := s.contestsHub.subscribe(filter)
-	defer s.watchLease(ctx, sub.subscription, parsed, lease)()
+	sub.grant = grant
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)

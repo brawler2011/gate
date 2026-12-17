@@ -3,6 +3,7 @@ package observer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -51,7 +52,7 @@ func TestScoreboardProjectionIsSharedAcrossSpectators(t *testing.T) {
 			}
 			source := &scoreboardStub{accessStub: &accessStub{contest: contest}}
 			h := NewHub(source, source)
-			h.trackScoreboard(&SubmissionsFilter{ContestId: &contestID, configuration: topicConfiguration(contest)})
+			h.trackScoreboard(&SubmissionsFilter{ContestId: &contestID, board: scoreboardConfigurationAt(contest, time.Now())})
 			defer h.releaseScoreboard(&contestID)
 			for i := 0; i < 5000; i++ {
 				id := uuid.New()
@@ -125,8 +126,8 @@ func TestScoreboardFramesRespectCurrentPermissions(t *testing.T) {
 				f.stub.role = ""
 				f.stub.contest.Visibility = contestsmodel.ContestVisibilityPrivate
 			})
-			f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), SubmissionEventMeta: f.meta(uuid.New())})
-			requireClose(t, conn, websocket.ClosePolicyViolation)
+			f.invalidate()
+			requireClose(t, conn, websocket.CloseTryAgainLater)
 		})
 	}
 }
@@ -143,15 +144,23 @@ func TestFinishPublishesFinalSnapshotWithoutJudgeEvent(t *testing.T) {
 			f.hub.contests = source
 			f.hub.scoreboard = source
 			conn := f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
+			other := f.connect(t, f.path("submissions"))
+			f.stub.change(func() { f.stub.permissionErr = errors.New("no per-viewer reads") })
 			p := readPayload(t, conn)
 			require.Equal(t, true, p["replace"])
 			sb := p["scoreboard"].(map[string]any)
 			require.Equal(t, false, sb["is_frozen"])
 			require.InDelta(t, 1, sb["items"].([]any)[0].(map[string]any)["problems_solved"], 0)
-			requireClose(t, conn, websocket.CloseTryAgainLater)
+			require.Equal(t, p, readPayload(t, other))
+			board := f.hub.board(f.stub.contest.ID)
+			board.mu.Lock()
+			snapshots := source.snapshots
+			board.mu.Unlock()
+			require.Equal(t, 1, snapshots)
+			f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: 200, SubmissionEventMeta: f.meta(uuid.New())})
+			require.InDelta(t, 200, readPayload(t, conn)["state"], 0)
 		})
 	}
-
 }
 
 func TestMonitorAudienceDoesNotPublishModeratorOnlySubmissions(t *testing.T) {

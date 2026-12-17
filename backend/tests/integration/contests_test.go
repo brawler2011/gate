@@ -211,11 +211,29 @@ func (s *IntegrationTestSuite) TestCreateContestLogin() {
 	org := s.createOrganization("slug-org", "Slug Org", owner.Id)
 	ctx := withTestUser(s.ctx, owner.Id)
 	req := &corev1.CreateContestRequestModel{OrganizationID: org.ID, Title: "Spring Cup"}
-	first, err := s.client.CreateContest(ctx, req)
-	s.Require().NoError(err)
+	type creation struct {
+		contest *corev1.CreationResponseModel
+		err     error
+	}
+	start := make(chan struct{})
+	results := make(chan creation, 2)
+	for range 2 {
+		go func(input corev1.CreateContestRequestModel) {
+			<-start
+			contest, err := s.client.CreateContest(ctx, &input)
+			results <- creation{contest, err}
+		}(*req)
+	}
+	close(start)
+	a, b := <-results, <-results
+	s.Require().NoError(a.err)
+	s.Require().NoError(b.err)
+	first, second := a.contest, b.contest
+	if second.Login.Value == "spring-cup" {
+		first, second = second, first
+	}
 	s.Equal("spring-cup", first.Login.Value)
-	second, err := s.client.CreateContest(ctx, req)
-	s.Require().NoError(err)
+	s.NotEqual(first.ID, second.ID)
 	s.Regexp(`^spring-cup-[0-9a-f]{8}$`, second.Login.Value)
 	saved, err := s.contestsRepo.GetContestByLogin(ctx, org.ID, second.Login.Value)
 	s.Require().NoError(err)

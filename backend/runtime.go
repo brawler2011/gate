@@ -457,9 +457,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	}
 
 	services := []appService{
-		newService("observer access checks", func(ctx context.Context) error { return observer.RunAccessChecks(ctx, accessLoader) }, func(context.Context) error { return nil }),
 		newService("observer access listener", func(ctx context.Context) error {
-			return pgstore.Listen(ctx, pool, pgstore.AccessChannel, func() { observer.Invalidate("all") }, func(n *pgconn.Notification) { observer.Invalidate(n.Payload) })
+			return pgstore.ListenAccess(ctx, pool, observer.AccessReady, observer.Invalidate)
 		}, func(context.Context) error { return nil }),
 		newService("event listener", func(ctx context.Context) error {
 			return pgstore.Listen(ctx, pool, pgstore.EventsChannel, feed.Resync,

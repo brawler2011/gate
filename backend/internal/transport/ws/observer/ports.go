@@ -2,6 +2,7 @@ package observer
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -9,7 +10,7 @@ import (
 )
 
 type SessionValidator interface {
-	ValidateSession(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, error)
+	ValidateSession(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, time.Time, error)
 }
 
 type ContestReader interface {

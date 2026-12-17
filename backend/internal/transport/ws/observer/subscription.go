@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/gorilla/websocket"
 )
 
@@ -30,16 +31,13 @@ type websocketConnection interface {
 
 // Never close the queue: broadcast can race with connection cleanup.
 type subscription struct {
-	id           uuid.UUID
-	conn         websocketConnection
-	outbox       chan *WrappedEvent
-	done         chan struct{}
-	closeOnce    sync.Once
-	queueMu      sync.Mutex
-	verify       func() error
-	wake         chan struct{}
-	nextCheck    time.Time
-	onInvalidate func(error)
+	id        uuid.UUID
+	conn      websocketConnection
+	outbox    chan *WrappedEvent
+	done      chan struct{}
+	closeOnce sync.Once
+	queueMu   sync.Mutex
+	grant     *grant
 	// Detach must tolerate repeated calls and run outside the hub lock.
 	detach func()
 }
@@ -47,7 +45,6 @@ type subscription struct {
 func newSubscription() *subscription {
 	return &subscription{
 		id:     uuid.New(),
-		wake:   make(chan struct{}, 1),
 		outbox: make(chan *WrappedEvent, eventQueueCapacity),
 		done:   make(chan struct{}),
 	}
@@ -145,52 +142,42 @@ func (s *subscription) run(send func(*WrappedEvent) error) {
 		<-readDone
 	}()
 
-	var armed time.Time
-	var deadline <-chan time.Time
-	for {
-		if !armed.Equal(s.nextCheck) {
-			armed = s.nextCheck
-			deadline = nil
-			if !armed.IsZero() {
-				deadline = time.After(time.Until(armed))
-			}
-		}
-		var event *WrappedEvent
-		select {
-		case <-s.done:
-			return
-		case <-deadline:
-			armed = time.Time{}
-		case <-s.wake:
-		case event = <-s.outbox:
-		}
-		select {
-		case <-s.done:
-			return
-		default:
-		}
-		if s.verify != nil {
-			if err := s.verify(); err != nil {
-				if s.onInvalidate != nil {
-					s.onInvalidate(err)
-				}
-				_ = closeVerification(s.conn, err)
-				s.close("access invalidated", err)
-				return
-			}
-		}
-		if event != nil {
-			if err := send(event); err != nil {
-				s.close("write failed", err)
-				return
-			}
+	var revoked <-chan error
+	var expired <-chan time.Time
+	if g := s.grant; g != nil {
+		revoked = g.revoked
+		if !g.expires.IsZero() {
+			expired = time.After(time.Until(g.expires))
 		}
 	}
-}
-
-func (s *subscription) recheck() {
-	select {
-	case s.wake <- struct{}{}:
-	default:
+	for {
+		var event *WrappedEvent
+		var err error
+		select {
+		case <-s.done:
+			return
+		case err = <-revoked:
+		case <-expired:
+			err = pkg.ErrUnauthenticated
+		case event = <-s.outbox:
+			// A notice wins over data already waiting in the outbox.
+			select {
+			case <-s.done:
+				return
+			case err = <-revoked:
+			case <-expired:
+				err = pkg.ErrUnauthenticated
+			default:
+			}
+		}
+		if err != nil {
+			_ = closeVerification(s.conn, err)
+			s.close("access invalidated", err)
+			return
+		}
+		if err := send(event); err != nil {
+			s.close("write failed", err)
+			return
+		}
 	}
 }
