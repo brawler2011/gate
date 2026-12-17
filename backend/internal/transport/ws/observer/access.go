@@ -63,14 +63,6 @@ func (s *Observer) currentAccess(ctx context.Context, filter *SubmissionsFilter)
 	return user, &a, err
 }
 
-func submissionAccess(user accessmodel.User, a *access.ContestAccess, filter *SubmissionsFilter) bool {
-	if a == nil {
-		return user.IsAdmin()
-	}
-	own := filter.UserId == nil || *filter.UserId == user.Id
-	return a.Can(accessmodel.ContestListSubmissions) || a.Can(accessmodel.ContestViewScoreboard) || a.Can(accessmodel.ContestListOwnSubmissions) && own
-}
-
 func closeVerification(conn eventConnection, err error) error {
 	code := websocket.CloseInternalServerErr
 	switch {

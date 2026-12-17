@@ -51,7 +51,7 @@ func TestScoreboardProjectionIsSharedAcrossSpectators(t *testing.T) {
 			}
 			source := &scoreboardStub{accessStub: &accessStub{contest: contest}}
 			h := NewHub(source, source)
-			require.NoError(t, h.trackScoreboard(context.Background(), &contestID))
+			h.trackScoreboard(&SubmissionsFilter{ContestId: &contestID, configuration: topicConfiguration(contest)})
 			defer h.releaseScoreboard(&contestID)
 			for i := 0; i < 5000; i++ {
 				id := uuid.New()
@@ -96,8 +96,10 @@ func TestScoreboardFramesRespectCurrentPermissions(t *testing.T) {
 	for _, manager := range []bool{false, true} {
 		t.Run(map[bool]string{false: "spectator", true: "manager"}[manager], func(t *testing.T) {
 			f := newWSFixture(t)
-			f.stub.permissions = contestPermissions{GetMonitor: true, ManageContest: manager}
-			f.stub.contest.Settings = contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, Scoreboard: contestsmodel.Same(contestsmodel.ScopePublic), Submissions: contestsmodel.Same(contestsmodel.ScopePublic), FreezeStatus: contestsmodel.FreezeStatusFrozen, Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}
+			if manager {
+				f.stub.role = accessmodel.ContestModerator
+			}
+			f.publicSubmissions(contestsmodel.FreezeStatusFrozen)
 			source := &scoreboardStub{accessStub: f.stub}
 			f.hub.contests = source
 			f.hub.scoreboard = source
@@ -119,7 +121,10 @@ func TestScoreboardFramesRespectCurrentPermissions(t *testing.T) {
 				require.Equal(t, true, live["unfrozen"])
 				require.InDelta(t, 1, live["scoreboard"].(map[string]any)["items"].([]any)[0].(map[string]any)["problems_solved"], 0)
 			}
-			f.stub.change(func() { f.stub.permissions = contestPermissions{} })
+			f.stub.change(func() {
+				f.stub.role = ""
+				f.stub.contest.Visibility = contestsmodel.ContestVisibilityPrivate
+			})
 			f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), SubmissionEventMeta: f.meta(uuid.New())})
 			requireClose(t, conn, websocket.ClosePolicyViolation)
 		})
@@ -132,8 +137,8 @@ func TestFinishPublishesFinalSnapshotWithoutJudgeEvent(t *testing.T) {
 			f := newWSFixture(t)
 			end := time.Now().Add(300 * time.Millisecond)
 			f.stub.contest.EndTime = &end
-			f.stub.contest.Settings = contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, Scoreboard: contestsmodel.Same(contestsmodel.ScopePublic), Submissions: contestsmodel.Same(contestsmodel.ScopePublic), FreezeStatus: contestsmodel.FreezeStatus(status), Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}
-			f.stub.permissions = contestPermissions{GetContest: true, GetMonitor: true}
+			f.publicSubmissions(contestsmodel.FreezeStatus(status))
+
 			source := &scoreboardStub{accessStub: f.stub}
 			f.hub.contests = source
 			f.hub.scoreboard = source
@@ -151,8 +156,8 @@ func TestFinishPublishesFinalSnapshotWithoutJudgeEvent(t *testing.T) {
 
 func TestMonitorAudienceDoesNotPublishModeratorOnlySubmissions(t *testing.T) {
 	f := newWSFixture(t)
-	f.stub.permissions = contestPermissions{GetContest: true, GetMonitor: true}
-	f.stub.contest.Settings = contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, Scoreboard: contestsmodel.Same(contestsmodel.ScopePublic), Submissions: contestsmodel.Same(contestsmodel.ScopeModerator), FreezeStatus: contestsmodel.FreezeStatusFrozen, Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}
+
+	f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusFrozen
 	source := &scoreboardStub{accessStub: f.stub}
 	f.hub.contests = source
 	f.hub.scoreboard = source

@@ -29,9 +29,6 @@ func instant(t *time.Time) time.Time {
 	return t.UTC()
 }
 
-func scoreboardConfiguration(contest contestsmodel.Contest) scoreboardConfig {
-	return scoreboardConfigurationAt(contest, time.Now().UTC())
-}
 func scoreboardConfigurationAt(c contestsmodel.Contest, now time.Time) scoreboardConfig {
 	return scoreboardConfig{
 		Started:  c.StartTime == nil || !now.Before(*c.StartTime),
@@ -41,23 +38,17 @@ func scoreboardConfigurationAt(c contestsmodel.Contest, now time.Time) scoreboar
 	}
 }
 
-func (h *Hub) trackScoreboard(ctx context.Context, contestID *uuid.UUID) error {
-	if contestID == nil || h.contests == nil {
-		return nil
+func (h *Hub) trackScoreboard(filter *SubmissionsFilter) {
+	if filter.ContestId == nil || h.contests == nil {
+		return
 	}
+	id := *filter.ContestId
 	h.scoreboardMu.Lock()
 	defer h.scoreboardMu.Unlock()
-	if _, ok := h.scoreboardConfigurations[*contestID]; ok {
-		h.scoreboardReferences[*contestID]++
-		return nil
+	if h.scoreboardReferences[id] == 0 {
+		h.scoreboardConfigurations[id] = filter.configuration.board
 	}
-	contest, err := h.contests.GetContest(ctx, *contestID)
-	if err != nil {
-		return err
-	}
-	h.scoreboardConfigurations[*contestID] = scoreboardConfiguration(contest)
-	h.scoreboardReferences[*contestID] = 1
-	return nil
+	h.scoreboardReferences[id]++
 }
 
 func scoreboardEnvelope(scoreboard *contestsmodel.ScoreboardResponse, userID uuid.UUID, unfrozen, replace bool) ([]byte, error) {
@@ -164,13 +155,13 @@ func (s *Observer) sendFinalSnapshot(ctx context.Context, filter *SubmissionsFil
 	if err != nil || a == nil || !a.Can(accessmodel.ContestViewScoreboard) {
 		return
 	}
-	c, err := s.contests.GetContest(ctx, *filter.ContestId)
-	if err != nil || c.EndTime == nil || time.Now().Before(*c.EndTime) {
+	c := a.Facts.Contest
+	if c.EndTime == nil || a.Facts.Now.Before(*c.EndTime) {
 		return
 	}
 	h := s.hub
 	h.scoreboardMu.Lock()
-	configuration := topicConfiguration(c)
+	configuration := topicConfigurationAt(c, a.Facts.Now)
 	cached, ok := h.finalSnapshots[c.ID]
 	if !ok || !cached.configuration.equal(configuration) {
 		snapshot, err := h.scoreboard.ProjectScoreboard(ctx, c.ID, false)

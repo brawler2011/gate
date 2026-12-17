@@ -49,32 +49,20 @@ var cyrillicToLatinMap = map[rune]string{
 	'н': "n", 'о': "o", 'п': "p", 'р': "r", 'с': "s", 'т': "t", 'у': "u",
 	'ф': "f", 'х': "kh", 'ц': "ts", 'ч': "ch", 'ш': "sh", 'щ': "shch",
 	'ъ': "", 'ы': "y", 'ь': "", 'э': "e", 'ю': "yu", 'я': "ya",
-	'А': "a", 'Б': "b", 'В': "v", 'Г': "g", 'Д': "d", 'Е': "e", 'Ё': "yo",
-	'Ж': "zh", 'З': "z", 'И': "i", 'Й': "j", 'К': "k", 'Л': "l", 'М': "m",
-	'Н': "n", 'О': "o", 'П': "p", 'Р': "r", 'С': "s", 'Т': "t", 'У': "u",
-	'Ф': "f", 'Х': "kh", 'Ц': "ts", 'Ч': "ch", 'Ш': "sh", 'Щ': "shch",
-	'Ъ': "", 'Ы': "y", 'Ь': "", 'Э': "e", 'Ю': "yu", 'Я': "ya",
-	'і': "i", 'І': "i", 'ї': "yi", 'Ї': "yi", 'є': "ye", 'Є': "ye", 'ґ': "g", 'Ґ': "g",
-	'ў': "u", 'Ў': "u",
+	'і': "i", 'ї': "yi", 'є': "ye", 'ґ': "g", 'ў': "u",
 }
 
-func transliterateCyrillic(s string) string {
+func LoginFromTitle(title string) string {
 	var sb strings.Builder
-	sb.Grow(len(s))
-	for _, r := range s {
+	sb.Grow(len(title))
+	for _, r := range strings.ToLower(title) {
 		if tr, ok := cyrillicToLatinMap[r]; ok {
 			sb.WriteString(tr)
 		} else {
 			sb.WriteRune(r)
 		}
 	}
-	return sb.String()
-}
-
-func LoginFromTitle(title string) string {
-	transliterated := transliterateCyrillic(title)
-	slug := strings.ToLower(transliterated)
-	slug = nonAlphaNumRegex.ReplaceAllString(slug, "-")
+	slug := nonAlphaNumRegex.ReplaceAllString(sb.String(), "-")
 	slug = strings.Trim(slug, "-")
 	if len(slug) < 3 {
 		return SuffixedLogin("contest")

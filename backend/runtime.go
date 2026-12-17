@@ -399,7 +399,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
 	authenticate := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))
-	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, contestsRepo, draftUC)
+	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, draftUC)
 
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())

@@ -31,10 +31,11 @@ func (s *Observer) readLease(ctx context.Context, f *SubmissionsFilter, contestE
 	if a.Actor.Role != user.Role {
 		return leaseState{}, pkg.ErrConflict
 	}
-	if !contestEvents && !submissionAccess(user, a, f) {
+	list := a.Can(m.ContestListSubmissions) || a.Can(m.ContestViewScoreboard)
+	own := a.Can(m.ContestListOwnSubmissions)
+	if !contestEvents && !list && !own {
 		return leaseState{}, pkg.ErrForbidden
 	}
-	list := a.Can(m.ContestListSubmissions) || a.Can(m.ContestViewScoreboard)
 	if f.UserId != nil && *f.UserId != user.Id && !list {
 		return leaseState{}, pkg.ErrForbidden
 	}
@@ -46,16 +47,9 @@ func (s *Observer) readLease(ctx context.Context, f *SubmissionsFilter, contestE
 		state.audience = access.AudienceManagers
 	}
 	state.shared = contestEvents || list
-	state.own = a.Can(m.ContestListOwnSubmissions) && state.audience != access.AudienceManagers
+	state.own = own && state.audience != access.AudienceManagers
 
-	// Events and leases must use the same contest projection.
-	c, err := s.contests.GetContest(ctx, *f.ContestId)
-	if err != nil {
-		return leaseState{}, err
-	}
-	if !c.UpdatedAt.Equal(a.Facts.Contest.UpdatedAt) {
-		return leaseState{}, pkg.ErrConflict
-	}
+	c := a.Facts.Contest
 	now := a.Facts.Now
 	state.configuration = topicConfigurationAt(c, now)
 	state.version.Updated = c.UpdatedAt.UTC()

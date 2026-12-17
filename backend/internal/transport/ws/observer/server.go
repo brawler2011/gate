@@ -25,10 +25,9 @@ type Observer struct {
 	imports     ImportReader
 	sessions    SessionValidator
 	access      access.Loader
-	contests    ContestReader
 }
 
-func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, sessions SessionValidator, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
+func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, sessions SessionValidator, loader access.Loader, imports ImportReader) *Observer {
 	mux := http.NewServeMux()
 
 	observer := &Observer{
@@ -40,7 +39,6 @@ func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, mid
 		imports:     imports,
 		sessions:    sessions,
 		access:      loader,
-		contests:    contests,
 	}
 	mux.HandleFunc("/ws/submissions", observer.HandleSubmissions)
 	mux.HandleFunc("/ws/contests", observer.HandleContests)
@@ -125,10 +123,7 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 		subscriptionError(w, r, err)
 		return
 	}
-	if err := s.hub.trackScoreboard(ctx, filter.ContestId); err != nil {
-		subscriptionError(w, r, err)
-		return
-	}
+	s.hub.trackScoreboard(filter)
 	defer s.hub.releaseScoreboard(filter.ContestId)
 	sub := s.hub.subscribe(filter)
 	defer s.watchLease(ctx, sub.subscription, filter, lease)()
