@@ -235,9 +235,6 @@ func (m *fullMockUsersRepo) UpdateUser(ctx context.Context, params identitymodel
 	if params.Role != nil {
 		u.Role = *params.Role
 	}
-	if params.AvatarUrl != nil {
-		u.AvatarUrl = params.AvatarUrl
-	}
 	if params.ExpiresAt != nil {
 		u.ExpiresAt = params.ExpiresAt
 	}
@@ -245,6 +242,16 @@ func (m *fullMockUsersRepo) UpdateUser(ctx context.Context, params identitymodel
 		u.IsEmailVerified = *params.IsEmailVerified
 	}
 	m.users[u.Id] = u
+	return nil
+}
+
+func (m *fullMockUsersRepo) SetUserAvatar(_ context.Context, id uuid.UUID, avatarURL *string) error {
+	u, ok := m.users[id]
+	if !ok {
+		return pkg.ErrNotFound
+	}
+	u.AvatarUrl = avatarURL
+	m.users[id] = u
 	return nil
 }
 

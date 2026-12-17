@@ -194,9 +194,27 @@ func (s *IntegrationTestSuite) TestJudgePackageIsFixedForSubmission() {
 	s.EqualValues(2, next.Revision)
 }
 
-type switchGate struct{ open atomic.Bool }
+type switchGate struct {
+	open  atomic.Bool
+	ready chan struct{}
+}
 
-func (g *switchGate) Ready() bool                { return g.open.Load() }
+func newSwitchGate() *switchGate { return &switchGate{ready: make(chan struct{})} }
+
+func (g *switchGate) Open() {
+	g.open.Store(true)
+	close(g.ready)
+}
+
+func (g *switchGate) WaitReady(ctx context.Context) bool {
+	select {
+	case <-g.ready:
+		return g.open.Load()
+	case <-ctx.Done():
+		return false
+	}
+}
+
 func (g *switchGate) Admit(context.Context) bool { return g.open.Load() }
 
 func (s *IntegrationTestSuite) TestJudgeWorkerTakesQueuedJobAndNotifies() {
@@ -220,13 +238,13 @@ func (s *IntegrationTestSuite) TestJudgeWorkerTakesQueuedJobAndNotifies() {
 	}))
 	jobs := pgstore.NewJudgeJobs(s.dbPool)
 	judge := judging.NewJudgeUseCase(jobs, pgstore.NewJudgeTransactions(s.dbPool), pgstore.NewSubmissionsRepo(s.dbPool), s.unreadablePackageLoader(), nil, pgstore.NewNotifier(s.dbPool))
-	gate := &switchGate{}
+	gate := newSwitchGate()
 	wake := make(chan struct{}, 1)
 	worker := &judging.Worker{Jobs: jobs, Judge: judge, Workers: 1, Gate: gate, Wake: wake, Logger: slog.Default()}
 	running.Go(func() { _ = worker.Run(ctx) })
 	time.Sleep(2 * time.Second)
 	s.Equal(1, s.judgeJobCount(sub), "a worker that is not ready must leave the job queued")
-	gate.open.Store(true)
+	gate.Open()
 	wake <- struct{}{}
 	deadline := time.After(15 * time.Second)
 	for {

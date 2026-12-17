@@ -133,7 +133,6 @@ type UpdateUserInput struct {
 	Username        *string
 	Role            *accessmodel.UserRole
 	Email           *string
-	AvatarUrl       *string
 	ExpiresAt       *time.Time
 	IsEmailVerified *bool
 }

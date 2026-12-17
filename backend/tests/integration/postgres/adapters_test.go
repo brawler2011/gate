@@ -211,10 +211,11 @@ func TestUsersRepo_Integration(t *testing.T) {
 
 	newAvatar := "https://example.com/new_avatar.png"
 	newEmail := "new_" + suffix + "@example.com"
+	err = repo.SetUserAvatar(ctx, userID, &newAvatar)
+	require.NoError(t, err)
 	err = repo.UpdateUser(ctx, identitymodel.UpdateUserParams{
-		Id:        userID,
-		AvatarUrl: &newAvatar,
-		Email:     &newEmail,
+		Id:    userID,
+		Email: &newEmail,
 	})
 	require.NoError(t, err)
 

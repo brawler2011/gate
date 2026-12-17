@@ -225,7 +225,7 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 	d.logger.Info("go-judge parallelism", slog.Int("parallelism", parallelism), slog.String("judge_mode", string(d.cfg.Judge.Mode)))
 	status := func() (bool, []string) { return true, nil }
 	var gate interface {
-		Ready() bool
+		WaitReady(ctx context.Context) bool
 		Admit(ctx context.Context) bool
 	} = hostcheck.Open{}
 	var hostMonitor *hostcheck.Monitor

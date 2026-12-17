@@ -3,7 +3,6 @@ package postgres
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/jackc/pgerrcode"
@@ -71,8 +70,7 @@ func dbError(op string, err error) error {
 	if known, ok := constraintErrors[pgErr.ConstraintName]; ok {
 		return pkg.Wrap(known.code, wrapped, known.message)
 	}
-	// 23503 is also raised when deleting a row a NO ACTION key still references.
-	if pgErr.Code == pgerrcode.RestrictViolation || (pgErr.Code == pgerrcode.ForeignKeyViolation && strings.HasPrefix(pgErr.Message, "update or delete")) {
+	if pgErr.Code == pgerrcode.RestrictViolation {
 		return pkg.Wrap(pkg.ErrInUse, wrapped, "still in use")
 	}
 	return wrapped

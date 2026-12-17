@@ -119,8 +119,9 @@ func newQueueHarness(kind string) *queueHarness {
 		q.count = func() int { h.mu.RLock(); defer h.mu.RUnlock(); return len(h.subscribers) }
 	} else {
 		h := NewContestsHub()
+		contestFilter := &ContestFilter{ContestId: id, audience: access.AudiencePublic}
 		q.subscribe = func(conn websocketConnection) *subscription {
-			sub := h.subscribe(filter)
+			sub := h.subscribe(contestFilter)
 			sub.attach(conn)
 			return sub.subscription
 		}

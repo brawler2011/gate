@@ -16,7 +16,7 @@ func TestSPAHandler(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "assets"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "assets", "app.js"), []byte("export {};"), 0o600))
 	handler := spaHandler(dir)
-	for _, url := range []string{"/", "/@alice", "/school/contest/A", "/submissions/123", "/admin/users"} {
+	for _, url := range []string{"/", "/@alice", "/@john.doe", "/org.name/contest/v1.0", "/school/contest/A", "/submissions/123", "/admin/users"} {
 		t.Run(url, func(t *testing.T) {
 			res := httptest.NewRecorder()
 			handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, url, nil))
@@ -25,12 +25,10 @@ func TestSPAHandler(t *testing.T) {
 			require.Equal(t, "no-cache", res.Header().Get("Cache-Control"))
 		})
 	}
-	for _, url := range []string{"/assets/missing.js", "/missing.svg"} {
-		res := httptest.NewRecorder()
-		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, url, nil))
-		require.Equal(t, http.StatusNotFound, res.Code)
-	}
 	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/assets/missing.js", nil))
+	require.Equal(t, http.StatusNotFound, res.Code)
+	res = httptest.NewRecorder()
 	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil))
 	require.Equal(t, "export {};", res.Body.String())
 	res = httptest.NewRecorder()

@@ -455,7 +455,7 @@ func userDTO(u accessmodel.User) corev1.UserModel {
 
 func userProfileDTO(u identitymodel.UserProfile) corev1.UserModel {
 	var imgID corev1.OptUUID
-	if u.AvatarUrl != nil && *u.AvatarUrl != "" {
+	if u.AvatarUrl != nil {
 		if parsed, err := uuid.Parse(*u.AvatarUrl); err == nil {
 			imgID = corev1.NewOptUUID(parsed)
 		}

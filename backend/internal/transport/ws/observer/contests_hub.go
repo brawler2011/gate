@@ -11,7 +11,7 @@ import (
 
 type ContestSubscriber struct {
 	*subscription
-	filter *SubmissionsFilter
+	filter *ContestFilter
 }
 
 type ContestsHub struct {
@@ -52,7 +52,7 @@ func (h *ContestsHub) hasSubscribers() bool {
 	return len(h.subscribers) > 0
 }
 
-func (h *ContestsHub) subscribe(filter *SubmissionsFilter) *ContestSubscriber {
+func (h *ContestsHub) subscribe(filter *ContestFilter) *ContestSubscriber {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	sub := &ContestSubscriber{subscription: newSubscription(), filter: filter}
@@ -82,7 +82,7 @@ func (h *ContestsHub) broadcast(contest uuid.UUID, author *uuid.UUID, event *fra
 	h.mu.Lock()
 	for id, sub := range h.subscribers {
 		f := sub.filter
-		if *f.ContestId != contest {
+		if f.ContestId != contest {
 			continue
 		}
 		if author != nil && f.audience != access.AudienceManagers && (f.owner == nil || *f.owner != *author) {

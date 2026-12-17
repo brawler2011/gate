@@ -20,6 +20,7 @@ type IdentityTxStore interface {
 	GetUserByUsername(ctx context.Context, username string) (accessmodel.User, error)
 	GetUserByUsernameOrEmail(ctx context.Context, identifier string) (accessmodel.User, error)
 	UpdateUser(ctx context.Context, params identitymodel.UpdateUserParams) error
+	SetUserAvatar(ctx context.Context, id uuid.UUID, avatarURL *string) error
 	SetUserEmailVerified(ctx context.Context, id uuid.UUID, isVerified bool) error
 	UpdateUserPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 	UpdateUserEmail(ctx context.Context, id uuid.UUID, email string, isVerified bool) error

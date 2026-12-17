@@ -64,9 +64,10 @@ func (s *IntegrationTestSuite) TestUserRepositoryOptionalValues() {
 	expires := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 	verified := true
 	s.Require().NoError(s.usersRepo.UpdateUser(s.ctx, identitymodel.UpdateUserParams{
-		Id: user.Id, AvatarUrl: &avatar, ExpiresAt: &expires, IsEmailVerified: &verified,
+		Id: user.Id, ExpiresAt: &expires, IsEmailVerified: &verified,
 	}))
-	// nil means preserve, including nullable columns; it cannot express clearing.
+	s.Require().NoError(s.usersRepo.SetUserAvatar(s.ctx, user.Id, &avatar))
+	// nil in UpdateUser means preserve; it never clears existing fields.
 	s.Require().NoError(s.usersRepo.UpdateUser(s.ctx, identitymodel.UpdateUserParams{Id: user.Id}))
 	got, err := s.usersRepo.GetUserById(s.ctx, user.Id)
 	s.Require().NoError(err)
@@ -76,14 +77,14 @@ func (s *IntegrationTestSuite) TestUserRepositoryOptionalValues() {
 	s.True(got.IsEmailVerified)
 	s.Equal(user.Email, got.Email)
 
-	empty := ""
 	verified = false
+	s.Require().NoError(s.usersRepo.SetUserAvatar(s.ctx, user.Id, nil))
 	s.Require().NoError(s.usersRepo.UpdateUser(s.ctx, identitymodel.UpdateUserParams{
-		Id: user.Id, AvatarUrl: &empty, IsEmailVerified: &verified,
+		Id: user.Id, IsEmailVerified: &verified,
 	}))
 	got, err = s.usersRepo.GetUserById(s.ctx, user.Id)
 	s.Require().NoError(err)
-	s.Equal(&empty, got.AvatarUrl, "avatar deletion uses an empty string sentinel, not SQL NULL")
+	s.Nil(got.AvatarUrl, "avatar deletion stores SQL NULL")
 	s.False(got.IsEmailVerified, "false must not be confused with omission")
 	s.Require().NotNil(got.ExpiresAt)
 	s.True(expires.Equal(*got.ExpiresAt))

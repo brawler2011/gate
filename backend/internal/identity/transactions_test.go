@@ -50,6 +50,7 @@ type identityUsersStore interface {
 	GetUserByUsername(ctx context.Context, username string) (accessmodel.User, error)
 	GetUserByUsernameOrEmail(ctx context.Context, identifier string) (accessmodel.User, error)
 	UpdateUser(ctx context.Context, params identitymodel.UpdateUserParams) error
+	SetUserAvatar(ctx context.Context, id uuid.UUID, avatarURL *string) error
 
 	UpdateUserPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 	UpdateUserEmail(ctx context.Context, id uuid.UUID, email string, isVerified bool) error

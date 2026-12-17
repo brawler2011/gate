@@ -479,3 +479,17 @@ func TestInvalidSessionNeverDowngradesToPublicGuest(t *testing.T) {
 	require.Equal(t, 401, response.StatusCode)
 	require.NoError(t, response.Body.Close())
 }
+
+func TestContestsRejectsSubmissionParams(t *testing.T) {
+	f := newWSFixture(t)
+	for _, path := range []string{
+		"/ws/contests",
+		fmt.Sprintf("/ws/contests?contestId=%s&userId=%s", f.stub.contest.ID, uuid.New()),
+	} {
+		conn, response, err := f.dial(t, path, true)
+		require.Error(t, err, path)
+		require.Nil(t, conn)
+		require.Equal(t, http.StatusBadRequest, response.StatusCode, path)
+		require.NoError(t, response.Body.Close())
+	}
+}

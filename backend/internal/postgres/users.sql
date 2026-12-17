@@ -72,9 +72,14 @@ UPDATE users
 SET username = COALESCE(sqlc.narg(username), username),
     role = COALESCE(sqlc.narg(role), role),
     email = COALESCE(sqlc.narg(email), email),
-    avatar_url = COALESCE(sqlc.narg(avatar_url), avatar_url),
     expires_at = COALESCE(sqlc.narg(expires_at), expires_at),
     is_email_verified = COALESCE(sqlc.narg(is_email_verified), is_email_verified)
+WHERE id = @id::uuid
+RETURNING pg_notify('gate_access', 'user:' || id);
+
+-- name: SetUserAvatar :exec
+UPDATE users
+SET avatar_url = sqlc.narg(avatar_url)
 WHERE id = @id::uuid
 RETURNING pg_notify('gate_access', 'user:' || id);
 

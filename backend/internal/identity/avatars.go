@@ -16,7 +16,6 @@ import (
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	_ "golang.org/x/image/webp"
@@ -109,7 +108,7 @@ func (uc *AvatarsUseCase) UploadAvatar(
 			return err
 		}
 		oldAvatar = current.AvatarUrl
-		return store.UpdateUser(ctx, identitymodel.UpdateUserParams{Id: user.Id, AvatarUrl: &key})
+		return store.SetUserAvatar(ctx, user.Id, &key)
 	})
 
 	if err != nil {
@@ -117,7 +116,7 @@ func (uc *AvatarsUseCase) UploadAvatar(
 		return uuid.Nil(), fmt.Errorf("failed to update user avatar: %w", err)
 	}
 
-	if oldAvatar != nil && *oldAvatar != "" {
+	if oldAvatar != nil {
 		uc.deleteAvatarFile(ctx, *oldAvatar)
 	}
 	return imgID, nil
@@ -139,12 +138,11 @@ func (uc *AvatarsUseCase) DeleteAvatar(ctx context.Context, username string) err
 		if err != nil {
 			return err
 		}
-		if current.AvatarUrl == nil || *current.AvatarUrl == "" {
+		if current.AvatarUrl == nil {
 			return pkg.ErrNotFound
 		}
 		oldAvatar = *current.AvatarUrl
-		emptyURL := ""
-		return store.UpdateUser(ctx, identitymodel.UpdateUserParams{Id: user.Id, AvatarUrl: &emptyURL})
+		return store.SetUserAvatar(ctx, user.Id, nil)
 	})
 	if err != nil {
 		return err
@@ -163,8 +161,7 @@ func (uc *AvatarsUseCase) GetAvatar(ctx context.Context, username string, ifNone
 		return AvatarImage{}, fmt.Errorf("failed to get user: %w", err)
 	}
 
-	// Missing avatar keys use an empty string.
-	if user.AvatarUrl == nil || *user.AvatarUrl == "" {
+	if user.AvatarUrl == nil {
 		return AvatarImage{}, storage.ErrNotFound
 	}
 

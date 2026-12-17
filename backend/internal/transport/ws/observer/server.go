@@ -52,6 +52,12 @@ func (s *Observer) Handler() http.Handler {
 	return s.handler
 }
 
+type ContestFilter struct {
+	audience  access.ContestAudience
+	owner     *uuid.UUID
+	ContestId uuid.UUID
+}
+
 type SubmissionsFilter struct {
 	audience  access.ContestAudience
 	owner     *uuid.UUID
@@ -85,17 +91,25 @@ func (f *SubmissionsFilter) Matches(event *WrappedEvent) bool {
 	return event.submissionMeta != nil && metaMatches(event.submissionMeta, f)
 }
 
+func parseUUIDQueryParam(values []string, name string) (uuid.UUID, error) {
+	if len(values) != 1 {
+		return uuid.Nil(), fmt.Errorf("invalid %s", name)
+	}
+	id, err := uuid.Parse(values[0])
+	if err != nil || id == uuid.Nil() {
+		return uuid.Nil(), fmt.Errorf("invalid %s", name)
+	}
+	return id, nil
+}
+
 func parseSubmissionsFilter(r *http.Request) (*SubmissionsFilter, error) {
 	filter := &SubmissionsFilter{}
 	q := r.URL.Query()
 	for key, target := range map[string]**uuid.UUID{"contestId": &filter.ContestId, "userId": &filter.UserId, "problemId": &filter.ProblemId} {
 		if values, ok := q[key]; ok {
-			if len(values) != 1 {
-				return nil, fmt.Errorf("invalid %s", key)
-			}
-			id, err := uuid.Parse(values[0])
-			if err != nil || id == uuid.Nil() {
-				return nil, fmt.Errorf("invalid %s", key)
+			id, err := parseUUIDQueryParam(values, key)
+			if err != nil {
+				return nil, err
 			}
 			*target = &id
 		}
@@ -109,6 +123,24 @@ func parseSubmissionsFilter(r *http.Request) (*SubmissionsFilter, error) {
 	return filter, nil
 }
 
+func parseContestFilter(r *http.Request) (*ContestFilter, error) {
+	q := r.URL.Query()
+	values, ok := q["contestId"]
+	if !ok {
+		return nil, fmt.Errorf("missing contestId")
+	}
+	id, err := parseUUIDQueryParam(values, "contestId")
+	if err != nil {
+		return nil, err
+	}
+	for key := range q {
+		if key != "contestId" {
+			return nil, fmt.Errorf("unexpected parameter %s", key)
+		}
+	}
+	return &ContestFilter{ContestId: id}, nil
+}
+
 func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -119,7 +151,7 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 	}
 	grant, release := s.watch(ctx, filter.ContestId)
 	defer release()
-	err = s.admit(ctx, filter, false, grant)
+	err = s.admitSubmissions(ctx, filter, grant)
 	if err != nil {
 		subscriptionError(w, r, err)
 		return
@@ -133,19 +165,19 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	parsed, err := parseSubmissionsFilter(r)
-	if err != nil || parsed.ContestId == nil {
+	filter, err := parseContestFilter(r)
+	if err != nil {
 		subscriptionError(w, r, pkg.Wrap(pkg.ErrInvalid, err, "invalid filter"))
 		return
 	}
-	grant, release := s.watch(ctx, parsed.ContestId)
+	grant, release := s.watch(ctx, &filter.ContestId)
 	defer release()
-	err = s.admit(ctx, parsed, true, grant)
+	err = s.admitContest(ctx, filter, grant)
 	if err != nil {
 		subscriptionError(w, r, err)
 		return
 	}
-	sub := s.contestsHub.subscribe(parsed)
+	sub := s.contestsHub.subscribe(filter)
 	s.serve(w, r, sub.subscription, grant)
 }
 

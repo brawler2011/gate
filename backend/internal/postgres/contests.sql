@@ -140,13 +140,12 @@ JOIN problem_packages pp ON cp.package_id = pp.id
 WHERE cp.contest_id = $1
 ORDER BY cp.ordinal;
 
--- name: GetMaxContestProblemOrdinal :one
-SELECT COALESCE(MAX(ordinal), 0)::int FROM contest_problems WHERE contest_id = $1;
-
--- name: UpdateContestProblemOrdinal :exec
-UPDATE contest_problems
-SET ordinal = $3
-WHERE contest_id = $1 AND problem_id = $2;
+-- name: ReorderContestProblems :exec
+UPDATE contest_problems AS cp
+SET ordinal = o.ordinal
+FROM unnest(sqlc.arg(problem_ids)::uuid[]) WITH ORDINALITY AS p(problem_id, idx)
+JOIN unnest(sqlc.arg(ordinals)::int[]) WITH ORDINALITY AS o(ordinal, idx) USING (idx)
+WHERE cp.contest_id = sqlc.arg(contest_id)::uuid AND cp.problem_id = p.problem_id;
 
 -- name: UpdateContestProblemPackage :exec
 UPDATE contest_problems

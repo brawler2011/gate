@@ -3,6 +3,7 @@ package postgres
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/brawler2011/gate/backend/pkg"
@@ -22,7 +23,6 @@ func TestDBErrorCodes(t *testing.T) {
 		{"known constraint", &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "organizations_login_lower_idx"}, pkg.ErrOrganizationLoginTaken.Code},
 		{"unknown unique violation is a bug", &pgconn.PgError{Code: pgerrcode.UniqueViolation, ConstraintName: "judge_jobs_submission_id_revision_key"}, pkg.CodeInternal},
 		{"insert with a missing parent is a bug", &pgconn.PgError{Code: pgerrcode.ForeignKeyViolation, Message: "insert or update on table \"x\" violates foreign key constraint"}, pkg.CodeInternal},
-		{"blocked delete", &pgconn.PgError{Code: pgerrcode.ForeignKeyViolation, Message: "update or delete on table \"x\" violates foreign key constraint"}, pkg.ErrInUse.Code},
 		{"restrict", &pgconn.PgError{Code: pgerrcode.RestrictViolation}, pkg.ErrInUse.Code},
 		{"check violation is a bug", &pgconn.PgError{Code: pgerrcode.CheckViolation}, pkg.CodeInternal},
 		{"connection failure", errors.New("connection failed"), pkg.CodeInternal},
@@ -49,5 +49,15 @@ func TestConstraintErrorsNameSchemaConstraints(t *testing.T) {
 	require.NoError(t, err)
 	for name := range constraintErrors {
 		require.Contains(t, string(schema), name+" ", "constraint %s is not in the schema", name)
+	}
+}
+
+func TestForeignKeysSpecifyOnDelete(t *testing.T) {
+	schema, err := os.ReadFile("../../migrations/20261112000000_init.sql")
+	require.NoError(t, err)
+	for line := range strings.SplitSeq(string(schema), "\n") {
+		if strings.Contains(line, "FOREIGN KEY") {
+			require.Contains(t, line, "ON DELETE", "foreign key without explicit ON DELETE defaults to NO ACTION (SQLSTATE 23503 instead of 23001): %s", strings.TrimSpace(line))
+		}
 	}
 }

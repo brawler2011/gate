@@ -29,3 +29,22 @@ func TestPinned(t *testing.T) {
 		assert.Len(t, m.pinned(t.Context()), tc.want, name)
 	}
 }
+
+func TestWaitReady(t *testing.T) {
+	m := &Monitor{}
+	done := make(chan bool, 1)
+	go func() { done <- m.WaitReady(t.Context()) }()
+	m.readyChan()
+	m.mu.Lock()
+	m.checked = true
+	close(m.ready)
+	m.mu.Unlock()
+	assert.True(t, <-done)
+
+	failed := &Monitor{checked: true, reasons: []string{"unfit"}}
+	assert.False(t, failed.WaitReady(t.Context()))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	assert.False(t, (&Monitor{}).WaitReady(ctx))
+}

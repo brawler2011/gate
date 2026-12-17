@@ -22,8 +22,9 @@ const (
 // Open lets a worker take jobs without host checks, as dirty mode does.
 type Open struct{}
 
-func (Open) Ready() bool                { return true }
-func (Open) Admit(context.Context) bool { return true }
+func (Open) Ready() bool                    { return true }
+func (Open) WaitReady(context.Context) bool { return true }
+func (Open) Admit(context.Context) bool     { return true }
 
 // Monitor keeps judging closed until the host passes its checks, and closes it for good when a later check fails:
 // a restart re-verifies the host, so a contest never runs on two configurations.
@@ -38,6 +39,7 @@ type Monitor struct {
 
 	mu      sync.Mutex
 	checked bool
+	ready   chan struct{}
 	reasons []string
 	last    counters
 }
@@ -56,6 +58,28 @@ func (m *Monitor) Status() (bool, []string) {
 func (m *Monitor) Ready() bool {
 	ok, _ := m.Status()
 	return ok
+}
+
+func (m *Monitor) readyChan() <-chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ready == nil {
+		m.ready = make(chan struct{})
+		if m.checked {
+			close(m.ready)
+		}
+	}
+	return m.ready
+}
+
+// WaitReady blocks until initial host checks finish or ctx is canceled, then reports whether judging is open.
+func (m *Monitor) WaitReady(ctx context.Context) bool {
+	select {
+	case <-m.readyChan():
+		return m.Ready()
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // Admit closes judging if a hypervisor stole time from the judge cores or they were throttled since the last call.
@@ -94,6 +118,10 @@ func (m *Monitor) Run(ctx context.Context) error {
 	m.mu.Lock()
 	m.checked, m.last = true, baseline
 	m.fail(ctx, reasons)
+	if m.ready == nil {
+		m.ready = make(chan struct{})
+	}
+	close(m.ready)
 	m.mu.Unlock()
 	if len(reasons) == 0 {
 		m.Logger.InfoContext(ctx, "strict judging host checks passed", "cpus", m.Cores)

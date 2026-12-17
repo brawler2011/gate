@@ -110,6 +110,7 @@ CREATE TABLE users (
     claimed_at timestamptz,
     is_email_verified boolean DEFAULT false NOT NULL,
     CONSTRAINT users_username_check CHECK ((length((username)::text) > 0)),
+    CONSTRAINT users_avatar_url_check CHECK ((avatar_url IS NULL OR avatar_url <> ''::text)),
     CONSTRAINT users_pkey PRIMARY KEY (id),
     CONSTRAINT users_claimed_by_user_id_fkey FOREIGN KEY (claimed_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 );
@@ -551,7 +552,7 @@ CREATE TABLE contest_problems (
     created_at timestamptz DEFAULT now() NOT NULL,
     CONSTRAINT contest_problems_ordinal_check CHECK ((ordinal >= 1)),
     CONSTRAINT contest_problems_points_check CHECK ((points >= (0)::numeric)),
-    CONSTRAINT contest_problems_contest_id_ordinal_key UNIQUE (contest_id, ordinal),
+    CONSTRAINT contest_problems_contest_id_ordinal_key UNIQUE (contest_id, ordinal) DEFERRABLE INITIALLY IMMEDIATE,
     CONSTRAINT contest_problems_pkey PRIMARY KEY (contest_id, problem_id),
     CONSTRAINT contest_problems_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE CASCADE,
     CONSTRAINT contest_problems_package_id_fkey FOREIGN KEY (package_id) REFERENCES problem_packages(id) ON DELETE RESTRICT,
@@ -759,7 +760,7 @@ CREATE TABLE submissions (
     CONSTRAINT submissions_pkey PRIMARY KEY (id),
     CONSTRAINT submissions_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE SET NULL,
     CONSTRAINT submissions_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL,
-    CONSTRAINT submissions_package_id_fkey FOREIGN KEY (package_id) REFERENCES problem_packages(id),
+    CONSTRAINT submissions_package_id_fkey FOREIGN KEY (package_id) REFERENCES problem_packages(id) ON DELETE RESTRICT,
     CONSTRAINT submissions_problem_id_fkey FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE SET NULL
 );
 CREATE INDEX submissions_contest_problem_idx ON submissions USING btree (contest_id, problem_id);
