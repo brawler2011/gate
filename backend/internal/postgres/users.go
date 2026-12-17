@@ -133,7 +133,6 @@ func (r *UsersRepo) UpdateUser(
 		Username:        params.Username,
 		Role:            params.Role,
 		Email:           params.Email,
-		AvatarUrl:       params.AvatarUrl,
 		ExpiresAt:       params.ExpiresAt,
 		IsEmailVerified: params.IsEmailVerified,
 	})
@@ -141,6 +140,17 @@ func (r *UsersRepo) UpdateUser(
 		return dbError("update user", err)
 	}
 
+	return nil
+}
+
+func (r *UsersRepo) SetUserAvatar(ctx context.Context, id uuid.UUID, avatarURL *string) error {
+	err := r.queries.SetUserAvatar(ctx, sqlc.SetUserAvatarParams{
+		ID:        id,
+		AvatarUrl: avatarURL,
+	})
+	if err != nil {
+		return dbError("set user avatar", err)
+	}
 	return nil
 }
 

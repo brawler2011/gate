@@ -20,9 +20,9 @@ const (
 
 // Gate holds jobs in the queue while the host is unfit to judge.
 type Gate interface {
-	// Ready is cheap enough for idle loops.
-	Ready() bool
-	// Admit checks the host right before a job.
+	// WaitReady blocks until initial host checks finish or ctx is canceled, then reports whether judging is open.
+	WaitReady(ctx context.Context) bool
+	// Admit checks the host right before taking a job.
 	Admit(ctx context.Context) bool
 }
 
@@ -47,10 +47,14 @@ func (w *Worker) Run(ctx context.Context) error {
 }
 
 func (w *Worker) loop(ctx context.Context, logger *slog.Logger) {
+	if !w.Gate.WaitReady(ctx) {
+		<-ctx.Done()
+		return
+	}
 	for ctx.Err() == nil {
-		if !w.Gate.Ready() {
-			sleep(ctx, nil, time.Second)
-			continue
+		if !w.Gate.Admit(ctx) {
+			<-ctx.Done()
+			return
 		}
 		job, ok, err := w.Jobs.ClaimNext(ctx)
 		if err != nil {
@@ -60,13 +64,6 @@ func (w *Worker) loop(ctx context.Context, logger *slog.Logger) {
 		}
 		if !ok {
 			sleep(ctx, w.Wake, pollInterval)
-			continue
-		}
-		if !w.Gate.Admit(ctx) {
-			if err := w.Jobs.Release(context.WithoutCancel(ctx), job); err != nil {
-				logger.ErrorContext(ctx, "release judge job", "job_id", job.ID, "error", err)
-			}
-			sleep(ctx, nil, retryDelay)
 			continue
 		}
 		_ = w.judge(ctx, job, logger.With("submission_id", job.SubmissionID, "job_id", job.ID, "attempt", job.Attempt))

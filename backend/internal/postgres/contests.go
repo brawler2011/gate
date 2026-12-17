@@ -238,42 +238,22 @@ func (r *ContestsRepo) DeleteContestProblem(ctx context.Context, c contestsmodel
 }
 
 func (r *ContestsRepo) ReorderContestProblems(ctx context.Context, contestId uuid.UUID, problems []contestsmodel.ContestProblemReorderItem) error {
-	q := r.queries
-
-	// Temporary positions must exceed existing and requested ordinals to avoid uniqueness conflicts.
-	maximum, err := q.GetMaxContestProblemOrdinal(ctx, contestId)
-	if err != nil {
+	if len(problems) == 0 {
+		return nil
+	}
+	problemIDs := make([]uuid.UUID, len(problems))
+	ordinals := make([]int32, len(problems))
+	for i, p := range problems {
+		problemIDs[i] = p.ProblemID
+		ordinals[i] = p.Position
+	}
+	if err := r.queries.ReorderContestProblems(ctx, sqlc.ReorderContestProblemsParams{
+		ContestID:  contestId,
+		ProblemIds: problemIDs,
+		Ordinals:   ordinals,
+	}); err != nil {
 		return dbError("reorder contest problems", err)
 	}
-	for _, p := range problems {
-		maximum = max(maximum, p.Position)
-	}
-	if int64(maximum)+int64(len(problems)) > math.MaxInt32 {
-		return pkg.Wrap(pkg.ErrInvalid, nil, "problem ordinals exceed the supported range")
-	}
-	for i, p := range problems {
-		tempOrdinal := maximum + safeInt32(i+1)
-		err := q.UpdateContestProblemOrdinal(ctx, sqlc.UpdateContestProblemOrdinalParams{
-			ContestID: contestId,
-			ProblemID: p.ProblemID,
-			Ordinal:   tempOrdinal,
-		})
-		if err != nil {
-			return dbError("reorder contest problems", err)
-		}
-	}
-
-	for _, p := range problems {
-		err := q.UpdateContestProblemOrdinal(ctx, sqlc.UpdateContestProblemOrdinalParams{
-			ContestID: contestId,
-			ProblemID: p.ProblemID,
-			Ordinal:   p.Position,
-		})
-		if err != nil {
-			return dbError("reorder contest problems", err)
-		}
-	}
-
 	return nil
 }
 
