@@ -274,7 +274,7 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("prepare batch user credentials: %w", err)
 	}
 
 	var resultItems []organizationsmodel.BatchCreatedUserItem

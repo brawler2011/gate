@@ -14,10 +14,9 @@ import (
 )
 
 type failingReadSeeker struct {
-	reader io.Reader
+	io.Reader
 }
 
-func (f failingReadSeeker) Read(p []byte) (int, error) { return f.reader.Read(p) }
 func (f failingReadSeeker) Seek(int64, int) (int64, error) { return 0, nil }
 
 func TestLocalUploadFailurePreservesPreviousObject(t *testing.T) {
@@ -28,7 +27,7 @@ func TestLocalUploadFailurePreservesPreviousObject(t *testing.T) {
 	require.NoError(t, err)
 	defer original.Close()
 	failure := errors.New("interrupted reader")
-	reader := failingReadSeeker{reader: io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(failure))}
+	reader := failingReadSeeker{io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(failure))}
 	require.ErrorIs(t, store.UploadFile(ctx, "bucket", "package.zip", reader, "application/zip"), failure)
 	fresh, _, err := store.DownloadFile(ctx, "bucket", "package.zip", nil)
 	require.NoError(t, err)
