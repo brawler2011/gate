@@ -617,7 +617,8 @@ func TestImportLinksPCMS2StatementPDF(t *testing.T) {
 	plan, err := importDir(t, unpack(t, "pcms2-pdf-statement"), nil)
 	require.NoError(t, err)
 	defer plan.Close()
-	require.Equal(t, `\includegraphics{statement-en.pdf}`, plan.draft.Statement("en").Legend)
+	require.Equal(t, "statement-en.pdf", plan.draft.Statement("en").PDF)
+	require.Empty(t, plan.draft.Statement("en").Legend)
 	require.Equal(t, "statement-en.pdf", plan.draft.Assets[0].Name)
 	require.NoError(t, plan.draft.Validate(importQuotas))
 }

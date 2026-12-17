@@ -48,7 +48,7 @@ func Files(lang string) map[string][]byte {
 }
 
 // Version keys stored booklets: bump it whenever NewDocument, olymp.sty or a language file print differently.
-const Version = 4
+const Version = 5
 
 // Order is the order of sections in a statement; macros a section defines apply in the sections after it.
 var Order = []string{"legend", "input", "output", "interaction", "scoring", "notes"}
@@ -72,7 +72,9 @@ type Problem struct {
 	InputFile, OutputFile string
 	// Sections in Order; empty ones are left out.
 	Sections []Section
-	Samples  []Sample
+	// PDF names a PDF asset holding the whole statement, included verbatim with pdfpages.
+	PDF     string
+	Samples []Sample
 	// Assets is the directory of the problem's images, relative to the document.
 	Assets string
 }
@@ -136,22 +138,28 @@ func NewDocument(c Contest) Document {
 	var spans []span
 	w.text("\\documentclass[11pt,a4paper,oneside]{article}\n")
 	w.text("\\usepackage{amsmath,amssymb}\n\\usepackage{graphicx}\n")
+	for _, p := range c.Problems {
+		if p.PDF != "" {
+			w.text("\\usepackage{pdfpages}\n")
+			break
+		}
+	}
 	w.text(fmt.Sprintf("\\usepackage[%s]{olymp}\n", c.Language))
 	// Kattis statements link with \href; hyperref goes last, as it redefines other packages' commands.
 	w.text("\\usepackage[hidelinks]{hyperref}\n")
-	w.text(fmt.Sprintf("\\contest{%s}{%s}{%s}\n", escape(c.Title), escape(c.Place), escape(c.Date)))
-	if c.Date == "" {
-		// olymp.sty ends the header line with \\, which fails after an empty paragraph.
-		header := "\\thecontestname"
-		if strings.TrimSpace(c.Place) != "" {
-			header += "\\par\\thecontestlocation"
-		}
-		w.text("\\DeclareRobustCommand{\\contestname}{" + header + "\\strut}\n")
-	}
+	w.text(fmt.Sprintf("\\contest{%s}{%s}{%s}\n", escape(c.Title), escape(strings.TrimSpace(c.Place)), escape(strings.TrimSpace(c.Date))))
 	w.text("\\binoppenalty=10000\n\\relpenalty=10000\n\\begin{document}\n")
 	for i, p := range c.Problems {
 		if i > 0 {
 			w.text("\\newpage\n")
+		}
+		if p.PDF != "" {
+			pdfPath := p.PDF
+			if p.Assets != "" {
+				pdfPath = p.Assets + "/" + p.PDF
+			}
+			w.text(fmt.Sprintf("\\includepdf[pages=-]{%s}\n", pdfPath))
+			continue
 		}
 		name := p.Title
 		if p.Letter != "" {

@@ -10,9 +10,6 @@ import (
 	"strings"
 )
 
-// Placeholder until the strict-mode PoC measures real noise.
-const maxFrequencyDrift = 0.02
-
 // Under this many reference cycles, about a millisecond, a core did too little work to show its frequency.
 const minReferenceCycles = 1_000_000
 
@@ -123,7 +120,7 @@ func readUint(path string) (uint64, error) {
 	return n, nil
 }
 
-func (after counters) changed(before counters) []string {
+func (after counters) changed(before counters, maxDrift float64) []string {
 	var f findings
 	for c, a := range after {
 		b, ok := before[c]
@@ -144,7 +141,7 @@ func (after counters) changed(before counters) []string {
 		ref, del := cppcDelta(a.reference, b.reference), cppcDelta(a.delivered, b.delivered)
 		if a.hasCPPC && ref >= minReferenceCycles {
 			ratio := float64(del) / float64(ref) / a.expected
-			if ratio < 1-maxFrequencyDrift || ratio > 1+maxFrequencyDrift {
+			if ratio < 1-maxDrift || ratio > 1+maxDrift {
 				f.add("cpu%d ran at %.1f%% of its fixed frequency", c, ratio*100)
 			}
 		}

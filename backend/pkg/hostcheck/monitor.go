@@ -94,7 +94,7 @@ func (m *Monitor) Admit(ctx context.Context) bool {
 		m.fail(ctx, []string{err.Error()})
 		return false
 	}
-	reasons := now.changed(m.last)
+	reasons := now.changed(m.last, m.Host.maxFrequencyDrift())
 	m.last = now
 	m.fail(ctx, reasons)
 	return len(reasons) == 0
@@ -159,7 +159,7 @@ func (m *Monitor) calibrate(ctx context.Context) (counters, []string) {
 	if err != nil {
 		return nil, append(reasons, err.Error())
 	}
-	return after, append(reasons, after.changed(before)...)
+	return after, append(reasons, after.changed(before, m.Host.maxFrequencyDrift())...)
 }
 
 // pinned checks that go-judge runs one program per judge core at a time, each on its own core:

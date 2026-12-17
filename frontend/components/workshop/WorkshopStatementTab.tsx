@@ -87,20 +87,35 @@ const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
         {(query.isFetching || statement !== debounced) && <Loader size="xs" />}
       </Group>
       {query.error && <Alert color="red" style={{whiteSpace: "pre-wrap"}}>{previewError(query.error)}</Alert>}
-      {shown && (
-        <Stack gap="md" opacity={query.error ? 0.5 : 1}>
-          <Text fw={700} size="xl">
-            {statement.title.trim() || draft.title}
-          </Text>
-          {SITE_ORDER_BEFORE_SAMPLES.map(section)}
-          <ProblemSamples samples={shown.samples} />
-          {shown.pending_samples > 0 && (
-            <Text size="sm" c="dimmed">
-              Примеров, которые появятся после сборки: {shown.pending_samples}
-            </Text>
+      {statement.pdf ? (
+        <>
+          {assetUrl(statement.pdf) ? (
+            <iframe
+              src={assetUrl(statement.pdf)}
+              title={statement.pdf}
+              style={{width: "100%", height: "65vh", border: "1px solid var(--mantine-color-default-border)", borderRadius: "var(--mantine-radius-sm)"}}
+            />
+          ) : (
+            <Alert color="red">PDF-файл «{statement.pdf}» не найден среди ассетов.</Alert>
           )}
-          {SITE_ORDER_AFTER_SAMPLES.map(section)}
-        </Stack>
+          {section("tutorial")}
+        </>
+      ) : (
+        shown && (
+          <Stack gap="md" opacity={query.error ? 0.5 : 1}>
+            <Text fw={700} size="xl">
+              {statement.title.trim() || draft.title}
+            </Text>
+            {SITE_ORDER_BEFORE_SAMPLES.map(section)}
+            <ProblemSamples samples={shown.samples} />
+            {shown.pending_samples > 0 && (
+              <Text size="sm" c="dimmed">
+                Примеров, которые появятся после сборки: {shown.pending_samples}
+              </Text>
+            )}
+            {SITE_ORDER_AFTER_SAMPLES.map(section)}
+          </Stack>
+        )
       )}
     </Stack>
   );
@@ -176,8 +191,14 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
   const {save, isSaving} = useSaveDraft(problemId);
   const stored = draft.statements.find((s) => s.language === language) ?? emptyStatement(language);
   const [statement, setLocal] = useState(stored);
-  const changed = statement.title !== stored.title || STATEMENT_SECTIONS.some((key) => statement[key] !== stored[key]);
-  const sections = STATEMENT_SECTIONS.filter((key) => key !== "interaction" || isInteractive(draft.type) || stored.interaction !== "");
+  const changed =
+    statement.title !== stored.title
+    || (statement.pdf ?? "") !== (stored.pdf ?? "")
+    || STATEMENT_SECTIONS.some((key) => statement[key] !== stored[key]);
+  const pdfAssets = draft.assets.filter((a) => a.name.toLowerCase().endsWith(".pdf")).map((a) => a.name);
+  const sections = statement.pdf
+    ? (["tutorial"] as StatementSection[])
+    : STATEMENT_SECTIONS.filter((key) => key !== "interaction" || isInteractive(draft.type) || stored.interaction !== "");
   return (
     <Grid gutter="lg">
       <Grid.Col span={{base: 12, md: 3}}>
@@ -209,6 +230,22 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
                 value={statement.title}
                 onChange={(e) => setLocal({...statement, title: e.currentTarget.value})}
               />
+              {(pdfAssets.length > 0 || statement.pdf) && (
+                <Select
+                  label="PDF-условие (вместо LaTeX-секций)"
+                  placeholder="Использовать LaTeX-секции"
+                  clearable
+                  data={[...new Set([...pdfAssets, ...(statement.pdf ? [statement.pdf] : [])])]}
+                  value={statement.pdf || null}
+                  onChange={(value) =>
+                    setLocal(
+                      value
+                        ? {...statement, legend: "", input: "", output: "", notes: "", interaction: "", scoring: "", pdf: value}
+                        : {...statement, pdf: undefined},
+                    )
+                  }
+                />
+              )}
               {sections.map((key) => (
                 <Textarea
                   key={key}

@@ -95,6 +95,14 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		}
 		p.Library = append(p.Library, spec.File{Name: name, Path: rel, System: true})
 	}
+	for language, pdf := range manifest.StatementPDFs {
+		s := statements[language]
+		if s == nil {
+			s = &spec.Statement{Language: language}
+			statements[language] = s
+		}
+		s.PDF = pdf
+	}
 	for language, title := range manifest.Titles {
 		if statements[language] == nil {
 			return nil, spec.Fail(pkg.ErrUnknown, "problem.yaml", language, "title in %s has no statement", language)

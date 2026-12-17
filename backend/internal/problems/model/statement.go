@@ -2,6 +2,7 @@ package problemsmodel
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg/statement"
 )
@@ -37,6 +38,12 @@ func (s *DraftStatement) Sections() []statement.Section {
 
 // SiteSections are the sections the site shows: the printed ones and the tutorial.
 func (s *DraftStatement) SiteSections() []statement.Section {
+	if s.PDF != "" {
+		if strings.TrimSpace(s.Tutorial) == "" {
+			return nil
+		}
+		return []statement.Section{{Name: "tutorial", Text: s.Tutorial}}
+	}
 	return append(s.Sections(), statement.Section{Name: "tutorial", Text: s.Tutorial})
 }
 
@@ -45,7 +52,7 @@ func PrintedProblem(title string, limits PrintedLimits, s DraftStatement, sample
 	if s.Title != "" {
 		title = s.Title
 	}
-	p := statement.Problem{Title: title, TimeLimitMs: limits.TimeLimitMs, MemoryLimitMb: limits.MemoryLimitMb, InputFile: limits.InputFile, OutputFile: limits.OutputFile, Sections: s.Sections(), Assets: "assets"}
+	p := statement.Problem{Title: title, TimeLimitMs: limits.TimeLimitMs, MemoryLimitMb: limits.MemoryLimitMb, InputFile: limits.InputFile, OutputFile: limits.OutputFile, Sections: s.Sections(), PDF: s.PDF, Assets: "assets"}
 	for _, sample := range samples {
 		p.Samples = append(p.Samples, statement.Sample{Input: sample.Input, Output: sample.Output})
 	}

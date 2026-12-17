@@ -130,10 +130,10 @@ type execution struct {
 	// What the time rule found wrong with a solution's run times, by name; timeFailure stops the build.
 	timing      map[string]string
 	timeFailure error
-	// rule settles the time limit: the draft's, or strictRule on a strict host without one. given is the limit strict mode set aside.
-	rule     *spec.TimeRule
-	given    *int
-	warnings []string
+	// rule settles the time limit: the draft's, or strictRule on a strict host without one.
+	rule        *spec.TimeRule
+	timeLimitMs *int
+	warnings    []string
 	// Runs of generators that write tests as files, by command; tests with the same command share one run.
 	runsMu sync.Mutex
 	runs   map[string]*generatorRun
@@ -178,7 +178,7 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 	if err := os.Mkdir(work, 0700); err != nil {
 		return uuid.Nil(), fmt.Errorf("mkdir: %w", err)
 	}
-	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
+	e := &execution{pipeline: p, build: b, dir: &directory{root: work, remaining: int64(s.Limits.DiskBytes), maxFiles: s.Limits.FileCount}, sandbox: sandbox.NewSandbox(p.Client, p.Languages), timeLimitMs: b.Snapshot.Draft.TimeLimitMs, compiled: make(map[string]compilation), samples: []model.Sample{}, solutions: map[string][]judging.TestResult{}, uncompiled: map[string]bool{}, timing: map[string]string{}, runs: map[string]*generatorRun{}}
 	defer e.releaseComponents()
 	if err := e.materialize(ctx); err != nil {
 		return uuid.Nil(), fail("materialize", 0, "infrastructure", err)
@@ -187,9 +187,6 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 	local := map[uuid.UUID]archive.BuiltTest{}
 	for id, t := range e.tests {
 		local[id] = archive.BuiltTest{Input: filepath.Join(work, t.Input), Answer: filepath.Join(work, t.Answer)}
-	}
-	if e.pkg, err = archive.Layout(e.build.Snapshot.Draft, p.Languages, local); err != nil {
-		return uuid.Nil(), fail("package", 0, "infrastructure", err)
 	}
 	if err := e.compile(ctx); err != nil {
 		return uuid.Nil(), err
@@ -202,6 +199,10 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 	}
 	if err := e.runTests(ctx); err != nil {
 		return uuid.Nil(), err
+	}
+	// Layout after runTests so the manifest gets the final (possibly derived) time limit without mutating it.
+	if e.pkg, err = archive.Layout(e.finalDraft(), p.Languages, local); err != nil {
+		return uuid.Nil(), fail("package", 0, "infrastructure", err)
 	}
 	if err := e.checkSolutions(ctx); err != nil {
 		return uuid.Nil(), err
@@ -230,8 +231,7 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 			return uuid.Nil(), err
 		}
 	}
-	// The run may have derived the time limit into the execution's draft.
-	index := model.NewPackageIndex(e.build.Snapshot.Draft, statements, pdfs, e.samples, files)
+	index := model.NewPackageIndex(e.finalDraft(), statements, pdfs, e.samples, files)
 	if len(s.Draft.Graders) > 0 {
 		index.Languages = p.Languages.Graded(s.Draft.GraderNames(), s.Draft.SolutionName)
 	}
@@ -299,9 +299,15 @@ func (e *execution) uploadFiles(ctx context.Context, path string) (*model.Stored
 	return &object, nil
 }
 
+func (e *execution) finalDraft() model.Draft {
+	d := e.build.Snapshot.Draft
+	d.TimeLimitMs = e.timeLimitMs
+	return d
+}
+
 // typeset makes the site's HTML and the PDF of each statement, so authors, not participants, meet LaTeX errors.
 func (e *execution) typeset(ctx context.Context) ([]model.BuiltStatement, []model.StatementPDF, error) {
-	d := e.build.Snapshot.Draft
+	d := e.finalDraft()
 	limits := model.PrintedLimits{TimeLimitMs: d.TimeLimitMs, MemoryLimitMb: d.MemoryLimitMb, InputFile: d.InputFile, OutputFile: d.OutputFile}
 	built := make([]model.BuiltStatement, 0, len(d.Statements))
 	var pdfs []model.StatementPDF
@@ -311,18 +317,30 @@ func (e *execution) typeset(ctx context.Context) ([]model.BuiltStatement, []mode
 			return nil, nil, fail("statements", 0, typesetKind(err), fmt.Errorf("%s statement: %w", s.Language, err))
 		}
 		built = append(built, model.BuiltStatement{DraftStatement: s, HTML: html})
-		files := statement.Files(s.Language)
-		for _, a := range d.Assets {
-			data, err := os.ReadFile(filepath.Join(e.dir.root, "objects", a.ObjectID.String()))
+		var pdf []byte
+		if s.PDF != "" {
+			idx := slices.IndexFunc(d.Assets, func(a model.DraftAsset) bool { return a.Name == s.PDF })
+			if idx < 0 {
+				return nil, nil, fail("statements", 0, "author", fmt.Errorf("%s statement: PDF asset %q not found", s.Language, s.PDF))
+			}
+			pdf, err = os.ReadFile(filepath.Join(e.dir.root, "objects", d.Assets[idx].ObjectID.String()))
 			if err != nil {
 				return nil, nil, fail("statements", 0, "infrastructure", err)
 			}
-			files["assets/"+a.Name] = data
-		}
-		doc := statement.NewDocument(statement.Contest{Title: d.Title, Language: s.Language, Problems: []statement.Problem{model.PrintedProblem(d.Title, limits, s, e.samples)}})
-		pdf, err := e.pipeline.Typeset.PDF(ctx, doc.Source, files)
-		if err != nil {
-			return nil, nil, fail("statements", 0, typesetKind(err), fmt.Errorf("%s statement: %w", s.Language, doc.Explain(err)))
+		} else {
+			files := statement.Files(s.Language)
+			for _, a := range d.Assets {
+				data, err := os.ReadFile(filepath.Join(e.dir.root, "objects", a.ObjectID.String()))
+				if err != nil {
+					return nil, nil, fail("statements", 0, "infrastructure", err)
+				}
+				files["assets/"+a.Name] = data
+			}
+			doc := statement.NewDocument(statement.Contest{Title: d.Title, Language: s.Language, Problems: []statement.Problem{model.PrintedProblem(d.Title, limits, s, e.samples)}})
+			pdf, err = e.pipeline.Typeset.PDF(ctx, doc.Source, files)
+			if err != nil {
+				return nil, nil, fail("statements", 0, typesetKind(err), fmt.Errorf("%s statement: %w", s.Language, doc.Explain(err)))
+			}
 		}
 		sum := sha256.Sum256(pdf)
 		digest := hex.EncodeToString(sum[:])
@@ -798,14 +816,15 @@ func (e *execution) runTests(ctx context.Context) error {
 	d := &e.build.Snapshot.Draft
 	tests := d.Tests
 	e.rule = d.TimeRule
+	derive := d.TimeLimitMs == nil
 	if e.pipeline.Strict && d.Type != "output-only" {
 		if e.rule == nil {
 			e.rule = &strictRule
 		}
-		e.given, d.TimeLimitMs = d.TimeLimitMs, nil
+		derive = true
 	}
 	limit := e.build.Snapshot.Limits.TimeCeiling
-	if d.TimeLimitMs != nil {
+	if !derive {
 		limit = time.Duration(*d.TimeLimitMs) * time.Millisecond
 	}
 	first := func(sol *model.DraftSolution) bool { return e.rule == nil || sol.MustPass() }
@@ -826,7 +845,7 @@ func (e *execution) runTests(ctx context.Context) error {
 			e.samples = append(e.samples, *r.sample)
 		}
 	}
-	if e.rule == nil || !e.settleTimeLimit() {
+	if e.rule == nil || !e.settleTimeLimit(derive) {
 		return nil
 	}
 	rest := []string{}
@@ -838,7 +857,7 @@ func (e *execution) runTests(ctx context.Context) error {
 	if len(rest) == 0 {
 		return nil
 	}
-	tl := *d.TimeLimitMs
+	tl := *e.timeLimitMs
 	margin := time.Duration(math.Ceil(float64(tl)*e.rule.TLEFactor)) * time.Millisecond
 	rejudged := make([]map[string]judging.TestResult, len(tests))
 	err = ordered(ctx, len(tests), e.pipeline.Parallelism, func(ctx context.Context, i int) error {
@@ -892,7 +911,7 @@ func (e *execution) rejudge(ctx context.Context, test model.DraftTest, names []s
 
 // settleTimeLimit derives a missing limit from the accepted solutions, or checks that they fit the given one.
 // It reports false when they failed, which checkSolutions reports, so the rest need not run.
-func (e *execution) settleTimeLimit() bool {
+func (e *execution) settleTimeLimit(derive bool) bool {
 	d := &e.build.Snapshot.Draft
 	rule := e.rule
 	var slowest time.Duration
@@ -905,7 +924,7 @@ func (e *execution) settleTimeLimit() bool {
 		accepted = true
 		for _, t := range e.solutions[sol.Name] {
 			if t.Verdict != sandbox.StatusOK {
-				if t.Verdict == sandbox.StatusTLE && d.TimeLimitMs == nil {
+				if t.Verdict == sandbox.StatusTLE && derive {
 					e.timing[sol.Name] = fmt.Sprintf("the build runs accepted solutions for at most %s while it derives the time limit", e.build.Snapshot.Limits.TimeCeiling)
 				}
 				return false
@@ -913,15 +932,15 @@ func (e *execution) settleTimeLimit() bool {
 			slowest = max(slowest, time.Duration(t.Time))
 		}
 	}
-	if d.TimeLimitMs == nil {
+	if derive {
 		switch {
 		case accepted:
 			tl := rule.Derive(slowest)
-			d.TimeLimitMs, e.pkg.Manifest.Limits.TimeMs = &tl, tl
+			e.timeLimitMs = &tl
 			return true
-		case e.given != nil:
-			d.TimeLimitMs = e.given
-			e.warnings = append(e.warnings, fmt.Sprintf("no accepted solution runs, so the package's time limit of %d ms is not checked on this host", *e.given))
+		case d.TimeLimitMs != nil:
+			e.timeLimitMs = d.TimeLimitMs
+			e.warnings = append(e.warnings, fmt.Sprintf("no accepted solution runs, so the package's time limit of %d ms is not checked on this host", *d.TimeLimitMs))
 			return true
 		default:
 			e.timeFailure = errors.New("the time limit is derived from accepted solutions, but none runs")

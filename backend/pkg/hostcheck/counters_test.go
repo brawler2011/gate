@@ -45,7 +45,7 @@ func TestCountersChanged(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			after, err := counterHost(t, tc.files).counters([]int{2})
 			require.NoError(t, err)
-			got := after.changed(before)
+			got := after.changed(before, DefaultMaxFrequencyDrift)
 			if tc.want == "" {
 				assert.Empty(t, got)
 			} else if assert.Len(t, got, 1) {
@@ -64,7 +64,7 @@ func TestCPPC32BitWrap(t *testing.T) {
 	// Both wrapped: 2,000,000 reference and 1,600,000 delivered cycles, a 20% slowdown.
 	after, err := counterHost(t, ctrs(1_032_704, 632_704)).counters([]int{2})
 	require.NoError(t, err)
-	got := after.changed(before)
+	got := after.changed(before, DefaultMaxFrequencyDrift)
 	require.Len(t, got, 1)
 	assert.Contains(t, got[0], "ran at 80.0%")
 	// Only reference wrapped, at full speed.
@@ -72,7 +72,7 @@ func TestCPPC32BitWrap(t *testing.T) {
 	require.NoError(t, err)
 	after, err = counterHost(t, ctrs(1_032_704, 1_002_000_000)).counters([]int{2})
 	require.NoError(t, err)
-	assert.Empty(t, after.changed(before))
+	assert.Empty(t, after.changed(before, DefaultMaxFrequencyDrift))
 }
 
 func TestIntelThrottleCount(t *testing.T) {
@@ -86,7 +86,7 @@ func TestIntelThrottleCount(t *testing.T) {
 	require.NoError(t, err)
 	after, err := counterHost(t, intel("5")).counters([]int{2})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"cpu2 was thermally throttled 2 times"}, after.changed(before))
+	assert.Equal(t, []string{"cpu2 was thermally throttled 2 times"}, after.changed(before, DefaultMaxFrequencyDrift))
 }
 
 func TestNoThrottleSignalFails(t *testing.T) {

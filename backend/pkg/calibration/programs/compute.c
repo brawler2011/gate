@@ -12,7 +12,6 @@ int main(void) {
 		x ^= x << 17;
 		s += x * 2685821657736338717ull;
 	}
-	printf("%llu\n", (unsigned long long)s);
-	fprintf(stderr, "%d\n", sched_getcpu());
+	printf("%d %llu\n", sched_getcpu(), (unsigned long long)s);
 	return 0;
 }

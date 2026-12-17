@@ -3913,6 +3913,9 @@ components:
         tutorial:
           description: Shown on the site only, as contest settings allow; statement PDFs leave it out.
           type: string
+        pdf:
+          description: Names a .pdf asset holding the whole statement instead of LaTeX sections.
+          type: string
     ProblemDraftGroup:
       description: >-
         A test group scoring its tests and subgroups, taken in the order of
@@ -5024,6 +5027,9 @@ components:
           type: string
         tutorial:
           type: string
+        pdf:
+          description: Non-empty when the statement is a standalone PDF asset rather than HTML sections.
+          type: string
         samples:
           type: array
           items:
@@ -5130,6 +5136,9 @@ components:
         tutorial:
           type: string
           description: Empty unless the contest settings show tutorials to the caller.
+        pdf:
+          type: string
+          description: Non-empty when the statement is a standalone PDF asset rather than HTML sections.
         created_at:
           type: string
           format: date-time

@@ -38,6 +38,7 @@ type Statement struct {
 	Interaction  string `json:"interaction"`
 	Scoring      string `json:"scoring"`
 	Tutorial     string `json:"tutorial"`
+	PDF          string `json:"pdf,omitempty"`
 }
 
 type Dependency struct {

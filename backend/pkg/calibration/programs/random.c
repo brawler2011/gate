@@ -23,7 +23,6 @@ int main(void) {
 	}
 	uint32_t p = 0;
 	for (long i = 0; i < 3000000; i++) p = next[p];
-	printf("%u\n", p);
-	fprintf(stderr, "%d\n", sched_getcpu());
+	printf("%d %u\n", sched_getcpu(), p);
 	return 0;
 }

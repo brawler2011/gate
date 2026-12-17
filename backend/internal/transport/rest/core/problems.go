@@ -96,11 +96,15 @@ func (h *CoreServer) GetProblem(ctx context.Context, params corev1.GetProblemPar
 	}
 	if ok {
 		s := content.Statement
-		response.Statement.SetTo(corev1.ProblemStatementModel{
+		stmt := corev1.ProblemStatementModel{
 			Type: corev1.ProblemType(ready.Type), Grading: corev1.ProblemGrading(ready.Grading), Title: s.Title, Legend: s.Legend, InputFormat: s.InputFormat, OutputFormat: s.OutputFormat, Notes: s.Notes, Interaction: s.Interaction, Scoring: s.Scoring, Tutorial: s.Tutorial,
 			TimeLimit: ready.TimeLimitMs, MemoryLimit: ready.MemoryLimitMb, InputFile: ready.InputFile, OutputFile: ready.OutputFile, Files: ready.Files,
 			Samples: SamplesDTO(content.Samples), Assets: content.Assets,
-		})
+		}
+		if s.PDF != "" {
+			stmt.Pdf.SetTo(s.PDF)
+		}
+		response.Statement.SetTo(stmt)
 	}
 	return projectResponse(h, ctx, response)
 

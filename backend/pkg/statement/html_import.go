@@ -21,26 +21,9 @@ var polygonClasses = map[string]string{
 // polygonMath is MathJax as Polygon configures it: $$$ inline, $$$$$$ display.
 var polygonMath = regexp.MustCompile(`(?s)\$\$\$\$\$\$(.+?)\$\$\$\$\$\$|\$\$\$(.+?)\$\$\$`)
 
-// HTMLSection is a fragment of an HTML statement with its formulas held out as tokens,
-// since pandoc's HTML reader would escape them as text.
-type HTMLSection struct {
-	HTML string
-	Math []string
-}
-
-// LaTeX puts the formulas back into the fragment as pandoc converted it.
-func (s HTMLSection) LaTeX(tex string) string {
-	pairs := make([]string, 0, 2*len(s.Math))
-	for i, m := range s.Math {
-		pairs = append(pairs, mathToken(i), m)
-	}
-	return strings.NewReplacer(pairs...).Replace(tex)
-}
-
-func mathToken(i int) string { return fmt.Sprintf("GATEMATH%dEND", i) }
-
-// SplitHTML cuts a Polygon HTML statement into section fragments; a page without Polygon's sections becomes the legend.
-func SplitHTML(page string) (map[string]HTMLSection, error) {
+// SplitHTML cuts a Polygon HTML statement into section fragments with Polygon MathJax rewritten into pandoc math spans;
+// a page without Polygon's sections becomes the legend.
+func SplitHTML(page string) (map[string]string, error) {
 	root, err := html.Parse(strings.NewReader(page))
 	if err != nil {
 		return nil, fmt.Errorf("parse HTML statement: %w", err)
@@ -53,6 +36,13 @@ func SplitHTML(page string) (map[string]HTMLSection, error) {
 			body = n
 		}
 		if section, ok := polygonSection(n); ok {
+			for c := n.FirstChild; c != nil; {
+				next := c.NextSibling
+				if !hasClass(c, "section-title") {
+					rewriteMath(c)
+				}
+				c = next
+			}
 			var buf bytes.Buffer
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
 				if !hasClass(c, "section-title") {
@@ -75,6 +65,11 @@ func SplitHTML(page string) (map[string]HTMLSection, error) {
 		return nil, err
 	}
 	if len(result) == 0 && body != nil {
+		for c := body.FirstChild; c != nil; {
+			next := c.NextSibling
+			rewriteMath(c)
+			c = next
+		}
 		var buf bytes.Buffer
 		for c := body.FirstChild; c != nil; c = c.NextSibling {
 			if err := html.Render(&buf, c); err != nil {
@@ -83,21 +78,56 @@ func SplitHTML(page string) (map[string]HTMLSection, error) {
 		}
 		result["legend"] = buf.String()
 	}
-	sections := make(map[string]HTMLSection, len(result))
-	for name, fragment := range result {
-		var s HTMLSection
-		s.HTML = polygonMath.ReplaceAllStringFunc(fragment, func(m string) string {
-			parts := polygonMath.FindStringSubmatch(m)
-			formula := `\(` + html.UnescapeString(parts[2]) + `\)`
-			if parts[1] != "" {
-				formula = `\[` + html.UnescapeString(parts[1]) + `\]`
-			}
-			s.Math = append(s.Math, formula)
-			return mathToken(len(s.Math) - 1)
-		})
-		sections[name] = s
+	return result, nil
+}
+
+// rewriteMath replaces Polygon's $$$/$$$$$$ formulas in text nodes with pandoc math spans, skipping code and scripts.
+func rewriteMath(n *html.Node) {
+	if n.Type == html.ElementNode {
+		switch n.DataAtom {
+		case atom.Code, atom.Pre, atom.Script, atom.Style:
+			return
+		}
 	}
-	return sections, nil
+	if n.Type == html.TextNode {
+		matches := polygonMath.FindAllStringSubmatchIndex(n.Data, -1)
+		if len(matches) == 0 || n.Parent == nil {
+			return
+		}
+		text := n.Data
+		last := 0
+		for _, m := range matches {
+			if m[0] > last {
+				n.Parent.InsertBefore(&html.Node{Type: html.TextNode, Data: text[last:m[0]]}, n)
+			}
+			class, formula := "math inline", ""
+			if m[2] >= 0 {
+				class, formula = "math display", `\[`+text[m[2]:m[3]]+`\]`
+			} else {
+				formula = `\(` + text[m[4]:m[5]] + `\)`
+			}
+			span := &html.Node{
+				Type:     html.ElementNode,
+				DataAtom: atom.Span,
+				Data:     "span",
+				Attr:     []html.Attribute{{Key: "class", Val: class}},
+			}
+			span.AppendChild(&html.Node{Type: html.TextNode, Data: formula})
+			n.Parent.InsertBefore(span, n)
+			last = m[1]
+		}
+		if last < len(text) {
+			n.Data = text[last:]
+		} else {
+			n.Parent.RemoveChild(n)
+		}
+		return
+	}
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		rewriteMath(c)
+		c = next
+	}
 }
 
 func polygonSection(n *html.Node) (string, bool) {

@@ -6,6 +6,7 @@ import (
 	"iter"
 	"maps"
 	"math"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -225,6 +226,8 @@ type DraftStatement struct {
 	Scoring     string `json:"scoring"`
 	// Tutorial is shown on the site only, as contest settings allow; statement PDFs leave it out.
 	Tutorial string `json:"tutorial"`
+	// PDF names a PDF asset holding the whole statement instead of LaTeX sections.
+	PDF string `json:"pdf,omitempty"`
 }
 
 type DraftAsset struct {
@@ -963,6 +966,18 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 			v.fail(at+"/language", pkg.ErrUnknown, value(s.Language), "statements cannot be written in %q", s.Language)
 		}
 		v.title(at+"/title", s.Title)
+		if s.PDF != "" {
+			if !strings.EqualFold(path.Ext(s.PDF), ".pdf") || !d.HasAsset(s.PDF) {
+				v.fail(at+"/pdf", pkg.ErrUnknown, value(s.PDF), "statement PDF %q must name an existing .pdf asset", s.PDF)
+			}
+			for _, name := range statement.Order {
+				if strings.TrimSpace(*s.Section(name)) != "" {
+					v.fail(at+"/"+name, pkg.ErrConflict, nil, "statement with PDF cannot also have a %s section", name)
+				}
+			}
+			text(at+"/tutorial", s.Tutorial)
+			continue
+		}
 		for _, name := range StatementSections {
 			text(at+"/"+name, *s.Section(name))
 		}

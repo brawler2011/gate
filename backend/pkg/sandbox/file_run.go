@@ -254,14 +254,7 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 	if err != nil {
 		return nil, err
 	}
-	if res.Status != StatusFail {
-		switch {
-		case res.Time > limits.CPU || (res.Status == StatusILE && res.Time >= limits.CPU):
-			res.Status = StatusTLE
-		case res.Wall > limits.Wall:
-			res.Status = StatusILE
-		}
-	}
+	res.Status = applyLimits(res.Status, res.Time, res.Wall, limits)
 	return res, nil
 }
 
@@ -400,13 +393,10 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 		InteractorResult: RunResult{Status: runStatus(b, interactorLimits.CPU), ExitStatus: b.ExitStatus, Time: safeDuration(b.Time), Memory: safeInt64(b.Memory), Stderr: []byte(b.Files["stderr"])}}, nil
 }
 
-// exitSkew covers go-judge recording a killed process's end a few milliseconds after its pipe peer sees EOF.
-const exitSkew = 100 * time.Millisecond
-
-// exitedBefore reports whether r ended before the first failed solution copy.
+// exitedBefore reports whether r ended before every failed solution copy.
 func exitedBefore(r result, solutions []result, limits FileRunLimits) bool {
 	for _, s := range solutions {
-		if resultStatus(s, limits) != StatusOK && safeDuration(r.RunTime)+exitSkew >= safeDuration(s.RunTime) {
+		if resultStatus(s, limits) != StatusOK && (r.ExitOrder == 0 || s.ExitOrder == 0 || r.ExitOrder >= s.ExitOrder) {
 			return false
 		}
 	}
@@ -425,18 +415,21 @@ func runStatus(r result, cpuLimit time.Duration) Status {
 	return statusToString(r.Status)
 }
 
-func resultStatus(r result, limits FileRunLimits) Status {
-	status := runStatus(r, limits.CPU)
+func applyLimits(status Status, cpu, wall time.Duration, limits FileRunLimits) Status {
 	if status == StatusFail {
 		return status
 	}
-	if safeDuration(r.Time) > limits.CPU {
+	if cpu > limits.CPU || (status == StatusILE && cpu >= limits.CPU) {
 		return StatusTLE
 	}
-	if safeDuration(r.RunTime) > limits.Wall {
+	if wall > limits.Wall {
 		return StatusILE
 	}
 	return status
+}
+
+func resultStatus(r result, limits FileRunLimits) Status {
+	return applyLimits(runStatus(r, limits.CPU), safeDuration(r.Time), safeDuration(r.RunTime), limits)
 }
 
 // solutionRun reports the largest time and memory of the copies and the copy that failed, preferring an exceeded limit

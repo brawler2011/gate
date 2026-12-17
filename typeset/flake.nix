@@ -45,6 +45,7 @@
           luatex85
           metafont
           metapost
+          pdfpages
           pdftexcmds
           pgf
           pgfplots

@@ -129,16 +129,27 @@ func Measure(ctx context.Context, sb *sandbox.Sandbox, files *sandbox.FileTransp
 
 var runLimits = sandbox.FileRunLimits{CPU: 10 * time.Second, Wall: 30 * time.Second, Memory: 256 * bytesize.MiB, Processes: 1, Output: bytesize.KiB, Diagnostic: bytesize.KiB}
 
-// run reads the CPU the program printed to stderr.
+// run reads the CPU the program printed as the first token of stdout.
 func run(ctx context.Context, sb *sandbox.Sandbox, files *sandbox.FileTransport, exe sandbox.Executable) (Run, error) {
 	r, err := sb.RunSolution(ctx, exe, "c", sandbox.File{}, sandbox.Streams{}, runLimits)
 	if err != nil {
 		return Run{}, err //nolint:wrapcheck // describes the run
 	}
-	release(files, r.OutputID)
-	cpu, err := strconv.Atoi(strings.TrimSpace(string(r.Stderr)))
-	if r.Status != sandbox.StatusOK || err != nil {
+	defer release(files, r.OutputID)
+	if r.Status != sandbox.StatusOK {
 		return Run{}, fmt.Errorf("status %s, stderr %q", r.Status, r.Stderr)
+	}
+	out, _, err := files.Preview(ctx, r.OutputID, 64)
+	if err != nil {
+		return Run{}, fmt.Errorf("read stdout: %w", err)
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) == 0 {
+		return Run{}, fmt.Errorf("empty stdout, stderr %q", r.Stderr)
+	}
+	cpu, err := strconv.Atoi(fields[0])
+	if err != nil {
+		return Run{}, fmt.Errorf("parse cpu from stdout %q: %w", out, err)
 	}
 	return Run{CPU: cpu, Time: r.Time}, nil
 }
