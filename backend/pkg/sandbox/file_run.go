@@ -393,10 +393,22 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 		InteractorResult: RunResult{Status: runStatus(b, interactorLimits.CPU), ExitStatus: b.ExitStatus, Time: safeDuration(b.Time), Memory: safeInt64(b.Memory), Stderr: []byte(b.Files["stderr"])}}, nil
 }
 
+// exitSkew covers older go-judge builds without exitOrder recording a killed process's end after its pipe peer sees EOF.
+const exitSkew = 100 * time.Millisecond
+
 // exitedBefore reports whether r ended before every failed solution copy.
 func exitedBefore(r result, solutions []result, limits FileRunLimits) bool {
 	for _, s := range solutions {
-		if resultStatus(s, limits) != StatusOK && (r.ExitOrder == 0 || s.ExitOrder == 0 || r.ExitOrder >= s.ExitOrder) {
+		if resultStatus(s, limits) == StatusOK {
+			continue
+		}
+		if r.ExitOrder > 0 && s.ExitOrder > 0 {
+			if r.ExitOrder >= s.ExitOrder {
+				return false
+			}
+			continue
+		}
+		if safeDuration(r.RunTime)+exitSkew >= safeDuration(s.RunTime) {
 			return false
 		}
 	}
