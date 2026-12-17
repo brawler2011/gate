@@ -10,7 +10,6 @@ import (
 	"uuid"
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
-	"github.com/brawler2011/gate/backend/internal/access"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
@@ -113,14 +112,7 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 	}
 	sub.attach(conn)
 	// An import stays its starter's, so only the session can lapse.
-	sub.verify = func() error {
-		current, err := s.sessionActor(ctx)
-		if err == nil && current.Id != user.Id {
-			err = pkg.ErrUnauthenticated
-		}
-		return err
-	}
-	defer s.watches.add(ctx, sub.subscription, user.Id, nil, access.WatchVersion{UserRole: user.Role})()
+	defer s.watches.add(ctx, sub.subscription, user.Id, nil, nil)()
 	sub.run(func(event *WrappedEvent) error {
 		return writeEvent(sub.conn, event.DTOPayload)
 	})

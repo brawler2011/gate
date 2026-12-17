@@ -154,6 +154,12 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				// Simulate a missed change and exercise the same sweep used after reconnect.
 				s.Require().NoError(authRepo.UpdateSessionExpiry(s.ctx, sessionID, time.Now().Add(300*time.Millisecond)))
 				ws.Invalidate("all")
+			} else if source == "team moderator" {
+				// Bypass NOTIFY. The next queued event must still use the current team grant.
+				_, err := s.dbPool.Exec(s.ctx, "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2", team.ID, user.Id)
+				s.Require().NoError(err)
+				event.Id = uuid.New()
+				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
 			} else {
 				s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
 			}

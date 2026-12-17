@@ -138,6 +138,7 @@ func newWSFixture(t *testing.T) *wsFixture {
 	f := &wsFixture{stub: stub, hub: NewHub(stub, nil), contests: NewContestsHub(), session: uuid.New()}
 	observer := NewObserver(f.hub, f.contests, NewImportsHub(), middleware.AuthMiddleware(stub, middleware.ResponseErrorHandler(slog.Default())), stub, stub, stub, nil)
 	f.observer = observer
+	go func() { _ = observer.RunAccessChecks(t.Context(), f) }()
 	f.server = httptest.NewServer(observer.Handler())
 	t.Cleanup(f.server.Close)
 	return f
@@ -146,11 +147,15 @@ func newWSFixture(t *testing.T) *wsFixture {
 // Simulate a change notice from the grant reader without delivering a data frame.
 func (f *wsFixture) invalidate() {
 	f.observer.Invalidate("contest:" + f.stub.contest.ID.String())
-	f.observer.watches.check(context.Background(), f)
 }
 
-func (f *wsFixture) ObserverAccess(context.Context, []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
-	return nil, nil
+func (f *wsFixture) ObserverAccess(_ context.Context, keys []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
+	// Exercise the full policy path for fixtures whose permissions can change independently of timestamps.
+	states := make(map[access.WatchKey]access.WatchStatus)
+	for _, key := range keys {
+		states[key] = access.WatchStatus{Version: access.WatchVersion{Updated: time.Now()}}
+	}
+	return states, nil
 }
 
 func (f *wsFixture) dial(t *testing.T, path string, authenticated bool) (*websocket.Conn, *http.Response, error) {

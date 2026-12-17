@@ -145,33 +145,22 @@ func (s *subscription) run(send func(*WrappedEvent) error) {
 		<-readDone
 	}()
 
-	var timer *time.Timer
+	var armed time.Time
 	var deadline <-chan time.Time
-	arm := func() {
-		if s.nextCheck.IsZero() {
-			deadline = nil
-			return
-		}
-		delay := time.Until(s.nextCheck)
-		if timer == nil {
-			timer = time.NewTimer(delay)
-		} else {
-			timer.Reset(delay)
-		}
-		deadline = timer.C
-	}
-	arm()
-	defer func() {
-		if timer != nil {
-			timer.Stop()
-		}
-	}()
 	for {
+		if !armed.Equal(s.nextCheck) {
+			armed = s.nextCheck
+			deadline = nil
+			if !armed.IsZero() {
+				deadline = time.After(time.Until(armed))
+			}
+		}
 		var event *WrappedEvent
 		select {
 		case <-s.done:
 			return
 		case <-deadline:
+			armed = time.Time{}
 		case <-s.wake:
 		case event = <-s.outbox:
 		}
@@ -189,7 +178,6 @@ func (s *subscription) run(send func(*WrappedEvent) error) {
 				s.close("access invalidated", err)
 				return
 			}
-			arm()
 		}
 		if event != nil {
 			if err := send(event); err != nil {

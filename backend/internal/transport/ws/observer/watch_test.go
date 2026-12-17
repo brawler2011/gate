@@ -8,57 +8,56 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
+	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/stretchr/testify/require"
 )
 
-type watchStore map[access.WatchKey]access.WatchStatus
-
-func (store watchStore) ObserverAccess(_ context.Context, keys []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
-	result := make(map[access.WatchKey]access.WatchStatus)
-	for _, key := range keys {
-		if status, ok := store[key]; ok {
-			result[key] = status
-		}
-	}
-	return result, nil
+type watchStore struct {
+	states  map[access.WatchKey]access.WatchStatus
+	batches [][]access.WatchKey
+	err     error
 }
 
-func TestIdleGrantChangesAndExpiry(t *testing.T) {
+func (store *watchStore) ObserverAccess(_ context.Context, keys []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error) {
+	store.batches = append(store.batches, keys)
+	return store.states, store.err
+}
+
+func TestDeliveryChecks(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		s := &Observer{watches: newRegistry()}
 		first, second := uuid.New(), uuid.New()
-		viewer := uuid.New()
-		key1, key2 := access.WatchKey{User: viewer, Contest: first}, access.WatchKey{User: viewer, Contest: second}
-		version := access.WatchVersion{Role: "participant"}
-		store := watchStore{key1: {Version: version}, key2: {Version: version}}
-		a, b, c := newSubscription(), newSubscription(), newSubscription()
-		defer s.watches.add(ctx, a, viewer, &first, version)()
-		detach := s.watches.add(ctx, b, viewer, &first, version)
-		defer s.watches.add(ctx, c, viewer, &second, version)()
+		key := access.WatchKey{Contest: first}
+		expires := time.Now().Add(time.Second)
+		store := &watchStore{states: map[access.WatchKey]access.WatchStatus{key: {Expires: expires}}}
 		go func() { _ = s.RunAccessChecks(ctx, store) }()
-		synctest.Wait()
-		require.Empty(t, a.wake)
-		require.Empty(t, c.wake)
+		a, b, c := newSubscription(), newSubscription(), newSubscription()
+		defer s.watches.add(ctx, a, uuid.Nil(), &first, nil)()
+		detach := s.watches.add(ctx, b, uuid.Nil(), &first, nil)
+		defer s.watches.add(ctx, c, uuid.Nil(), &second, nil)()
+		<-a.wake
+		<-b.wake
+		<-c.wake
+		results := make(chan error, 2)
+		go func() { results <- a.verify() }()
+		go func() { results <- b.verify() }()
+		require.NoError(t, <-results)
+		require.NoError(t, <-results)
+		require.Equal(t, [][]access.WatchKey{{key}}, store.batches)
+		require.Equal(t, expires, a.nextCheck)
 		detach()
-		delete(store, key1)
-		delete(store, key2)
 		s.Invalidate("contest:" + first.String())
-		synctest.Wait()
 		require.Len(t, a.wake, 1)
 		require.Empty(t, b.wake)
 		require.Empty(t, c.wake)
 		time.Sleep(30 * time.Second)
 		synctest.Wait()
 		require.Len(t, c.wake, 1, "missed notification must be recovered")
-		<-c.wake
-		store[key2] = access.WatchStatus{Version: version, Expires: time.Now().Add(time.Second)}
-		s.Invalidate("all")
-		synctest.Wait()
-		<-c.wake
-		time.Sleep(time.Second)
-		synctest.Wait()
-		require.Len(t, c.wake, 1, "session expiry must wake an idle subscriber")
+		require.ErrorIs(t, a.verify(), pkg.ErrUnauthenticated)
+		require.ErrorIs(t, c.verify(), pkg.ErrUnauthenticated)
+		store.err = pkg.ErrInternal
+		require.ErrorIs(t, a.verify(), pkg.ErrInternal)
 	})
 }

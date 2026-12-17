@@ -28,6 +28,9 @@ func (s *Observer) readLease(ctx context.Context, f *SubmissionsFilter, contestE
 	if a == nil {
 		return state, nil
 	}
+	if a.Actor.Role != user.Role {
+		return leaseState{}, pkg.ErrConflict
+	}
 	if !contestEvents && !submissionAccess(user, a, f) {
 		return leaseState{}, pkg.ErrForbidden
 	}
@@ -50,7 +53,10 @@ func (s *Observer) readLease(ctx context.Context, f *SubmissionsFilter, contestE
 	if err != nil {
 		return leaseState{}, err
 	}
-	now := time.Now().UTC()
+	if !c.UpdatedAt.Equal(a.Facts.Contest.UpdatedAt) {
+		return leaseState{}, pkg.ErrConflict
+	}
+	now := a.Facts.Now
 	state.configuration = topicConfigurationAt(c, now)
 	state.version.Updated = c.UpdatedAt.UTC()
 	state.version.Role = a.Facts.Role
@@ -97,8 +103,11 @@ func (s *Observer) admit(ctx context.Context, f *SubmissionsFilter, contestEvent
 
 func (s *Observer) watchLease(ctx context.Context, sub *subscription, f *SubmissionsFilter, l lease) func() {
 	initial := l.initial
-	sub.nextCheck = initial.next
-	sub.verify = func() error {
+	return s.watches.add(ctx, sub, initial.viewer, f.ContestId, func(version access.WatchVersion) error {
+		sub.nextCheck = initial.next
+		if version == initial.version && (initial.next.IsZero() || time.Now().Before(initial.next)) {
+			return nil
+		}
 		current, err := s.readLease(m.WithReadTime(ctx, time.Now()), f, l.contestEvents)
 		if err != nil {
 			return err
@@ -106,8 +115,8 @@ func (s *Observer) watchLease(ctx context.Context, sub *subscription, f *Submiss
 		if current.viewer != initial.viewer || current.audience != initial.audience || current.shared != initial.shared || current.own != initial.own || !current.configuration.equal(initial.configuration) {
 			return pkg.ErrConflict
 		}
+		initial = current
 		sub.nextCheck = current.next
 		return nil
-	}
-	return s.watches.add(ctx, sub, initial.viewer, f.ContestId, initial.version)
+	})
 }

@@ -2,7 +2,7 @@ package observer
 
 import (
 	"context"
-	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -10,72 +10,95 @@ import (
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
+	"github.com/brawler2011/gate/backend/pkg"
 )
 
 type WatchReader interface {
 	ObserverAccess(context.Context, []access.WatchKey) (map[access.WatchKey]access.WatchStatus, error)
 }
 
-type watch struct {
-	key        access.WatchKey
-	version    access.WatchVersion
-	sub        *subscription
-	expiration *time.Timer
+type checkResult struct {
+	state access.WatchStatus
+	err   error
 }
 
 type watchRegistry struct {
 	mu      sync.Mutex
-	targets map[string]map[*watch]struct{}
-	pending map[*watch]struct{}
+	targets map[string]map[*subscription]struct{}
+	pending map[access.WatchKey][]chan checkResult
 	wake    chan struct{}
+	stopped chan struct{}
 }
 
 func newRegistry() *watchRegistry {
-	return &watchRegistry{targets: make(map[string]map[*watch]struct{}), pending: make(map[*watch]struct{}), wake: make(chan struct{}, 1)}
+	return &watchRegistry{targets: make(map[string]map[*subscription]struct{}), wake: make(chan struct{}, 1), stopped: make(chan struct{})}
 }
 
-func (r *watchRegistry) add(ctx context.Context, sub *subscription, viewer uuid.UUID, contest *uuid.UUID, version access.WatchVersion) func() {
-	w := &watch{sub: sub, key: access.WatchKey{User: viewer}, version: version}
+func (r *watchRegistry) add(ctx context.Context, sub *subscription, viewer uuid.UUID, contest *uuid.UUID, verify func(access.WatchVersion) error) func() {
+	key := access.WatchKey{User: viewer}
 	targets := []string{"all"}
 	if session, err := middleware.GetSession(ctx); err == nil {
-		w.key.Session = session.ID
+		key.Session = session.ID
 		targets = append(targets, "user:"+viewer.String())
 	}
 	if contest != nil {
-		w.key.Contest = *contest
+		key.Contest = *contest
 		targets = append(targets, "contest:"+contest.String())
+	}
+	// Only the sender verifies a subscription, with one outstanding request at a time.
+	reply := make(chan checkResult, 1)
+	sub.verify = func() error {
+		// Coalesce a broadcast without delaying each recipient in turn.
+		r.mu.Lock()
+		if r.pending == nil {
+			r.pending = make(map[access.WatchKey][]chan checkResult)
+			time.AfterFunc(time.Millisecond, func() { r.wake <- struct{}{} })
+		}
+		r.pending[key] = append(r.pending[key], reply)
+		r.mu.Unlock()
+		select {
+		case <-r.stopped:
+			return context.Canceled
+		case <-sub.done:
+			return context.Canceled
+		case result := <-reply:
+			if result.err != nil {
+				return result.err
+			}
+			expires := result.state.Expires
+			if !expires.IsZero() && !time.Now().Before(expires) {
+				return pkg.ErrUnauthenticated
+			}
+			sub.nextCheck = time.Time{}
+			if verify != nil {
+				if err := verify(result.state.Version); err != nil {
+					return err
+				}
+			}
+			if !expires.IsZero() && (sub.nextCheck.IsZero() || expires.Before(sub.nextCheck)) {
+				sub.nextCheck = expires
+			}
+			return nil
+		}
 	}
 	r.mu.Lock()
 	for _, target := range targets {
 		if r.targets[target] == nil {
-			r.targets[target] = make(map[*watch]struct{})
+			r.targets[target] = make(map[*subscription]struct{})
 		}
-		r.targets[target][w] = struct{}{}
+		r.targets[target][sub] = struct{}{}
 	}
-	// Cover a commit between admission and registration, and arm session expiry.
-	r.schedule(w)
 	r.mu.Unlock()
+	sub.recheck()
 	return func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		for _, target := range targets {
-			delete(r.targets[target], w)
+			delete(r.targets[target], sub)
 			if len(r.targets[target]) == 0 {
 				delete(r.targets, target)
 			}
 		}
-		delete(r.pending, w)
-		if w.expiration != nil {
-			w.expiration.Stop()
-		}
-	}
-}
-
-func (r *watchRegistry) schedule(w *watch) {
-	r.pending[w] = struct{}{}
-	select {
-	case r.wake <- struct{}{}:
-	default:
 	}
 }
 
@@ -83,12 +106,14 @@ func (s *Observer) Invalidate(target string) {
 	r := s.watches
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for w := range r.targets[target] {
-		r.schedule(w)
+	for sub := range r.targets[target] {
+		sub.recheck()
 	}
 }
 
 func (s *Observer) RunAccessChecks(ctx context.Context, reader WatchReader) error {
+	r := s.watches
+	defer close(r.stopped)
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -97,57 +122,25 @@ func (s *Observer) RunAccessChecks(ctx context.Context, reader WatchReader) erro
 			return ctx.Err()
 		case <-ticker.C:
 			s.Invalidate("all")
-		case <-s.watches.wake:
-			s.watches.check(ctx, reader)
-		}
-	}
-}
-
-func (r *watchRegistry) check(ctx context.Context, reader WatchReader) {
-	r.mu.Lock()
-	pending := r.pending
-	r.pending = make(map[*watch]struct{})
-	r.mu.Unlock()
-	groups := make(map[access.WatchKey][]*watch)
-	keys := make([]access.WatchKey, 0, len(pending))
-	for w := range pending {
-		if groups[w.key] == nil {
-			keys = append(keys, w.key)
-		}
-		groups[w.key] = append(groups[w.key], w)
-	}
-	for batch := range slices.Chunk(keys, 512) {
-		states, err := reader.ObserverAccess(ctx, batch)
-		if err != nil {
-			slog.WarnContext(ctx, "check observer grants", "error", err)
-			continue
-		}
-		r.mu.Lock()
-		for _, key := range batch {
-			state, ok := states[key]
-			for _, w := range groups[key] {
-				if _, live := r.targets["all"][w]; !live {
-					continue
-				}
-				if w.expiration != nil {
-					w.expiration.Stop()
-				}
-				remaining := time.Until(state.Expires)
-				if !ok || state.Version != w.version || !state.Expires.IsZero() && remaining <= 0 {
-					w.sub.recheck()
-					w.version = state.Version
-				}
-				if remaining > 0 {
-					w.expiration = time.AfterFunc(remaining, func() {
-						r.mu.Lock()
-						defer r.mu.Unlock()
-						if _, live := r.targets["all"][w]; live {
-							r.schedule(w)
-						}
-					})
+		case <-r.wake:
+			// Detach before reading. A later delivery must never reuse an in-flight snapshot.
+			r.mu.Lock()
+			pending := r.pending
+			r.pending = nil
+			r.mu.Unlock()
+			for batch := range slices.Chunk(slices.Collect(maps.Keys(pending)), 512) {
+				states, err := reader.ObserverAccess(ctx, batch)
+				for _, key := range batch {
+					state, ok := states[key]
+					result := checkResult{state, err}
+					if err == nil && !ok {
+						result.err = pkg.ErrUnauthenticated
+					}
+					for _, reply := range pending[key] {
+						reply <- result
+					}
 				}
 			}
 		}
-		r.mu.Unlock()
 	}
 }

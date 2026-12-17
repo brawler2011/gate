@@ -94,10 +94,6 @@ func (s *Observer) sendSubmission(ctx context.Context, filter *SubmissionsFilter
 	}
 	audience, viewer, configuration := filter.audience, filter.viewer, filter.configuration
 	if filter.ContestId == nil {
-		user, _, err := s.currentAccess(ctx, filter)
-		if err != nil {
-			return closeVerification(conn, err)
-		}
 		if meta.ContestId == nil {
 			return writeEvent(conn, event.DTOPayload)
 		}
@@ -105,7 +101,7 @@ func (s *Observer) sendSubmission(ctx context.Context, filter *SubmissionsFilter
 		if err != nil {
 			return closeVerification(conn, err)
 		}
-		audience, viewer, configuration = "managers", user.Id, topicConfiguration(a.Facts.Contest)
+		audience, configuration = "managers", topicConfiguration(a.Facts.Contest)
 	}
 	if meta.ContestId == nil || !event.configuration.equal(configuration) {
 		return closeVerification(conn, pkg.ErrConflict)
