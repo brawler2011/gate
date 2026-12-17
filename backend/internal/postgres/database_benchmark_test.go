@@ -102,7 +102,7 @@ func BenchmarkSubmissions(b *testing.B) {
 					f := seedSubmissions(b, pool, size.rows)
 					repo := NewSubmissionsRepo(pool)
 					ctx := context.Background()
-					order := int32(-1)
+					order := submissionsmodel.SortOrderDesc
 					filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, Page: 1, PageSize: 50, Order: &order}
 					_, err := repo.GetSubmission(ctx, f.submission)
 					require.NoError(b, err)

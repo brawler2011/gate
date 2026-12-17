@@ -109,3 +109,16 @@ func TestMonitorAudienceDoesNotPublishModeratorOnlySubmissions(t *testing.T) {
 	require.NotContains(t, p, "id")
 	require.NotContains(t, p, "state")
 }
+
+func TestScoreboardInvalidationForcesReplace(t *testing.T) {
+	f := newWSFixture(t)
+	f.publicSubmissions(contestsmodel.FreezeStatusUnfrozen)
+	source := &scoreboardStub{}
+	f.hub.scoreboard = source
+	conn := f.connect(t, f.path("submissions"))
+
+	f.observer.Invalidate("scoreboard:" + f.stub.contest.ID.String())
+	p := readPayload(t, conn)
+	require.Equal(t, true, p["replace"])
+	require.Equal(t, int32(1), source.snapshots.Load())
+}

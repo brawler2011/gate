@@ -64,17 +64,19 @@ func queueBooklets(ctx context.Context, q *sqlc.Queries, scope sqlc.ListBookletI
 	if err != nil {
 		return err
 	}
-	keep := make([]string, 0, len(booklets))
+	keepContestIDs := make([]uuid.UUID, 0, len(booklets))
+	keepLanguages := make([]string, 0, len(booklets))
 	queued := false
 	for _, b := range booklets {
-		keep = append(keep, b.ContestID.String()+"/"+b.Language)
+		keepContestIDs = append(keepContestIDs, b.ContestID)
+		keepLanguages = append(keepLanguages, b.Language)
 		n, err := q.QueueBooklet(ctx, sqlc.QueueBookletParams{ContestID: b.ContestID, OrganizationID: b.OrganizationID, Language: b.Language, Key: b.Key()})
 		if err != nil {
 			return dbError("queue booklet", err)
 		}
 		queued = queued || n > 0
 	}
-	if err := q.DeleteOtherBooklets(ctx, sqlc.DeleteOtherBookletsParams{ContestID: scope.ContestID, OrganizationID: scope.OrganizationID, Keep: keep}); err != nil {
+	if err := q.DeleteOtherBooklets(ctx, sqlc.DeleteOtherBookletsParams{ContestID: scope.ContestID, OrganizationID: scope.OrganizationID, KeepContestIds: keepContestIDs, KeepLanguages: keepLanguages}); err != nil {
 		return dbError("delete other booklets", err)
 	}
 	if queued {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"strings"
 	"uuid"
@@ -31,50 +30,24 @@ type ProblemDraftUC interface {
 	PreviewStatementPDF(context.Context, uuid.UUID, model.DraftStatement) ([]byte, error)
 }
 
-func draftContract[T any](source any) (*T, error) {
-	data, err := json.Marshal(source)
-	if err != nil {
-		return nil, fmt.Errorf("marshal: %w", err)
-	}
-	var value T
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, fmt.Errorf("unmarshal: %w", err)
-	}
-	return &value, nil
-}
-
-// Reject contract fields absent from the draft model instead of silently dropping them.
-func draftModel(source *corev1.ProblemDraft) (*model.Draft, error) {
-	data, err := json.Marshal(source)
-	if err != nil {
-		return nil, fmt.Errorf("marshal: %w", err)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	var d model.Draft
-	if err := decoder.Decode(&d); err != nil {
-		return nil, fmt.Errorf("decode draft: %w", err)
-	}
-	return &d, nil
-}
 func draftResult(d model.Draft, err error) (*corev1.ProblemDraft, error) {
 	if err != nil {
 		return nil, err
 	}
-	return draftContract[corev1.ProblemDraft](d)
+	return draftToContract(d), nil
 }
 func (h *CoreServer) GetProblemDraft(ctx context.Context, p corev1.GetProblemDraftParams) (*corev1.ProblemDraft, error) {
 	d, err := h.ProblemDrafts.GetDraft(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
-	return draftContract[corev1.ProblemDraft](d)
+	return draftToContract(d), nil
 }
 func (h *CoreServer) SaveProblemDraft(ctx context.Context, req *corev1.ProblemDraft, p corev1.SaveProblemDraftParams) (*corev1.ProblemDraft, error) {
 	if req == nil {
 		return nil, pkg.ErrInvalid
 	}
-	d, err := draftModel(req)
+	d, err := draftFromContract(req)
 	if err != nil {
 		return nil, pkg.Wrap(pkg.ErrInvalid, err, "invalid draft")
 	}
@@ -95,7 +68,7 @@ func (h *CoreServer) GetProblemBuild(ctx context.Context, p corev1.GetProblemBui
 	if err != nil {
 		return nil, err
 	}
-	return draftContract[corev1.ProblemBuild](b)
+	return problemBuildToContract(b)
 }
 func (h *CoreServer) ListProblemBuilds(ctx context.Context, p corev1.ListProblemBuildsParams) ([]corev1.ProblemBuildSummary, error) {
 	builds, err := h.ProblemDrafts.ListBuilds(ctx, p.ID)
@@ -162,11 +135,10 @@ func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProb
 }
 
 func (h *CoreServer) PreviewProblemDraftStatement(ctx context.Context, req *corev1.ProblemDraftStatement, p corev1.PreviewProblemDraftStatementParams) (*corev1.StatementPreview, error) {
-	s, err := draftContract[model.DraftStatement](req)
-	if err != nil {
-		return nil, err
+	if req == nil {
+		return nil, pkg.ErrInvalid
 	}
-	preview, err := h.ProblemDrafts.PreviewStatement(ctx, p.ID, *s)
+	preview, err := h.ProblemDrafts.PreviewStatement(ctx, p.ID, draftStatementFromContract(*req))
 	if err != nil {
 		return nil, err
 	}
@@ -174,11 +146,10 @@ func (h *CoreServer) PreviewProblemDraftStatement(ctx context.Context, req *core
 }
 
 func (h *CoreServer) PreviewProblemDraftStatementPdf(ctx context.Context, req *corev1.ProblemDraftStatement, p corev1.PreviewProblemDraftStatementPdfParams) (corev1.PreviewProblemDraftStatementPdfOK, error) {
-	s, err := draftContract[model.DraftStatement](req)
-	if err != nil {
-		return corev1.PreviewProblemDraftStatementPdfOK{}, err
+	if req == nil {
+		return corev1.PreviewProblemDraftStatementPdfOK{}, pkg.ErrInvalid
 	}
-	pdf, err := h.ProblemDrafts.PreviewStatementPDF(ctx, p.ID, *s)
+	pdf, err := h.ProblemDrafts.PreviewStatementPDF(ctx, p.ID, draftStatementFromContract(*req))
 	if err != nil {
 		return corev1.PreviewProblemDraftStatementPdfOK{}, err
 	}

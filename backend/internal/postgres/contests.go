@@ -507,28 +507,26 @@ func mapContest(c sqlc.Contest, orgLogin string) contestsmodel.Contest {
 func mapGetContestProblemRow(c sqlc.GetContestProblemRow) contestsmodel.ContestProblem {
 	return contestsmodel.ContestProblem{
 		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
-		ContestID:  c.ContestID,
-		ProblemID:  c.ProblemID,
-		PackageID:  c.PackageID,
-		Ordinal:    int(c.Ordinal),
-		Title:      c.Title,
-		ShortName:  c.ShortName,
-		Visibility: string(c.Visibility),
-		CreatedAt:  c.CreatedAt,
+		ContestID: c.ContestID,
+		ProblemID: c.ProblemID,
+		PackageID: c.PackageID,
+		Ordinal:   int(c.Ordinal),
+		Title:     c.Title,
+		ShortName: c.ShortName,
+		CreatedAt: c.CreatedAt,
 	}
 }
 
 func mapListContestProblemsRow(c sqlc.ListContestProblemsRow) contestsmodel.ContestProblem {
 	return contestsmodel.ContestProblem{
 		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
-		ContestID:  c.ContestID,
-		ProblemID:  c.ProblemID,
-		PackageID:  c.PackageID,
-		Ordinal:    int(c.Ordinal),
-		Title:      c.Title,
-		ShortName:  c.ShortName,
-		Visibility: string(c.Visibility),
-		CreatedAt:  c.CreatedAt,
+		ContestID: c.ContestID,
+		ProblemID: c.ProblemID,
+		PackageID: c.PackageID,
+		Ordinal:   int(c.Ordinal),
+		Title:     c.Title,
+		ShortName: c.ShortName,
+		CreatedAt: c.CreatedAt,
 	}
 }
 

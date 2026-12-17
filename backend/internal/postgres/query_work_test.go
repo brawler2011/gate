@@ -145,7 +145,7 @@ func workScenarios(pool *pgxpool.Pool, f submissionBenchFixture) []workScenario 
 	submissions := NewSubmissionsRepo(pool)
 	contests := NewContestsRepo(pool)
 	creation := submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, ContestId: f.contest, ProblemId: f.problem, UserId: f.user, Solution: strings.Repeat("print(1)\n", 32), Language: "python3"}
-	order := int32(-1)
+	order := submissionsmodel.SortOrderDesc
 	filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, Page: 1, PageSize: 50, Order: &order}
 	return []workScenario{
 		{name: "Submissions/Create", write: true, run: func(ctx context.Context, tx pgx.Tx) error {

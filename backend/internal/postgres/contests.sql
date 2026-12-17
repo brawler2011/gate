@@ -125,41 +125,50 @@ RETURNING pg_notify('gate_access', 'user:' || user_id);
 -- name: AddContestProblem :exec
 INSERT INTO contest_problems (contest_id, problem_id, package_id, ordinal)
 VALUES ($1, $2, $3, (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM contest_problems WHERE contest_id = $1))
-ON CONFLICT (contest_id, problem_id) DO UPDATE SET package_id = EXCLUDED.package_id;
+ON CONFLICT (contest_id, problem_id) DO UPDATE SET package_id = EXCLUDED.package_id
+RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
 -- name: GetContestProblem :one
-SELECT cp.*, pp.title, pp.short_name, 'private'::text AS visibility, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
+SELECT cp.*, pp.title, pp.short_name, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
 FROM contest_problems cp
 JOIN problem_packages pp ON cp.package_id = pp.id
 WHERE cp.contest_id = $1 AND cp.problem_id = $2;
 
 -- name: ListContestProblems :many
-SELECT cp.*, pp.title, pp.short_name, 'private'::text AS visibility, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
+SELECT cp.*, pp.title, pp.short_name, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
 FROM contest_problems cp
 JOIN problem_packages pp ON cp.package_id = pp.id
 WHERE cp.contest_id = $1
 ORDER BY cp.ordinal;
 
 -- name: ReorderContestProblems :exec
-UPDATE contest_problems AS cp
-SET ordinal = o.ordinal
-FROM unnest(sqlc.arg(problem_ids)::uuid[]) WITH ORDINALITY AS p(problem_id, idx)
-JOIN unnest(sqlc.arg(ordinals)::int[]) WITH ORDINALITY AS o(ordinal, idx) USING (idx)
-WHERE cp.contest_id = sqlc.arg(contest_id)::uuid AND cp.problem_id = p.problem_id;
+WITH updated AS (
+  UPDATE contest_problems AS cp
+  SET ordinal = o.ordinal
+  FROM unnest(sqlc.arg(problem_ids)::uuid[]) WITH ORDINALITY AS p(problem_id, idx)
+  JOIN unnest(sqlc.arg(ordinals)::int[]) WITH ORDINALITY AS o(ordinal, idx) USING (idx)
+  WHERE cp.contest_id = sqlc.arg(contest_id)::uuid AND cp.problem_id = p.problem_id
+  RETURNING cp.contest_id
+)
+SELECT pg_notify('gate_access', 'scoreboard:' || contest_id)
+FROM (SELECT DISTINCT contest_id FROM updated) u;
 
 -- name: UpdateContestProblemPackage :exec
 UPDATE contest_problems
 SET package_id = $3
-WHERE contest_id = $1 AND problem_id = $2;
+WHERE contest_id = $1 AND problem_id = $2
+RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
 -- name: UpdateContestProblemPoints :execrows
--- Touching the contest makes live scoreboards replace their rows on the next update.
-WITH touched AS (UPDATE contests SET updated_at = now() WHERE id = $1 RETURNING pg_notify('gate_access', 'phase:' || id))
-UPDATE contest_problems SET points = $3 WHERE contest_id = $1 AND problem_id = $2;
+UPDATE contest_problems
+SET points = $3
+WHERE contest_id = $1 AND problem_id = $2
+RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
 -- name: RemoveContestProblem :exec
 DELETE FROM contest_problems
-WHERE contest_id = $1 AND problem_id = $2;
+WHERE contest_id = $1 AND problem_id = $2
+RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
 
 

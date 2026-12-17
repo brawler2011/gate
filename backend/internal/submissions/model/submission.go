@@ -111,6 +111,13 @@ type SubmissionCreation struct {
 	BanReason *string
 }
 
+type SortOrder string
+
+const (
+	SortOrderAsc  SortOrder = "asc"
+	SortOrderDesc SortOrder = "desc"
+)
+
 type SubmissionsFilter struct {
 	Page      int32
 	PageSize  int32
@@ -119,7 +126,7 @@ type SubmissionsFilter struct {
 	ProblemId *uuid.UUID
 	Language  *string
 	State     *State
-	Order     *int32
+	Order     *SortOrder
 }
 
 type RejudgeFilter struct {

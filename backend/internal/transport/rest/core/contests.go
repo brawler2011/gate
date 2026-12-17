@@ -391,16 +391,7 @@ func (h *CoreServer) ListContestSubmissions(ctx context.Context, params corev1.L
 	page := params.Page.Or(1)
 	pageSize := params.PageSize.Or(50)
 
-	var order *int32
-	if params.SortOrder.IsSet() {
-		var orderVal int32
-		if params.SortOrder.Value == corev1.SubmissionSortOrderQueryDesc {
-			orderVal = -1
-		} else {
-			orderVal = 0
-		}
-		order = &orderVal
-	}
+	order := submissionSortOrderDTO(params.SortOrder)
 
 	var state *submissionsmodel.State
 	if params.State.IsSet() {

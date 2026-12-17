@@ -42,6 +42,68 @@ func addFill[P, M any](fills *[]permissionFill, dst *M, convert func(P) M, get f
 	})
 }
 
+func organizationPermissionsDTO(p access.OrganizationPermissions) corev1.OrganizationPermissionsModel {
+	return corev1.OrganizationPermissionsModel{
+		Manage:        p.Manage,
+		ManageMembers: p.ManageMembers,
+		Delete:        p.Delete,
+		ListMembers:   p.ListMembers,
+		Create:        p.Create,
+		Invite:        p.Invite,
+		Join:          p.Join,
+		RequestJoin:   p.RequestJoin,
+		Leave:         p.Leave,
+	}
+}
+
+func teamPermissionsDTO(p access.TeamPermissions) corev1.TeamPermissionsModel {
+	return corev1.TeamPermissionsModel{
+		Manage: p.Manage,
+		Delete: p.Delete,
+		Leave:  p.Leave,
+	}
+}
+
+func problemPermissionsDTO(p access.ProblemPermissions) corev1.ProblemPermissionsModel {
+	return corev1.ProblemPermissionsModel{
+		Use:    p.Use,
+		Read:   p.Read,
+		Edit:   p.Edit,
+		Manage: p.Manage,
+		Delete: p.Delete,
+	}
+}
+
+func contestPermissionsDTO(p access.ContestPermissions) corev1.ContestPermissionsModel {
+	return corev1.ContestPermissionsModel{
+		ViewProblems:          p.ViewProblems,
+		Submit:                p.Submit,
+		ListOwnSubmissions:    p.ListOwnSubmissions,
+		ListSubmissions:       p.ListSubmissions,
+		ViewSubmissionDetails: p.ViewSubmissionDetails,
+		ViewScoreboard:        p.ViewScoreboard,
+		Manage:                p.Manage,
+		Delete:                p.Delete,
+		StartVirtual:          p.StartVirtual,
+		DownloadPdfs:          p.DownloadPdfs,
+	}
+}
+
+func contestProblemPermissionsDTO(p access.ContestProblemPermissions) corev1.ContestProblemPermissionsModel {
+	return corev1.ContestProblemPermissionsModel{
+		Submit:      p.Submit,
+		Manage:      p.Manage,
+		EditProblem: p.EditProblem,
+	}
+}
+
+func memberPermissionsDTO(p access.MemberPermissions) corev1.MemberPermissionsModel {
+	return corev1.MemberPermissionsModel{
+		ChangeRole: p.ChangeRole,
+		Remove:     p.Remove,
+	}
+}
+
 func permissionFills(response any, ids *access.PermissionIDs, parent ...uuid.UUID) []permissionFill {
 	var fills []permissionFill
 	var parentID uuid.UUID
@@ -50,44 +112,34 @@ func permissionFills(response any, ids *access.PermissionIDs, parent ...uuid.UUI
 	}
 	org := func(id uuid.UUID, dst *corev1.OrganizationPermissionsModel) {
 		ids.Organizations = append(ids.Organizations, id)
-		addFill(&fills, dst, func(p access.OrganizationPermissions) corev1.OrganizationPermissionsModel {
-			return corev1.OrganizationPermissionsModel(p)
-		},
+		addFill(&fills, dst, organizationPermissionsDTO,
 			func(s *access.PermissionSet) (access.OrganizationPermissions, error) { return s.Organization(id) })
 	}
 	team := func(id uuid.UUID, dst *corev1.TeamPermissionsModel) {
 		ids.Teams = append(ids.Teams, id)
-		addFill(&fills, dst, func(p access.TeamPermissions) corev1.TeamPermissionsModel { return corev1.TeamPermissionsModel(p) },
+		addFill(&fills, dst, teamPermissionsDTO,
 			func(s *access.PermissionSet) (access.TeamPermissions, error) { return s.Team(id) })
 	}
 	problem := func(id uuid.UUID, dst *corev1.ProblemPermissionsModel) {
 		ids.Problems = append(ids.Problems, id)
-		addFill(&fills, dst, func(p access.ProblemPermissions) corev1.ProblemPermissionsModel {
-			return corev1.ProblemPermissionsModel(p)
-		},
+		addFill(&fills, dst, problemPermissionsDTO,
 			func(s *access.PermissionSet) (access.ProblemPermissions, error) { return s.Problem(id) })
 	}
 	contest := func(id uuid.UUID, dst *corev1.ContestPermissionsModel) {
 		ids.Contests = append(ids.Contests, id)
-		addFill(&fills, dst, func(p access.ContestPermissions) corev1.ContestPermissionsModel {
-			return corev1.ContestPermissionsModel(p)
-		},
+		addFill(&fills, dst, contestPermissionsDTO,
 			func(s *access.PermissionSet) (access.ContestPermissions, error) { return s.Contest(id) })
 	}
 	contestProblem := func(id, problemID uuid.UUID, dst *corev1.ContestProblemPermissionsModel) {
 		ids.Contests = append(ids.Contests, id)
 		ids.Problems = append(ids.Problems, problemID)
-		addFill(&fills, dst, func(p access.ContestProblemPermissions) corev1.ContestProblemPermissionsModel {
-			return corev1.ContestProblemPermissionsModel(p)
-		}, func(s *access.PermissionSet) (access.ContestProblemPermissions, error) {
+		addFill(&fills, dst, contestProblemPermissionsDTO, func(s *access.PermissionSet) (access.ContestProblemPermissions, error) {
 			return s.ContestProblem(id, problemID)
 		})
 	}
 	member := func(scope *[]uuid.UUID, id uuid.UUID, dst *corev1.MemberPermissionsModel, get func(*access.PermissionSet) (access.MemberPermissions, error)) {
 		*scope = append(*scope, id)
-		addFill(&fills, dst, func(p access.MemberPermissions) corev1.MemberPermissionsModel {
-			return corev1.MemberPermissionsModel(p)
-		}, get)
+		addFill(&fills, dst, memberPermissionsDTO, get)
 	}
 	switch r := response.(type) {
 	case *corev1.ListOrganizationsResponseModel:

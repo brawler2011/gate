@@ -95,11 +95,11 @@ func (h *Hub) schedule(id uuid.UUID, b *trackedBoard) {
 		b.timer.Stop()
 	}
 	if !b.config.next.IsZero() {
-		b.timer = time.AfterFunc(time.Until(b.config.next), func() { h.refreshBoard(id, b) })
+		b.timer = time.AfterFunc(time.Until(b.config.next), func() { h.refreshBoard(id, b, false) })
 	}
 }
 
-func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard) {
+func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard, force bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed || h.board(id) != b {
@@ -113,12 +113,12 @@ func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard) {
 	if len(recipients) == 0 {
 		return
 	}
-	if err := h.loadScoreboard(ctx, event, b); err != nil {
+	if err := h.loadScoreboard(ctx, event, b, force); err != nil {
 		slog.Warn("refresh scoreboard", "contest", id, "error", err)
 		if b.timer != nil {
 			b.timer.Stop()
 		}
-		b.timer = time.AfterFunc(time.Second, func() { h.refreshBoard(id, b) })
+		b.timer = time.AfterFunc(time.Second, func() { h.refreshBoard(id, b, force) })
 		return
 	}
 	if event.scoreboardPublic == nil {
@@ -131,17 +131,87 @@ func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard) {
 	event.broadcast(recipients)
 }
 
+func scoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *observerv1.ScoreboardResponseModel {
+	if sb == nil {
+		return &observerv1.ScoreboardResponseModel{}
+	}
+	problems := make([]observerv1.ScoreboardProblemHeaderModel, len(sb.Problems))
+	for i, p := range sb.Problems {
+		problems[i] = observerv1.ScoreboardProblemHeaderModel{
+			ProblemId: p.ProblemID,
+			Title:     p.Title,
+			ShortName: p.ShortName,
+			Ordinal:   p.Ordinal,
+			MaxScore:  p.MaxScore.Float64(),
+		}
+	}
+	items := make([]observerv1.ScoreboardItemModel, len(sb.Items))
+	for i, item := range sb.Items {
+		results := make([]observerv1.ScoreboardProblemResultModel, len(item.ProblemResults))
+		for j, r := range item.ProblemResults {
+			penalty := r.Penalty
+			res := observerv1.ScoreboardProblemResultModel{
+				ProblemId:       r.ProblemID,
+				Solved:          r.Solved,
+				FailedAttempts:  r.FailedAttempts,
+				PendingAttempts: r.PendingAttempts,
+				FirstAcTime:     r.FirstACTime,
+				TimeMinutes:     r.TimeMinutes,
+				Penalty:         &penalty,
+				ScoredAt:        r.ScoredAt,
+			}
+			if r.Score != nil {
+				v := r.Score.Float64()
+				res.Score = &v
+			}
+			results[j] = res
+		}
+		row := observerv1.ScoreboardItemModel{
+			UserId:         item.UserID,
+			Username:       item.Username,
+			ProblemsSolved: item.ProblemsSolved,
+			TotalPenalty:   item.TotalPenalty,
+			LastAcceptedAt: item.LastAcceptedAt,
+			ScoredAt:       item.ScoredAt,
+			Rank:           item.Rank,
+			ProblemResults: results,
+		}
+		if item.Score != nil {
+			v := item.Score.Float64()
+			row.Score = &v
+		}
+		if item.Virtual {
+			v := true
+			row.Virtual = &v
+		}
+		items[i] = row
+	}
+	ranking := observerv1.ValuesToContestRanking[string(sb.Ranking)]
+	tieBreak := observerv1.ValuesToContestTieBreak[string(sb.TieBreak)]
+	return &observerv1.ScoreboardResponseModel{
+		ContestId:         sb.ContestID,
+		ContestLogin:      sb.ContestLogin,
+		OrganizationLogin: sb.OrganizationLogin,
+		PenaltyPerAttempt: sb.PenaltyPerAttempt,
+		Ranking:           &ranking,
+		TieBreak:          &tieBreak,
+		IsFrozen:          sb.IsFrozen,
+		FreezeTime:        sb.FreezeTime,
+		Problems:          problems,
+		Items:             items,
+	}
+}
+
 func scoreboardEnvelope(scoreboard *contestsmodel.ScoreboardResponse, userID uuid.UUID, unfrozen, replace bool) ([]byte, error) {
-	raw, err := json.Marshal(scoreboard)
-	if err != nil {
-		return nil, fmt.Errorf("marshal scoreboard: %w", err)
+	msg := observerv1.ScoreboardUpdatedMessage{
+		EventType: new(observerv1.ScoreboardUpdatedMessageEventType),
+		Payload: &observerv1.MessageScoreboardUpdated{
+			UserId:     userID,
+			Unfrozen:   unfrozen,
+			Replace:    replace,
+			Scoreboard: scoreboardResponseDTO(scoreboard),
+		},
 	}
-	var dto observerv1.ScoreboardResponseModel
-	if err := json.Unmarshal(raw, &dto); err != nil {
-		return nil, fmt.Errorf("convert scoreboard: %w", err)
-	}
-	msg := observerv1.ScoreboardUpdatedMessage{EventType: new(observerv1.ScoreboardUpdatedMessageEventType),
-		Payload: &observerv1.MessageScoreboardUpdated{UserId: userID, Unfrozen: unfrozen, Replace: replace, Scoreboard: &dto}}
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return nil, fmt.Errorf("marshal scoreboard update: %w", err)
@@ -171,10 +241,10 @@ func (h *Hub) projectScoreboard(ctx context.Context, event *WrappedEvent) error 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	return h.loadScoreboard(ctx, event, b)
+	return h.loadScoreboard(ctx, event, b, false)
 }
 
-func (h *Hub) loadScoreboard(ctx context.Context, event *WrappedEvent, b *trackedBoard) error {
+func (h *Hub) loadScoreboard(ctx context.Context, event *WrappedEvent, b *trackedBoard, force bool) error {
 	meta := event.submissionMeta
 	contest, err := h.contests.GetContest(ctx, *meta.ContestId)
 	if err != nil {
@@ -182,7 +252,7 @@ func (h *Hub) loadScoreboard(ctx context.Context, event *WrappedEvent, b *tracke
 	}
 	event.projectionContest = &contest
 	configuration := scoreboardConfigurationAt(contest, accessmodel.ReadTime(ctx))
-	replace := configuration != b.config
+	replace := force || configuration != b.config
 	if event.boardOnly && !replace {
 		h.schedule(contest.ID, b)
 		return nil

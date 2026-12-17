@@ -159,13 +159,13 @@ WHERE (
     OR s.state = sqlc.narg('state')::integer
   )
 ORDER BY CASE
-    WHEN sqlc.narg('sort_order')::int < 0 THEN s.created_at
+    WHEN sqlc.narg('sort_order')::text = 'desc' THEN s.created_at
   END DESC,
   CASE
-    WHEN sqlc.narg('sort_order')::int >= 0 THEN s.created_at
+    WHEN sqlc.narg('sort_order')::text = 'asc' THEN s.created_at
   END ASC,
-  CASE WHEN sqlc.narg('sort_order')::int < 0 THEN s.id END DESC,
-  CASE WHEN sqlc.narg('sort_order')::int >= 0 THEN s.id END ASC
+  CASE WHEN sqlc.narg('sort_order')::text = 'desc' THEN s.id END DESC,
+  CASE WHEN sqlc.narg('sort_order')::text = 'asc' THEN s.id END ASC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: CountSubmissions :one

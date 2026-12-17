@@ -252,11 +252,10 @@ type ContestProblem struct {
 	ContestID  uuid.UUID
 	ProblemID  uuid.UUID
 	PackageID  uuid.UUID
-	Ordinal    int
-	Title      string
-	ShortName  string
-	Visibility string
-	CreatedAt  time.Time
+	Ordinal   int
+	Title     string
+	ShortName string
+	CreatedAt time.Time
 }
 
 type ContestMember struct {
