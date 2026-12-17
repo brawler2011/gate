@@ -428,8 +428,6 @@ func (c *Contest) Shift(run VirtualRun) Contest {
 }
 
 type ContestProblemResult struct {
-	ContestID       uuid.UUID  `json:"contest_id"`
-	UserID          uuid.UUID  `json:"user_id"`
 	ProblemID       uuid.UUID  `json:"problem_id"`
 	Solved          bool       `json:"solved"`
 	FailedAttempts  int32      `json:"failed_attempts"`
@@ -462,6 +460,9 @@ type ScoreboardProblemHeader struct {
 	Ordinal   int32        `json:"ordinal"`
 	MaxScore  points.Value `json:"max_score"`
 }
+
+// ScoreboardProjection renders either view from the same contest history.
+type ScoreboardProjection func(unfrozen bool) *ScoreboardResponse
 
 type ScoreboardResponse struct {
 	ContestID         uuid.UUID                 `json:"contest_id"`

@@ -86,8 +86,22 @@ func (a ContestAccess) Submit() (submissionsmodel.Kind, error) {
 	return "", decide(a.Actor, false, s.view)
 }
 
-func (a ContestAccess) Submission(author uuid.UUID, virtual bool) SubmissionGrant {
-	return SubmissionAllows(a.Actor, a.Facts, author, virtual)
+type SubmissionRelation uint8
+
+const (
+	SubmissionOther SubmissionRelation = iota
+	SubmissionOwn
+)
+
+func (a ContestAccess) SubmissionRelation(author *uuid.UUID) SubmissionRelation {
+	if author != nil && !a.Actor.IsGuest() && *author == a.Actor.Id {
+		return SubmissionOwn
+	}
+	return SubmissionOther
+}
+
+func (a ContestAccess) Submission(relation SubmissionRelation, virtual bool) SubmissionGrant {
+	return newContestState(a.Actor, a.Facts).submission(relation, virtual)
 }
 
 // Organization authorizes action and returns the access for further checks on the same read.

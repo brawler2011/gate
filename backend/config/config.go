@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -34,8 +35,8 @@ type Valkey struct {
 type HTTP struct {
 	Address string `yaml:"address"`
 	// Empty trusts only directly connected clients.
-	TrustedProxy  string `yaml:"trusted_proxy"`
-	SecureCookies bool   `yaml:"secure_cookies"`
+	TrustedProxy  netip.Addr `yaml:"trusted_proxy"`
+	SecureCookies bool       `yaml:"secure_cookies"`
 }
 
 type GoJudge struct {

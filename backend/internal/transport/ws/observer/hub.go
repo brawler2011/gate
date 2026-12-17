@@ -6,23 +6,20 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
 
 type WrappedEvent struct {
-	submissionMeta          *submissionsmodel.SubmissionEventMeta
-	projectionContest       *contestsmodel.Contest
-	topics                  map[string]topicProjection
-	configuration           string
-	EventType               string
-	RawEvent                any
-	DTOPayload              []byte
-	scoreboardPublic        []byte
-	scoreboardUnfrozen      []byte
-	scoreboardConfiguration string
+	submissionMeta     *submissionsmodel.SubmissionEventMeta
+	projectionContest  *contestsmodel.Contest
+	projections        map[access.ContestAudience]*frames
+	boardOnly          bool
+	EventType          string
+	scoreboardPublic   []byte
+	scoreboardUnfrozen []byte
 }
 
 type Subscriber struct {
@@ -31,19 +28,17 @@ type Subscriber struct {
 }
 
 type Hub struct {
-	contests                 ContestReader
-	scoreboard               Scoreboard
-	scoreboardMu             sync.Mutex
-	scoreboardConfigurations map[uuid.UUID]string
-	scoreboardReferences     map[uuid.UUID]int
-	finalSnapshots           map[uuid.UUID]finalSnapshot
-	subscribers              map[uuid.UUID]*Subscriber
-	mu                       sync.RWMutex
+	contests     ContestReader
+	scoreboard   Scoreboard
+	scoreboardMu sync.Mutex
+	boards       map[uuid.UUID]*trackedBoard
+	subscribers  map[uuid.UUID]*Subscriber
+	mu           sync.RWMutex
 }
 
 func NewHub(contests ContestReader, scoreboard Scoreboard) *Hub {
 	return &Hub{
-		contests: contests, scoreboard: scoreboard, finalSnapshots: make(map[uuid.UUID]finalSnapshot), scoreboardConfigurations: make(map[uuid.UUID]string), scoreboardReferences: make(map[uuid.UUID]int),
+		contests: contests, scoreboard: scoreboard, boards: make(map[uuid.UUID]*trackedBoard),
 		subscribers: make(map[uuid.UUID]*Subscriber),
 	}
 }
@@ -54,17 +49,26 @@ type submissionEvent interface {
 
 func (h *Hub) Handle(ctx context.Context, eventType string, event submissionEvent) error {
 	ctx = m.WithReadTime(ctx, time.Now().UTC())
-	// Only routing metadata and the projected frames belong in the subscriber queue.
 	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: new(event.Metadata())}
+	recipients := h.recipients(wrapped)
+	if len(recipients) == 0 {
+		return nil
+	}
 	if err := h.projectScoreboard(ctx, wrapped); err != nil {
 		return err
 	}
-	if err := h.projectTopics(ctx, wrapped, event); err != nil {
+	if err := h.projectFrames(ctx, wrapped, event); err != nil {
 		return err
 	}
-	h.broadcast(wrapped)
+	wrapped.broadcast(recipients)
 
 	return nil
+}
+
+func (h *Hub) hasSubscribers() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.subscribers) > 0
 }
 
 func (h *Hub) subscribe(filter *SubmissionsFilter) *Subscriber {
@@ -93,20 +97,43 @@ func (h *Hub) closeAll(reason string) {
 	}
 }
 
-func (h *Hub) broadcast(event *WrappedEvent) {
-	var overflow []*subscription
-	h.mu.Lock()
-	for id, sub := range h.subscribers {
-		if sub.filter.Matches(event) {
-			if !sub.enqueue(scopeEvent(event, sub.filter.Topics)) {
-				delete(h.subscribers, id)
-				overflow = append(overflow, sub.subscription)
-			}
+// Fix the recipients before projection so only views needed by this event are built.
+func (h *Hub) recipients(event *WrappedEvent) []*Subscriber {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	event.projections = make(map[access.ContestAudience]*frames, 4)
+	recipients := make([]*Subscriber, 0, len(h.subscribers))
+	for _, sub := range h.subscribers {
+		f := sub.filter
+		if !f.Matches(event) {
+			continue
+		}
+		recipients = append(recipients, sub)
+		event.projections[f.audience] = nil
+		if f.owns(event.submissionMeta) {
+			event.projections[access.AudienceOwn] = nil
 		}
 	}
-	h.mu.Unlock()
+	return recipients
+}
 
-	for _, sub := range overflow {
-		sub.close("event queue overflow", nil)
+func (f *SubmissionsFilter) owns(meta *submissionsmodel.SubmissionEventMeta) bool {
+	return f.owner != nil && meta.UserId != nil && *f.owner == *meta.UserId
+}
+
+func (event *WrappedEvent) broadcast(recipients []*Subscriber) {
+	for _, sub := range recipients {
+		out := event.projections[sub.filter.audience]
+		if sub.filter.owns(event.submissionMeta) {
+			own := *out
+			own.payload = event.projections[access.AudienceOwn].payload
+			out = &own
+		}
+		if len(out.payload) == 0 && len(out.public) == 0 && len(out.live) == 0 {
+			continue
+		}
+		if !sub.enqueue(out) {
+			sub.close("event queue overflow", nil)
+		}
 	}
 }

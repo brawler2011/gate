@@ -88,15 +88,18 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 			recordingPool, recorder := newRecordingPool(t)
 			history := func() int { return recorder.count("FROM submissions") }
 			uc := contests.NewContestsUseCase(postgres.NewContestsRepo(recordingPool), nil, nil, nil)
-			for _, unfrozen := range []bool{false, true} {
-				recorder.reset()
-				snapshot, err := uc.ProjectScoreboard(ctx, contest, unfrozen)
-				require.NoError(t, err)
+			current, err := repo.GetContest(ctx, contest)
+			require.NoError(t, err)
+			recorder.reset()
+			project, err := uc.LoadScoreboard(ctx, current, nil)
+			require.NoError(t, err)
+			public, live := project(false), project(true)
+			require.Equal(t, 1, history())
+			for unfrozen, snapshot := range map[bool]*contestsmodel.ScoreboardResponse{false: public, true: live} {
 				pending := 3
 				if unfrozen {
 					pending = 0
 				}
-				require.Equal(t, 1, history())
 				require.Len(t, snapshot.Items, size+1)
 				require.Len(t, snapshot.Problems, size)
 				for _, item := range snapshot.Items {
@@ -116,9 +119,10 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 						}
 					}
 					recorder.reset()
-					row, err := uc.GetContestScoreboardUser(ctx, contest, item.UserID, unfrozen)
+					render, err := uc.LoadScoreboard(ctx, current, &item.UserID)
 					require.NoError(t, err)
 					require.Equal(t, 1, history())
+					row := render(unfrozen)
 					require.Len(t, row.Items, 1)
 					actual := row.Items[0]
 					require.ElementsMatch(t, item.ProblemResults, actual.ProblemResults)
@@ -171,7 +175,9 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 	add(problems[1], submissionsmodel.Partial, "55.5", 20)
 	add(problems[1], submissionsmodel.Partial, "40", 30)
 
-	sb, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(accessmodel.WithReadTime(ctx, end.Add(-time.Nanosecond)), contest, false)
+	current, err := repo.GetContest(ctx, contest)
+	require.NoError(t, err)
+	sb, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(accessmodel.WithReadTime(ctx, end.Add(-time.Nanosecond)), current, false)
 	require.NoError(t, err)
 	require.Equal(t, []points.Value{30 * points.Unit, 80 * points.Unit}, []points.Value{sb.Problems[0].MaxScore, sb.Problems[1].MaxScore})
 	require.Len(t, sb.Items, 1)

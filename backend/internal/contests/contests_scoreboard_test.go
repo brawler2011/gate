@@ -133,7 +133,7 @@ func (f *scoreboardFixture) submit(t *testing.T, user string, problem int, state
 
 func (f *scoreboardFixture) scoreboard(t *testing.T, unfrozen bool) *contestsmodel.ScoreboardResponse {
 	t.Helper()
-	result, err := f.uc.ProjectScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest.ID, unfrozen)
+	result, err := f.uc.ProjectScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest, unfrozen)
 	require.NoError(t, err)
 	return result
 }
@@ -411,8 +411,9 @@ func TestScoreboardUserUpdateMatchesSnapshot(t *testing.T) {
 			for _, unfrozen := range []bool{false, true} {
 				snapshot := f.scoreboard(t, unfrozen)
 				for _, item := range snapshot.Items {
-					update, err := f.uc.GetContestScoreboardUser(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest.ID, item.UserID, unfrozen)
+					project, err := f.uc.LoadScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest, &item.UserID)
 					require.NoError(t, err)
+					update := project(unfrozen)
 					require.Equal(t, snapshot.Problems, update.Problems)
 					require.Equal(t, snapshot.IsFrozen, update.IsFrozen)
 					require.Equal(t, snapshot.FreezeTime, update.FreezeTime)
@@ -433,7 +434,7 @@ func TestScoreboardUserUpdateMatchesSnapshot(t *testing.T) {
 	f.repo.submissions[accepted] = sub
 	check()
 	delete(f.repo.roles, f.users["alice"])
-	update, err := f.uc.GetContestScoreboardUser(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest.ID, f.users["alice"], false)
+	project, err := f.uc.LoadScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest, new(f.users["alice"]))
 	require.NoError(t, err)
-	require.Empty(t, update.Items)
+	require.Empty(t, project(false).Items)
 }

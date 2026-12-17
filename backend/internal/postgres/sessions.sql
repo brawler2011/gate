@@ -3,14 +3,14 @@ INSERT INTO sessions (id, user_id, expires_at, created_at)
 VALUES (@id::uuid, @user_id::uuid, @expires_at::timestamptz, NOW());
 
 -- name: GetSession :one
-SELECT id, user_id, expires_at, created_at
-FROM sessions
-WHERE id = @id::uuid
-LIMIT 1;
+SELECT sqlc.embed(s), sqlc.embed(u)
+FROM sessions s JOIN users u ON u.id = s.user_id
+WHERE s.id = @id::uuid;
 
 -- name: DeleteSession :exec
 DELETE FROM sessions
-WHERE id = @id::uuid;
+WHERE id = @id::uuid
+RETURNING pg_notify('gate_access', 'session:' || id);
 
 -- name: UpdateSessionExpiry :exec
 UPDATE sessions
@@ -24,5 +24,6 @@ WHERE expires_at < NOW()
 
 -- name: DeleteSessionsByUserId :exec
 DELETE FROM sessions
-WHERE user_id = @user_id::uuid;
+WHERE user_id = @user_id::uuid
+RETURNING pg_notify('gate_access', 'session:' || id);
 

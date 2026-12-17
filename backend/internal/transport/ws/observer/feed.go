@@ -59,6 +59,9 @@ func (f *Feed) deliver(ctx context.Context, n eventdata.Notice) error {
 	case problemsmodel.ProblemImportUpdated:
 		return f.Imports.publish(n.ID)
 	case contestsmodel.ContestEventAnnouncementCreated:
+		if !f.Contests.hasSubscribers() {
+			return nil
+		}
 		a, err := f.Records.GetAnnouncementByID(ctx, n.ID)
 		if err != nil {
 			return err
@@ -70,6 +73,9 @@ func (f *Feed) deliver(ctx context.Context, n eventdata.Notice) error {
 		}
 		return f.Contests.publish(n.Type, &contestsmodel.ContestAnnouncementDeletedEvent{ID: n.ID, ContestID: *n.ContestID})
 	case contestsmodel.ContestEventClarificationCreated, contestsmodel.ContestEventClarificationAnswered:
+		if !f.Contests.hasSubscribers() {
+			return nil
+		}
 		c, err := f.Records.GetClarificationByID(ctx, n.ID)
 		if err != nil {
 			return err
@@ -80,6 +86,9 @@ func (f *Feed) deliver(ctx context.Context, n eventdata.Notice) error {
 		return f.Contests.publish(n.Type, new(c.AnsweredEvent()))
 	case sm.SubmissionEventCreated, sm.SubmissionEventQueued, sm.SubmissionEventCompilingStarted,
 		sm.SubmissionEventTestingStarted, sm.SubmissionEventTestStarted, sm.SubmissionEventCompleted:
+		if !f.Hub.hasSubscribers() {
+			return nil
+		}
 		s, err := f.Records.GetSubmission(ctx, n.ID)
 		if err != nil {
 			return err

@@ -40,7 +40,7 @@ func (r *ProblemsRepo) GetProblemById(ctx context.Context, id uuid.UUID) (proble
 	if err != nil {
 		return problemsmodel.Problem{}, dbError("get problem by id", err)
 	}
-	return mapGetProblemByIDRow(problem), nil
+	return mapProblem(problem.ProblemCatalog, problem.OrgLogin), nil
 }
 
 func (r *ProblemsRepo) DeleteProblem(ctx context.Context, id uuid.UUID) error {
@@ -60,11 +60,24 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 	if err != nil {
 		return nil, err
 	}
-	items, total, err := scopeProblems(ctx, r.queries, sqlc.ScopeProblemsParams{
+	params := sqlc.ScopeProblemsParams{
 		ViewerID: viewer, All: all, OrganizationID: filter.OrganizationID,
 		OwnerID: filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
-		IsTemplate: filter.IsTemplate, Descending: descending, PageSize: filter.PageSize,
-		PageOffset: (int64(filter.Page) - 1) * int64(filter.PageSize),
+		IsTemplate: filter.IsTemplate, Descending: descending,
+	}
+	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]problemsmodel.Problem, int64, error) {
+		params.PageOffset, params.PageSize = offset, size
+		rows, err := q.ScopeProblems(ctx, params)
+		if err != nil {
+			return nil, 0, err
+		}
+		items := make([]problemsmodel.Problem, len(rows))
+		var total int64
+		for i, row := range rows {
+			total = row.TotalItems
+			items[i] = mapProblem(row.ProblemCatalog, row.OrgLogin)
+		}
+		return items, total, nil
 	})
 	if err != nil {
 		return nil, err
@@ -153,11 +166,11 @@ func (r *ProblemsRepo) RemoveProblemMember(ctx context.Context, problemID, userI
 	return nil
 }
 
-func mapGetProblemByIDRow(p sqlc.GetProblemByIDRow) problemsmodel.Problem {
+func mapProblem(p sqlc.ProblemCatalog, orgLogin string) problemsmodel.Problem {
 	return problemsmodel.Problem{
 		ID:                p.ID,
 		OrganizationID:    p.OrganizationID,
-		OrganizationLogin: p.OrgLogin,
+		OrganizationLogin: orgLogin,
 		Visibility:        string(p.Visibility),
 		Title:             p.Title,
 		ShortName:         p.ShortName,

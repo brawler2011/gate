@@ -58,12 +58,15 @@ SELECT role::contest_role FROM contest_access WHERE contest_id = $1 AND user_id 
 
 -- name: JoinOrganization :exec
 INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, $3)
-ON CONFLICT DO NOTHING;
+ON CONFLICT DO NOTHING
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: JoinTeam :exec
 INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'member')
-ON CONFLICT DO NOTHING;
+ON CONFLICT DO NOTHING
+RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: JoinContest :exec
 INSERT INTO contest_members (contest_id, user_id, role) VALUES ($1, $2, 'participant')
-ON CONFLICT DO NOTHING;
+ON CONFLICT DO NOTHING
+RETURNING pg_notify('gate_access', 'user:' || user_id);

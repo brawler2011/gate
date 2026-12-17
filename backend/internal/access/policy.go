@@ -85,6 +85,8 @@ func ProblemAllows(actor m.User, f ProblemFacts, action m.ProblemAction) bool {
 }
 
 type contestState struct {
+	authenticated                    bool
+	rank                             int
 	manager, view, started, finished bool
 	// after selects the settings for a finished contest; a replay still runs under the "during" ones.
 	after bool
@@ -96,17 +98,20 @@ type contestState struct {
 }
 
 func newContestState(actor m.User, f ContestFacts) contestState {
+	return contestStateFor(f, rank(actor, f.Role), !actor.IsGuest())
+}
+
+func contestStateFor(f ContestFacts, r int, user bool) contestState {
 	c := f.Contest
-	r := rank(actor, f.Role)
 	public := c.Visibility == contestsmodel.ContestVisibilityPublic
 	s := contestState{
+		rank: r, authenticated: user,
 		manager:  r >= 2,
 		view:     public || r >= 1,
 		started:  c.StartTime == nil || !f.Now.Before(*c.StartTime),
 		finished: c.EndTime != nil && !f.Now.Before(*c.EndTime),
 		f:        f,
 	}
-	user := !actor.IsGuest()
 	s.participant = user && (r >= 1 || public && c.Settings.JoinPolicy == m.JoinOpen)
 	s.virtual = user && s.view && f.Run != nil
 	s.replaying = s.virtual && !f.Now.Before(f.Run.StartedAt) && f.Now.Before(f.Run.Over())
@@ -132,7 +137,11 @@ func (s contestState) feedback() contestsmodel.FeedbackLevel {
 }
 
 func ContestAllows(actor m.User, f ContestFacts, action m.ContestAction) bool {
-	s := newContestState(actor, f)
+	return newContestState(actor, f).can(action)
+}
+
+func (s contestState) can(action m.ContestAction) bool {
+	f := s.f
 	settings := f.Contest.Settings
 	switch action {
 	case m.ContestView:
@@ -142,13 +151,13 @@ func ContestAllows(actor m.User, f ContestFacts, action m.ContestAction) bool {
 	case m.ContestViewStatements:
 		return s.manager || s.view && s.started && !settings.HideStatements
 	case m.ContestViewTutorials:
-		return ContestAllows(actor, f, m.ContestViewStatements) && s.audience(settings.Tutorials)
+		return s.can(m.ContestViewStatements) && s.audience(settings.Tutorials)
 	case m.ContestDownloadPdfs:
-		return ContestAllows(actor, f, m.ContestViewStatements) && s.audience(contestsmodel.Same(settings.PDFs))
+		return s.can(m.ContestViewStatements) && s.audience(contestsmodel.Same(settings.PDFs))
 	case m.ContestManage:
 		return s.manager
 	case m.ContestDelete:
-		return rank(actor, f.Role) >= 3
+		return s.rank >= 3
 	case m.ContestViewScoreboard:
 		// The scoreboard would reveal verdicts that authors may not see yet.
 		return s.manager || s.audience(settings.Scoreboard) && s.feedback() != contestsmodel.FeedbackHidden
@@ -166,7 +175,7 @@ func ContestAllows(actor m.User, f ContestFacts, action m.ContestAction) bool {
 		return s.started && s.participant
 	case m.ContestStartVirtual:
 		c := f.Contest
-		return !actor.IsGuest() && s.view && s.finished && c.StartTime != nil && settings.AllowVirtual && f.Run == nil && !f.Competed
+		return s.authenticated && s.view && s.finished && c.StartTime != nil && settings.AllowVirtual && f.Run == nil && !f.Competed
 	}
 	return false
 }
@@ -179,15 +188,15 @@ type SubmissionGrant struct {
 	Groups bool
 }
 
-// SubmissionAllows grants authors their feedback level and others never more than the author sees.
+// submission grants authors their feedback level and others never more than the author sees.
 // A virtual submission gets its author's level when the facts hold the author's run, else the stricter phase.
-func SubmissionAllows(actor m.User, f ContestFacts, author uuid.UUID, virtual bool) SubmissionGrant {
-	s := newContestState(actor, f)
+func (s contestState) submission(relation SubmissionRelation, virtual bool) SubmissionGrant {
+	f := s.f
 	settings := f.Contest.Settings
 	if s.manager {
 		return SubmissionGrant{Open: true, Source: true, Results: contestsmodel.FeedbackFull}
 	}
-	own := !actor.IsGuest() && author == actor.Id && s.competitor
+	own := relation == SubmissionOwn && s.competitor
 	after := s.after
 	if virtual {
 		after = own && f.Run != nil && !f.Now.Before(f.Run.Over())
@@ -224,4 +233,43 @@ func ChangeRole[R m.Role](actor m.User, actorRole R, target uuid.UUID, current, 
 	}
 	r := rank(actor, actorRole)
 	return r == m.Rank(m.Top[R]()) || r > from && r > to
+}
+
+// ContestAudience identifies the shared event stream, independent of any viewer ID.
+type ContestAudience string
+
+const (
+	AudiencePublic       ContestAudience = "public"
+	AudienceParticipants ContestAudience = "participants"
+	AudienceManagers     ContestAudience = "managers"
+	AudienceOwn          ContestAudience = "own"
+)
+
+type EventPermissions struct {
+	Submissions, Scoreboard, Unfrozen bool
+	Grant                             SubmissionGrant
+}
+
+func (audience ContestAudience) EventPermissions(f ContestFacts, virtual bool) EventPermissions {
+	relation := SubmissionOther
+	var role m.ContestRole
+	switch audience {
+	case AudienceManagers:
+		role = m.ContestModerator
+	case AudienceOwn:
+		role = m.ContestParticipant
+		relation = SubmissionOwn
+	case AudienceParticipants:
+		role = m.ContestParticipant
+	case AudiencePublic:
+	default:
+		return EventPermissions{}
+	}
+	s := contestStateFor(f, m.Rank(role), audience != AudiencePublic)
+	return EventPermissions{
+		Submissions: relation == SubmissionOwn || s.can(m.ContestListSubmissions),
+		Scoreboard:  relation != SubmissionOwn && s.can(m.ContestViewScoreboard),
+		Unfrozen:    s.manager,
+		Grant:       s.submission(relation, virtual),
+	}
 }

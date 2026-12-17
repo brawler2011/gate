@@ -205,3 +205,45 @@ func (s *IntegrationTestSuite) TestListContestsTeamFilter() {
 	_, err = s.client.ListContests(withTestUser(s.ctx, owner.Id), corev1.ListContestsParams{TeamID: corev1.NewOptUUID(uuid.New())})
 	s.Equal(http.StatusNotFound, s.getStatusCode(err), "a team filter needs a visible team")
 }
+
+func (s *IntegrationTestSuite) TestCreateContestLogin() {
+	owner := s.createUser("slug_owner", accessmodel.UserRoleUser)
+	org := s.createOrganization("slug-org", "Slug Org", owner.Id)
+	ctx := withTestUser(s.ctx, owner.Id)
+	req := &corev1.CreateContestRequestModel{OrganizationID: org.ID, Title: "Spring Cup"}
+	type creation struct {
+		contest *corev1.CreationResponseModel
+		err     error
+	}
+	start := make(chan struct{})
+	results := make(chan creation, 2)
+	for range 2 {
+		go func(input corev1.CreateContestRequestModel) {
+			<-start
+			contest, err := s.client.CreateContest(ctx, &input)
+			results <- creation{contest, err}
+		}(*req)
+	}
+	close(start)
+	a, b := <-results, <-results
+	s.Require().NoError(a.err)
+	s.Require().NoError(b.err)
+	first, second := a.contest, b.contest
+	if second.Login.Value == "spring-cup" {
+		first, second = second, first
+	}
+	s.Equal("spring-cup", first.Login.Value)
+	s.NotEqual(first.ID, second.ID)
+	s.Regexp(`^spring-cup-[0-9a-f]{8}$`, second.Login.Value)
+	saved, err := s.contestsRepo.GetContestByLogin(ctx, org.ID, second.Login.Value)
+	s.Require().NoError(err)
+	s.Equal(second.ID, saved.ID)
+	req.Login = first.Login
+	_, err = s.client.CreateContest(ctx, req)
+	s.Equal(http.StatusConflict, s.getStatusCode(err))
+	req.Login = corev1.OptString{}
+	req.Title = "Settings"
+	reserved, err := s.client.CreateContest(ctx, req)
+	s.Require().NoError(err)
+	s.Regexp(`^settings-[0-9a-f]{8}$`, reserved.Login.Value)
+}

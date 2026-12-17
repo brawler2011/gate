@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/gorilla/websocket"
@@ -94,58 +95,44 @@ func receive[T any](t *testing.T, ch <-chan T) T {
 
 type queueHarness struct {
 	subscribe func(websocketConnection) *subscription
-	broadcast func(*WrappedEvent)
+	broadcast func(uint64)
 	count     func() int
-	event     func(uint64, bool) *WrappedEvent
 }
 
 func newQueueHarness(kind string) *queueHarness {
-	contestID := uuid.New()
+	id := uuid.New()
+	filter := &SubmissionsFilter{ContestId: &id, audience: access.AudiencePublic}
 	q := &queueHarness{}
 	if kind == "submissions" {
 		h := NewHub(nil, nil)
 		q.subscribe = func(conn websocketConnection) *subscription {
-			sub := h.subscribe(&SubmissionsFilter{ContestId: &contestID})
+			sub := h.subscribe(filter)
 			sub.attach(conn)
 			return sub.subscription
 		}
-		q.broadcast = h.broadcast
-		q.count = func() int { h.mu.RLock(); defer h.mu.RUnlock(); return len(h.subscribers) }
-		q.event = func(seq uint64, matches bool) *WrappedEvent {
-			id := contestID
-			if !matches {
-				id = uuid.New()
-			}
-			return &WrappedEvent{DTOPayload: fmt.Appendf(nil, "%d", seq), submissionMeta: &submissionsmodel.SubmissionEventMeta{ContestId: &id}}
+		q.broadcast = func(seq uint64) {
+			event := &WrappedEvent{submissionMeta: &submissionsmodel.SubmissionEventMeta{ContestId: &id}}
+			recipients := h.recipients(event)
+			event.projections[access.AudiencePublic] = &frames{payload: fmt.Appendf(nil, "%d", seq)}
+			event.broadcast(recipients)
 		}
+		q.count = func() int { h.mu.RLock(); defer h.mu.RUnlock(); return len(h.subscribers) }
 	} else {
 		h := NewContestsHub()
 		q.subscribe = func(conn websocketConnection) *subscription {
-			sub := h.subscribe(&ContestsFilter{ContestId: contestID})
+			sub := h.subscribe(filter)
 			sub.attach(conn)
 			return sub.subscription
 		}
-		q.broadcast = h.broadcast
+		q.broadcast = func(seq uint64) { h.broadcast(id, nil, &frames{payload: fmt.Appendf(nil, "%d", seq)}) }
 		q.count = func() int { h.mu.RLock(); defer h.mu.RUnlock(); return len(h.subscribers) }
-		q.event = func(seq uint64, matches bool) *WrappedEvent {
-			id := contestID
-			if !matches {
-				id = uuid.New()
-			}
-			return &WrappedEvent{DTOPayload: fmt.Appendf(nil, "%d", seq), RawEvent: &contestsmodel.ContestAnnouncementDeletedEvent{ContestID: id}}
-		}
 	}
 	return q
 }
 
-func (q *queueHarness) run(sub *subscription) <-chan struct{} {
+func runSubscription(sub *subscription) <-chan struct{} {
 	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		sub.run(func(event *WrappedEvent) error {
-			return writeEvent(sub.conn, event.DTOPayload)
-		})
-	}()
+	go func() { defer close(done); sub.run(&grant{}) }()
 	return done
 }
 
@@ -157,33 +144,33 @@ func TestQueueOverflowIsolatesSlowSubscriber(t *testing.T) {
 			// Acquiring the hub lock here proves transport closure is outside it.
 			slow.onClose = func() { q.count() }
 			sub := q.subscribe(slow)
-			done := q.run(sub)
+			done := runSubscription(sub)
 			t.Cleanup(func() { sub.close("test finished", nil); receive(t, done) })
 			seq := uint64(1)
-			q.broadcast(q.event(seq, true))
+			q.broadcast(seq)
 			seq++
 			receive(t, slow.started)
 			healthy := newControlledConnection()
 			close(healthy.release)
 			other := q.subscribe(healthy)
-			otherDone := q.run(other)
+			otherDone := runSubscription(other)
 			t.Cleanup(func() { other.close("test finished", nil); receive(t, otherDone) })
 			for i := 0; i < eventQueueCapacity; i++ {
-				q.broadcast(q.event(seq, true))
+				q.broadcast(seq)
 				require.Equal(t, fmt.Sprint(seq), receive(t, healthy.writes))
 				seq++
 			}
 			require.Len(t, sub.outbox, eventQueueCapacity)
 			require.Equal(t, eventQueueCapacity, cap(sub.outbox))
 			require.Equal(t, 2, q.count())
-			q.broadcast(q.event(seq, true))
+			q.broadcast(seq)
 			receive(t, slow.closed)
 			receive(t, done)
 			require.Equal(t, 1, q.count())
 			require.Equal(t, fmt.Sprint(seq), receive(t, healthy.writes))
 			sub.close("concurrent cleanup", errors.New("write failed"))
 			require.EqualValues(t, 1, slow.closeCount.Load())
-			q.broadcast(q.event(seq+1, true))
+			q.broadcast(seq + 1)
 			require.Equal(t, fmt.Sprint(seq+1), receive(t, healthy.writes))
 			require.Empty(t, sub.outbox)
 		})
@@ -201,9 +188,9 @@ func TestWriteFailureReleasesSubscriptionAndReader(t *testing.T) {
 				}
 				sub := q.subscribe(conn)
 				before := time.Now()
-				done := q.run(sub)
+				done := runSubscription(sub)
 				t.Cleanup(func() { sub.close("test finished", nil); receive(t, done) })
-				q.broadcast(q.event(1, true))
+				q.broadcast(1)
 				deadline := receive(t, conn.deadline)
 				require.WithinDuration(t, before.Add(10*time.Second), deadline, time.Second)
 				if phase != "deadline setup" {

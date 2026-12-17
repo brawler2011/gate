@@ -2,9 +2,9 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
@@ -14,11 +14,12 @@ import (
 )
 
 type TeamsRepo struct {
-	q *sqlc.Queries
+	pool *pgxpool.Pool
+	q    *sqlc.Queries
 }
 
 func NewTeamsRepo(db *pgxpool.Pool) *TeamsRepo {
-	return &TeamsRepo{
+	return &TeamsRepo{pool: db,
 		q: sqlc.New(db),
 	}
 }
@@ -84,28 +85,28 @@ func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug str
 }
 
 func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter, userID uuid.UUID) ([]organizationsmodel.Team, int32, error) {
-	viewer, all, err := (Access{q: r.q}).visibility(ctx)
+	actor, err := access.Actor(ctx, Access{q: r.q})
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := r.q.ScopeTeams(ctx, sqlc.ScopeTeamsParams{ViewerID: viewer, All: all, OrganizationID: filter.OrganizationID, Search: filter.Search, PageSize: filter.PageSize, PageOffset: (int64(filter.Page) - 1) * int64(filter.PageSize)})
-	if err != nil {
-		return nil, 0, dbError("list teams", err)
+	if actor.IsGuest() {
+		return []organizationsmodel.Team{}, 0, nil
 	}
-	teams := make([]sqlc.Team, 0, len(rows))
-	var total int32
-	for _, row := range rows {
-		total = safeInt32(row.TotalItems)
-		if emptyScopeRow(row.Resource) {
-			continue
+	params := sqlc.ScopeTeamsParams{OrganizationID: filter.OrganizationID, Search: filter.Search}
+	return visiblePage(ctx, r.pool, r.q, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]organizationsmodel.Team, int64, error) {
+		params.PageOffset, params.PageSize = offset, size
+		rows, err := q.ScopeTeams(ctx, params)
+		if err != nil {
+			return nil, 0, err
 		}
-		var team sqlc.Team
-		if err := json.Unmarshal(row.Resource, &team); err != nil {
-			return nil, 0, dbError("decode scoped team", err)
+		items := make([]sqlc.Team, len(rows))
+		var total int64
+		for i, row := range rows {
+			total = row.TotalItems
+			items[i] = row.Team
 		}
-		teams = append(teams, team)
-	}
-	return mapTeams(teams), total, nil
+		return mapTeams(items), total, nil
+	})
 }
 
 func (r *TeamsRepo) UpdateTeam(ctx context.Context, id uuid.UUID, input *organizationsmodel.UpdateTeamInput) error {

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"reflect"
 	"runtime/debug"
 	"strings"
@@ -234,7 +235,7 @@ func (s *IntegrationTestSuite) initApp() {
 	})(
 		middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
 			s.testMiddleware(
-				middleware.RateLimit(s.limiter, "192.0.2.254", middleware.ResponseErrorHandler(logger))(server),
+				middleware.RateLimit(s.limiter, netip.MustParseAddr("192.0.2.254"), middleware.ResponseErrorHandler(logger))(server),
 			),
 		),
 	)

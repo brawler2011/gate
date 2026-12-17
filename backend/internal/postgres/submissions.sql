@@ -88,7 +88,8 @@ WHERE id = @id::uuid;
 -- name: BlockUserProblemSubmissions :many
 WITH previous AS (
   SELECT id, state FROM submissions
-  WHERE id = ANY(@ids::uuid[]) ORDER BY id FOR UPDATE
+  WHERE contest_id = @contest_id::uuid AND owner_id = @owner_id::uuid AND problem_id = @problem_id::uuid
+  ORDER BY id FOR UPDATE
 )
 UPDATE submissions s
 SET state = 300, score = 0, ban_reason = @ban_reason,
@@ -191,14 +192,6 @@ WHERE (
     OR s.state = sqlc.narg('state')::integer
   );
 
--- name: SubmissionCandidates :many
-SELECT id FROM submissions
-WHERE contest_id = @contest_id::uuid
-  AND (sqlc.narg('problem_id')::uuid IS NULL OR problem_id = sqlc.narg('problem_id')::uuid)
-  AND (sqlc.narg('submission_id')::uuid IS NULL OR id = sqlc.narg('submission_id')::uuid)
-  AND (sqlc.narg('owner_id')::uuid IS NULL OR owner_id = sqlc.narg('owner_id')::uuid)
-ORDER BY id;
-
 -- name: ResetFinishedPretests :many
 -- FOR UPDATE rechecks the conditions after a concurrent block or tick commits.
 WITH candidates AS (
@@ -218,7 +211,11 @@ SELECT id, revision, state FROM submissions WHERE id = @id::uuid FOR UPDATE;
 -- name: ResetSubmissionsState :many
 WITH previous AS (
   SELECT id, state FROM submissions
-  WHERE id = ANY(@ids::uuid[]) ORDER BY id FOR UPDATE
+  WHERE contest_id = @contest_id::uuid
+    AND (sqlc.narg('problem_id')::uuid IS NULL OR problem_id = sqlc.narg('problem_id')::uuid)
+    AND (sqlc.narg('submission_id')::uuid IS NULL OR id = sqlc.narg('submission_id')::uuid)
+    AND (sqlc.narg('owner_id')::uuid IS NULL OR owner_id = sqlc.narg('owner_id')::uuid)
+  ORDER BY id FOR UPDATE
 )
 UPDATE submissions s
 SET state = 1, score = 0, test_details = NULL,

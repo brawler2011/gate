@@ -23,7 +23,6 @@ import (
 )
 
 const (
-	sessionHardLifetime = 7 * 24 * time.Hour
 	sessionSoftLifetime = 40 * time.Minute
 
 	verificationTokenTTL  = 24 * time.Hour
@@ -290,35 +289,36 @@ func (uc *AuthUseCase) Logout(ctx context.Context, sessionID uuid.UUID) error {
 }
 
 func (uc *AuthUseCase) Authenticate(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, error) {
-	return uc.authenticate(ctx, sessionID, true)
+	user, _, err := uc.authenticate(ctx, sessionID, true)
+	return user, err
 }
 
-// Observer lease validation must not extend an idle session.
-func (uc *AuthUseCase) ValidateSession(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, error) {
+// Validating a WebSocket handshake must not extend an idle session.
+func (uc *AuthUseCase) ValidateSession(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, time.Time, error) {
 	return uc.authenticate(ctx, sessionID, false)
 }
-func (uc *AuthUseCase) authenticate(ctx context.Context, sessionID uuid.UUID, touch bool) (accessmodel.User, error) {
-	session, err := uc.authRepo.GetSession(ctx, sessionID)
+func (uc *AuthUseCase) authenticate(ctx context.Context, sessionID uuid.UUID, touch bool) (accessmodel.User, time.Time, error) {
+	session, user, err := uc.authRepo.GetSession(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, pkg.ErrNotFound) {
-			return accessmodel.User{}, pkg.Wrap(pkg.ErrUnauthenticated, err, "invalid session")
+			return accessmodel.User{}, time.Time{}, pkg.Wrap(pkg.ErrUnauthenticated, err, "invalid session")
 		}
-		return accessmodel.User{}, fmt.Errorf("get session: %w", err)
+		return accessmodel.User{}, time.Time{}, fmt.Errorf("get session: %w", err)
 	}
 
-	hardExpiry := session.CreatedAt.Add(sessionHardLifetime)
+	hardExpiry := session.CreatedAt.Add(identitymodel.SessionHardLifetime)
 	if time.Now().After(hardExpiry) {
 		if touch {
 			uc.deleteExpiredSession(ctx, sessionID)
 		}
-		return accessmodel.User{}, pkg.Wrap(pkg.ErrUnauthenticated, nil, "session expired (hard limit)")
+		return accessmodel.User{}, time.Time{}, pkg.Wrap(pkg.ErrUnauthenticated, nil, "session expired (hard limit)")
 	}
 
 	if session.IsExpired() {
 		if touch {
 			uc.deleteExpiredSession(ctx, sessionID)
 		}
-		return accessmodel.User{}, pkg.Wrap(pkg.ErrUnauthenticated, nil, "session expired (soft limit)")
+		return accessmodel.User{}, time.Time{}, pkg.Wrap(pkg.ErrUnauthenticated, nil, "session expired (soft limit)")
 	}
 
 	if touch {
@@ -332,26 +332,25 @@ func (uc *AuthUseCase) authenticate(ctx context.Context, sessionID uuid.UUID, to
 		}
 	}
 
-	user, err := uc.usersRepo.GetUserById(ctx, session.UserID)
-	if err != nil {
-		if errors.Is(err, pkg.ErrNotFound) {
-			return accessmodel.User{}, pkg.Wrap(pkg.ErrUnauthenticated, err, "user not found")
-		}
-		return accessmodel.User{}, fmt.Errorf("get session user: %w", err)
-	}
-
 	if user.IsExpired() {
 		if touch {
 			_ = uc.authRepo.DeleteSession(ctx, sessionID)
 		}
-		return accessmodel.User{}, pkg.Wrap(pkg.ErrAccountExpired, nil, "account has expired")
+		return accessmodel.User{}, time.Time{}, pkg.Wrap(pkg.ErrAccountExpired, nil, "account has expired")
 	}
 
-	return user, nil
+	expires := session.ExpiresAt
+	if hardExpiry.Before(expires) {
+		expires = hardExpiry
+	}
+	if user.ExpiresAt != nil && user.ExpiresAt.Before(expires) {
+		expires = *user.ExpiresAt
+	}
+	return user, expires, nil
 }
 
 func (uc *AuthUseCase) CleanupExpiredSessions(ctx context.Context) error {
-	cutoff := time.Now().Add(-sessionHardLifetime)
+	cutoff := time.Now().Add(-identitymodel.SessionHardLifetime)
 	return uc.authRepo.CleanupExpiredSessions(ctx, cutoff)
 }
 

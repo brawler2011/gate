@@ -44,5 +44,5 @@ func (uc *ContestsUseCase) GetContestScoreboard(ctx context.Context, contestID u
 	if virtual || a.Replaying() {
 		return uc.virtualScoreboard(ctx, a, unfrozen, virtual)
 	}
-	return uc.ProjectScoreboard(ctx, contestID, unfrozen)
+	return uc.ProjectScoreboard(ctx, a.Facts.Contest, unfrozen)
 }

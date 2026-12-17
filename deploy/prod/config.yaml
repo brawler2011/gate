@@ -3,7 +3,7 @@ valkey:
   address: valkey:6379
 http:
   address: :8080
-  trusted_proxy: caddy
+  trusted_proxy: 172.30.250.2
   secure_cookies: true
 go_judge:
   http_url: http://go-judge:5050

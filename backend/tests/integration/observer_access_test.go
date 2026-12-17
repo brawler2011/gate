@@ -3,10 +3,12 @@
 package integration
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
@@ -40,7 +42,29 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	contests := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
 	hub := observer.NewHub(s.contestsRepo, contests)
 	contestHub := observer.NewContestsHub()
-	server := httptest.NewServer(observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, s.contestsRepo, nil).Handler())
+	ws := observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, nil)
+	ctx, cancel := context.WithCancel(s.ctx)
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	defer cancel()
+	ready := make(chan struct{}, 1)
+	workers.Go(func() {
+		_ = pgstore.ListenAccess(ctx, s.dbPool, func(active bool) {
+			ws.AccessReady(active)
+			if active {
+				select {
+				case ready <- struct{}{}:
+				default:
+				}
+			}
+		}, ws.Invalidate)
+	})
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		s.FailNow("access listener did not start")
+	}
+	server := httptest.NewServer(ws.Handler())
 	defer server.Close()
 	team, err := s.teamsRepo.CreateTeam(s.ctx, &organizationsmodel.CreateTeamInput{OrganizationID: org.ID, Name: "WS team", Slug: "ws-" + suffix})
 	s.Require().NoError(err)
@@ -127,18 +151,31 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				s.NotContains(downgraded.Payload, "id")
 				s.NotContains(downgraded.Payload, "state")
 				s.Equal(false, downgraded.Payload["unfrozen"])
-				// Lease checks must not keep an idle browser session alive.
-				before, err := authRepo.GetSession(s.ctx, sessionID)
-				s.Require().NoError(err)
-				time.Sleep(300 * time.Millisecond)
-				after, err := authRepo.GetSession(s.ctx, sessionID)
-				s.Require().NoError(err)
-				s.Equal(before.ExpiresAt, after.ExpiresAt)
 			}
-			s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
-			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
+			if source == "participant" {
+				thaw := contestsmodel.FreezeStatusUnfrozen
+				s.Require().NoError(s.contestsRepo.UpdateContest(s.ctx, contestsmodel.ContestUpdateInput{ID: contestID, Settings: contestsmodel.ContestSettingsPatch{FreezeStatus: &thaw}}))
+				var update struct {
+					Payload struct {
+						Replace    bool
+						Scoreboard struct {
+							Frozen bool `json:"is_frozen"`
+						}
+					}
+				}
+				s.Require().NoError(conn.ReadJSON(&update))
+				s.True(update.Payload.Replace)
+				s.False(update.Payload.Scoreboard.Frozen)
+			}
+			expected := websocket.ClosePolicyViolation
+			if source == "team moderator" {
+				s.Require().NoError(s.teamsRepo.RemoveTeamMember(s.ctx, team.ID, user.Id))
+				expected = websocket.CloseTryAgainLater
+			} else {
+				s.Require().NoError(authRepo.DeleteSession(s.ctx, sessionID))
+			}
 			_, _, readErr := conn.ReadMessage()
-			s.Require().True(websocket.IsCloseError(readErr, 1008), "%v", readErr)
+			s.Require().True(websocket.IsCloseError(readErr, expected), "%v", readErr)
 		})
 	}
 }

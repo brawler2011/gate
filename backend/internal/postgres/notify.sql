@@ -15,3 +15,6 @@ SELECT pg_notify('contest_booklets', '');
 
 -- name: ListenBooklets :exec
 LISTEN contest_booklets;
+
+-- name: ListenAccess :exec
+LISTEN gate_access;

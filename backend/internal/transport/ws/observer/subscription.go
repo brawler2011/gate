@@ -1,11 +1,14 @@
 package observer
 
 import (
+	"errors"
 	"log/slog"
+	"net/http"
 	"sync"
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/gorilla/websocket"
 )
 
@@ -15,14 +18,10 @@ const (
 	readLimit          = 1024
 )
 
-type eventConnection interface {
+type websocketConnection interface {
 	SetWriteDeadline(time.Time) error
 	WriteMessage(int, []byte) error
 	WriteControl(int, []byte, time.Time) error
-}
-
-type websocketConnection interface {
-	eventConnection
 	SetReadLimit(int64)
 	ReadMessage() (int, []byte, error)
 	Close() error
@@ -30,14 +29,13 @@ type websocketConnection interface {
 
 // Never close the queue: broadcast can race with connection cleanup.
 type subscription struct {
-	id           uuid.UUID
-	conn         websocketConnection
-	outbox       chan *WrappedEvent
-	done         chan struct{}
-	closeOnce    sync.Once
-	queueMu      sync.Mutex
-	verify       func() error
-	onInvalidate func(error)
+	id        uuid.UUID
+	conn      websocketConnection
+	outbox    chan *frames
+	done      chan struct{}
+	closeOnce sync.Once
+	queueMu   sync.Mutex
+
 	// Detach must tolerate repeated calls and run outside the hub lock.
 	detach func()
 }
@@ -45,7 +43,7 @@ type subscription struct {
 func newSubscription() *subscription {
 	return &subscription{
 		id:     uuid.New(),
-		outbox: make(chan *WrappedEvent, eventQueueCapacity),
+		outbox: make(chan *frames, eventQueueCapacity),
 		done:   make(chan struct{}),
 	}
 }
@@ -54,7 +52,7 @@ func newSubscription() *subscription {
 func (s *subscription) attach(conn websocketConnection) {
 	s.queueMu.Lock()
 	defer s.queueMu.Unlock()
-	s.conn = unregisteringConnection{websocketConnection: conn, sub: s}
+	s.conn = conn
 	select {
 	case <-s.done:
 		_ = conn.Close()
@@ -69,21 +67,8 @@ func (s *subscription) unregister() {
 	}
 }
 
-// Library-written close frames bypass the wrapper; read-pump failure unregisters them.
-type unregisteringConnection struct {
-	websocketConnection
-	sub *subscription
-}
-
-func (c unregisteringConnection) WriteControl(messageType int, data []byte, deadline time.Time) error {
-	if messageType == websocket.CloseMessage {
-		c.sub.unregister()
-	}
-	return c.websocketConnection.WriteControl(messageType, data, deadline)
-}
-
 // enqueue and invalidation share a lock so a closed queue cannot be repopulated.
-func (s *subscription) enqueue(event *WrappedEvent) bool {
+func (s *subscription) enqueue(event *frames) bool {
 	s.queueMu.Lock()
 	defer s.queueMu.Unlock()
 	select {
@@ -135,54 +120,53 @@ func (s *subscription) startReadPump() <-chan struct{} {
 	return readDone
 }
 
-func (s *subscription) run(send func(*WrappedEvent) error) {
+func (s *subscription) run(g *grant) {
 	readDone := s.startReadPump()
 	defer func() {
 		s.close("sender stopped", nil)
 		<-readDone
 	}()
 
-	deliver := func(event *WrappedEvent) bool {
-		select {
-		case <-s.done:
-			return false
-		default:
-		}
-		if s.verify != nil {
-			if err := s.verify(); err != nil {
-				if s.onInvalidate != nil {
-					s.onInvalidate(err)
-				}
-				_ = closeVerification(s.conn, err)
-				s.close("access invalidated", err)
-				return false
-			}
-		}
-		if err := send(event); err != nil {
-			s.close("write failed", err)
-			return false
-		}
-		return true
+	var expired <-chan time.Time
+	if !g.expires.IsZero() {
+		expired = time.After(time.Until(g.expires))
 	}
-	ticker := time.NewTicker(250 * time.Millisecond)
-	defer ticker.Stop()
 	for {
+		var event *frames
+		var err error
 		select {
-		case <-ticker.C:
-			if s.verify != nil {
-				if err := s.verify(); err != nil {
-					if s.onInvalidate != nil {
-						s.onInvalidate(err)
-					}
-					_ = closeVerification(s.conn, err)
-					s.close("access invalidated", err)
-					return
-				}
-			}
 		case <-s.done:
 			return
-		case event := <-s.outbox:
-			if !deliver(event) {
+		case err = <-g.revoked:
+		case <-expired:
+			err = pkg.ErrUnauthenticated
+		case event = <-s.outbox:
+			// A notice wins over data already waiting in the outbox.
+			select {
+			case <-s.done:
+				return
+			case err = <-g.revoked:
+			case <-expired:
+				err = pkg.ErrUnauthenticated
+			default:
+			}
+		}
+		if err != nil {
+			code := websocket.CloseTryAgainLater
+			if errors.Is(err, pkg.ErrUnauthenticated) {
+				code = websocket.ClosePolicyViolation
+			}
+			s.unregister()
+			_ = s.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, http.StatusText(pkg.HTTPStatus(pkg.CodeOf(err)))), time.Now().Add(timeToClose))
+			s.close("access invalidated", err)
+			return
+		}
+		for _, payload := range [...][]byte{event.payload, event.public, event.live} {
+			if len(payload) == 0 {
+				continue
+			}
+			if err := writeEvent(s.conn, payload); err != nil {
+				s.close("write failed", err)
 				return
 			}
 		}

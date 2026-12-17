@@ -2,9 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -18,68 +15,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/points"
 )
 
-var nonAlphaNumRegex = regexp.MustCompile(`[^a-z0-9]+`)
-
-var cyrillicToLatinMap = map[rune]string{
-	'а': "a", 'б': "b", 'в': "v", 'г': "g", 'д': "d", 'е': "e", 'ё': "yo",
-	'ж': "zh", 'з': "z", 'и': "i", 'й': "j", 'к': "k", 'л': "l", 'м': "m",
-	'н': "n", 'о': "o", 'п': "p", 'р': "r", 'с': "s", 'т': "t", 'у': "u",
-	'ф': "f", 'х': "kh", 'ц': "ts", 'ч': "ch", 'ш': "sh", 'щ': "shch",
-	'ъ': "", 'ы': "y", 'ь': "", 'э': "e", 'ю': "yu", 'я': "ya",
-	'А': "a", 'Б': "b", 'В': "v", 'Г': "g", 'Д': "d", 'Е': "e", 'Ё': "yo",
-	'Ж': "zh", 'З': "z", 'И': "i", 'Й': "j", 'К': "k", 'Л': "l", 'М': "m",
-	'Н': "n", 'О': "o", 'П': "p", 'Р': "r", 'С': "s", 'Т': "t", 'У': "u",
-	'Ф': "f", 'Х': "kh", 'Ц': "ts", 'Ч': "ch", 'Ш': "sh", 'Щ': "shch",
-	'Ъ': "", 'Ы': "y", 'Ь': "", 'Э': "e", 'Ю': "yu", 'Я': "ya",
-	'і': "i", 'І': "i", 'ї': "yi", 'Ї': "yi", 'є': "ye", 'Є': "ye", 'ґ': "g", 'Ґ': "g",
-	'ў': "u", 'Ў': "u",
-}
-
-func transliterateCyrillic(s string) string {
-	var sb strings.Builder
-	sb.Grow(len(s))
-	for _, r := range s {
-		if tr, ok := cyrillicToLatinMap[r]; ok {
-			sb.WriteString(tr)
-		} else {
-			sb.WriteRune(r)
-		}
-	}
-	return sb.String()
-}
-
-func slugifyContestTitle(title string) string {
-	transliterated := transliterateCyrillic(title)
-	slug := strings.ToLower(transliterated)
-	slug = nonAlphaNumRegex.ReplaceAllString(slug, "-")
-	slug = strings.Trim(slug, "-")
-	if len(slug) < 3 {
-		slug = "contest-" + uuid.New().String()[:8]
-	}
-	if len(slug) > 64 {
-		slug = strings.TrimRight(slug[:64], "-")
-		if len(slug) < 3 {
-			slug = "contest-" + uuid.New().String()[:8]
-		}
-	}
-	return slug
-}
-
-// Candidate logins are tried in order; the unique index rejects taken ones.
-func contestLoginCandidate(base string, suffix int) string {
-	if suffix == 1 {
-		return base
-	}
-	suffixStr := fmt.Sprintf("-%d", suffix)
-	maxBaseLen := 64 - len(suffixStr)
-	if len(base) > maxBaseLen {
-		return strings.TrimRight(base[:maxBaseLen], "-") + suffixStr
-	}
-	return base + suffixStr
-}
-
-const maxContestLoginAttempts = 100
-
 func (h *CoreServer) CreateContest(ctx context.Context, req *corev1.CreateContestRequestModel) (*corev1.CreationResponseModel, error) {
 	if err := validateCreateContestParams(req.Title, req.Login); err != nil {
 		return nil, err
@@ -87,31 +22,15 @@ func (h *CoreServer) CreateContest(ctx context.Context, req *corev1.CreateContes
 	input := &contestsmodel.CreateContestInput{
 		OrganizationID: req.OrganizationID,
 		Title:          req.Title,
+		Login:          req.Login.Value,
 		Visibility:     contestsmodel.ContestVisibilityPrivate,
 	}
-	if req.Login.Value != "" {
-		input.Login = strings.ToLower(req.Login.Value)
-		id, err := h.Contests.CreateContest(ctx, input)
-		if err != nil {
-			return nil, err
-		}
-		return &corev1.CreationResponseModel{ID: id, Login: corev1.NewOptString(input.Login)}, nil
+
+	id, login, err := h.Contests.CreateContest(ctx, input)
+	if err != nil {
+		return nil, err
 	}
-	base := slugifyContestTitle(req.Title)
-	for suffix := 1; ; suffix++ {
-		input.Login = contestLoginCandidate(base, suffix)
-		if isReservedContestLogin(input.Login) {
-			continue
-		}
-		id, err := h.Contests.CreateContest(ctx, input)
-		if errors.Is(err, pkg.ErrContestLoginTaken) && suffix < maxContestLoginAttempts {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		return &corev1.CreationResponseModel{ID: id, Login: corev1.NewOptString(input.Login)}, nil
-	}
+	return &corev1.CreationResponseModel{ID: id, Login: corev1.NewOptString(login)}, nil
 }
 
 func (h *CoreServer) ListContests(ctx context.Context, params corev1.ListContestsParams) (*corev1.ListContestsResponseModel, error) {

@@ -16,6 +16,7 @@ import (
 const timeToClose = time.Second * 1
 
 type Observer struct {
+	watches     *watchRegistry
 	upgrader    *websocket.Upgrader
 	handler     http.Handler
 	hub         *Hub
@@ -24,13 +25,13 @@ type Observer struct {
 	imports     ImportReader
 	sessions    SessionValidator
 	access      access.Loader
-	contests    ContestReader
 }
 
-func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, sessions SessionValidator, loader access.Loader, contests ContestReader, imports ImportReader) *Observer {
+func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, middleware func(http.Handler) http.Handler, sessions SessionValidator, loader access.Loader, imports ImportReader) *Observer {
 	mux := http.NewServeMux()
 
 	observer := &Observer{
+		watches:     newRegistry(),
 		upgrader:    &websocket.Upgrader{},
 		hub:         hub,
 		contestsHub: contestsHub,
@@ -38,7 +39,6 @@ func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, mid
 		imports:     imports,
 		sessions:    sessions,
 		access:      loader,
-		contests:    contests,
 	}
 	mux.HandleFunc("/ws/submissions", observer.HandleSubmissions)
 	mux.HandleFunc("/ws/contests", observer.HandleContests)
@@ -53,14 +53,13 @@ func (s *Observer) Handler() http.Handler {
 }
 
 type SubmissionsFilter struct {
-	Topics        []string
-	audience      string
-	viewer        uuid.UUID
-	configuration string
-	ContestId     *uuid.UUID
-	UserId        *uuid.UUID
-	ProblemId     *uuid.UUID
-	Language      *string
+	audience  access.ContestAudience
+	owner     *uuid.UUID
+	board     scoreboardConfig
+	ContestId *uuid.UUID
+	UserId    *uuid.UUID
+	ProblemId *uuid.UUID
+	Language  *string
 }
 
 func metaMatches(meta *submissionsmodel.SubmissionEventMeta, filter *SubmissionsFilter) bool {
@@ -80,6 +79,9 @@ func metaMatches(meta *submissionsmodel.SubmissionEventMeta, filter *Submissions
 }
 
 func (f *SubmissionsFilter) Matches(event *WrappedEvent) bool {
+	if event.boardOnly {
+		return f.ContestId != nil && *f.ContestId == *event.submissionMeta.ContestId
+	}
 	return event.submissionMeta != nil && metaMatches(event.submissionMeta, f)
 }
 
@@ -99,10 +101,7 @@ func parseSubmissionsFilter(r *http.Request) (*SubmissionsFilter, error) {
 		}
 	}
 	if values, ok := q["language"]; ok {
-		if len(values) != 1 {
-			return nil, fmt.Errorf("invalid language")
-		}
-		if values[0] == "" {
+		if len(values) != 1 || values[0] == "" {
 			return nil, fmt.Errorf("invalid language")
 		}
 		filter.Language = &values[0]
@@ -118,29 +117,17 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 		subscriptionError(w, r, pkg.Wrap(pkg.ErrInvalid, err, "invalid filter"))
 		return
 	}
-	lease, err := s.admit(ctx, filter, false)
+	grant, release := s.watch(ctx, filter.ContestId)
+	defer release()
+	err = s.admit(ctx, filter, false, grant)
 	if err != nil {
 		subscriptionError(w, r, err)
 		return
 	}
-	if err := s.hub.trackScoreboard(ctx, filter.ContestId); err != nil {
-		subscriptionError(w, r, err)
-		return
-	}
-	defer s.hub.releaseScoreboard(filter.ContestId)
 	sub := s.hub.subscribe(filter)
-	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
-	if err != nil {
-		sub.close("upgrade failed", err)
-		slog.WarnContext(ctx, "upgrade websocket", "error", err)
-		return
-	}
-	sub.attach(conn)
-	sub.verify = lease
-	sub.onInvalidate = func(err error) { s.sendFinalSnapshot(ctx, filter, sub.conn, err) }
-	sub.run(func(event *WrappedEvent) error {
-		return s.sendSubmission(ctx, filter, event, sub.conn)
-	})
+	s.hub.trackScoreboard(filter)
+	defer s.hub.releaseScoreboard(filter.ContestId)
+	s.serve(w, r, sub.subscription, grant)
 }
 
 func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
@@ -151,23 +138,24 @@ func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 		subscriptionError(w, r, pkg.Wrap(pkg.ErrInvalid, err, "invalid filter"))
 		return
 	}
-	lease, err := s.admit(ctx, parsed, true)
+	grant, release := s.watch(ctx, parsed.ContestId)
+	defer release()
+	err = s.admit(ctx, parsed, true, grant)
 	if err != nil {
 		subscriptionError(w, r, err)
 		return
 	}
-	filter := &ContestsFilter{ContestId: *parsed.ContestId, Topics: parsed.Topics}
+	sub := s.contestsHub.subscribe(parsed)
+	s.serve(w, r, sub.subscription, grant)
+}
 
-	sub := s.contestsHub.subscribe(filter)
+func (s *Observer) serve(w http.ResponseWriter, r *http.Request, sub *subscription, g *grant) {
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)
-		slog.WarnContext(ctx, "upgrade contest websocket", "error", err)
+		slog.WarnContext(r.Context(), "upgrade websocket", "error", err)
 		return
 	}
 	sub.attach(conn)
-	sub.verify = lease
-	sub.run(func(event *WrappedEvent) error {
-		return s.sendContest(parsed, event, sub.conn)
-	})
+	sub.run(g)
 }

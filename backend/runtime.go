@@ -399,7 +399,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
 	authenticate := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))
-	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, contestsRepo, draftUC)
+	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, draftUC)
 
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())
@@ -457,6 +457,9 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	}
 
 	services := []appService{
+		newService("observer access listener", func(ctx context.Context) error {
+			return pgstore.ListenAccess(ctx, pool, observer.AccessReady, observer.Invalidate)
+		}, func(context.Context) error { return nil }),
 		newService("event listener", func(ctx context.Context) error {
 			return pgstore.Listen(ctx, pool, pgstore.EventsChannel, feed.Resync,
 				func(n *pgconn.Notification) { feed.Handle(ctx, n.Payload) })

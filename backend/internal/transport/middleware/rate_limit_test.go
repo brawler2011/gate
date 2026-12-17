@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 	"uuid"
 
@@ -24,7 +25,7 @@ func TestRateLimit(t *testing.T) {
 		{"user", 600, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			handler := RateLimit(ratelimit.New(nil), "", ResponseErrorHandler(slog.Default()))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+			handler := RateLimit(ratelimit.New(nil), netip.Addr{}, ResponseErrorHandler(slog.Default()))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 			ctx := context.Background()
 			if tc.authenticated {
 				ctx = accessmodel.WithUser(ctx, accessmodel.User{Id: uuid.New()})

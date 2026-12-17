@@ -75,7 +75,8 @@ SET username = COALESCE(sqlc.narg(username), username),
     avatar_url = COALESCE(sqlc.narg(avatar_url), avatar_url),
     expires_at = COALESCE(sqlc.narg(expires_at), expires_at),
     is_email_verified = COALESCE(sqlc.narg(is_email_verified), is_email_verified)
-WHERE id = @id::uuid;
+WHERE id = @id::uuid
+RETURNING pg_notify('gate_access', 'user:' || id);
 
 -- name: SetUserEmailVerified :exec
 UPDATE users

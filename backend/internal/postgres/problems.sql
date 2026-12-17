@@ -5,7 +5,7 @@ VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetProblemByID :one
-SELECT p.id, p.organization_id, o.login as org_login, o.name as org_name, p.visibility, p.title, p.short_name, p.created_at, p.updated_at, p.time_limit_ms, p.memory_limit_mb, p.is_template
+SELECT sqlc.embed(p), o.login AS org_login
 FROM problem_catalog p
 JOIN organizations o ON p.organization_id = o.id
 WHERE p.id = $1;
