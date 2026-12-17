@@ -99,6 +99,28 @@
 
       go = pkgs.${catalog.go.package};
 
+      # go-judge 1.14.2 adds exitOrder for interactive judging (nixos-26.05 still ships 1.12.0).
+      go-judge = pkgs.buildGo126Module rec {
+        pname = "go-judge";
+        version = "1.14.2";
+        src = pkgs.fetchFromGitHub {
+          owner = "criyle";
+          repo = "go-judge";
+          rev = "v${version}";
+          hash = "sha256-69qYe7nhSWI9x2hScjuW7Meu6jsDoPF9pqM3I9CQq9Y=";
+        };
+        vendorHash = "sha256-/bJ6oEhsFWJmQublC+Bwy5267Rvhi6A/jW+2sTJTrFc=";
+        tags = [
+          "nomsgpack"
+          "grpcnotrace"
+        ];
+        subPackages = [ "cmd/go-judge" ];
+        preBuild = ''
+          echo v${version} > ./cmd/go-judge/version/version.txt
+        '';
+        doCheck = false;
+      };
+
       javaEntry =
         pkgs.runCommand "java-entry"
           {
@@ -210,7 +232,7 @@
             ln -s ${manifest} $out/opt/manifest
             # ASLR off for every sandboxed program: address layout shifts a program's run time.
             ln -s ${pkgs.writeShellScript "go-judge" ''
-              exec ${pkgs.util-linuxMinimal}/bin/setarch -R ${pkgs.go-judge}/bin/go-judge "$@"
+              exec ${pkgs.util-linuxMinimal}/bin/setarch -R ${go-judge}/bin/go-judge "$@"
             ''} $out/opt/go-judge
             ln -s ${source "mount.yaml"} $out/opt/mount.yaml
           '';
