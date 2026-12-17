@@ -38,9 +38,6 @@ func isPCMS2XML(data []byte) bool {
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			if err == io.EOF {
-				return false
-			}
 			return false
 		}
 		switch t := tok.(type) {

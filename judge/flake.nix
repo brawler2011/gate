@@ -106,7 +106,8 @@
           }
           ''
             mkdir -p $out
-            javac -d $out ${source "JavaEntry.java"}
+            cp ${source "JavaEntry.java"} JavaEntry.java
+            javac -d $out JavaEntry.java
           '';
 
       javacJar = pkgs.writeShellScriptBin "javac-jar" ''
