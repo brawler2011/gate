@@ -167,12 +167,12 @@ while [ $# -gt 0 ]; do
       ;;
     mp)
       src=$1; shift
-      workdir=$PWD
       rm -rf /tmp/mp && mkdir -p /tmp/mp
-      (cd /tmp/mp && MPINPUTS="$workdir:" mpost -interaction=batchmode -s prologues=3 "$workdir/$src") </dev/null >/dev/null 2>&1 || true
+      cp -f -- *.mp /tmp/mp/
+      (cd /tmp/mp && mpost -interaction=batchmode -s prologues=3 "./$src") </dev/null >/dev/null 2>&1 || true
       for out_ps in /tmp/mp/*; do
         [ -f "$out_ps" ] || continue
-        case "$out_ps" in *.log|*.mpx|*.dvi|*.tex) continue ;; esac
+        case "$out_ps" in *.mp|*.log|*.mpx|*.dvi|*.tex) continue ;; esac
         name="${out_ps#/tmp/mp/}"
         if to_svg "$out_ps" /tmp/mp.svg; then
           printf '%s\t' "$name" >> mp.svg
