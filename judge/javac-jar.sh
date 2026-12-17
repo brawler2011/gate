@@ -34,4 +34,5 @@ rm -f classes/META-INF/MANIFEST.MF classes/META-INF/*.SF classes/META-INF/*.RSA 
 javac -cp "$cp:$TESTLIB4J" -d classes "$@"
 # testlib4j's CheckerFramework.main finds the checker class through Checker-Class.
 echo "Checker-Class: $main" > manifest.txt
-jar --create --file "$out" --main-class "$entry" --manifest manifest.txt -C classes .
+# Keep jar's temp file on the same tmpfs as $out so Files.move uses rename instead of cross-fs copy_file_range.
+jar -J-Djava.io.tmpdir=. --create --file "$out" --main-class "$entry" --manifest manifest.txt -C classes .
