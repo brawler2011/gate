@@ -22,6 +22,13 @@ function Image(img)
   return pandoc.RawInline("latex", "\\includegraphics{" .. img.src .. "}")
 end
 
+-- SplitHTML marks Polygon MathJax as math spans so pandoc passes the TeX through unescaped.
+function Span(span)
+  if span.classes:includes("math") then
+    return pandoc.RawInline("latex", pandoc.utils.stringify(span))
+  end
+end
+
 local columns = {AlignLeft = "l", AlignRight = "r", AlignCenter = "c", AlignDefault = "l"}
 
 function Table(tbl)
