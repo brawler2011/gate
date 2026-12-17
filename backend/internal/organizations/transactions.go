@@ -34,6 +34,7 @@ type OrganizationTxStore interface {
 	access.Loader
 	GetOrganizationByID(context.Context, uuid.UUID) (*organizationsmodel.Organization, error)
 	GetUserById(context.Context, uuid.UUID) (accessmodel.User, error)
+	ListExistingUsernamesByPrefix(context.Context, string) ([]string, error)
 	GetPendingJoinRequest(context.Context, uuid.UUID, uuid.UUID) (*organizationsmodel.OrganizationJoinRequest, error)
 	UpdateOrganization(context.Context, uuid.UUID, *organizationsmodel.UpdateOrganizationInput) error
 	QueueOrganizationBooklets(context.Context, uuid.UUID) error
@@ -41,7 +42,7 @@ type OrganizationTxStore interface {
 	UpdateMemberRole(context.Context, uuid.UUID, uuid.UUID, accessmodel.OrganizationRole) error
 	RemoveMember(context.Context, uuid.UUID, uuid.UUID) error
 	CreateJoinRequest(context.Context, *organizationsmodel.CreateOrganizationJoinRequestInput) (*organizationsmodel.OrganizationJoinRequest, error)
-	ListMembers(context.Context, uuid.UUID) ([]organizationsmodel.OrganizationMember, error)
+	ListAdminUserIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
 
 	CreateNotification(context.Context, *notificationsmodel.CreateNotificationInput) (*notificationsmodel.Notification, error)
 	CreateOrganization(ctx context.Context, input *organizationsmodel.CreateOrganizationInput) (*organizationsmodel.Organization, error)

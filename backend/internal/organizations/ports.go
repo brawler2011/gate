@@ -41,6 +41,4 @@ type TeamsRepo interface {
 
 type UsersRepo interface {
 	GetUserById(ctx context.Context, id uuid.UUID) (accessmodel.User, error)
-
-	ListExistingUsernamesByPrefix(ctx context.Context, prefix string) ([]string, error)
 }

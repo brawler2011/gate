@@ -27,7 +27,7 @@ type blogUploadHook struct {
 	afterUpload func()
 }
 
-func (s blogUploadHook) UploadFile(ctx context.Context, bucket, key string, reader io.Reader, contentType string) error {
+func (s blogUploadHook) UploadFile(ctx context.Context, bucket, key string, reader io.ReadSeeker, contentType string) error {
 	if err := s.Storage.UploadFile(ctx, bucket, key, reader, contentType); err != nil {
 		return err
 	}

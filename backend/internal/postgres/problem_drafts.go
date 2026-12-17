@@ -6,22 +6,27 @@ import (
 	"slices"
 	"uuid"
 
-	"github.com/brawler2011/gate/backend/internal/access"
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ProblemDraftsRepo struct {
 	pool   *pgxpool.Pool
+	q      *sqlc.Queries
 	quotas model.DraftQuotas
 }
 
 func NewProblemDraftsRepo(pool *pgxpool.Pool, quotas model.DraftQuotas) *ProblemDraftsRepo {
 	return &ProblemDraftsRepo{pool: pool, quotas: quotas}
+}
+
+func (r *ProblemDraftsRepo) inSerializable(ctx context.Context, fn func(*sqlc.Queries) error) error {
+	if r.q != nil {
+		return fn(r.q)
+	}
+	return inSerializableTx(ctx, r.pool, fn)
 }
 
 func readProblemDraft(ctx context.Context, q *sqlc.Queries, id uuid.UUID) (model.Draft, error) {
@@ -42,65 +47,20 @@ func (r *ProblemDraftsRepo) GetDraft(ctx context.Context, id uuid.UUID) (model.D
 	return readProblemDraft(ctx, sqlc.New(r.pool), id)
 }
 
-func beginReadCommitted(ctx context.Context, pool *pgxpool.Pool) (pgx.Tx, error) {
-	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-	if err != nil {
-		return nil, dbError("begin transaction", err)
-	}
-	return tx, nil
-}
-
-func beginSerializable(ctx context.Context, pool *pgxpool.Pool) (pgx.Tx, error) {
-	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
-	if err != nil {
-		return nil, dbError("begin transaction", err)
-	}
-	return tx, nil
-}
-
-// serializableRetry reruns a serializable transaction that lost a race.
-func serializableRetry[T any](run func() (T, error)) (T, error) {
-	var result T
-	var err error
-	for range serializationAttempts {
-		if result, err = run(); !isRetryable(err) {
-			break
-		}
-	}
-	return result, retryable(err)
-}
-
-func authorizeEdit(ctx context.Context, q *sqlc.Queries, problemID uuid.UUID) error {
-	_, err := access.Problem(ctx, commandAccess(q), problemID, accessmodel.ProblemEdit)
-	return err
-}
-
-func commitTx(ctx context.Context, tx pgx.Tx) error {
-	if err := tx.Commit(ctx); err != nil {
-		return dbError("commit transaction", err)
-	}
-	return nil
-}
-
-func rollback(ctx context.Context, tx pgx.Tx) { _ = tx.Rollback(context.WithoutCancel(ctx)) }
-
 func (r *ProblemDraftsRepo) SaveDraft(ctx context.Context, draft model.Draft) (model.Draft, error) {
 	if err := draft.ComputeScores(); err != nil {
 		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid weights")
 	}
-	return serializableRetry(func() (model.Draft, error) { return r.saveDraft(ctx, draft) })
+	var saved model.Draft
+	err := r.inSerializable(ctx, func(q *sqlc.Queries) error {
+		var err error
+		saved, err = r.saveDraft(ctx, q, draft)
+		return err
+	})
+	return saved, err
 }
 
-func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, draft model.Draft) (model.Draft, error) {
-	tx, err := beginSerializable(ctx, r.pool)
-	if err != nil {
-		return model.Draft{}, err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if err := authorizeEdit(ctx, q, draft.ProblemID); err != nil {
-		return model.Draft{}, err
-	}
+func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, q *sqlc.Queries, draft model.Draft) (model.Draft, error) {
 	revision, err := q.LockProblemDraft(ctx, draft.ProblemID)
 	if err != nil {
 		return model.Draft{}, dbError("save draft", err)
@@ -127,10 +87,10 @@ func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, draft model.Draft) (m
 		return model.Draft{}, dbError("save draft", err)
 	}
 	draft.Revision++
-	if err := writeDraft(ctx, tx, draft, known); err != nil {
+	if err := writeDraft(ctx, q, draft, known); err != nil {
 		return model.Draft{}, err
 	}
-	return draft, commitTx(ctx, tx)
+	return draft, nil
 }
 
 func libraryDigests(ctx context.Context, q *sqlc.Queries, d model.Draft) (map[uuid.UUID]string, error) {
@@ -160,7 +120,7 @@ func libraryDigests(ctx context.Context, q *sqlc.Queries, d model.Draft) (map[uu
 
 // writeDraft accepts only objects in known, so a reference is always created with its object or copied from a live one,
 // which object GC relies on.
-func writeDraft(ctx context.Context, tx pgx.Tx, d model.Draft, known []uuid.UUID) error {
+func writeDraft(ctx context.Context, q *sqlc.Queries, d model.Draft, known []uuid.UUID) error {
 	d.Normalize()
 	objects := d.InputObjects()
 	for _, id := range objects {
@@ -172,7 +132,7 @@ func writeDraft(ctx context.Context, tx pgx.Tx, d model.Draft, known []uuid.UUID
 	if err != nil {
 		return dbError("encode draft content", err)
 	}
-	if err := sqlc.New(tx).UpdateProblemDraftRow(ctx, sqlc.UpdateProblemDraftRowParams{
+	if err := q.UpdateProblemDraftRow(ctx, sqlc.UpdateProblemDraftRowParams{
 		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title, ShortName: d.ShortName, Type: d.Type, Grading: d.Grading,
 		TimeLimitMs: narrow(d.TimeLimitMs), MemoryLimitMb: int32(d.MemoryLimitMb), MaxScore: d.MaxScore, //nolint:gosec // validated against quotas
 		Content: content, ObjectIds: objects,

@@ -52,6 +52,12 @@ JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1
 ORDER BY om.created_at;
 
+-- name: ListOrganizationAdminUserIDs :many
+SELECT user_id
+FROM organization_members
+WHERE organization_id = $1 AND role IN ('owner', 'admin')
+ORDER BY created_at, user_id;
+
 -- name: UpdateOrganizationMemberRole :exec
 UPDATE organization_members
 SET role = $3

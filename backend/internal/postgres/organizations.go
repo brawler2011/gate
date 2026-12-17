@@ -224,6 +224,14 @@ func (r *OrganizationsRepo) ListMembers(ctx context.Context, orgID uuid.UUID) ([
 	return result, nil
 }
 
+func (r *OrganizationsRepo) ListAdminUserIDs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := r.q.ListOrganizationAdminUserIDs(ctx, orgID)
+	if err != nil {
+		return nil, dbError("list organization admin user ids", err)
+	}
+	return ids, nil
+}
+
 func (r *OrganizationsRepo) ListMembersPage(ctx context.Context, orgID uuid.UUID, request paging.Request) ([]organizationsmodel.OrganizationMember, int32, error) {
 	request, err := request.Normalize()
 	if err != nil {

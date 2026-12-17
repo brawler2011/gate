@@ -120,27 +120,27 @@ func (r *SubmissionsRepo) BlockUserProblemSubmissions(ctx context.Context, conte
 
 func (r *SubmissionsRepo) ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
 	if r.pool != nil {
-		tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-		if err != nil {
-			return nil, 0, dbError("list submissions", err)
+		type page struct {
+			rows  []submissionsmodel.Submission
+			count int32
 		}
-		defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-		rows, count, err := r.WithTx(tx).ListSubmissions(ctx, filter)
-		if err != nil {
-			return nil, 0, err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return nil, 0, dbError("list submissions", err)
-		}
-		return rows, count, nil
+		res, err := readSnapshot(ctx, r.pool, func(q *sqlc.Queries) (page, error) {
+			rows, count, err := listSubmissions(ctx, q, filter)
+			return page{rows: rows, count: count}, err
+		})
+		return res.rows, res.count, err
 	}
+	return listSubmissions(ctx, r.queries, filter)
+}
+
+func listSubmissions(ctx context.Context, q *sqlc.Queries, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
 	var sortOrder *string
 	if filter.Order != nil {
 		val := string(*filter.Order)
 		sortOrder = &val
 	}
 
-	totalCount, err := r.queries.CountSubmissions(ctx, sqlc.CountSubmissionsParams{
+	totalCount, err := q.CountSubmissions(ctx, sqlc.CountSubmissionsParams{
 		ContestID: filter.ContestId,
 		OwnerID:   filter.UserId,
 		ProblemID: filter.ProblemId,
@@ -151,7 +151,7 @@ func (r *SubmissionsRepo) ListSubmissions(ctx context.Context, filter submission
 		return nil, 0, dbError("list submissions", err)
 	}
 
-	rows, err := r.queries.ListSubmissions(ctx, sqlc.ListSubmissionsParams{
+	rows, err := q.ListSubmissions(ctx, sqlc.ListSubmissionsParams{
 		Limit:     int32(filter.PageSize),
 		Offset:    Offset(filter.Page, filter.PageSize),
 		ContestID: filter.ContestId,

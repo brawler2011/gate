@@ -16,7 +16,10 @@ type NotificationsReader interface {
 }
 
 func (h *CoreServer) ListNotifications(ctx context.Context, params corev1.ListNotificationsParams) (*corev1.NotificationsListResponseModel, error) {
-	user := accessmodel.UserFromContext(ctx)
+	user, err := accessmodel.RequireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	page := params.Page.Or(1)
 	pageSize := params.PageSize.Or(20)
 	unreadOnly := params.UnreadOnly.Or(false)
@@ -34,7 +37,10 @@ func (h *CoreServer) ListNotifications(ctx context.Context, params corev1.ListNo
 }
 
 func (h *CoreServer) GetUnreadNotificationsCount(ctx context.Context) (*corev1.UnreadNotificationsCountResponseModel, error) {
-	user := accessmodel.UserFromContext(ctx)
+	user, err := accessmodel.RequireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	count, err := h.NotificationReads.GetUnreadCount(ctx, user.Id)
 	if err != nil {
 		return nil, err

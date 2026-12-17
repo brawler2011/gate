@@ -363,17 +363,21 @@ func (r *ContestsRepo) DeleteContestTeam(
 func (r *ContestsRepo) ListContestMembers(ctx context.Context, filter contestsmodel.ParticipantsFilter) (*contestsmodel.ContestMembersList, error) {
 	if r.pool != nil {
 		return readSnapshot(ctx, r.pool, func(q *sqlc.Queries) (*contestsmodel.ContestMembersList, error) {
-			return (&ContestsRepo{queries: q}).ListContestMembers(ctx, filter)
+			return listContestMembers(ctx, q, filter)
 		})
 	}
-	rows, err := r.queries.ListContestMembers(ctx, sqlc.ListContestMembersParams{
+	return listContestMembers(ctx, r.queries, filter)
+}
+
+func listContestMembers(ctx context.Context, q *sqlc.Queries, filter contestsmodel.ParticipantsFilter) (*contestsmodel.ContestMembersList, error) {
+	rows, err := q.ListContestMembers(ctx, sqlc.ListContestMembersParams{
 		ContestID: filter.ContestId, PageLimit: filter.PageSize, PageOffset: Offset(filter.Page, filter.PageSize),
 	})
 	if err != nil {
 		return nil, dbError("list contest members", err)
 	}
 
-	count, err := r.queries.CountContestMembers(ctx, filter.ContestId)
+	count, err := q.CountContestMembers(ctx, filter.ContestId)
 	if err != nil {
 		return nil, dbError("list contest members", err)
 	}

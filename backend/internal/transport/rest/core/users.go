@@ -169,7 +169,10 @@ func (h *CoreServer) ClaimTemporaryUser(ctx context.Context, req *corev1.ClaimTe
 }
 
 func (h *CoreServer) ListMyClaimedAccounts(ctx context.Context) (*corev1.ListClaimedAccountsResponseModel, error) {
-	user := accessmodel.UserFromContext(ctx)
+	user, err := accessmodel.RequireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	accounts, err := h.UserReads.ListClaimedAccountsByUserId(ctx, user.Id)
 	if err != nil {
 		return nil, err

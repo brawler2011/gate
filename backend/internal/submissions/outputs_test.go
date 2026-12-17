@@ -77,7 +77,7 @@ func (f *outputFixture) ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Jo
 
 func (f *outputFixture) Notify(context.Context, eventdata.Notice) error { return nil }
 
-func (f *outputFixture) UploadFile(_ context.Context, _, key string, _ io.Reader, _ string) error {
+func (f *outputFixture) UploadFile(_ context.Context, _, key string, _ io.ReadSeeker, _ string) error {
 	f.uploadedInTx = f.inTx
 	f.uploads = append(f.uploads, key)
 	if f.afterUpload != nil {

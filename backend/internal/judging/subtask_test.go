@@ -85,7 +85,7 @@ func TestSubtaskShortCircuit(t *testing.T) {
 				{Name: "zero", Aggregate: "min", Tests: []gfmt.Test{test(3, 60), test(4, 60), test(5, 60)}},
 			}}},
 			outcomes: map[int]TestResult{
-				1: {Verdict: string(sandbox.StatusPoints), Score: &half}, 2: {Verdict: "OK"},
+				1: {Verdict: sandbox.StatusPoints, Score: &half}, 2: {Verdict: sandbox.StatusOK},
 				3: {Verdict: "WA"}, 4: {Verdict: "OK"}, 5: {Verdict: "OK"},
 			},
 			wantRan: []int{1, 2, 3},

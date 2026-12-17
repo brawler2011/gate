@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 	"uuid"
@@ -16,6 +17,7 @@ import (
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	"github.com/brawler2011/gate/backend/pkg"
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/sync/errgroup"
 )
 
 type OrganizationsUseCase struct {
@@ -232,97 +234,106 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 		expiresAt = &t
 	}
 
-	existingUsernames, err := uc.usersRepo.ListExistingUsernamesByPrefix(ctx, prefix)
-	if err != nil {
-		return nil, fmt.Errorf("list existing usernames: %w", err)
-	}
-
-	existingSet := make(map[string]struct{}, len(existingUsernames))
-	for _, u := range existingUsernames {
-		existingSet[strings.ToLower(u)] = struct{}{}
-	}
-
 	padding := 2
 	if input.Count >= 100 {
 		padding = 3
 	}
+	formatStr := fmt.Sprintf("%%s%%0%dd", padding)
+	if err := identitymodel.UsernameValidate(fmt.Sprintf(formatStr, prefix, 1)); err != nil {
+		return nil, pkg.AtField("/prefix", err)
+	}
 
-	type pendingUser struct {
+	type generatedCred struct {
 		id           uuid.UUID
-		username     string
 		password     string
 		passwordHash string
 	}
 
-	pendingUsers := make([]pendingUser, 0, input.Count)
-	currentIndex := 1
-
-	for len(pendingUsers) < int(input.Count) {
-		formatStr := fmt.Sprintf("%%s%%0%dd", padding)
-		candidate := fmt.Sprintf(formatStr, prefix, currentIndex)
-		currentIndex++
-
-		if _, exists := existingSet[strings.ToLower(candidate)]; exists {
-			continue
-		}
-		if err := identitymodel.UsernameValidate(candidate); err != nil {
-			return nil, pkg.AtField("/prefix", err)
-		}
-
-		pwd, err := pkg.GeneratePassword(10)
-		if err != nil {
-			return nil, fmt.Errorf("generate password: %w", err)
-		}
-
-		hashed, err := bcrypt.GenerateFromPassword([]byte(pwd), bcrypt.DefaultCost)
-		if err != nil {
-			return nil, pkg.Wrap(pkg.ErrInternal, err, "failed to hash password")
-		}
-
-		pendingUsers = append(pendingUsers, pendingUser{
-			id:           uuid.New(),
-			username:     candidate,
-			password:     pwd,
-			passwordHash: string(hashed),
+	creds := make([]generatedCred, input.Count)
+	g, hashCtx := errgroup.WithContext(ctx)
+	g.SetLimit(max(1, runtime.GOMAXPROCS(0)))
+	for i := range creds {
+		g.Go(func() error {
+			if err := hashCtx.Err(); err != nil {
+				return err
+			}
+			pwd, err := pkg.GeneratePassword(10)
+			if err != nil {
+				return fmt.Errorf("generate password: %w", err)
+			}
+			hashed, err := bcrypt.GenerateFromPassword([]byte(pwd), bcrypt.DefaultCost)
+			if err != nil {
+				return pkg.Wrap(pkg.ErrInternal, err, "failed to hash password")
+			}
+			creds[i] = generatedCred{
+				id:           uuid.New(),
+				password:     pwd,
+				passwordHash: string(hashed),
+			}
+			return nil
 		})
 	}
+	if err := g.Wait(); err != nil {
+		return nil, fmt.Errorf("prepare batch user credentials: %w", err)
+	}
 
+	var resultItems []organizationsmodel.BatchCreatedUserItem
 	err = access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManageMembers, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
-		for _, pu := range pendingUsers {
-			err := tx.CreateUser(ctx, identitymodel.CreateUserParams{
-				Id:           pu.id,
-				Username:     pu.username,
+		existingUsernames, err := tx.ListExistingUsernamesByPrefix(ctx, prefix)
+		if err != nil {
+			return fmt.Errorf("list existing usernames: %w", err)
+		}
+
+		existingSet := make(map[string]struct{}, len(existingUsernames))
+		for _, u := range existingUsernames {
+			existingSet[strings.ToLower(u)] = struct{}{}
+		}
+
+		created := make([]organizationsmodel.BatchCreatedUserItem, 0, len(creds))
+		currentIndex := 1
+		for _, cred := range creds {
+			var candidate string
+			for {
+				candidate = fmt.Sprintf(formatStr, prefix, currentIndex)
+				currentIndex++
+				if _, exists := existingSet[strings.ToLower(candidate)]; !exists {
+					existingSet[strings.ToLower(candidate)] = struct{}{}
+					break
+				}
+			}
+			if err := identitymodel.UsernameValidate(candidate); err != nil {
+				return pkg.AtField("/prefix", err)
+			}
+
+			if err := tx.CreateUser(ctx, identitymodel.CreateUserParams{
+				Id:           cred.id,
+				Username:     candidate,
 				Role:         accessmodel.UserRoleUser,
-				PasswordHash: pu.passwordHash,
+				PasswordHash: cred.passwordHash,
 				Email:        nil,
 				AvatarUrl:    nil,
 				ExpiresAt:    expiresAt,
-			})
-			if err != nil {
-				return fmt.Errorf("create user %s: %w", pu.username, err)
+			}); err != nil {
+				return fmt.Errorf("create user %s: %w", candidate, err)
 			}
 
-			err = tx.AddMember(ctx, org.ID, pu.id, accessmodel.OrganizationMember)
-			if err != nil {
-				return fmt.Errorf("add member %s to org: %w", pu.username, err)
+			if err := tx.AddMember(ctx, org.ID, cred.id, accessmodel.OrganizationMember); err != nil {
+				return fmt.Errorf("add member %s to org: %w", candidate, err)
 			}
+
+			created = append(created, organizationsmodel.BatchCreatedUserItem{
+				ID:        cred.id,
+				Username:  candidate,
+				Password:  cred.password,
+				ExpiresAt: expiresAt,
+			})
 		}
 
+		resultItems = created
 		return nil
 	})
-
 	if err != nil {
 		return nil, err
-	}
-
-	resultItems := make([]organizationsmodel.BatchCreatedUserItem, len(pendingUsers))
-	for i, pu := range pendingUsers {
-		resultItems[i] = organizationsmodel.BatchCreatedUserItem{
-			ID:        pu.id,
-			Username:  pu.username,
-			Password:  pu.password,
-			ExpiresAt: expiresAt,
-		}
 	}
 
 	return &organizationsmodel.BatchCreateOrganizationUsersResult{
@@ -389,34 +400,33 @@ func (uc *OrganizationsUseCase) CreateJoinRequest(
 			return fmt.Errorf("create join request: %w", err)
 		}
 
-		members, err := tx.ListMembers(ctx, org.ID)
+		adminIDs, err := tx.ListAdminUserIDs(ctx, org.ID)
 		if err != nil {
 			return err
 		}
 
+		pendingNotifications = nil
 		link := fmt.Sprintf("/%s/settings/members", org.Login)
-		for _, m := range members {
-			if m.Role == accessmodel.OrganizationOwner || m.Role == accessmodel.OrganizationAdmin {
-				notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
-					UserID: m.UserID,
-					Type:   notificationsmodel.NotificationTypeOrgJoinRequest,
-					Title:  fmt.Sprintf("Новая заявка в организацию %s", org.Name),
-					Body:   fmt.Sprintf("Пользователь @%s подал заявку на вступление в организацию %s", user.Username, org.Name),
-					Link:   &link,
-					Data: map[string]interface{}{
-						"organization_id":    org.ID.String(),
-						"organization_name":  org.Name,
-						"organization_login": org.Login,
-						"applicant_id":       userID.String(),
-						"applicant_username": user.Username,
-						"request_id":         req.ID.String(),
-					},
-				})
-				if err != nil {
-					return err
-				}
-				pendingNotifications = append(pendingNotifications, *notification)
+		for _, adminID := range adminIDs {
+			notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
+				UserID: adminID,
+				Type:   notificationsmodel.NotificationTypeOrgJoinRequest,
+				Title:  fmt.Sprintf("Новая заявка в организацию %s", org.Name),
+				Body:   fmt.Sprintf("Пользователь @%s подал заявку на вступление в организацию %s", user.Username, org.Name),
+				Link:   &link,
+				Data: map[string]interface{}{
+					"organization_id":    org.ID.String(),
+					"organization_name":  org.Name,
+					"organization_login": org.Login,
+					"applicant_id":       userID.String(),
+					"applicant_username": user.Username,
+					"request_id":         req.ID.String(),
+				},
+			})
+			if err != nil {
+				return err
 			}
+			pendingNotifications = append(pendingNotifications, *notification)
 		}
 
 		return nil

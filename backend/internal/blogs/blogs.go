@@ -202,7 +202,7 @@ func (uc *BlogsUseCase) uploadImage(ctx context.Context, imageReader io.Reader, 
 	randomID := uuid.New().String()[:8]
 	key := fmt.Sprintf("%d-%s.png", timestamp, randomID)
 
-	err = uc.storage.UploadFile(ctx, uc.imageBucket, key, &buf, "image/png")
+	err = uc.storage.UploadFile(ctx, uc.imageBucket, key, bytes.NewReader(buf.Bytes()), "image/png")
 	if err != nil {
 		return "", fmt.Errorf("failed to upload to S3: %w", err)
 	}

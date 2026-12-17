@@ -9,7 +9,6 @@ import (
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 )
 
 func objectIDs(objects []model.StoredObject) []uuid.UUID {
@@ -21,8 +20,7 @@ func objectIDs(objects []model.StoredObject) []uuid.UUID {
 }
 
 // Insert objects with their first references in the same transaction.
-func insertObjects(ctx context.Context, tx pgx.Tx, objects []model.StoredObject) error {
-	q := sqlc.New(tx)
+func insertObjects(ctx context.Context, q *sqlc.Queries, objects []model.StoredObject) error {
 	for _, o := range objects {
 		if err := q.InsertStoredObject(ctx, sqlc.InsertStoredObjectParams{
 			ID: o.ID, OrganizationID: o.OrganizationID, Purpose: o.Purpose, Key: o.Key, Sha256: o.SHA256, Size: o.Size,
@@ -110,21 +108,16 @@ func (r *ProblemDraftsRepo) FinalizeUploads(ctx context.Context, id uuid.UUID, e
 }
 
 func (r *ProblemDraftsRepo) finalizeUploadDraft(ctx context.Context, id uuid.UUID, expected int64, objects []model.StoredObject, apply func(*model.Draft) error) (model.Draft, error) {
-	return serializableRetry(func() (model.Draft, error) {
-		return r.finalizeUploadDraftOnce(ctx, id, expected, objects, apply)
+	var saved model.Draft
+	err := r.inSerializable(ctx, func(q *sqlc.Queries) error {
+		var err error
+		saved, err = r.finalizeUploadDraftOnce(ctx, q, id, expected, objects, apply)
+		return err
 	})
+	return saved, err
 }
 
-func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, id uuid.UUID, expected int64, objects []model.StoredObject, apply func(*model.Draft) error) (model.Draft, error) {
-	tx, err := beginSerializable(ctx, r.pool)
-	if err != nil {
-		return model.Draft{}, err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if err := authorizeEdit(ctx, q, id); err != nil {
-		return model.Draft{}, err
-	}
+func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, q *sqlc.Queries, id uuid.UUID, expected int64, objects []model.StoredObject, apply func(*model.Draft) error) (model.Draft, error) {
 	revision, err := q.LockProblemDraft(ctx, id)
 	if err != nil {
 		return model.Draft{}, dbError("finalize upload draft", err)
@@ -168,12 +161,12 @@ func (r *ProblemDraftsRepo) finalizeUploadDraftOnce(ctx context.Context, id uuid
 	if err := draft.ReconcileInputs(previous, digests); err != nil {
 		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid generation recipe")
 	}
-	if err := insertObjects(ctx, tx, objects); err != nil {
+	if err := insertObjects(ctx, q, objects); err != nil {
 		return model.Draft{}, err
 	}
 	draft.Revision++
-	if err := writeDraft(ctx, tx, draft, known); err != nil {
+	if err := writeDraft(ctx, q, draft, known); err != nil {
 		return model.Draft{}, err
 	}
-	return draft, commitTx(ctx, tx)
+	return draft, nil
 }

@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/transport/http"
@@ -51,12 +49,12 @@ func NewS3Storage(cfg S3Config) *S3Storage {
 	}
 }
 
-func (s *S3Storage) UploadFile(ctx context.Context, bucket, key string, reader io.Reader, contentType string) error {
+func (s *S3Storage) UploadFile(ctx context.Context, bucket, key string, reader io.ReadSeeker, contentType string) error {
 	return s.uploadFile(ctx, bucket, key, reader, contentType, nil)
 }
 
 // S3 must verify the expected hexadecimal SHA-256 before acknowledging the write.
-func (s *S3Storage) UploadFileWithSHA256(ctx context.Context, bucket, key string, reader io.Reader, contentType, digest string) error {
+func (s *S3Storage) UploadFileWithSHA256(ctx context.Context, bucket, key string, reader io.ReadSeeker, contentType, digest string) error {
 	checksum, err := hex.DecodeString(digest)
 	if err != nil || len(checksum) != sha256.Size {
 		return fmt.Errorf("invalid upload SHA-256 %q", digest)
@@ -64,24 +62,7 @@ func (s *S3Storage) UploadFileWithSHA256(ctx context.Context, bucket, key string
 	return s.uploadFile(ctx, bucket, key, reader, contentType, aws.String(base64.StdEncoding.EncodeToString(checksum)))
 }
 
-func (s *S3Storage) uploadFile(ctx context.Context, bucket, key string, reader io.Reader, contentType string, checksum *string) error {
-	// Signing and retries require a seekable body; spool streams to disk to bound heap use.
-	body, ok := reader.(io.ReadSeeker)
-	if !ok {
-		file, err := os.CreateTemp("", "gate-s3-upload-*")
-		if err != nil {
-			return fmt.Errorf("create S3 spool: %w", err)
-		}
-		defer os.Remove(file.Name())
-		defer file.Close()
-		if _, err := io.Copy(file, reader); err != nil {
-			return fmt.Errorf("spool S3 upload: %w", err)
-		}
-		if _, err := file.Seek(0, io.SeekStart); err != nil {
-			return fmt.Errorf("rewind S3 spool: %w", err)
-		}
-		body = file
-	}
+func (s *S3Storage) uploadFile(ctx context.Context, bucket, key string, body io.ReadSeeker, contentType string, checksum *string) error {
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:         aws.String(bucket),
 		Key:            aws.String(key),
@@ -121,21 +102,6 @@ func (s *S3Storage) DownloadFile(ctx context.Context, bucket, key string, ifNone
 		etag = *result.ETag
 	}
 	return result.Body, etag, nil
-}
-
-func (s *S3Storage) GetPresignedURL(ctx context.Context, bucket, key string, expiration time.Duration) (string, error) {
-	presignClient := s3.NewPresignClient(s.client)
-
-	presignedReq, err := presignClient.PresignGetObject(ctx, &s3.GetObjectInput{
-		Bucket: aws.String(bucket),
-		Key:    aws.String(key),
-	}, s3.WithPresignExpires(expiration))
-
-	if err != nil {
-		return "", fmt.Errorf("failed to generate presigned URL: %w", err)
-	}
-
-	return presignedReq.URL, nil
 }
 
 func (s *S3Storage) DeleteFile(ctx context.Context, bucket, key string) error {

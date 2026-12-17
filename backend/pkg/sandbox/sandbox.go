@@ -173,6 +173,10 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 		return CompilationResult{}, fmt.Errorf("invalid compiler configuration for %s", langKey)
 	}
 
+	if lang.Type == "interpreter" {
+		return s.uploadScript(ctx, sourceCode, dependencies, int(limits.Output))
+	}
+
 	var uploaded []string
 	defer func() { s.client.release(uploaded...) }()
 	copyIn := make(map[string]cmdFile)
@@ -185,25 +189,19 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 		}
 	}
 
-	args := []string{}
-	copyOut := []string{outputName}
-	if lang.Type == "interpreter" {
-		args = []string{"/bin/true"}
-		copyOut = slices.Collect(maps.Keys(copyIn))
-	} else {
-		for arg := range strings.FieldsSeq(strings.ReplaceAll(compileCmd, "${name}", outputName)) {
-			if arg == gradersArg {
-				args = append(args, linked...)
-			} else {
-				args = append(args, arg)
-			}
+	var args []string
+	for arg := range strings.FieldsSeq(strings.ReplaceAll(compileCmd, "${name}", outputName)) {
+		if arg == gradersArg {
+			args = append(args, linked...)
+		} else {
+			args = append(args, arg)
 		}
 	}
 	results, err := s.client.run(ctx, request{Cmd: []cmd{{
 		Args:          args,
 		Files:         []*cmdFile{memoryFile(""), collector("stdout", int64(limits.Diagnostic), false), collector("stderr", int64(limits.Diagnostic), false)},
 		CopyIn:        copyIn,
-		CopyOutCached: copyOut,
+		CopyOutCached: []string{outputName},
 		ClockLimit:    uint64(limits.Wall),
 		CopyOutMax:    uint64(limits.Output),
 		CPULimit:      uint64(limits.CPU),
@@ -217,31 +215,46 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 	}
 
 	res := results[0]
-	var compiled CompilationResult
-	if lang.Type == "interpreter" {
-		compiled, err = res.cachedScript(codeFile, dependencies)
-	} else {
-		compiled, err = res.compilation(outputName, int(limits.Diagnostic))
-	}
+	compiled, err := res.compilation(outputName, int(limits.Diagnostic))
 	if err != nil || compiled.Failure != nil {
 		s.client.release(slices.Collect(maps.Values(res.FileIDs))...)
 	}
 	return compiled, err
 }
 
-func (r result) cachedScript(codeFile string, dependencies map[string][]byte) (CompilationResult, error) {
-	if r.Status != resultAccepted || r.ExitStatus != 0 || len(r.FileError) != 0 || !validFileID(r.FileIDs[codeFile]) {
-		return CompilationResult{}, fmt.Errorf("failed to cache script %s (status %s): %s", codeFile, r.Status, r.Error)
+func (s *Sandbox) uploadScript(ctx context.Context, sourceCode []byte, dependencies map[string][]byte, maxSize int) (CompilationResult, error) {
+	var uploaded []string
+	ok := false
+	defer func() {
+		if !ok {
+			s.client.release(uploaded...)
+		}
+	}()
+	upload := func(name string, data []byte) (string, error) {
+		if len(data) > maxSize {
+			return "", fmt.Errorf("script %s exceeds size limit (%d > %d)", name, len(data), maxSize)
+		}
+		id, err := s.client.upload(ctx, data)
+		if err != nil {
+			return "", fmt.Errorf("upload script %s: %w", name, err)
+		}
+		uploaded = append(uploaded, id)
+		return id, nil
+	}
+	primaryID, err := upload("source", sourceCode)
+	if err != nil {
+		return CompilationResult{}, err
 	}
 	deps := make(map[string]string, len(dependencies))
-	for name := range dependencies {
-		id := r.FileIDs[name]
-		if !validFileID(id) {
-			return CompilationResult{}, fmt.Errorf("invalid cached dependency %s", name)
+	for name, content := range dependencies {
+		id, err := upload(name, content)
+		if err != nil {
+			return CompilationResult{}, err
 		}
 		deps[name] = id
 	}
-	return CompilationResult{Executable: Executable{PrimaryFileID: r.FileIDs[codeFile], Dependencies: deps}}, nil
+	ok = true
+	return CompilationResult{Executable: Executable{PrimaryFileID: primaryID, Dependencies: deps}}, nil
 }
 
 func statusToString(status string) Status {

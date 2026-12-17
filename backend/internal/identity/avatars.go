@@ -96,7 +96,7 @@ func (uc *AvatarsUseCase) UploadAvatar(
 	imgID := uuid.New()
 	key := imgID.String()
 
-	err = uc.storage.UploadFile(ctx, uc.avatarBucket, key, &buf, "image/png")
+	err = uc.storage.UploadFile(ctx, uc.avatarBucket, key, bytes.NewReader(buf.Bytes()), "image/png")
 	if err != nil {
 		return uuid.Nil(), fmt.Errorf("failed to upload avatar: %w", err)
 	}

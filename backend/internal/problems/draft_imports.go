@@ -89,7 +89,9 @@ func (uc *DraftUseCase) runImport(ctx context.Context, p *importProgress, root s
 	// The transaction creating the problems is the only writer of the done import.
 	stop()
 	if err == nil {
-		err = uc.Repo.FinalizeCreate(ctx, p.imp.OrganizationID, p.imp.UserID, created, &done)
+		err = uc.withinOrgCreate(ctx, p.imp.OrganizationID, func(tx DraftTxStore) error {
+			return tx.FinalizeCreate(ctx, p.imp.OrganizationID, p.imp.UserID, created, &done)
+		})
 	}
 	if err == nil {
 		return

@@ -34,8 +34,19 @@ type DraftRepository interface {
 	FinalizeUploads(context.Context, uuid.UUID, int64, model.UploadChange, map[string]model.StoredObject) (model.Draft, error)
 	GetObject(context.Context, uuid.UUID) (model.StoredObject, error)
 }
+type DraftTxStore interface {
+	access.Loader
+	FinalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft, imp *model.ProblemImport) error
+	SaveDraft(context.Context, model.Draft) (model.Draft, error)
+	EnqueueBuild(context.Context, uuid.UUID, int64, model.BuildOptions) (uuid.UUID, error)
+	CancelBuild(context.Context, uuid.UUID) error
+	FinalizeUploads(context.Context, uuid.UUID, int64, model.UploadChange, map[string]model.StoredObject) (model.Draft, error)
+}
+
+type DraftTransactions = access.Transactions[DraftTxStore]
+
 type DraftObjectStore interface {
-	UploadFileWithSHA256(context.Context, string, string, io.Reader, string, string) error
+	UploadFileWithSHA256(context.Context, string, string, io.ReadSeeker, string, string) error
 	DownloadFile(context.Context, string, string, *string) (io.ReadCloser, string, error)
 }
 type DraftUseCase struct {
@@ -44,6 +55,7 @@ type DraftUseCase struct {
 	Templates      PackagesRepo
 	PackageContent *PackageContent
 	Repo           DraftRepository
+	Transactor     DraftTransactions
 	Problems       interface {
 		GetProblemById(context.Context, uuid.UUID) (model.Problem, error)
 	}
@@ -81,6 +93,35 @@ func (uc *DraftUseCase) GetDraft(ctx context.Context, id uuid.UUID) (model.Draft
 	}
 	return uc.Repo.GetDraft(ctx, id)
 }
+func (uc *DraftUseCase) withinProblemEdit(ctx context.Context, id uuid.UUID, fn func(DraftTxStore) error) error {
+	if uc.Transactor != nil {
+		return access.WithinProblem(ctx, uc.Transactor, id, accessmodel.ProblemEdit, func(tx DraftTxStore, _ access.ProblemAccess) error {
+			return fn(tx)
+		})
+	}
+	if _, err := access.Problem(ctx, uc.Access, id, accessmodel.ProblemEdit); err != nil {
+		return err
+	}
+	return fn(draftTxAdapter{uc.Repo, uc.Access})
+}
+
+func (uc *DraftUseCase) withinOrgCreate(ctx context.Context, org uuid.UUID, fn func(DraftTxStore) error) error {
+	if uc.Transactor != nil {
+		return access.WithinOrganization(ctx, uc.Transactor, org, accessmodel.OrganizationCreate, func(tx DraftTxStore, _ access.OrganizationAccess) error {
+			return fn(tx)
+		})
+	}
+	if _, err := access.Organization(ctx, uc.Access, org, accessmodel.OrganizationCreate); err != nil {
+		return err
+	}
+	return fn(draftTxAdapter{uc.Repo, uc.Access})
+}
+
+type draftTxAdapter struct {
+	DraftRepository
+	access.Loader
+}
+
 func (uc *DraftUseCase) SaveDraft(ctx context.Context, id uuid.UUID, expected int64, d model.Draft) (model.Draft, error) {
 	if _, err := uc.authorize(ctx, id, true); err != nil {
 		return model.Draft{}, err
@@ -92,13 +133,25 @@ func (uc *DraftUseCase) SaveDraft(ctx context.Context, id uuid.UUID, expected in
 		return model.Draft{}, pkg.ErrStaleRevision
 	}
 	d.TrimStatements()
-	return uc.Repo.SaveDraft(ctx, d)
+	var saved model.Draft
+	err := uc.withinProblemEdit(ctx, id, func(tx DraftTxStore) error {
+		var err error
+		saved, err = tx.SaveDraft(ctx, d)
+		return err
+	})
+	return saved, err
 }
 func (uc *DraftUseCase) RequestBuild(ctx context.Context, id uuid.UUID, expected int64) (uuid.UUID, error) {
 	if _, err := uc.authorize(ctx, id, true); err != nil {
 		return uuid.Nil(), err
 	}
-	return uc.Repo.EnqueueBuild(ctx, id, expected, uc.BuildOptions)
+	var buildID uuid.UUID
+	err := uc.withinProblemEdit(ctx, id, func(tx DraftTxStore) error {
+		var err error
+		buildID, err = tx.EnqueueBuild(ctx, id, expected, uc.BuildOptions)
+		return err
+	})
+	return buildID, err
 }
 func (uc *DraftUseCase) GetBuild(ctx context.Context, id, bid uuid.UUID) (model.ProblemBuildReport, error) {
 	if _, err := uc.authorize(ctx, id, false); err != nil {
@@ -130,7 +183,9 @@ func (uc *DraftUseCase) CancelBuild(ctx context.Context, id, bid uuid.UUID) erro
 	if b.ProblemID != id {
 		return pkg.ErrNotFound
 	}
-	return uc.Repo.CancelBuild(ctx, bid)
+	return uc.withinProblemEdit(ctx, id, func(tx DraftTxStore) error {
+		return tx.CancelBuild(ctx, bid)
+	})
 }
 
 type contextReader struct {
@@ -221,7 +276,13 @@ func (uc *DraftUseCase) Upload(ctx context.Context, id uuid.UUID, expected int64
 			return model.Draft{}, err
 		}
 	}
-	return uc.Repo.FinalizeUploads(ctx, id, expected, change, objects)
+	var saved model.Draft
+	err = uc.withinProblemEdit(ctx, id, func(tx DraftTxStore) error {
+		var err error
+		saved, err = tx.FinalizeUploads(ctx, id, expected, change, objects)
+		return err
+	})
+	return saved, err
 }
 
 func (uc *DraftUseCase) storeObject(ctx context.Context, org uuid.UUID, spec model.UploadSpec, body io.ReaderAt) (model.StoredObject, error) {

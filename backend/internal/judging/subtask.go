@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
+	"github.com/brawler2011/gate/backend/pkg/sandbox"
 )
 
 // subtaskTracker tracks failed and decided subtask groups during points judging
@@ -59,7 +60,7 @@ func newSubtaskTracker(p *gfmt.Problem) *subtaskTracker {
 
 // Record updates group failure and zero-score state after a test in g finishes.
 func (t *subtaskTracker) Record(g *gfmt.Group, r TestResult) {
-	if !isOK(r.Verdict) {
+	if r.Verdict != sandbox.StatusOK {
 		var child *gfmt.Group
 		for a := g; a != nil; a = t.parent[a] {
 			itemOrd := r.TestNumber
