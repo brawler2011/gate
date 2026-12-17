@@ -8,7 +8,6 @@ import (
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
-	"github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	blogsmodel "github.com/brawler2011/gate/backend/internal/blogs/model"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -156,8 +155,7 @@ func (s *CoreServer) GetPostImage(ctx context.Context, params corev1.GetPostImag
 
 	postImage, imageErr := s.Blogs.GetPostImage(ctx, post.ImageKey, ifNoneMatch)
 
-	var re *http.ResponseError
-	if errors.Is(imageErr, storage.ErrNotModified) || (errors.As(imageErr, &re) && re.HTTPStatusCode() == 304) {
+	if errors.Is(imageErr, storage.ErrNotModified) {
 		return &corev1.GetPostImageNotModified{
 			ETag: params.IfNoneMatch,
 		}, nil
