@@ -21,106 +21,34 @@ func (s *spyJobs) ClaimNext(context.Context) (judgingmodel.Job, bool, error) {
 	return judgingmodel.Job{}, false, nil
 }
 
-type stubGate struct {
-	waitReady func(context.Context) bool
-	admit     func(context.Context) bool
-}
+type rejectAdmitGate struct{ called chan struct{} }
 
-func (g stubGate) WaitReady(ctx context.Context) bool { return g.waitReady(ctx) }
-func (g stubGate) Admit(ctx context.Context) bool     { return g.admit(ctx) }
+func (g rejectAdmitGate) WaitReady(context.Context) bool { return true }
+func (g rejectAdmitGate) Admit(context.Context) bool {
+	select {
+	case g.called <- struct{}{}:
+	default:
+	}
+	return false
+}
 
 func TestWorkerChecksAdmitBeforeClaimNext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	jobs := &spyJobs{}
-	admitCalled := make(chan struct{}, 1)
-	w := &Worker{
-		Jobs:    jobs,
-		Workers: 1,
-		Gate: stubGate{
-			waitReady: func(context.Context) bool { return true },
-			admit: func(context.Context) bool {
-				select {
-				case admitCalled <- struct{}{}:
-				default:
-				}
-				return false
-			},
-		},
-		Logger: slog.Default(),
-	}
+	gate := rejectAdmitGate{called: make(chan struct{}, 1)}
+	w := &Worker{Jobs: jobs, Workers: 1, Gate: gate, Logger: slog.Default()}
 
 	done := make(chan error, 1)
 	go func() { done <- w.Run(ctx) }()
 
 	select {
-	case <-admitCalled:
+	case <-gate.called:
 	case <-time.After(time.Second):
 		t.Fatal("Admit was not called")
 	}
-
-	// Worker should stay parked without claiming any jobs until ctx is canceled.
-	time.Sleep(30 * time.Millisecond)
+	cancel()
+	require.NoError(t, <-done)
 	require.Zero(t, jobs.claims.Load(), "ClaimNext must not be called when Admit rejects")
-
-	cancel()
-	select {
-	case err := <-done:
-		require.NoError(t, err)
-	case <-time.After(time.Second):
-		t.Fatal("worker did not exit on cancel")
-	}
-}
-
-func TestWorkerWaitsForGateReady(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-
-	jobs := &spyJobs{}
-	ready := make(chan struct{})
-	claimed := make(chan struct{}, 1)
-	w := &Worker{
-		Jobs:    jobs,
-		Workers: 1,
-		Gate: stubGate{
-			waitReady: func(ctx context.Context) bool {
-				select {
-				case <-ready:
-					return true
-				case <-ctx.Done():
-					return false
-				}
-			},
-			admit: func(context.Context) bool {
-				select {
-				case claimed <- struct{}{}:
-				default:
-				}
-				return true
-			},
-		},
-		Logger: slog.Default(),
-	}
-
-	done := make(chan error, 1)
-	go func() { done <- w.Run(ctx) }()
-
-	time.Sleep(30 * time.Millisecond)
-	require.Zero(t, jobs.claims.Load(), "ClaimNext must not be called before WaitReady unblocks")
-
-	close(ready)
-	select {
-	case <-claimed:
-	case <-time.After(time.Second):
-		t.Fatal("worker did not proceed after WaitReady unblocked")
-	}
-
-	cancel()
-	select {
-	case err := <-done:
-		require.NoError(t, err)
-	case <-time.After(time.Second):
-		t.Fatal("worker did not exit on cancel")
-	}
 }

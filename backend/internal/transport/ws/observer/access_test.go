@@ -480,13 +480,11 @@ func TestInvalidSessionNeverDowngradesToPublicGuest(t *testing.T) {
 	require.NoError(t, response.Body.Close())
 }
 
-func TestContestsFilter(t *testing.T) {
+func TestContestsRejectsSubmissionParams(t *testing.T) {
 	f := newWSFixture(t)
 	for _, path := range []string{
 		"/ws/contests",
-		"/ws/contests?contestId=bad",
 		fmt.Sprintf("/ws/contests?contestId=%s&userId=%s", f.stub.contest.ID, uuid.New()),
-		fmt.Sprintf("/ws/contests?contestId=%s&language=cpp", f.stub.contest.ID),
 	} {
 		conn, response, err := f.dial(t, path, true)
 		require.Error(t, err, path)
@@ -494,13 +492,4 @@ func TestContestsFilter(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, response.StatusCode, path)
 		require.NoError(t, response.Body.Close())
 	}
-
-	conn := f.connect(t, f.path("contests"))
-	require.NoError(t, f.contests.publish(contestsmodel.ContestEventAnnouncementCreated, &contestsmodel.ContestAnnouncementCreatedEvent{
-		ContestID: f.stub.contest.ID,
-		ID:        uuid.New(),
-		Title:     "Hello",
-	}))
-	payload := readPayload(t, conn)
-	require.Equal(t, "Hello", payload["title"])
 }

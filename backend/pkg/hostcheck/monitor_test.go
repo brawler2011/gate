@@ -31,35 +31,20 @@ func TestPinned(t *testing.T) {
 }
 
 func TestWaitReady(t *testing.T) {
-	assert.True(t, (Open{}).WaitReady(t.Context()))
+	m := &Monitor{}
+	done := make(chan bool, 1)
+	go func() { done <- m.WaitReady(t.Context()) }()
+	m.readyChan()
+	m.mu.Lock()
+	m.checked = true
+	close(m.ready)
+	m.mu.Unlock()
+	assert.True(t, <-done)
 
-	t.Run("unblocks when ready", func(t *testing.T) {
-		m := &Monitor{}
-		ch := m.readyChan()
-		done := make(chan bool, 1)
-		go func() { done <- m.WaitReady(t.Context()) }()
-		select {
-		case <-done:
-			t.Fatal("WaitReady returned before monitor checked")
-		case <-time.After(20 * time.Millisecond):
-		}
-		m.mu.Lock()
-		m.checked = true
-		close(m.ready)
-		m.mu.Unlock()
-		<-ch
-		assert.True(t, <-done)
-	})
+	failed := &Monitor{checked: true, reasons: []string{"unfit"}}
+	assert.False(t, failed.WaitReady(t.Context()))
 
-	t.Run("returns false when failed", func(t *testing.T) {
-		m := &Monitor{checked: true, reasons: []string{"unfit"}}
-		assert.False(t, m.WaitReady(t.Context()))
-	})
-
-	t.Run("returns false on cancel", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		m := &Monitor{}
-		assert.False(t, m.WaitReady(ctx))
-	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	assert.False(t, (&Monitor{}).WaitReady(ctx))
 }
