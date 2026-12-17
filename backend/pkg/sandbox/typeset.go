@@ -167,10 +167,11 @@ while [ $# -gt 0 ]; do
       ;;
     mp)
       src=$1; shift
-      mkdir -p /tmp/mp
+      rm -rf /tmp/mp && mkdir -p /tmp/mp
       mpost -interaction=batchmode -s prologues=3 -output-directory=/tmp/mp "./$src" </dev/null >/dev/null 2>&1 || true
-      stem="${src%.mp}"
-      for out_ps in "/tmp/mp/${stem}."[0-9]*; do
+      for out_ps in /tmp/mp/*; do
+        [ -f "$out_ps" ] || continue
+        case "$out_ps" in *.log|*.mpx) continue ;; esac
         name="${out_ps#/tmp/mp/}"
         if to_svg "$out_ps" /tmp/mp.svg; then
           printf '%s\t' "$name" >> mp.svg
