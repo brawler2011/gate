@@ -5,6 +5,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	sm "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -25,7 +26,7 @@ func (*feedRecords) GetClarificationByID(context.Context, uuid.UUID) (*contestsm
 
 func TestFeedDropsProgressOfFinishedSubmission(t *testing.T) {
 	hub := NewHub(nil, nil)
-	sub := hub.subscribe(&SubmissionsFilter{})
+	sub := hub.subscribe(&SubmissionsFilter{audience: access.AudienceManagers})
 	id := uuid.New()
 	records := &feedRecords{submission: sm.Submission{ID: id, State: sm.Disqualified, Revision: 3}}
 	feed := &Feed{Hub: hub, Contests: NewContestsHub(), Imports: NewImportsHub(), Records: records}

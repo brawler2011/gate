@@ -119,8 +119,8 @@ func (h *Hub) refreshBoard(id uuid.UUID, b *trackedBoard) {
 	if event.scoreboardPublic == nil {
 		return
 	}
-	if err := h.projectTopics(ctx, event, nil); err != nil {
-		slog.Warn("project scoreboard topics", "contest", id, "error", err)
+	if err := h.projectFrames(ctx, event, nil); err != nil {
+		slog.Warn("project scoreboard frames", "contest", id, "error", err)
 		return
 	}
 	h.broadcast(event)

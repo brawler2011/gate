@@ -53,9 +53,8 @@ func (s *Observer) Handler() http.Handler {
 }
 
 type SubmissionsFilter struct {
-	Topics    []string
 	audience  access.ContestAudience
-	viewer    uuid.UUID
+	owner     *uuid.UUID
 	board     scoreboardConfig
 	ContestId *uuid.UUID
 	UserId    *uuid.UUID
@@ -99,10 +98,7 @@ func parseSubmissionsFilter(r *http.Request) (*SubmissionsFilter, error) {
 		}
 	}
 	if values, ok := q["language"]; ok {
-		if len(values) != 1 {
-			return nil, fmt.Errorf("invalid language")
-		}
-		if values[0] == "" {
+		if len(values) != 1 || values[0] == "" {
 			return nil, fmt.Errorf("invalid language")
 		}
 		filter.Language = &values[0]
@@ -128,17 +124,7 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 	sub := s.hub.subscribe(filter)
 	s.hub.trackScoreboard(filter)
 	defer s.hub.releaseScoreboard(filter.ContestId)
-	sub.grant = grant
-	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
-	if err != nil {
-		sub.close("upgrade failed", err)
-		slog.WarnContext(ctx, "upgrade websocket", "error", err)
-		return
-	}
-	sub.attach(conn)
-	sub.run(func(event *WrappedEvent) error {
-		return s.sendSubmission(filter, event, sub.conn)
-	})
+	s.serve(w, r, sub.subscription, grant)
 }
 
 func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
@@ -156,18 +142,17 @@ func (s *Observer) HandleContests(w http.ResponseWriter, r *http.Request) {
 		subscriptionError(w, r, err)
 		return
 	}
-	filter := &ContestsFilter{ContestId: *parsed.ContestId, Topics: parsed.Topics}
+	sub := s.contestsHub.subscribe(parsed)
+	s.serve(w, r, sub.subscription, grant)
+}
 
-	sub := s.contestsHub.subscribe(filter)
-	sub.grant = grant
+func (s *Observer) serve(w http.ResponseWriter, r *http.Request, sub *subscription, g *grant) {
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)
-		slog.WarnContext(ctx, "upgrade contest websocket", "error", err)
+		slog.WarnContext(r.Context(), "upgrade websocket", "error", err)
 		return
 	}
 	sub.attach(conn)
-	sub.run(func(event *WrappedEvent) error {
-		return s.sendContest(parsed, event, sub.conn)
-	})
+	sub.run(g)
 }

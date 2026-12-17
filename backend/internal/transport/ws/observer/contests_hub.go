@@ -1,37 +1,17 @@
 package observer
 
 import (
-	"log/slog"
 	"sync"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
+	"github.com/brawler2011/gate/backend/pkg"
 )
 
 type ContestSubscriber struct {
 	*subscription
-	filter *ContestsFilter
-}
-
-type ContestsFilter struct {
-	Topics    []string
-	ContestId uuid.UUID
-}
-
-func (f *ContestsFilter) Matches(event *WrappedEvent) bool {
-	switch e := event.RawEvent.(type) {
-	case *contestsmodel.ContestAnnouncementCreatedEvent:
-		return e.ContestID == f.ContestId
-	case *contestsmodel.ContestAnnouncementDeletedEvent:
-		return e.ContestID == f.ContestId
-	case *contestsmodel.ContestClarificationCreatedEvent:
-		return e.ContestID == f.ContestId
-	case *contestsmodel.ContestClarificationAnsweredEvent:
-		return e.ContestID == f.ContestId
-	default:
-		slog.Warn("unknown event type in contest filter match", "type", event.EventType)
-		return false
-	}
+	filter *SubmissionsFilter
 }
 
 type ContestsHub struct {
@@ -48,18 +28,25 @@ func (h *ContestsHub) publish(eventType string, event any) error {
 	if err != nil {
 		return err
 	}
-	wrapped := &WrappedEvent{
-		EventType:  eventType,
-		RawEvent:   event,
-		DTOPayload: clientPayload,
+	var contest uuid.UUID
+	var author *uuid.UUID
+	switch e := event.(type) {
+	case *contestsmodel.ContestAnnouncementCreatedEvent:
+		contest = e.ContestID
+	case *contestsmodel.ContestAnnouncementDeletedEvent:
+		contest = e.ContestID
+	case *contestsmodel.ContestClarificationCreatedEvent:
+		contest, author = e.ContestID, &e.UserID
+	case *contestsmodel.ContestClarificationAnsweredEvent:
+		contest, author = e.ContestID, &e.UserID
+	default:
+		return pkg.ErrInvalid
 	}
-	projectContestTopics(wrapped)
-	h.broadcast(wrapped)
-
+	h.broadcast(contest, author, &frames{payload: clientPayload})
 	return nil
 }
 
-func (h *ContestsHub) subscribe(filter *ContestsFilter) *ContestSubscriber {
+func (h *ContestsHub) subscribe(filter *SubmissionsFilter) *ContestSubscriber {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	sub := &ContestSubscriber{subscription: newSubscription(), filter: filter}
@@ -84,15 +71,20 @@ func (h *ContestsHub) closeAll(reason string) {
 	}
 }
 
-func (h *ContestsHub) broadcast(event *WrappedEvent) {
+func (h *ContestsHub) broadcast(contest uuid.UUID, author *uuid.UUID, event *frames) {
 	var overflow []*subscription
 	h.mu.Lock()
 	for id, sub := range h.subscribers {
-		if sub.filter.Matches(event) {
-			if !sub.enqueue(scopeEvent(event, sub.filter.Topics)) {
-				delete(h.subscribers, id)
-				overflow = append(overflow, sub.subscription)
-			}
+		f := sub.filter
+		if *f.ContestId != contest {
+			continue
+		}
+		if author != nil && f.audience != access.AudienceManagers && (f.owner == nil || *f.owner != *author) {
+			continue
+		}
+		if !sub.enqueue(event) {
+			delete(h.subscribers, id)
+			overflow = append(overflow, sub.subscription)
 		}
 	}
 	h.mu.Unlock()

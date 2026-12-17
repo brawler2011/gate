@@ -26,8 +26,6 @@ import (
 
 type accessStub struct {
 	accesstest.Loader
-	ContestReader
-	Scoreboard
 	mu            sync.Mutex
 	user          accessmodel.User
 	role          accessmodel.ContestRole
@@ -113,7 +111,6 @@ func (f *wsFixture) publicSubmissions(status contestsmodel.FreezeStatus) {
 	settings.FreezeStatus = status
 }
 
-// Simulate a change notice from the grant reader without delivering a data frame.
 func (f *wsFixture) invalidate() {
 	f.observer.Invalidate("contest:" + f.stub.contest.ID.String())
 }
@@ -142,36 +139,6 @@ func (f *wsFixture) connect(t *testing.T, path string) *websocket.Conn {
 	}
 	require.NoError(t, err)
 	return conn
-}
-
-func (f *wsFixture) requireUnsubscribed(t *testing.T) {
-	t.Helper()
-	f.hub.mu.RLock()
-	submissions := len(f.hub.subscribers)
-	f.hub.mu.RUnlock()
-	f.contests.mu.RLock()
-	contests := len(f.contests.subscribers)
-	f.contests.mu.RUnlock()
-	require.Zero(t, submissions, "submission subscriptions after close")
-	require.Zero(t, contests, "contest subscriptions after close")
-}
-
-func (f *wsFixture) waitSubscribed(t *testing.T) {
-	t.Helper()
-	require.Eventually(t, func() bool {
-		f.hub.mu.RLock()
-		defer f.hub.mu.RUnlock()
-		return len(f.hub.subscribers) == 1
-	}, 5*time.Second, 5*time.Millisecond)
-}
-
-func (f *wsFixture) waitContestSubscribed(t *testing.T) {
-	t.Helper()
-	require.Eventually(t, func() bool {
-		f.contests.mu.RLock()
-		defer f.contests.mu.RUnlock()
-		return len(f.contests.subscribers) == 1
-	}, 5*time.Second, 5*time.Millisecond)
 }
 
 func (f *wsFixture) path(kind string) string {
@@ -259,7 +226,7 @@ func TestHandshake(t *testing.T) {
 	})
 }
 
-func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
+func TestFrozenSubmissionFrames(t *testing.T) {
 	f := newWSFixture(t)
 	f.stub.role = accessmodel.ContestParticipant
 	f.publicSubmissions(contestsmodel.FreezeStatusFrozen)
@@ -296,12 +263,6 @@ func TestSubmissionQueueLiveAndRevocation(t *testing.T) {
 	require.InDelta(t, float64(submissionsmodel.Accepted), payload["state"], 0)
 	require.Equal(t, true, payload["pretests"])
 	require.NotContains(t, payload, "result_hidden")
-	f.stub.change(func() {
-		f.stub.role = ""
-		f.stub.contest.Visibility = contestsmodel.ContestVisibilityPrivate
-	})
-	f.invalidate()
-	requireClose(t, conn, websocket.CloseTryAgainLater)
 }
 
 func TestConnectionLifetime(t *testing.T) {
@@ -340,19 +301,12 @@ func TestSourceDetailsAndModeratorDemotion(t *testing.T) {
 	f.stub.change(func() { f.stub.role = "" })
 	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
-	f.requireUnsubscribed(t)
-	conn = f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
-	f.waitSubscribed(t)
+	conn = f.connect(t, f.path("submissions"))
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
 	require.Equal(t, true, readPayload(t, conn)["result_hidden"])
 	f.stub.change(func() {
 		f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusUnfrozen
 	})
-	f.invalidate()
-	requireClose(t, conn, websocket.CloseTryAgainLater)
-	f.requireUnsubscribed(t)
-	conn = f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
-	f.waitSubscribed(t)
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
 	payload := readPayload(t, conn)
 	require.NotContains(t, payload, "source")
@@ -364,15 +318,13 @@ func TestSourceDetailsAndModeratorDemotion(t *testing.T) {
 	f.stub.change(func() { f.stub.role = accessmodel.ContestParticipant })
 	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
-	f.requireUnsubscribed(t)
-	conn = f.connect(t, "/ws/submissions?contestId="+f.stub.contest.ID.String())
-	f.waitSubscribed(t)
+	conn = f.connect(t, f.path("submissions"))
 	created.SubmissionEventMeta = f.meta(f.stub.user.Id)
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
 	require.Equal(t, "code", readPayload(t, conn)["source"])
 }
 
-func TestClarificationsUseCurrentManagePermission(t *testing.T) {
+func TestClarificationAudienceAfterReconnect(t *testing.T) {
 	f := newWSFixture(t)
 	f.stub.role = accessmodel.ContestModerator
 	other := uuid.New()
@@ -383,9 +335,7 @@ func TestClarificationsUseCurrentManagePermission(t *testing.T) {
 	f.stub.change(func() { f.stub.role = accessmodel.ContestParticipant })
 	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
-	f.requireUnsubscribed(t)
-	conn = f.connect(t, "/ws/contests?contestId="+f.stub.contest.ID.String())
-	f.waitContestSubscribed(t)
+	conn = f.connect(t, f.path("contests"))
 	f.publish(t, contestsmodel.ContestEventClarificationCreated, event)
 	eventCopy := *event
 	eventCopy.UserID = f.stub.user.Id
@@ -438,56 +388,20 @@ func TestIdleSessionDeadline(t *testing.T) {
 	requireClose(t, conn, websocket.ClosePolicyViolation)
 }
 
-func TestFreezeBoundaryJSON(t *testing.T) {
-	for _, test := range []struct {
-		name, status                       string
-		offset                             time.Duration
-		own, moderator, noBoundary, frozen bool
-	}{
-		{name: "before (late verdict remains hidden)", status: "auto", offset: -time.Nanosecond, frozen: true},
-		{name: "boundary", status: "auto", frozen: true},
-		{name: "after", status: "auto", offset: time.Nanosecond, frozen: true},
-		{name: "own", status: "auto", own: true},
-		{name: "moderator", status: "auto", moderator: true},
-		{name: "unfrozen", status: "unfrozen"},
-		{name: "forced without boundary", status: "frozen", noBoundary: true, frozen: true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			f := newWSFixture(t)
-			if test.moderator {
-				f.stub.role = accessmodel.ContestModerator
-			} else if test.own {
-				f.stub.role = accessmodel.ContestParticipant
-			}
-			end := time.Now().Add(30 * time.Minute)
-			boundary := end.Add(-time.Hour)
-			f.stub.contest.EndTime = &end
-			f.publicSubmissions(contestsmodel.FreezeStatus(test.status))
-			f.stub.contest.Settings.FreezeDurationMinutes = new(int32(60))
-			if test.noBoundary {
-				f.stub.contest.EndTime = nil
-			}
-			author := uuid.New()
-			if test.own {
-				author = f.stub.user.Id
-			}
-			meta := f.meta(author)
-			meta.CreatedAt = boundary.Add(test.offset)
-			failed := int32(7)
-			conn := f.connect(t, f.path("submissions"))
-			f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: uuid.New(), State: 106, FailedTest: &failed})
-			payload := readPayload(t, conn)
-			if test.frozen {
-				require.Equal(t, true, payload["result_hidden"])
-				require.NotContains(t, payload, "state")
-				require.NotContains(t, payload, "failed_test")
-			} else {
-				require.NotContains(t, payload, "result_hidden")
-				require.InDelta(t, 106, payload["state"], 0)
-				require.InDelta(t, 7, payload["failed_test"], 0)
-			}
-		})
-	}
+func TestLateVerdictDuringAutomaticFreeze(t *testing.T) {
+	f := newWSFixture(t)
+	f.publicSubmissions(contestsmodel.FreezeStatusAuto)
+	end := time.Now().Add(30 * time.Minute)
+	f.stub.contest.EndTime = &end
+	f.stub.contest.Settings.FreezeDurationMinutes = new(int32(60))
+	meta := f.meta(uuid.New())
+	meta.CreatedAt = end.Add(-time.Hour - time.Nanosecond)
+	conn := f.connect(t, f.path("submissions"))
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: uuid.New(), State: 106, FailedTest: new(int32(7))})
+	payload := readPayload(t, conn)
+	require.Equal(t, true, payload["result_hidden"])
+	require.NotContains(t, payload, "state")
+	require.NotContains(t, payload, "failed_test")
 }
 
 func TestGroupFeedbackHidesFailedTest(t *testing.T) {

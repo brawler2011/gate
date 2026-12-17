@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"sync"
 	"uuid"
@@ -12,6 +11,7 @@ import (
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
@@ -40,7 +40,7 @@ func (h *ImportsHub) publish(id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("encode import event: %w", err)
 	}
-	event := &WrappedEvent{EventType: problemsmodel.ProblemImportUpdated, DTOPayload: payload}
+	event := &frames{payload: payload}
 	var overflow []*subscription
 	h.mu.Lock()
 	for key, sub := range h.subscribers {
@@ -95,7 +95,9 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 	}
 	grant, release := s.watch(ctx, nil)
 	defer release()
-	err = s.validate(ctx, grant)
+	if err = middleware.AuthenticationError(ctx); err == nil {
+		err = s.validate(ctx, grant)
+	}
 	if err == nil && accessmodel.UserFromContext(ctx).IsGuest() {
 		err = pkg.ErrUnauthenticated
 	}
@@ -107,16 +109,5 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub := s.importsHub.subscribe(id)
-	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
-	if err != nil {
-		sub.close("upgrade failed", err)
-		slog.WarnContext(ctx, "upgrade import websocket", "error", err)
-		return
-	}
-	sub.attach(conn)
-	// An import stays its starter's, so only the session can lapse.
-	sub.grant = grant
-	sub.run(func(event *WrappedEvent) error {
-		return writeEvent(sub.conn, event.DTOPayload)
-	})
+	s.serve(w, r, sub.subscription, grant)
 }

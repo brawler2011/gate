@@ -6,20 +6,18 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
-
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
 
 type WrappedEvent struct {
 	submissionMeta     *submissionsmodel.SubmissionEventMeta
 	projectionContest  *contestsmodel.Contest
-	topics             map[string]topicProjection
+	projections        map[access.ContestAudience]*frames
 	boardOnly          bool
 	EventType          string
-	RawEvent           any
-	DTOPayload         []byte
 	scoreboardPublic   []byte
 	scoreboardUnfrozen []byte
 }
@@ -51,12 +49,11 @@ type submissionEvent interface {
 
 func (h *Hub) Handle(ctx context.Context, eventType string, event submissionEvent) error {
 	ctx = m.WithReadTime(ctx, time.Now().UTC())
-	// Only routing metadata and the projected frames belong in the subscriber queue.
 	wrapped := &WrappedEvent{EventType: eventType, submissionMeta: new(event.Metadata())}
 	if err := h.projectScoreboard(ctx, wrapped); err != nil {
 		return err
 	}
-	if err := h.projectTopics(ctx, wrapped, event); err != nil {
+	if err := h.projectFrames(ctx, wrapped, event); err != nil {
 		return err
 	}
 	h.broadcast(wrapped)
@@ -102,7 +99,16 @@ func (h *Hub) broadcast(event *WrappedEvent) {
 			continue
 		}
 
-		if !sub.enqueue(scopeEvent(event, sub.filter.Topics)) {
+		out := event.projections[sub.filter.audience]
+		if owner := sub.filter.owner; owner != nil && event.submissionMeta.UserId != nil && *owner == *event.submissionMeta.UserId {
+			own := *out
+			own.payload = event.projections[access.AudienceOwn].payload
+			out = &own
+		}
+		if len(out.payload) == 0 && len(out.public) == 0 && len(out.live) == 0 {
+			continue
+		}
+		if !sub.enqueue(out) {
 			delete(h.subscribers, id)
 			overflow = append(overflow, sub.subscription)
 		}

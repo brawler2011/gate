@@ -293,7 +293,7 @@ func (uc *AuthUseCase) Authenticate(ctx context.Context, sessionID uuid.UUID) (a
 	return user, err
 }
 
-// Observer lease validation must not extend an idle session.
+// Validating a WebSocket handshake must not extend an idle session.
 func (uc *AuthUseCase) ValidateSession(ctx context.Context, sessionID uuid.UUID) (accessmodel.User, time.Time, error) {
 	return uc.authenticate(ctx, sessionID, false)
 }
