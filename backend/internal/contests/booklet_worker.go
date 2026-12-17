@@ -35,7 +35,7 @@ type PrintedStatements interface {
 	ReadPrinted(ctx context.Context, problemID, packageID uuid.UUID, language string) (problems.Printed, error)
 }
 type BookletUploader interface {
-	UploadFileWithSHA256(ctx context.Context, bucket, key string, body io.Reader, contentType, sha256 string) error
+	UploadFileWithSHA256(ctx context.Context, bucket, key string, body io.ReadSeeker, contentType, sha256 string) error
 }
 
 // BookletWorker builds queued booklets in typeset and stores the PDFs.

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"uuid"
 
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
@@ -60,9 +59,6 @@ func (r *NotificationsRepo) CreateNotification(ctx context.Context, input *notif
 }
 
 func (r *NotificationsRepo) ListNotifications(ctx context.Context, userID uuid.UUID, filter *notificationsmodel.NotificationFilter) (*notificationsmodel.NotificationsList, error) {
-	if err := accessmodel.RequireSelfOrAdmin(ctx, userID); err != nil {
-		return nil, err
-	}
 	if filter == nil {
 		filter = &notificationsmodel.NotificationFilter{}
 	}
@@ -76,12 +72,15 @@ func (r *NotificationsRepo) ListNotifications(ctx context.Context, userID uuid.U
 	if normalized.Page < 1 || normalized.PageSize < 1 || normalized.PageSize > 100 {
 		return nil, pkg.ErrInvalid
 	}
-	filter = &normalized
 	if r.pool != nil {
 		return readSnapshot(ctx, r.pool, func(q *sqlc.Queries) (*notificationsmodel.NotificationsList, error) {
-			return (&NotificationsRepo{queries: q}).ListNotifications(ctx, userID, filter)
+			return listNotifications(ctx, q, userID, normalized)
 		})
 	}
+	return listNotifications(ctx, r.queries, userID, normalized)
+}
+
+func listNotifications(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, filter notificationsmodel.NotificationFilter) (*notificationsmodel.NotificationsList, error) {
 	offset := Offset(filter.Page, filter.PageSize)
 	var unreadOnly *bool
 	if filter.UnreadOnly {
@@ -89,7 +88,7 @@ func (r *NotificationsRepo) ListNotifications(ctx context.Context, userID uuid.U
 		unreadOnly = &t
 	}
 
-	rows, err := r.queries.ListNotificationsByUserID(ctx, sqlc.ListNotificationsByUserIDParams{
+	rows, err := q.ListNotificationsByUserID(ctx, sqlc.ListNotificationsByUserIDParams{
 		UserID:     userID,
 		UnreadOnly: unreadOnly,
 		Limit:      filter.PageSize,
@@ -99,7 +98,7 @@ func (r *NotificationsRepo) ListNotifications(ctx context.Context, userID uuid.U
 		return nil, dbError("list notifications", err)
 	}
 
-	total, err := r.queries.CountNotificationsByUserID(ctx, sqlc.CountNotificationsByUserIDParams{
+	total, err := q.CountNotificationsByUserID(ctx, sqlc.CountNotificationsByUserIDParams{
 		UserID:     userID,
 		UnreadOnly: unreadOnly,
 	})
@@ -129,9 +128,6 @@ func (r *NotificationsRepo) ListNotifications(ctx context.Context, userID uuid.U
 }
 
 func (r *NotificationsRepo) GetUnreadCount(ctx context.Context, userID uuid.UUID) (int32, error) {
-	if err := accessmodel.RequireSelfOrAdmin(ctx, userID); err != nil {
-		return 0, err
-	}
 	count, err := r.queries.GetUnreadNotificationsCount(ctx, userID)
 	if err != nil {
 		return 0, dbError("get unread notifications count", err)
@@ -140,9 +136,6 @@ func (r *NotificationsRepo) GetUnreadCount(ctx context.Context, userID uuid.UUID
 }
 
 func (r *NotificationsRepo) GetNotificationByID(ctx context.Context, id, userID uuid.UUID) (*notificationsmodel.Notification, error) {
-	if err := accessmodel.RequireSelfOrAdmin(ctx, userID); err != nil {
-		return nil, err
-	}
 	row, err := r.queries.GetNotificationByID(ctx, sqlc.GetNotificationByIDParams{
 		ID:     id,
 		UserID: userID,

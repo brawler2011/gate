@@ -118,7 +118,9 @@ func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreatePr
 	if err != nil {
 		return uuid.Nil(), err
 	}
-	if err := uc.Repo.FinalizeCreate(ctx, org, user.Id, []model.CreatedDraft{{Draft: plan.draft, Objects: objects}}, nil); err != nil {
+	if err := uc.withinOrgCreate(ctx, org, func(tx DraftTxStore) error {
+		return tx.FinalizeCreate(ctx, org, user.Id, []model.CreatedDraft{{Draft: plan.draft, Objects: objects}}, nil)
+	}); err != nil {
 		return uuid.Nil(), err
 	}
 	return id, nil

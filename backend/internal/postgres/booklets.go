@@ -45,18 +45,9 @@ func (r *BookletsRepo) RekeyBooklets(ctx context.Context, contestID uuid.UUID) e
 
 // Serializable, so a re-key from inputs read before a concurrent contest change cannot overwrite that change's key.
 func (r *BookletsRepo) rekey(ctx context.Context, scope sqlc.ListBookletInputsParams) error {
-	_, err := serializableRetry(func() (struct{}, error) {
-		tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
-		if err != nil {
-			return struct{}{}, dbError("begin transaction", err)
-		}
-		defer rollback(ctx, tx)
-		if err := queueBooklets(ctx, sqlc.New(tx), scope); err != nil {
-			return struct{}{}, err
-		}
-		return struct{}{}, commitTx(ctx, tx)
+	return inSerializableTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		return queueBooklets(ctx, q, scope)
 	})
-	return err
 }
 
 func queueBooklets(ctx context.Context, q *sqlc.Queries, scope sqlc.ListBookletInputsParams) error {
@@ -128,23 +119,19 @@ func (r *BookletsRepo) ClaimBooklet(ctx context.Context, lease time.Duration) (*
 
 // CompleteBooklet returns pkg.ErrConflict once the booklet was re-keyed or reclaimed.
 func (r *BookletsRepo) CompleteBooklet(ctx context.Context, job contestsmodel.BookletJob, object problemsmodel.StoredObject) error {
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if err := q.InsertStoredObject(ctx, sqlc.InsertStoredObjectParams{ID: object.ID, OrganizationID: object.OrganizationID, Purpose: object.Purpose, Key: object.Key, Sha256: object.SHA256, Size: object.Size}); err != nil {
-		return dbError("insert stored object", err)
-	}
-	n, err := q.CompleteBooklet(ctx, sqlc.CompleteBookletParams{ObjectID: object.ID, ContestID: job.ContestID, Language: job.Language, Key: job.Key, LeaseToken: job.LeaseToken})
-	if err != nil {
-		return dbError("complete booklet", err)
-	}
-	if n == 0 {
-		return pkg.ErrConflict
-	}
-	return commitTx(ctx, tx)
+	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		if err := q.InsertStoredObject(ctx, sqlc.InsertStoredObjectParams{ID: object.ID, OrganizationID: object.OrganizationID, Purpose: object.Purpose, Key: object.Key, Sha256: object.SHA256, Size: object.Size}); err != nil {
+			return dbError("insert stored object", err)
+		}
+		n, err := q.CompleteBooklet(ctx, sqlc.CompleteBookletParams{ObjectID: object.ID, ContestID: job.ContestID, Language: job.Language, Key: job.Key, LeaseToken: job.LeaseToken})
+		if err != nil {
+			return dbError("complete booklet", err)
+		}
+		if n == 0 {
+			return pkg.ErrConflict
+		}
+		return nil
+	})
 }
 
 func (r *BookletsRepo) FailBooklet(ctx context.Context, job contestsmodel.BookletJob, diagnostic string) error {

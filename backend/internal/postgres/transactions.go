@@ -14,6 +14,7 @@ import (
 	organizations "github.com/brawler2011/gate/backend/internal/organizations"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	problems "github.com/brawler2011/gate/backend/internal/problems"
+	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissions "github.com/brawler2011/gate/backend/internal/submissions"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -29,29 +30,37 @@ const serializationAttempts = 3
 
 // Within reruns fn after a lost serialization race, so fn must have no effects outside the transaction.
 func (p transactions[T]) Within(ctx context.Context, fn func(T) error) error {
-	var err error
-	for range serializationAttempts {
-		if err = p.once(ctx, fn); !p.serializable || !isRetryable(err) {
-			break
-		}
+	run := func(q *sqlc.Queries) error { return fn(p.bind(q)) }
+	if p.serializable {
+		return inSerializableTx(ctx, p.pool, run)
 	}
-	return retryable(err)
+	return inTx(ctx, p.pool, run)
 }
 
-func (p transactions[T]) once(ctx context.Context, fn func(T) error) error {
-	options := pgx.TxOptions{}
-	if p.serializable {
-		options.IsoLevel = pgx.Serializable
-	}
-	tx, err := p.pool.BeginTx(ctx, options)
+func runTx(ctx context.Context, pool *pgxpool.Pool, iso pgx.TxIsoLevel, fn func(*sqlc.Queries) error) error {
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: iso})
 	if err != nil {
 		return dbError("begin", err)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if err := fn(p.bind(sqlc.New(tx))); err != nil {
+	if err := fn(sqlc.New(tx)); err != nil {
 		return err
 	}
 	return dbError("commit", tx.Commit(ctx))
+}
+
+func inTx(ctx context.Context, pool *pgxpool.Pool, fn func(*sqlc.Queries) error) error {
+	return runTx(ctx, pool, pgx.ReadCommitted, fn)
+}
+
+func inSerializableTx(ctx context.Context, pool *pgxpool.Pool, fn func(*sqlc.Queries) error) error {
+	var err error
+	for range serializationAttempts {
+		if err = runTx(ctx, pool, pgx.Serializable, fn); !isRetryable(err) {
+			break
+		}
+	}
+	return retryable(err)
 }
 
 func authorizing[T any](pool *pgxpool.Pool, bind func(*sqlc.Queries) T) transactions[T] {
@@ -167,6 +176,15 @@ func NewDraftTransactions(pool *pgxpool.Pool) contests.DraftTransactions {
 			*DraftsRepo
 			Access
 		}{&DraftsRepo{queries: q}, commandAccess(q)}
+	})
+}
+
+func NewProblemDraftTransactions(pool *pgxpool.Pool, quotas problemsmodel.DraftQuotas) problems.DraftTransactions {
+	return authorizing(pool, func(q *sqlc.Queries) problems.DraftTxStore {
+		return struct {
+			*ProblemDraftsRepo
+			Access
+		}{&ProblemDraftsRepo{q: q, quotas: quotas}, commandAccess(q)}
 	})
 }
 

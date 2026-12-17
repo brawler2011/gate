@@ -7,6 +7,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/points"
+	"github.com/brawler2011/gate/backend/pkg/sandbox"
 
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
@@ -36,7 +37,7 @@ type TestResult struct {
 	Sample     bool
 	Public     bool
 	Group      string
-	Verdict    string
+	Verdict    sandbox.Status
 	// Score is the share of the test's points a checker or interactor gave with POINTS; Award turns it into Points.
 	Score  *float64
 	Points        points.Value
@@ -51,31 +52,29 @@ type TestResult struct {
 	IsTruncated   bool
 }
 
-func isOK(verdict string) bool { return verdict == "OK" || verdict == "AC" || verdict == "Accepted" }
-
 // Award settles what the test earned: OK earns its points, and POINTS the jury's share of them, which passes the test only
 // when it is all of them. Points on a pass-fail problem or a share outside 0 to 1 are a jury failure.
 func (r *TestResult) Award(max points.Value, grading string) {
 	r.Points = 0
 	switch {
-	case isOK(r.Verdict):
+	case r.Verdict == sandbox.StatusOK:
 		r.Points = max
-	case r.Verdict != "POINTS":
+	case r.Verdict != sandbox.StatusPoints:
 	case grading != spec.GradingPoints:
-		r.Verdict, r.Message = "FAIL", "the jury gave points on a pass-fail problem"
+		r.Verdict, r.Message = sandbox.StatusFail, "the jury gave points on a pass-fail problem"
 	case r.Score == nil:
-		r.Verdict, r.Message = "FAIL", "the jury gave no points with the POINTS verdict"
+		r.Verdict, r.Message = sandbox.StatusFail, "the jury gave no points with the POINTS verdict"
 	default:
 		share := *r.Score
 		earned, ok := points.FromFloat(share * max.Float64())
 		switch {
 		case !ok || share < 0 || share > 1:
-			r.Verdict, r.Message = "FAIL", fmt.Sprintf("the jury gave a share of %g, not from 0 to 1", share)
+			r.Verdict, r.Message = sandbox.StatusFail, fmt.Sprintf("the jury gave a share of %g, not from 0 to 1", share)
 		// A test worth nothing passes with any share.
 		case max == 0:
-			r.Verdict = "OK"
+			r.Verdict = sandbox.StatusOK
 		case earned == max:
-			r.Verdict, r.Points = "OK", earned
+			r.Verdict, r.Points = sandbox.StatusOK, earned
 		default:
 			r.Points = earned
 		}
@@ -102,26 +101,28 @@ func NewVerdictCalculator(problem *gfmt.Problem) *VerdictCalculator {
 	return &VerdictCalculator{problem: problem}
 }
 
-func MapSandboxVerdict(verdict string) submissionsmodel.State {
+func MapSandboxVerdict(verdict sandbox.Status) submissionsmodel.State {
 	switch verdict {
-	case "OK", "AC", "Accepted":
+	case sandbox.StatusOK:
 		return submissionsmodel.Accepted
-	case "WA", "Wrong Answer", "POINTS":
+	case sandbox.StatusWA, sandbox.StatusPoints:
 		return submissionsmodel.GotWA
-	case "TLE", "Time Limit Exceeded":
+	case sandbox.StatusTLE:
 		return submissionsmodel.GotTL
-	case "ILE", "Idleness Limit Exceeded":
+	case sandbox.StatusILE:
 		return submissionsmodel.GotIL
-	case "MLE", "Memory Limit Exceeded":
+	case sandbox.StatusMLE:
 		return submissionsmodel.GotML
-	case "OLE":
+	case sandbox.StatusOLE:
 		return submissionsmodel.GotOL
-	case "RE", "Runtime Error":
+	case sandbox.StatusRE:
 		return submissionsmodel.GotRE
-	case "PE", "Presentation Error":
+	case sandbox.StatusPE:
 		return submissionsmodel.GotPE
-	case "CE", "Compilation Error":
+	case sandbox.StatusCE:
 		return submissionsmodel.GotCE
+	case sandbox.StatusFail:
+		return submissionsmodel.GotIE
 	default:
 		return submissionsmodel.GotIE
 	}
@@ -138,7 +139,7 @@ func buildSubmissionTestDetails(results []TestResult, scored bool) *submissionsm
 	for _, result := range results {
 		item := submissionsmodel.TestDetailItem{
 			TestIndex: safeInt32(result.TestNumber),
-			Verdict:   result.Verdict,
+			Verdict:   string(result.Verdict),
 			TimeMs:    safeInt32(result.Time / 1_000_000),
 			MemoryKb:  safeInt32(result.Memory / 1024),
 			Sample:    result.Sample,
@@ -149,7 +150,7 @@ func buildSubmissionTestDetails(results []TestResult, scored bool) *submissionsm
 		}
 		testItems = append(testItems, item)
 
-		if !isOK(result.Verdict) && failedTestDetails == nil {
+		if result.Verdict != sandbox.StatusOK && failedTestDetails == nil {
 			inStr, inTrunc := truncateDetailString(result.Input)
 			outStr, outTrunc := truncateDetailString(result.Output)
 			ansStr, ansTrunc := truncateDetailString(result.Answer)
@@ -192,7 +193,7 @@ func (vc *VerdictCalculator) Calculate(results []TestResult) *FinalVerdict {
 		TestDetails: buildSubmissionTestDetails(results, scored)}
 	var failed *gfmt.Test
 	for _, t := range vc.problem.Tests() {
-		if r, ok := byTest[t.Test.Ordinal]; !ok || !isOK(r.Verdict) {
+		if r, ok := byTest[t.Test.Ordinal]; !ok || r.Verdict != sandbox.StatusOK {
 			failed = &t.Test
 			break
 		}
@@ -201,7 +202,7 @@ func (vc *VerdictCalculator) Calculate(results []TestResult) *FinalVerdict {
 	if scored {
 		earned = func(t gfmt.Test) (points.Value, bool) {
 			r, ok := byTest[t.Ordinal]
-			return r.Points, ok && isOK(r.Verdict)
+			return r.Points, ok && r.Verdict == sandbox.StatusOK
 		}
 	}
 	score, groups := vc.problem.Grade(earned)

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 type LocalStorage struct {
@@ -20,15 +19,8 @@ func NewLocalStorage(basePath string) *LocalStorage {
 	}
 }
 
-func (s *LocalStorage) UploadFile(ctx context.Context, bucket, key string, reader io.Reader, contentType string) error {
+func (s *LocalStorage) UploadFile(ctx context.Context, bucket, key string, reader io.ReadSeeker, contentType string) error {
 	destPath := filepath.Join(s.basePath, bucket, filepath.Clean(key))
-
-	if contentType == "application/x-directory" || strings.HasSuffix(key, "/") {
-		if err := os.MkdirAll(destPath, 0755); err != nil {
-			return fmt.Errorf("failed to create directory for local storage: %w", err)
-		}
-		return nil
-	}
 
 	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 		return fmt.Errorf("failed to create directory for local storage: %w", err)
@@ -165,11 +157,6 @@ func (s *LocalStorage) ListFiles(ctx context.Context, bucket, prefix string) ([]
 	}
 
 	return keys, nil
-}
-
-func (s *LocalStorage) GetPresignedURL(ctx context.Context, bucket, key string, expiration time.Duration) (string, error) {
-	urlKey := filepath.ToSlash(filepath.Clean(key))
-	return fmt.Sprintf("/api/files/%s/%s", bucket, urlKey), nil
 }
 
 func (s *LocalStorage) EnsureBucket(ctx context.Context, bucket string) error {

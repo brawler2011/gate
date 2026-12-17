@@ -19,19 +19,16 @@ func (r *ProblemDraftsRepo) EnqueueBuild(ctx context.Context, id uuid.UUID, expe
 	if options.MaxAttempts < 1 || options.Duration <= 0 || options.Lease <= 0 {
 		return uuid.Nil(), pkg.ErrInvalid
 	}
-	return serializableRetry(func() (uuid.UUID, error) { return r.enqueueBuild(ctx, id, expected, options) })
+	var buildID uuid.UUID
+	err := r.inSerializable(ctx, func(q *sqlc.Queries) error {
+		var err error
+		buildID, err = r.enqueueBuild(ctx, q, id, expected, options)
+		return err
+	})
+	return buildID, err
 }
 
-func (r *ProblemDraftsRepo) enqueueBuild(ctx context.Context, id uuid.UUID, expected int64, options ProblemBuildOptions) (uuid.UUID, error) {
-	tx, err := beginSerializable(ctx, r.pool)
-	if err != nil {
-		return uuid.Nil(), err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if err := authorizeEdit(ctx, q, id); err != nil {
-		return uuid.Nil(), err
-	}
+func (r *ProblemDraftsRepo) enqueueBuild(ctx context.Context, q *sqlc.Queries, id uuid.UUID, expected int64, options ProblemBuildOptions) (uuid.UUID, error) {
 	revision, err := q.LockProblemDraft(ctx, id)
 	if err != nil {
 		return uuid.Nil(), dbError("enqueue build", err)
@@ -62,7 +59,7 @@ func (r *ProblemDraftsRepo) enqueueBuild(ctx context.Context, id uuid.UUID, expe
 	}); err != nil {
 		return uuid.Nil(), dbError("insert build", err)
 	}
-	return buildID, commitTx(ctx, tx)
+	return buildID, nil
 }
 
 func mapProblemBuild(b sqlc.ProblemBuild) (model.ProblemBuild, error) {
@@ -110,94 +107,78 @@ func (r *ProblemDraftsRepo) ClaimBuild(ctx context.Context, lease time.Duration)
 	if lease <= 0 {
 		return model.ProblemBuild{}, pkg.ErrInvalid
 	}
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return model.ProblemBuild{}, err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	id, err := q.NextProblemBuild(ctx)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ProblemBuild{}, nil
-	}
-	if err != nil {
-		return model.ProblemBuild{}, dbError("select queued build", err)
-	}
-	exhausted, err := q.BuildExhausted(ctx, id)
-	if err != nil {
-		return model.ProblemBuild{}, dbError("check build budget", err)
-	}
-	if exhausted {
-		if err := q.FailExhaustedBuild(ctx, id); err != nil {
-			return model.ProblemBuild{}, dbError("fail exhausted build", err)
+	var build model.ProblemBuild
+	err := inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		id, err := q.NextProblemBuild(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
 		}
-		return model.ProblemBuild{}, commitTx(ctx, tx)
-	}
-	token := uuid.New()
-	if err := q.StartBuildAttempt(ctx, sqlc.StartBuildAttemptParams{Token: &token, LeaseMs: lease.Milliseconds(), ID: id}); err != nil {
-		return model.ProblemBuild{}, dbError("start build attempt", err)
-	}
-	row, err := q.ReadProblemBuild(ctx, id)
-	if err != nil {
-		return model.ProblemBuild{}, dbError("read claimed build", err)
-	}
-	build, err := mapProblemBuild(row)
-	if err != nil {
-		return build, err
-	}
-	if err := commitTx(ctx, tx); err != nil {
-		return model.ProblemBuild{}, err
-	}
-	return build, nil
+		if err != nil {
+			return dbError("select queued build", err)
+		}
+		exhausted, err := q.BuildExhausted(ctx, id)
+		if err != nil {
+			return dbError("check build budget", err)
+		}
+		if exhausted {
+			if err := q.FailExhaustedBuild(ctx, id); err != nil {
+				return dbError("fail exhausted build", err)
+			}
+			return nil
+		}
+		token := uuid.New()
+		if err := q.StartBuildAttempt(ctx, sqlc.StartBuildAttemptParams{Token: &token, LeaseMs: lease.Milliseconds(), ID: id}); err != nil {
+			return dbError("start build attempt", err)
+		}
+		row, err := q.ReadProblemBuild(ctx, id)
+		if err != nil {
+			return dbError("read claimed build", err)
+		}
+		build, err = mapProblemBuild(row)
+		return err
+	})
+	return build, err
 }
 
 func (r *ProblemDraftsRepo) HeartbeatBuild(ctx context.Context, id, token uuid.UUID, lease time.Duration) error {
 	if lease <= 0 {
 		return pkg.ErrInvalid
 	}
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if _, err := q.LockProblemBuild(ctx, id); err != nil {
-		return dbError("heartbeat build", err)
-	}
-	renewed, err := q.RenewBuildLease(ctx, sqlc.RenewBuildLeaseParams{LeaseMs: lease.Milliseconds(), ID: id, Token: &token})
-	if err != nil {
-		return dbError("renew build lease", err)
-	}
-	if renewed != 1 {
-		return pkg.ErrConflict
-	}
-	return commitTx(ctx, tx)
+	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		if _, err := q.LockProblemBuild(ctx, id); err != nil {
+			return dbError("heartbeat build", err)
+		}
+		renewed, err := q.RenewBuildLease(ctx, sqlc.RenewBuildLeaseParams{LeaseMs: lease.Milliseconds(), ID: id, Token: &token})
+		if err != nil {
+			return dbError("renew build lease", err)
+		}
+		if renewed != 1 {
+			return pkg.ErrConflict
+		}
+		return nil
+	})
 }
 
 func (r *ProblemDraftsRepo) FinishBuildAttempt(ctx context.Context, id, token uuid.UUID, diagnostic json.RawMessage, retry bool) error {
 	if len(diagnostic) > 131072 || !json.Valid(diagnostic) {
 		return pkg.ErrInvalid
 	}
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if _, err := q.LockProblemBuild(ctx, id); err != nil {
-		return dbError("finish build attempt", err)
-	}
-	active, err := q.BuildAttemptActive(ctx, sqlc.BuildAttemptActiveParams{ID: id, LeaseToken: &token})
-	if err != nil {
-		return dbError("check build attempt", err)
-	}
-	if !active {
-		return pkg.ErrConflict
-	}
-	if err := q.FinishBuildAttemptRow(ctx, sqlc.FinishBuildAttemptRowParams{Retry: retry, Diagnostic: diagnostic, ID: id, Token: &token}); err != nil {
-		return dbError("finish build attempt", err)
-	}
-	return commitTx(ctx, tx)
+	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		if _, err := q.LockProblemBuild(ctx, id); err != nil {
+			return dbError("finish build attempt", err)
+		}
+		active, err := q.BuildAttemptActive(ctx, sqlc.BuildAttemptActiveParams{ID: id, LeaseToken: &token})
+		if err != nil {
+			return dbError("check build attempt", err)
+		}
+		if !active {
+			return pkg.ErrConflict
+		}
+		if err := q.FinishBuildAttemptRow(ctx, sqlc.FinishBuildAttemptRowParams{Retry: retry, Diagnostic: diagnostic, ID: id, Token: &token}); err != nil {
+			return dbError("finish build attempt", err)
+		}
+		return nil
+	})
 }
 
 func (r *ProblemDraftsRepo) RecordBuildSolutions(ctx context.Context, id, token uuid.UUID, results []model.SolutionResult, warnings []string) error {
@@ -244,58 +225,42 @@ func (r *ProblemDraftsRepo) RecoverBuilds(ctx context.Context) error {
 }
 
 func (r *ProblemDraftsRepo) recoverBuild(ctx context.Context, id uuid.UUID) error {
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	b, err := q.LockProblemBuild(ctx, id)
-	if err != nil {
-		return dbError("recover build", err)
-	}
-	if b.State != "running" || b.LeaseToken == nil {
+	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		b, err := q.LockProblemBuild(ctx, id)
+		if err != nil {
+			return dbError("recover build", err)
+		}
+		if b.State != "running" || b.LeaseToken == nil {
+			return nil
+		}
+		expired, err := q.BuildAttemptExpired(ctx, id)
+		if err != nil {
+			return dbError("check build attempt", err)
+		}
+		if !expired {
+			return nil
+		}
+		if err := q.RequeueExpiredBuild(ctx, id); err != nil {
+			return dbError("requeue expired build", err)
+		}
 		return nil
-	}
-	expired, err := q.BuildAttemptExpired(ctx, id)
-	if err != nil {
-		return dbError("check build attempt", err)
-	}
-	if !expired {
-		return nil
-	}
-	if err := q.RequeueExpiredBuild(ctx, id); err != nil {
-		return dbError("requeue expired build", err)
-	}
-	return commitTx(ctx, tx)
+	})
 }
 
 func (r *ProblemDraftsRepo) CancelBuild(ctx context.Context, id uuid.UUID) error {
-	_, err := serializableRetry(func() (struct{}, error) { return struct{}{}, r.cancelBuild(ctx, id) })
-	return err
-}
-
-func (r *ProblemDraftsRepo) cancelBuild(ctx context.Context, id uuid.UUID) error {
-	tx, err := beginSerializable(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	b, err := q.LockProblemBuild(ctx, id)
-	if err != nil {
-		return dbError("cancel build", err)
-	}
-	if err := authorizeEdit(ctx, q, b.ProblemID); err != nil {
-		return err
-	}
-	if b.State != "queued" && b.State != "running" {
-		return pkg.ErrBuildFinished
-	}
-	if err := q.CancelBuildRow(ctx, id); err != nil {
-		return dbError("cancel build", err)
-	}
-	return commitTx(ctx, tx)
+	return r.inSerializable(ctx, func(q *sqlc.Queries) error {
+		b, err := q.LockProblemBuild(ctx, id)
+		if err != nil {
+			return dbError("cancel build", err)
+		}
+		if b.State != "queued" && b.State != "running" {
+			return pkg.ErrBuildFinished
+		}
+		if err := q.CancelBuildRow(ctx, id); err != nil {
+			return dbError("cancel build", err)
+		}
+		return nil
+	})
 }
 
 func (r *ProblemDraftsRepo) ListBuilds(ctx context.Context, id uuid.UUID) ([]model.ProblemBuildSummary, error) {

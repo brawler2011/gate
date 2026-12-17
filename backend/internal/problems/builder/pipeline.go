@@ -37,7 +37,7 @@ import (
 
 type ObjectStore interface {
 	DownloadFile(context.Context, string, string, *string) (io.ReadCloser, string, error)
-	UploadFileWithSHA256(context.Context, string, string, io.Reader, string, string) error
+	UploadFileWithSHA256(context.Context, string, string, io.ReadSeeker, string, string) error
 }
 type BuildRepository interface {
 	ClaimBuild(context.Context, time.Duration) (model.ProblemBuild, error)
@@ -904,8 +904,8 @@ func (e *execution) settleTimeLimit() bool {
 		}
 		accepted = true
 		for _, t := range e.solutions[sol.Name] {
-			if t.Verdict != string(sandbox.StatusOK) {
-				if t.Verdict == string(sandbox.StatusTLE) && d.TimeLimitMs == nil {
+			if t.Verdict != sandbox.StatusOK {
+				if t.Verdict == sandbox.StatusTLE && d.TimeLimitMs == nil {
 					e.timing[sol.Name] = fmt.Sprintf("the build runs accepted solutions for at most %s while it derives the time limit", e.build.Snapshot.Limits.TimeCeiling)
 				}
 				return false
@@ -953,12 +953,12 @@ func (e *execution) applyTimeLimit(sol *model.DraftSolution, tl int) {
 	for i := range results {
 		r := &results[i]
 		switch {
-		case r.Verdict == string(sandbox.StatusTLE):
+		case r.Verdict == sandbox.StatusTLE:
 			timedOut = true
 		// An interactor that rejected the solution first decides the verdict, as the judge does, so only finished interactive runs change.
-		case r.Time > int64(tl)*int64(time.Millisecond) && (!spec.Interactive(d.Type) || r.Verdict == string(sandbox.StatusOK) || r.Verdict == "POINTS"):
+		case r.Time > int64(tl)*int64(time.Millisecond) && (!spec.Interactive(d.Type) || r.Verdict == sandbox.StatusOK || r.Verdict == sandbox.StatusPoints):
 			over = r.TestNumber
-			r.Verdict, r.Score = string(sandbox.StatusTLE), nil
+			r.Verdict, r.Score = sandbox.StatusTLE, nil
 			r.Award(0, d.Grading)
 		}
 	}
@@ -1005,8 +1005,8 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 			if err != nil {
 				return tr, fail("check", test.Ordinal, "infrastructure", err)
 			}
-			if r := e.award(test, string(result.Status), result.Score, result.Message); r.Verdict != string(sandbox.StatusOK) {
-				return tr, fail("check", test.Ordinal, r.Verdict, errors.New(r.Message))
+			if r := e.award(test, result.Status, result.Score, result.Message); r.Verdict != sandbox.StatusOK {
+				return tr, fail("check", test.Ordinal, string(r.Verdict), errors.New(r.Message))
 			}
 		}
 	} else {
@@ -1028,12 +1028,12 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 		if err != nil {
 			return tr, fail(stage, test.Ordinal, "infrastructure", err)
 		}
-		if r.Verdict != string(sandbox.StatusOK) {
+		if r.Verdict != sandbox.StatusOK {
 			message := r.Message
 			if r.By == "solution" {
 				message = fmt.Sprintf("exit %d: %s", r.ExitStatus, r.Stderr)
 			}
-			return tr, fail(stage, test.Ordinal, r.Verdict, answerFailure(answerer, r.Verdict, message))
+			return tr, fail(stage, test.Ordinal, string(r.Verdict), answerFailure(answerer, string(r.Verdict), message))
 		}
 		if answerID == "" {
 			answerID = r.AnswerID
@@ -1080,14 +1080,14 @@ func answerFailure(solution *string, verdict, message string) error {
 func (e *execution) judge(ctx context.Context, name string, test model.DraftTest, args []string, inputID, answerID string, limit time.Duration) (judging.TestResult, error) {
 	for rerun := !e.pipeline.Strict; ; rerun = false {
 		result, err := e.judgeOnce(ctx, name, test, args, inputID, answerID, limit)
-		if err != nil || !rerun || (result.Verdict != string(sandbox.StatusTLE) && result.Verdict != string(sandbox.StatusILE)) {
+		if err != nil || !rerun || (result.Verdict != sandbox.StatusTLE && result.Verdict != sandbox.StatusILE) {
 			return result, err
 		}
 	}
 }
 
 // award grades a jury verdict on the main solution, which must earn every point of the test.
-func (e *execution) award(test model.DraftTest, status string, score *float64, message string) judging.TestResult {
+func (e *execution) award(test model.DraftTest, status sandbox.Status, score *float64, message string) judging.TestResult {
 	r := judging.TestResult{Verdict: status, Score: score, Message: message}
 	r.Award(test.Points, e.build.Snapshot.Draft.Grading)
 	return r
@@ -1146,10 +1146,10 @@ func (e *execution) checkSolutions(ctx context.Context) error {
 		result := model.SolutionResult{Name: sol.Name, Verdict: string(sandbox.StatusOK)}
 		verdicts := make([]model.TestVerdict, len(tests))
 		for i, t := range tests {
-			verdicts[i] = model.TestVerdict{Ordinal: t.TestNumber, Verdict: t.Verdict}
+			verdicts[i] = model.TestVerdict{Ordinal: t.TestNumber, Verdict: string(t.Verdict)}
 			result.TimeMs = max(result.TimeMs, t.Time/int64(time.Millisecond))
-			if result.Test == nil && t.Verdict != string(sandbox.StatusOK) {
-				result.Verdict, result.Test = t.Verdict, &t.TestNumber
+			if result.Test == nil && t.Verdict != sandbox.StatusOK {
+				result.Verdict, result.Test = string(t.Verdict), &t.TestNumber
 			}
 		}
 		if e.uncompiled[sol.Name] {

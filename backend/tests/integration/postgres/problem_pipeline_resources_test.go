@@ -66,9 +66,10 @@ func newPipelineHarness(t *testing.T, objectBytes, diskBytes int64) *pipelineHar
 		Languages: services.langs,
 		Limits:    limits, MaxAttempts: 1, Duration: 5 * time.Minute, Lease: 3 * time.Second,
 	}
+	quotas := model.DraftQuotas{FileBytes: 1 << 20, TextBytes: 4 << 20, Files: 100, Tests: 100, Components: 10, Groups: 10}
 	uploads := &problems.DraftUseCase{
-		DraftQuotas: model.DraftQuotas{FileBytes: 1 << 20, TextBytes: 4 << 20, Files: 100, Tests: 100, Components: 10, Groups: 10},
-		Repo:        repo, Problems: fixedProblem{org}, Access: postgres.NewAccess(pool), Store: services.store, Bucket: services.bucket,
+		DraftQuotas: quotas,
+		Repo:        repo, Transactor: postgres.NewProblemDraftTransactions(pool, quotas), Problems: fixedProblem{org}, Access: postgres.NewAccess(pool), Store: services.store, Bucket: services.bucket,
 		TempDir: work, UploadTTL: 5 * time.Minute, BuildOptions: options,
 		Languages: &sandbox.Config{Langs: services.langs},
 	}

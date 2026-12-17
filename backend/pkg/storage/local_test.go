@@ -9,10 +9,16 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
-	"time"
 
 	"github.com/stretchr/testify/require"
 )
+
+type failingReadSeeker struct {
+	reader io.Reader
+}
+
+func (f failingReadSeeker) Read(p []byte) (int, error) { return f.reader.Read(p) }
+func (f failingReadSeeker) Seek(int64, int) (int64, error) { return 0, nil }
 
 func TestLocalUploadFailurePreservesPreviousObject(t *testing.T) {
 	ctx := context.Background()
@@ -22,7 +28,7 @@ func TestLocalUploadFailurePreservesPreviousObject(t *testing.T) {
 	require.NoError(t, err)
 	defer original.Close()
 	failure := errors.New("interrupted reader")
-	reader := io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(failure))
+	reader := failingReadSeeker{reader: io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(failure))}
 	require.ErrorIs(t, store.UploadFile(ctx, "bucket", "package.zip", reader, "application/zip"), failure)
 	fresh, _, err := store.DownloadFile(ctx, "bucket", "package.zip", nil)
 	require.NoError(t, err)
@@ -71,10 +77,6 @@ func TestLocalStorageOperations(t *testing.T) {
 	keys, err := localStorage.ListFiles(ctx, bucket, "")
 	require.NoError(t, err)
 	assert.Contains(t, keys, testKey)
-
-	url, err := localStorage.GetPresignedURL(ctx, bucket, testKey, 1*time.Hour)
-	require.NoError(t, err)
-	assert.Equal(t, "/api/files/test-bucket/test-file.txt", url)
 
 	err = localStorage.DeleteFile(ctx, bucket, testKey)
 	require.NoError(t, err)

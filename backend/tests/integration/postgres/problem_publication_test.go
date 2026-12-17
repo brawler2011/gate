@@ -27,12 +27,12 @@ import (
 // Fault hooks use real S3, repository transactions and sandbox calls.
 type publicationStore struct {
 	*storage.S3Storage
-	beforeUpload   func(io.Reader) (io.Reader, error)
+	beforeUpload   func(io.ReadSeeker) (io.ReadSeeker, error)
 	afterUpload    func(context.Context, string, string) error
 	beforeDownload func(string) error
 }
 
-func (s publicationStore) UploadFile(ctx context.Context, bucket, key string, r io.Reader, contentType string) error {
+func (s publicationStore) UploadFile(ctx context.Context, bucket, key string, r io.ReadSeeker, contentType string) error {
 	if err := s.S3Storage.UploadFile(ctx, bucket, key, r, contentType); err != nil {
 		return err
 	}
@@ -42,7 +42,7 @@ func (s publicationStore) UploadFile(ctx context.Context, bucket, key string, r 
 	return nil
 }
 
-func (s publicationStore) UploadFileWithSHA256(ctx context.Context, bucket, key string, r io.Reader, contentType, digest string) error {
+func (s publicationStore) UploadFileWithSHA256(ctx context.Context, bucket, key string, r io.ReadSeeker, contentType, digest string) error {
 	if s.beforeUpload != nil {
 		var err error
 		r, err = s.beforeUpload(r)
@@ -221,10 +221,14 @@ func TestPublicationUploadVerificationAndRetry(t *testing.T) {
 			b := h.enqueueAndClaim(t)
 			pipeline := h.pipeline()
 			pipeline.Store = publicationStore{S3Storage: h.services.store,
-				beforeUpload: func(r io.Reader) (io.Reader, error) {
+				beforeUpload: func(r io.ReadSeeker) (io.ReadSeeker, error) {
 					switch fault {
 					case "truncated":
-						return io.LimitReader(r, 11), nil
+						body, err := io.ReadAll(io.LimitReader(r, 11))
+						if err != nil {
+							return nil, err
+						}
+						return bytes.NewReader(body), nil
 					case "empty upload":
 						return strings.NewReader(""), nil
 					case "same size corruption":

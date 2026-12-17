@@ -49,7 +49,7 @@ func (s *Sandbox) fileCommand(executable Executable, language string, input File
 		}
 	}
 	// The pipe charges output page-cache memory to the trusted transport instead of the contestant.
-	files := []*cmdFile{stdin, collector("stdout", int64(limits.Output), true), collector("stderr", int64(limits.Diagnostic), true)}
+	files := []*cmdFile{stdin, collector("stdout", int64(limits.Output), true), collector("stderr", int64(limits.Output), true)}
 	for _, f := range extras {
 		r, err := f.request()
 		if err != nil {
@@ -97,7 +97,7 @@ func (s *Sandbox) RunFiles(ctx context.Context, executable Executable, language 
 	if err != nil {
 		return nil, err
 	}
-	return s.runFile(ctx, c, false, "stdout")
+	return s.runFile(ctx, c, false, int(limits.Diagnostic), "stdout")
 }
 
 // GenerateStep is one program of a generator pipeline.
@@ -243,13 +243,13 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 	var res *FileRunResult
 	switch {
 	case streams.Output == "":
-		res, err = s.runFile(ctx, c, s.solo, "stdout")
+		res, err = s.runFile(ctx, c, s.solo, int(limits.Diagnostic), "stdout")
 	case streams.Either:
 		c.CopyOutCached = []string{streams.Output + "?", "stdout"}
-		res, err = s.runFile(ctx, c, s.solo, streams.Output, "stdout")
+		res, err = s.runFile(ctx, c, s.solo, int(limits.Diagnostic), streams.Output, "stdout")
 	default:
 		c.CopyOutCached = []string{streams.Output}
-		res, err = s.runFile(ctx, c, s.solo, streams.Output)
+		res, err = s.runFile(ctx, c, s.solo, int(limits.Diagnostic), streams.Output)
 	}
 	if err != nil {
 		return nil, err
@@ -266,7 +266,7 @@ func (s *Sandbox) RunSolution(ctx context.Context, executable Executable, langua
 }
 
 // runFile takes the first of outputs that the command wrote and releases the others.
-func (s *Sandbox) runFile(ctx context.Context, c *cmd, exclusive bool, outputs ...string) (*FileRunResult, error) {
+func (s *Sandbox) runFile(ctx context.Context, c *cmd, exclusive bool, stderrLimit int, outputs ...string) (*FileRunResult, error) {
 	results, err := s.client.runWith(ctx, request{Cmd: []cmd{*c}}, exclusive)
 	if err != nil {
 		return nil, fmt.Errorf("execute sandbox files: %w", err)
@@ -288,9 +288,13 @@ func (s *Sandbox) runFile(ctx context.Context, c *cmd, exclusive bool, outputs .
 			s.client.release(id)
 		}
 	}
+	stderr := []byte(r.Files["stderr"])
+	if len(stderr) > stderrLimit {
+		stderr = stderr[:stderrLimit]
+	}
 	return &FileRunResult{
 		Status: status, ExitStatus: r.ExitStatus, Time: safeDuration(r.Time), Wall: safeDuration(r.RunTime), Memory: safeInt64(r.Memory),
-		OutputID: r.FileIDs[output], Stderr: []byte(r.Files["stderr"]),
+		OutputID: r.FileIDs[output], Stderr: stderr,
 	}, nil
 }
 

@@ -34,7 +34,7 @@ type SubmissionsUseCase struct {
 // OutputsStore keeps the outputs archives of output-only submissions.
 type OutputsStore struct {
 	Store interface {
-		UploadFile(ctx context.Context, bucket, key string, reader io.Reader, contentType string) error
+		UploadFile(ctx context.Context, bucket, key string, reader io.ReadSeeker, contentType string) error
 		DownloadFile(ctx context.Context, bucket, key string, ifNoneMatch *string) (io.ReadCloser, string, error)
 	}
 	Bucket string

@@ -7,9 +7,7 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -36,15 +34,6 @@ func TestS3ClientOperations(t *testing.T) {
 	keys, err := s3Client.ListFiles(ctx, bucket, "")
 	require.NoError(t, err)
 	assert.Contains(t, keys, testKey)
-
-	url, err := s3Client.GetPresignedURL(ctx, bucket, testKey, 1*time.Hour)
-	require.NoError(t, err)
-	assert.NotEmpty(t, url)
-
-	response, err := http.Get(url)
-	require.NoError(t, err)
-	defer response.Body.Close()
-	assert.Equal(t, http.StatusOK, response.StatusCode)
 
 	err = s3Client.DeleteFile(ctx, bucket, testKey)
 	require.NoError(t, err)

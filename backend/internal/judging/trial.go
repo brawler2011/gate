@@ -64,7 +64,7 @@ func (t Trial) Run(ctx context.Context) (*TrialResult, error) {
 		if r.Pass == t.Passes {
 			t.Release(next.InputID)
 			t.Release(next.StateID)
-			r.Verdict, r.Score, r.Points, r.Message, r.By = "FAIL", nil, 0, fmt.Sprintf("the jury asked for more than %d passes", t.Passes), t.jury()
+			r.Verdict, r.Score, r.Points, r.Message, r.By = sandbox.StatusFail, nil, 0, fmt.Sprintf("the jury asked for more than %d passes", t.Passes), t.jury()
 			break
 		}
 		t.Release(inputID)
@@ -80,7 +80,7 @@ func (t Trial) Run(ctx context.Context) (*TrialResult, error) {
 		r.OutputID = ""
 	}
 	r.Time = took.Nanoseconds()
-	if r.Pass > 1 && r.Verdict != "OK" {
+	if r.Pass > 1 && r.Verdict != sandbox.StatusOK {
 		r.Message = fmt.Sprintf("pass %d: %s", r.Pass, r.Message)
 	}
 	return r, nil
@@ -104,7 +104,7 @@ func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, ans
 			return nil, err //nolint:wrapcheck // the sandbox names the step
 		}
 		r.OutputID, next = res.OutputID, res.Next
-		r.Verdict, r.Score, r.Message = string(res.Status), res.Score, res.Message
+		r.Verdict, r.Score, r.Message = res.Status, res.Score, res.Message
 		r.ExitStatus, r.Stderr = res.SolutionResult.ExitStatus, res.SolutionResult.Stderr
 		*took = max(*took, res.SolutionResult.Time)
 		r.Memory = max(r.Memory, res.SolutionResult.Memory)
@@ -115,7 +115,7 @@ func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, ans
 			return nil, err //nolint:wrapcheck // the sandbox names the step
 		}
 		r.OutputID = res.OutputID
-		r.Verdict, r.Message, r.ExitStatus, r.Stderr = string(res.Status), string(res.Stderr), res.ExitStatus, res.Stderr
+		r.Verdict, r.Message, r.ExitStatus, r.Stderr = res.Status, string(res.Stderr), res.ExitStatus, res.Stderr
 		*took = max(*took, res.Time)
 		r.Memory = max(r.Memory, res.Memory)
 		r.By, checkerPass = "solution", pass
@@ -124,7 +124,7 @@ func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, ans
 		r.AnswerID, *answer = r.OutputID, sandbox.FileID(r.OutputID)
 	}
 	r.Award(t.Points, t.Grading)
-	if t.Checker != nil && r.Verdict == "OK" {
+	if t.Checker != nil && r.Verdict == sandbox.StatusOK {
 		res, err := t.Sandbox.CheckFiles(ctx, *t.Checker, input, sandbox.FileID(r.OutputID), *answer, checkerPass, t.Aux)
 		if err != nil {
 			t.release(next)
@@ -133,10 +133,10 @@ func (t Trial) pass(ctx context.Context, r *TrialResult, input sandbox.File, ans
 		if checkerPass != nil {
 			next = res.Next
 		}
-		r.Verdict, r.Score, r.Message, r.CheckerOutput, r.By = string(res.Status), res.Score, res.Message, res.Message, "checker"
+		r.Verdict, r.Score, r.Message, r.CheckerOutput, r.By = res.Status, res.Score, res.Message, res.Message, "checker"
 		r.Award(t.Points, t.Grading)
 	}
-	if r.Verdict != "OK" {
+	if r.Verdict != sandbox.StatusOK {
 		t.release(next)
 		return nil, nil
 	}

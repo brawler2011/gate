@@ -7,6 +7,7 @@ import (
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/points"
+	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -194,7 +195,7 @@ func TestScoringNestedGroups(t *testing.T) {
 		{Name: "c", Aggregate: "avg", Tests: []gfmt.Test{test(6, 10), test(7, 20)}},
 		{Name: "empty", Aggregate: "max"},
 	}}}
-	verdicts := map[int]string{1: "OK", 2: "OK", 3: "WA", 4: "OK", 5: "OK", 6: "OK", 7: "TLE"}
+	verdicts := map[int]sandbox.Status{1: sandbox.StatusOK, 2: sandbox.StatusOK, 3: sandbox.StatusWA, 4: sandbox.StatusOK, 5: sandbox.StatusOK, 6: sandbox.StatusOK, 7: sandbox.StatusTLE}
 	var results []TestResult
 	for ordinal := 1; ordinal <= 7; ordinal++ {
 		results = append(results, TestResult{TestNumber: ordinal, Verdict: verdicts[ordinal]})
@@ -281,27 +282,27 @@ func TestAwardTakesJuryShareOfPoints(t *testing.T) {
 	for name, c := range map[string]struct {
 		grading string
 		share   *float64
-		verdict string
+		verdict sandbox.Status
 		points  points.Value
 	}{
-		"partial":            {"points", share(0.625), "POINTS", 250},
-		"whole share passes": {"points", share(1), "OK", 400},
-		"zero":               {"points", share(0), "POINTS", 0},
-		"above one":          {"points", share(1.01), "FAIL", 0},
-		"negative":           {"points", share(-0.1), "FAIL", 0},
-		"no number":          {"points", nil, "FAIL", 0},
-		"pass-fail problem":  {"pass-fail", share(0.5), "FAIL", 0},
+		"partial":            {"points", share(0.625), sandbox.StatusPoints, 250},
+		"whole share passes": {"points", share(1), sandbox.StatusOK, 400},
+		"zero":               {"points", share(0), sandbox.StatusPoints, 0},
+		"above one":          {"points", share(1.01), sandbox.StatusFail, 0},
+		"negative":           {"points", share(-0.1), sandbox.StatusFail, 0},
+		"no number":          {"points", nil, sandbox.StatusFail, 0},
+		"pass-fail problem":  {"pass-fail", share(0.5), sandbox.StatusFail, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := TestResult{Verdict: "POINTS", Score: c.share}
+			r := TestResult{Verdict: sandbox.StatusPoints, Score: c.share}
 			r.Award(4*points.Unit, c.grading)
 			assert.Equal(t, c.verdict, r.Verdict)
 			assert.Equal(t, c.points, r.Points)
 		})
 	}
-	r := TestResult{Verdict: "POINTS", Score: share(0.5)}
+	r := TestResult{Verdict: sandbox.StatusPoints, Score: share(0.5)}
 	r.Award(0, "points")
-	assert.Equal(t, "OK", r.Verdict, "a test worth nothing passes with any share")
+	assert.Equal(t, sandbox.StatusOK, r.Verdict, "a test worth nothing passes with any share")
 }
 
 // Jury points count in groups like any score; a test short of its points has failed for requirements and stops.

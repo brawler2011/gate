@@ -5,7 +5,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
@@ -22,20 +21,12 @@ func (r *ProblemDraftsRepo) FinalizeCreate(ctx context.Context, org, user uuid.U
 			return pkg.Wrap(pkg.ErrInvalid, err, "invalid template")
 		}
 	}
-	_, err := serializableRetry(func() (struct{}, error) { return struct{}{}, r.finalizeCreate(ctx, org, user, created, imp) })
-	return err
+	return r.inSerializable(ctx, func(q *sqlc.Queries) error {
+		return r.finalizeCreate(ctx, q, org, user, created, imp)
+	})
 }
 
-func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft, imp *model.ProblemImport) error {
-	tx, err := beginSerializable(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if _, err := access.Organization(ctx, commandAccess(q), org, accessmodel.OrganizationCreate); err != nil {
-		return err
-	}
+func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, q *sqlc.Queries, org, user uuid.UUID, created []model.CreatedDraft, imp *model.ProblemImport) error {
 	repo := &ProblemsRepo{queries: q}
 	for _, c := range created {
 		draft := c.Draft
@@ -45,10 +36,10 @@ func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.U
 		if err := repo.CreateProblemMember(ctx, &model.CreateProblemMemberParams{ProblemID: draft.ProblemID, UserID: user, Role: accessmodel.ProblemOwner}); err != nil {
 			return err
 		}
-		if err := insertObjects(ctx, tx, c.Objects); err != nil {
+		if err := insertObjects(ctx, q, c.Objects); err != nil {
 			return err
 		}
-		if err := writeDraft(ctx, tx, draft, objectIDs(c.Objects)); err != nil {
+		if err := writeDraft(ctx, q, draft, objectIDs(c.Objects)); err != nil {
 			return err
 		}
 	}
@@ -57,5 +48,5 @@ func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, org, user uuid.U
 			return err
 		}
 	}
-	return commitTx(ctx, tx)
+	return nil
 }

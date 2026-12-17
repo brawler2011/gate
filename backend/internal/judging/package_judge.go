@@ -192,13 +192,13 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		if err != nil {
 			return nil, err
 		}
-		if result.Verdict != "OK" && !hasFailureDetails {
+		if result.Verdict != sandbox.StatusOK && !hasFailureDetails {
 			hasFailureDetails = true
 		}
 		results = append(results, result)
 		if subtasks != nil {
 			subtasks.Record(test.Group, result)
-		} else if result.Verdict != "OK" {
+		} else if result.Verdict != sandbox.StatusOK {
 			break
 		}
 	}
@@ -231,7 +231,7 @@ func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *Loade
 	result := r.TestResult
 	result.TestNumber, result.Sample, result.Public, result.Group = test.Test.Ordinal, test.Test.Sample, p.ShowsInput(test.Test), test.Group.Name
 	output := r.OutputID
-	if details && result.Verdict != "OK" {
+	if details && result.Verdict != sandbox.StatusOK {
 		if interactor == nil {
 			preview, truncated, err := j.Files.Preview(ctx, output, maxTestDetailSize)
 			if err != nil && output != "" {
@@ -297,11 +297,11 @@ func (j *PackageJudge) JudgeOutputs(ctx context.Context, pkg *LoadedPackage, sub
 		if err != nil {
 			return nil, err
 		}
-		details = details && result.Verdict == "OK"
+		details = details && result.Verdict == sandbox.StatusOK
 		results = append(results, result)
 		if subtasks != nil {
 			subtasks.Record(test.Group, result)
-		} else if result.Verdict != "OK" {
+		} else if result.Verdict != sandbox.StatusOK {
 			break
 		}
 	}
@@ -316,7 +316,7 @@ func (j *PackageJudge) checkOutput(ctx context.Context, sb *sandbox.Sandbox, pkg
 	inputPath, answerPath := gfmt.TestFolder+"/"+test.Test.Input, gfmt.TestFolder+"/"+test.Test.Answer
 	name := strconv.Itoa(test.Test.Ordinal)
 	if _, err := os.Stat(filepath.Join(dir, name)); errors.Is(err, fs.ErrNotExist) {
-		result.Verdict, result.Message = string(sandbox.StatusWA), "no output submitted for this test"
+		result.Verdict, result.Message = sandbox.StatusWA, "no output submitted for this test"
 	} else {
 		files := make([]sandbox.File, 3)
 		for i, path := range []string{filepath.Join(pkg.Format.Path, inputPath), filepath.Join(dir, name), filepath.Join(pkg.Format.Path, answerPath)} {
@@ -328,10 +328,10 @@ func (j *PackageJudge) checkOutput(ctx context.Context, sb *sandbox.Sandbox, pkg
 		if err != nil {
 			return result, err
 		}
-		result.Verdict, result.Message, result.CheckerOutput, result.Score = string(check.Status), check.Message, check.Message, check.Score
+		result.Verdict, result.Message, result.CheckerOutput, result.Score = check.Status, check.Message, check.Message, check.Score
 		result.Award(test.Test.Points, p.Grading)
 	}
-	if !details || result.Verdict == "OK" {
+	if !details || result.Verdict == sandbox.StatusOK {
 		return result, nil
 	}
 	var err error

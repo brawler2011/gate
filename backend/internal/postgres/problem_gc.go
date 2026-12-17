@@ -50,41 +50,37 @@ func (r *ProblemDraftsRepo) PrunePackages(ctx context.Context, retention time.Du
 
 // Lock Build then Package and recheck eligibility so concurrent consumers keep the package alive.
 func (r *ProblemDraftsRepo) prunePackage(ctx context.Context, id uuid.UUID, retention time.Duration) error {
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	// Read the candidate identity before locking, then recheck under the locks.
-	buildID, err := q.PackageBuildID(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
+	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		// Read the candidate identity before locking, then recheck under the locks.
+		buildID, err := q.PackageBuildID(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return dbError("read package build", err)
+		}
+		if _, err := q.LockProblemBuild(ctx, buildID); errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return dbError("lock build", err)
+		}
+		if _, err := q.LockProblemPackage(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return dbError("lock package", err)
+		}
+		eligible, err := q.PackagePruneEligible(ctx, sqlc.PackagePruneEligibleParams{RetentionMs: retention.Milliseconds(), ID: id})
+		if err != nil {
+			return dbError("check package retention", err)
+		}
+		if !eligible {
+			return nil
+		}
+		if err := q.DeleteProblemPackage(ctx, id); err != nil {
+			return dbError("delete package", err)
+		}
 		return nil
-	}
-	if err != nil {
-		return dbError("read package build", err)
-	}
-	if _, err := q.LockProblemBuild(ctx, buildID); errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	} else if err != nil {
-		return dbError("lock build", err)
-	}
-	if _, err := q.LockProblemPackage(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	} else if err != nil {
-		return dbError("lock package", err)
-	}
-	eligible, err := q.PackagePruneEligible(ctx, sqlc.PackagePruneEligibleParams{RetentionMs: retention.Milliseconds(), ID: id})
-	if err != nil {
-		return dbError("check package retention", err)
-	}
-	if !eligible {
-		return nil
-	}
-	if err := q.DeleteProblemPackage(ctx, id); err != nil {
-		return dbError("delete package", err)
-	}
-	return commitTx(ctx, tx)
+	})
 }
 
 func (r *ProblemDraftsRepo) PruneBuilds(ctx context.Context, retention time.Duration) error {
@@ -104,28 +100,24 @@ func (r *ProblemDraftsRepo) PruneBuilds(ctx context.Context, retention time.Dura
 }
 
 func (r *ProblemDraftsRepo) pruneBuild(ctx context.Context, id uuid.UUID, retention time.Duration) error {
-	tx, err := beginReadCommitted(ctx, r.pool)
-	if err != nil {
-		return err
-	}
-	defer rollback(ctx, tx)
-	q := sqlc.New(tx)
-	if _, err := q.LockProblemBuild(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {
+		if _, err := q.LockProblemBuild(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return dbError("lock build", err)
+		}
+		eligible, err := q.BuildPruneEligible(ctx, sqlc.BuildPruneEligibleParams{RetentionMs: retention.Milliseconds(), ID: id})
+		if err != nil {
+			return dbError("check build retention", err)
+		}
+		if !eligible {
+			return nil
+		}
+		if err := q.DeleteProblemBuild(ctx, id); err != nil {
+			return dbError("delete build", err)
+		}
 		return nil
-	} else if err != nil {
-		return dbError("lock build", err)
-	}
-	eligible, err := q.BuildPruneEligible(ctx, sqlc.BuildPruneEligibleParams{RetentionMs: retention.Milliseconds(), ID: id})
-	if err != nil {
-		return dbError("check build retention", err)
-	}
-	if !eligible {
-		return nil
-	}
-	if err := q.DeleteProblemBuild(ctx, id); err != nil {
-		return dbError("delete build", err)
-	}
-	return commitTx(ctx, tx)
+	})
 }
 
 func (r *ProblemDraftsRepo) ActiveBuildAttempt(ctx context.Context, id, token uuid.UUID) (bool, error) {
