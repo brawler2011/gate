@@ -98,12 +98,26 @@ type DraftChecker struct {
 	Tests    []DraftCheckerTest `json:"tests"`
 }
 
-// Text bundles standard checkers with system testlib, independently of the draft library.
+// Text returns the standard checker source when Standard is set, or the custom source otherwise.
 func (c *DraftChecker) Text() string {
 	if checker, ok := syslib.LookupChecker(c.Standard); ok {
-		return checker.Standalone()
+		return checker.Content
 	}
 	return c.Source
+}
+
+// ProgramFiles returns the checker's own files, supplying system headers for standard checkers so a draft library cannot override them.
+func (c *DraftChecker) ProgramFiles() DraftFiles {
+	checker, ok := syslib.LookupChecker(c.Standard)
+	if !ok || len(checker.Headers) == 0 {
+		return c.Files
+	}
+	files := DraftFiles{}
+	maps.Copy(files, c.Files)
+	for name, content := range checker.Headers {
+		files[name] = DraftLibraryFile{Content: content}
+	}
+	return files
 }
 
 // DraftNamedProgram names are unique within a role and become package file stems.

@@ -1,8 +1,25 @@
-# Usage: javac-jar <jar> <main class> <source>...; a jar keeps every class javac emits, nested ones included.
+# Usage:
+#   javac-jar <jar> <source.java>
+#   javac-jar <jar> --main <main class> <source>...
+# A jar keeps every class javac emits, nested ones included.
 # Library jars in the working directory go on the classpath and into the jar, which then runs alone.
 set -eu
-out=$1 main=$2
-shift 2
+out=$1
+shift
+if [ "$1" = "--main" ]; then
+  main=$2
+  entry=$main
+  shift 2
+else
+  src=$1
+  shift
+  read -r file_name main entry < <(java -cp "$JAVA_ENTRY" JavaEntry "$src")
+  target="${file_name}.java"
+  if [ "$src" != "$target" ]; then
+    mv -- "$src" "$target"
+  fi
+  set -- "$target" "$@"
+fi
 mkdir classes
 # The system testlib4j goes first, so a package's own copy replaces it.
 (cd classes && jar --extract --file "$TESTLIB4J")
@@ -17,10 +34,4 @@ rm -f classes/META-INF/MANIFEST.MF classes/META-INF/*.SF classes/META-INF/*.RSA 
 javac -cp "$cp:$TESTLIB4J" -d classes "$@"
 # testlib4j's CheckerFramework.main finds the checker class through Checker-Class.
 echo "Checker-Class: $main" > manifest.txt
-entry=$main
-# Classic NEERC checkers implement ru.ifmo.testlib.Checker without a main, as testlib4j's runner starts them.
-sources=$(cat "$@")
-if [[ $sources != *"void main"* && $sources == *ru.ifmo.testlib* ]]; then
-  entry=ru.ifmo.testlib.CheckerFramework
-fi
 jar --create --file "$out" --main-class "$entry" --manifest manifest.txt -C classes .

@@ -361,12 +361,16 @@ func (s *Sandbox) InteractFiles(ctx context.Context, solution Executable, soluti
 		if answer == (File{}) {
 			intr.Files = append(intr.Files, memoryFile(""))
 		}
+		var pipeFDs []string
 		for i := range copies {
 			intr.Files = append(intr.Files, nil, nil)
+			inFD, outFD := 5+2*i, 6+2*i
+			pipeFDs = append(pipeFDs, strconv.Itoa(inFD), strconv.Itoa(outFD))
 			pipes = append(pipes,
-				pipeMap{In: pipeIndex{Index: i, Fd: 1}, Out: pipeIndex{Index: m, Fd: 5 + 2*i}, Proxy: true, Max: int64(solutionLimits.Output)},
-				pipeMap{In: pipeIndex{Index: m, Fd: 6 + 2*i}, Out: pipeIndex{Index: i, Fd: 0}, Proxy: true, Max: int64(interactorLimits.Output)})
+				pipeMap{In: pipeIndex{Index: i, Fd: 1}, Out: pipeIndex{Index: m, Fd: inFD}, Proxy: true, Max: int64(solutionLimits.Output)},
+				pipeMap{In: pipeIndex{Index: m, Fd: outFD}, Out: pipeIndex{Index: i, Fd: 0}, Proxy: true, Max: int64(interactorLimits.Output)})
 		}
+		intr.Env = append(slices.Clone(intr.Env), "GATE_PIPE_FDS="+strings.Join(pipeFDs, ","))
 	}
 	// An interactor that writes no output still yields an empty one.
 	intr.CopyIn[interactorOutput] = *memoryFile("")

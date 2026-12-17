@@ -18,6 +18,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
+	"github.com/brawler2011/gate/backend/pkg/syslib"
 )
 
 type problemJSON struct {
@@ -109,7 +110,7 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		p.Checker = checker(fsys)
 	}
 	if p.Interactor != nil && !hasChecker {
-		p.Interactor.Args = []string{"scores"}
+		p.Interactor.Args = []string{"--scores"}
 	} else if p.Checker == nil {
 		// CMS compares outputs token by token with case; the adapter takes the test's worth first, and 0 ignores score.txt.
 		p.Checker = &spec.Program{File: spec.File{Name: "default_validator.cpp"}, Dependencies: map[string]string{}, Text: icpc.DefaultValidator, Adapter: "icpc-checker", Args: []string{"0", "case_sensitive"}}
@@ -341,7 +342,13 @@ func checker(fsys fs.FS) *spec.Program {
 // upstreamTestlib reports a checker beside upstream testlib.h rather than TPS's CMS fork; it speaks testlib's protocol.
 func upstreamTestlib(fsys fs.FS) bool {
 	text, err := fs.ReadFile(fsys, "checker/testlib.h")
-	return err == nil && !strings.Contains(string(text), "compatible with CMS")
+	if err != nil {
+		return false
+	}
+	if f, ok := syslib.Lookup("testlib.h"); ok && f.IsUpstream(string(text)) {
+		return true
+	}
+	return !strings.Contains(string(text), "compatible with CMS")
 }
 
 // validators keeps global and subtask validators. A subtask-sensitive one takes the subtask as --group, as Gate passes it, or

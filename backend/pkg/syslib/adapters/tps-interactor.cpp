@@ -1,18 +1,26 @@
-// Runs a TPS communication manager as a testlib interactor: input output [answer] [scores]. The manager takes, for each solution
-// copy, the path it reads from and the path it writes to, and reads the input on standard input. With scores, it prints the share
-// of the points on standard output and its message on standard error, as a CMS checker does; otherwise its output goes to the checker.
+// Runs a TPS communication manager as a testlib interactor: input output [answer] [--scores]. The manager takes, for each solution
+// copy, the path it reads from and the path it writes to (passed via GATE_PIPE_FDS), and reads the input on standard input.
+// With --scores, it prints the share of the points on standard output and its message on standard error, as a CMS checker does;
+// otherwise its output goes to the checker.
 #include "adapter.h"
 
 int main(int argc, char *argv[]) {
-    if (argc < 3) quit(FAIL, "usage: input output [answer] [scores]");
-    // The build runs the main solution before any answer exists, so scores may come third.
-    bool scores = std::string(argv[argc - 1]) == "scores";
-    std::vector<std::string> pipes;
-    for (int fd = 5; fcntl(fd, F_GETFD) != -1; fd += 2) {
-        pipes.push_back("/dev/fd/" + std::to_string(fd));
-        pipes.push_back("/dev/fd/" + std::to_string(fd + 1));
+    if (argc < 3) quit(FAIL, "usage: input output [answer] [--scores]");
+    bool scores = false;
+    for (int i = 3; i < argc; i++) {
+        if (std::string(argv[i]) == "--scores") {
+            scores = true;
+        }
     }
-    if (pipes.empty()) quit(FAIL, "adapter: no solution pipes, so the problem is not a communication one");
+    const char *env = std::getenv("GATE_PIPE_FDS");
+    if (!env || !*env) quit(FAIL, "adapter: GATE_PIPE_FDS is not set");
+    std::vector<std::string> pipes;
+    std::stringstream ss(env);
+    for (std::string fd; std::getline(ss, fd, ',');) {
+        if (fd.empty()) quit(FAIL, "adapter: invalid GATE_PIPE_FDS");
+        pipes.push_back("/dev/fd/" + fd);
+    }
+    if (pipes.empty() || pipes.size() % 2 != 0) quit(FAIL, "adapter: invalid GATE_PIPE_FDS");
     int code = run(pipes, argv[1], argv[2]);
     std::string message = slurp("wrapped.err");
     if (code != 0) quit(FAIL, "exit code " + std::to_string(code) + ": " + message);

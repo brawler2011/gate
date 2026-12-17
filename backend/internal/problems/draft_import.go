@@ -33,9 +33,9 @@ import (
 )
 
 type importObject struct {
-	temporaryID uuid.UUID
-	path        string
-	spec        model.UploadSpec
+	id   uuid.UUID
+	path string
+	spec model.UploadSpec
 }
 type draftImport struct {
 	draft   model.Draft
@@ -158,7 +158,7 @@ func (uc *DraftUseCase) importObject(path, purpose string, id uuid.UUID) (import
 	if err != nil {
 		return importObject{}, fmt.Errorf("copy: %w", err)
 	}
-	return importObject{temporaryID: id, path: path, spec: model.UploadSpec{Purpose: purpose, SHA256: hex.EncodeToString(h.Sum(nil)), Size: n}}, nil
+	return importObject{id: id, path: path, spec: model.UploadSpec{Purpose: purpose, SHA256: hex.EncodeToString(h.Sum(nil)), Size: n}}, nil
 }
 
 func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, root string, p *spec.Problem, id uuid.UUID, revision int64, progress *importProgress) error {
@@ -174,7 +174,7 @@ func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, 
 	}
 	digests := map[uuid.UUID]string{}
 	for _, o := range result.objects {
-		digests[o.temporaryID] = o.spec.SHA256
+		digests[o.id] = o.spec.SHA256
 	}
 	for i := range c.draft.Tests {
 		in := &c.draft.Tests[i].Input
@@ -1109,7 +1109,7 @@ func (c *importConverter) binary(path string) (bool, error) {
 
 func (c *importConverter) digest(oid uuid.UUID) string {
 	for _, o := range c.result.objects {
-		if o.temporaryID == oid {
+		if o.id == oid {
 			return o.spec.SHA256
 		}
 	}
@@ -1243,26 +1243,6 @@ func (c *importConverter) file(path string) (string, error) {
 		return "", spec.Fail(pkg.ErrPackageLayout, path, "", "missing package file %s", path)
 	}
 	return full, nil
-}
-
-func (i *draftImport) bind(ids []uuid.UUID) error {
-	if len(ids) != len(i.objects) {
-		return pkg.ErrConflict
-	}
-	replace := map[uuid.UUID]uuid.UUID{}
-	for n, o := range i.objects {
-		replace[o.temporaryID] = ids[n]
-	}
-	missing := false
-	i.draft.EachObject(func(_ string, oid *uuid.UUID) {
-		id, ok := replace[*oid]
-		missing = missing || !ok
-		*oid = id
-	})
-	if missing {
-		return pkg.ErrInvalid
-	}
-	return nil
 }
 
 // uncoded codes an error that has no client code yet; its cause stays private because it may name server paths.

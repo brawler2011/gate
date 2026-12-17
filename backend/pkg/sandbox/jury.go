@@ -50,7 +50,7 @@ func (s *Sandbox) juryCommand(j Jury, input File, args []string, extras []File, 
 		}
 		c.CopyIn[name] = f
 	}
-	c.CopyIn[cmdFile] = *memoryFile(strings.Join(argv, "\n") + "\n")
+	c.CopyIn[cmdFile] = *memoryFile(strings.Join(argv, "\x00") + "\x00")
 	return c, nil
 }
 

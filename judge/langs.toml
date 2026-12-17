@@ -121,15 +121,15 @@ extensions = ["java"]
 syntax = "java"
 package = "jdk25_headless"
 type = "compiler"
-code_file = "${class}.java"
-compile = "/usr/bin/javac-jar ${name} ${class} ${class}.java"
+code_file = "foo.java"
+compile = "/usr/bin/javac-jar ${name} foo.java"
 compile_file = "Main.jar"
 # Background JIT on the one judge core makes run time vary; compile synchronously, C2 only.
 execute = "/usr/bin/java -Xmx${memory}m -Xms32m -Xss64m -XX:ActiveProcessorCount=1 -XX:+UseSerialGC -Xbatch -XX:-TieredCompilation -jar ${dir}/Main.jar"
 
 [java.graders]
 code_file = "${solution}.java"
-compile = "/usr/bin/javac-jar ${name} ${entry} ${solution}.java ${graders}"
+compile = "/usr/bin/javac-jar ${name} --main ${entry} ${solution}.java ${graders}"
 entry = "*.java"
 
 [rust]

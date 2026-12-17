@@ -150,7 +150,7 @@ func TestImportConvertsWellFormedPolygonTestsToLF(t *testing.T) {
 	require.Contains(t, string(source), "\r\n")
 	input := plan.draft.Tests[0].Input.ObjectID
 	for _, o := range plan.objects {
-		if o.temporaryID == *input {
+		if o.id == *input {
 			data, err := os.ReadFile(o.path)
 			require.NoError(t, err)
 			require.Equal(t, strings.ReplaceAll(string(source), "\r\n", "\n"), string(data))
@@ -169,7 +169,7 @@ func TestImportKeepsPolygonCheckerAndValidatorTests(t *testing.T) {
 	for _, o := range plan.objects {
 		data, err := os.ReadFile(o.path)
 		require.NoError(t, err)
-		files[o.temporaryID] = string(data)
+		files[o.id] = string(data)
 	}
 	checker := []string{}
 	for _, test := range plan.draft.Checker.Tests {
@@ -769,7 +769,7 @@ func TestImportConvertsWindows1251Text(t *testing.T) {
 func objectPath(t *testing.T, plan *draftImport, id uuid.UUID) string {
 	t.Helper()
 	for _, o := range plan.objects {
-		if o.temporaryID == id {
+		if o.id == id {
 			return o.path
 		}
 	}

@@ -99,8 +99,20 @@
 
       go = pkgs.${catalog.go.package};
 
+      javaEntry =
+        pkgs.runCommand "java-entry"
+          {
+            nativeBuildInputs = [ jre ];
+          }
+          ''
+            mkdir -p $out
+            cp ${source "JavaEntry.java"} JavaEntry.java
+            javac -d $out JavaEntry.java
+          '';
+
       javacJar = pkgs.writeShellScriptBin "javac-jar" ''
         export TESTLIB4J=${testlib4j}/testlib4j.jar
+        export JAVA_ENTRY=${javaEntry}
         ${builtins.readFile ./javac-jar.sh}
       '';
 

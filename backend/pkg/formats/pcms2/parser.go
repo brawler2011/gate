@@ -13,6 +13,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/points"
+	"github.com/brawler2011/gate/backend/pkg/statement"
 )
 
 var sourceDirs = []string{".", "src", "files"}
@@ -186,7 +187,8 @@ func samples(fsys fs.FS) int {
 }
 
 func examplesIn(text string) int {
-	return strings.Count(text, "\\exmp{") + strings.Count(text, "\\exmpfile{")
+	clean := statement.Uncommented(text)
+	return strings.Count(clean, "\\exmp{") + strings.Count(clean, "\\exmpfile{")
 }
 
 func regular(fsys fs.FS, name string) bool {

@@ -10,7 +10,6 @@ import (
 	"maps"
 	"math"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -219,8 +218,6 @@ func hasTests(fsys fs.FS, root *spec.Group) error {
 //go:embed validator/default.cpp
 var DefaultValidator string
 
-var testlibInclude = regexp.MustCompile(`(?m)^\s*#\s*include\s*["<]testlib\.h[">]`)
-
 // adapter runs a program in role behind the ICPC adapter, unless it includes testlib.h, as Gate's own fixtures do.
 func adapter(fsys fs.FS, p spec.Program, role string) (string, error) {
 	text := p.Text
@@ -231,7 +228,7 @@ func adapter(fsys fs.FS, p spec.Program, role string) (string, error) {
 		}
 		text = string(data)
 	}
-	if testlibInclude.MatchString(text) {
+	if spec.IncludesHeader(text, "testlib.h") {
 		return "", nil
 	}
 	return "icpc-" + role, nil
@@ -486,16 +483,33 @@ func matches(pattern, name string) bool {
 	return false
 }
 
+const maxBraceExpansions = 1024
+
 func expandBraces(pattern string) []string {
-	open := strings.IndexByte(pattern, '{')
-	end := strings.IndexByte(pattern[open+1:], '}')
-	if open < 0 || end < 0 {
-		return []string{pattern}
-	}
-	end += open + 1
+	pending := []string{pattern}
 	var result []string
-	for _, alt := range strings.Split(pattern[open+1:end], ",") {
-		result = append(result, expandBraces(pattern[:open]+alt+pattern[end+1:])...)
+	for len(pending) > 0 && len(result) < maxBraceExpansions {
+		cur := pending[0]
+		pending = pending[1:]
+		open := strings.IndexByte(cur, '{')
+		if open < 0 {
+			result = append(result, cur)
+			continue
+		}
+		end := strings.IndexByte(cur[open+1:], '}')
+		if end < 0 {
+			result = append(result, cur)
+			continue
+		}
+		end += open + 1
+		alts := strings.Split(cur[open+1:end], ",")
+		prefix, suffix := cur[:open], cur[end+1:]
+		for _, alt := range alts {
+			if len(result)+len(pending) >= maxBraceExpansions {
+				break
+			}
+			pending = append(pending, prefix+alt+suffix)
+		}
 	}
 	return result
 }

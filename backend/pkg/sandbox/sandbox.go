@@ -136,10 +136,6 @@ func (s *Sandbox) compile(ctx context.Context, sourceCode []byte, langKey string
 	}
 	outputName := lang.CompileFile
 	codeFile, compileCmd := lang.CodeFile, lang.Compile
-	if strings.Contains(codeFile+compileCmd, classArg) {
-		r := strings.NewReplacer(classArg, javaClass(sourceCode))
-		codeFile, compileCmd = r.Replace(codeFile), r.Replace(compileCmd)
-	}
 	var linked []string
 	if graders != nil {
 		names := slices.Collect(maps.Keys(graders.Files))

@@ -1,7 +1,10 @@
 package formats
 
 import (
+	"bytes"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"regexp"
@@ -28,8 +31,39 @@ func DetectFormat(dir string) (string, error) {
 	return detect(root.FS())
 }
 
-// Classic PCMS2 packages judge through <script type="%icpc">.
-var classicScript = regexp.MustCompile(`<script\s+type\s*=\s*"%`)
+func isPCMS2XML(data []byte) bool {
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec.Strict = false
+	dec.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		switch t := tok.(type) {
+		case xml.Directive:
+			d := string(t)
+			if strings.Contains(d, "pcms2.ru") || strings.Contains(d, "-//PCMS2//") {
+				return true
+			}
+		case xml.StartElement:
+			switch t.Name.Local {
+			case "problem":
+				for _, attr := range t.Attr {
+					if attr.Name.Local == "id" {
+						return true
+					}
+				}
+			case "script":
+				for _, attr := range t.Attr {
+					if attr.Name.Local == "type" && strings.HasPrefix(attr.Value, "%") {
+						return true
+					}
+				}
+			}
+		}
+	}
+}
 
 func detect(fsys fs.FS) (string, error) {
 	if _, err := fs.Stat(fsys, "problem.xml"); err == nil {
@@ -37,8 +71,7 @@ func detect(fsys fs.FS) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		content := string(data)
-		if strings.Contains(content, "pcms2.ru") || strings.Contains(content, "-//PCMS2//") || strings.Contains(content, "<problem id=") || classicScript.MatchString(content) {
+		if isPCMS2XML(data) {
 			return "pcms2", nil
 		}
 		return "polygon", nil

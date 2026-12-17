@@ -17,22 +17,18 @@ import (
 
 func (uc *DraftUseCase) uploadImport(ctx context.Context, org uuid.UUID, plan *draftImport, progress *importProgress) ([]model.StoredObject, error) {
 	objects := make([]model.StoredObject, len(plan.objects))
-	ids := make([]uuid.UUID, len(plan.objects))
 	for i, o := range plan.objects {
 		f, err := os.Open(o.path)
 		if err != nil {
 			return nil, fmt.Errorf("open: %w", err)
 		}
-		object, uploadErr := uc.storeObject(ctx, org, o.spec, f)
+		object, uploadErr := uc.storeObject(ctx, o.id, org, o.spec, f)
 		closeErr := f.Close()
 		if err := errors.Join(uploadErr, closeErr); err != nil {
 			return nil, err
 		}
-		objects[i], ids[i] = object, object.ID
+		objects[i] = object
 		progress.add(model.CounterFiles)
-	}
-	if err := plan.bind(ids); err != nil {
-		return nil, err
 	}
 	return objects, nil
 }

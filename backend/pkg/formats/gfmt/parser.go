@@ -79,7 +79,9 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	for _, list := range programs {
 		for i := range list {
 			folder := ProgramFiles(list[i].Path)
-			list[i].Files = owned[folder]
+			if list[i].Standard == "" {
+				list[i].Files = owned[folder]
+			}
 			delete(owned, folder)
 		}
 	}

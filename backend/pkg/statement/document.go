@@ -135,8 +135,7 @@ func NewDocument(c Contest) Document {
 	w := &writer{line: 1}
 	var spans []span
 	w.text("\\documentclass[11pt,a4paper,oneside]{article}\n")
-	// SVG images arrive converted to PDF under their own names.
-	w.text("\\usepackage{amsmath,amssymb}\n\\usepackage{graphicx}\n\\DeclareGraphicsRule{.svg}{pdf}{*}{}\n")
+	w.text("\\usepackage{amsmath,amssymb}\n\\usepackage{graphicx}\n")
 	w.text(fmt.Sprintf("\\usepackage[%s]{olymp}\n", c.Language))
 	// Kattis statements link with \href; hyperref goes last, as it redefines other packages' commands.
 	w.text("\\usepackage[hidelinks]{hyperref}\n")
@@ -171,7 +170,7 @@ func NewDocument(c Contest) Document {
 				w.text(h + "\n")
 			}
 			start := w.line
-			w.text(s.Text + "\n")
+			w.text(ReplaceImageExt(s.Text, ".svg", ".pdf") + "\n")
 			spans = append(spans, span{problem: i, section: s.Name, start: start, end: w.line})
 			w.text("\n")
 		}
