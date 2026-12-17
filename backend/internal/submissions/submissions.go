@@ -172,6 +172,9 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 		}
 		input := *creation
 		input.Kind = kind
+		if input.Penalty == 0 {
+			input.Penalty = contestsmodel.PenaltyPerAttempt
+		}
 		block, err := tx.GetContestUserProblemBlock(ctx, input.ContestId, input.UserId, input.ProblemId)
 		if err != nil && !errors.Is(err, pkg.ErrNotFound) {
 			return err

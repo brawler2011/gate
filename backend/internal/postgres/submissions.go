@@ -134,9 +134,9 @@ func (r *SubmissionsRepo) ListSubmissions(ctx context.Context, filter submission
 		}
 		return rows, count, nil
 	}
-	var sortOrder *int32
+	var sortOrder *string
 	if filter.Order != nil {
-		val := int32(*filter.Order)
+		val := string(*filter.Order)
 		sortOrder = &val
 	}
 

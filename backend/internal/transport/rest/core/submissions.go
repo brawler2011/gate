@@ -46,7 +46,6 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 		ContestId: contest.ID,
 		Language:  params.Language,
 		Solution:  req.Submission,
-		Penalty:   20,
 	}
 
 	solutionID, err := h.Submissions.CreateSubmission(ctx, solutionCreation)
@@ -66,7 +65,7 @@ func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.Cr
 	if err != nil {
 		return nil, err //nolint:wrapcheck // validation errors point at the field
 	}
-	creation := &submissionsmodel.SubmissionCreation{UserId: accessmodel.UserFromContext(ctx).Id, ProblemId: params.ProblemID, ContestId: params.ContestID, Penalty: 20}
+	creation := &submissionsmodel.SubmissionCreation{UserId: accessmodel.UserFromContext(ctx).Id, ProblemId: params.ProblemID, ContestId: params.ContestID}
 	id, err := h.Submissions.CreateOutputsSubmission(ctx, creation, archive, sha)
 	if err != nil {
 		return nil, err
@@ -110,6 +109,17 @@ func (h *CoreServer) ListSubmissions(ctx context.Context, params corev1.ListSubm
 	return ListSolutionsResponseDTO(solutionsList), nil
 }
 
+func submissionSortOrderDTO(opt corev1.OptSubmissionSortOrderQuery) *submissionsmodel.SortOrder {
+	if !opt.IsSet() {
+		return nil
+	}
+	order := submissionsmodel.SortOrderAsc
+	if opt.Value == corev1.SubmissionSortOrderQueryDesc {
+		order = submissionsmodel.SortOrderDesc
+	}
+	return &order
+}
+
 func ListSolutionsParamsDTO(params corev1.ListSubmissionsParams) submissionsmodel.SubmissionsFilter {
 	var langName *string
 	if params.Language.IsSet() {
@@ -122,16 +132,7 @@ func ListSolutionsParamsDTO(params corev1.ListSubmissionsParams) submissionsmode
 		state = &t
 	}
 
-	var order *int32 = nil
-	if params.SortOrder.IsSet() {
-		var orderVal int32
-		if params.SortOrder.Value == corev1.SubmissionSortOrderQueryDesc {
-			orderVal = -1
-		} else {
-			orderVal = 0
-		}
-		order = &orderVal
-	}
+	order := submissionSortOrderDTO(params.SortOrder)
 
 	var contestID *uuid.UUID
 	if params.ContestId.IsSet() {

@@ -35,7 +35,12 @@ USING contests c
 WHERE c.id = b.contest_id
   AND (sqlc.narg(contest_id)::uuid IS NULL OR c.id = sqlc.narg(contest_id)::uuid)
   AND (sqlc.narg(organization_id)::uuid IS NULL OR c.organization_id = sqlc.narg(organization_id)::uuid)
-  AND NOT (b.contest_id::text || '/' || b.language = ANY(COALESCE(sqlc.arg(keep)::text[], '{}')));
+  AND NOT EXISTS (
+    SELECT 1
+    FROM unnest(COALESCE(sqlc.arg(keep_contest_ids)::uuid[], '{}')) WITH ORDINALITY AS kc(contest_id, idx)
+    JOIN unnest(COALESCE(sqlc.arg(keep_languages)::text[], '{}')) WITH ORDINALITY AS kl(language, idx) USING (idx)
+    WHERE kc.contest_id = b.contest_id AND kl.language = b.language
+  );
 
 -- name: ClaimBooklet :one
 UPDATE contest_booklets b

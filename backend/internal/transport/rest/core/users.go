@@ -89,16 +89,7 @@ func (h *CoreServer) ListUserSubmissions(ctx context.Context, params corev1.List
 		state = &s
 	}
 
-	var order *int32
-	if params.SortOrder.IsSet() {
-		var orderVal int32
-		if params.SortOrder.Value == corev1.SubmissionSortOrderQueryDesc {
-			orderVal = -1
-		} else {
-			orderVal = 0
-		}
-		order = &orderVal
-	}
+	order := submissionSortOrderDTO(params.SortOrder)
 
 	filter := submissionsmodel.SubmissionsFilter{
 		ContestId: contestID,

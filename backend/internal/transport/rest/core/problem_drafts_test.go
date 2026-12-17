@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/stretchr/testify/require"
 )
@@ -60,9 +59,8 @@ func TestDraftSurvivesContractRoundTrip(t *testing.T) {
 	d.Tests[0].Input.Mode = "generator"
 	d.Tests[0].Answer.Mode = "generated"
 
-	contract, err := draftContract[corev1.ProblemDraft](d)
-	require.NoError(t, err)
-	back, err := draftModel(contract)
+	contract := draftToContract(d)
+	back, err := draftFromContract(contract)
 	require.NoError(t, err)
 	require.Equal(t, d, *back)
 }

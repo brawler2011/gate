@@ -9,7 +9,6 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
-// Field order matches the API models so transport converts them directly.
 type OrganizationPermissions struct {
 	Manage, ManageMembers, Delete, ListMembers, Create, Invite, Join, RequestJoin, Leave bool
 }

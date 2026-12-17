@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,28 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	defer workers.Wait()
 	defer cancel()
 	ready := make(chan struct{}, 1)
+	var notifyMu sync.Mutex
+	var notifyWaiters []func(string)
+	waitNotify := func(want string) func() {
+		ch := make(chan struct{}, 1)
+		notifyMu.Lock()
+		notifyWaiters = append(notifyWaiters, func(target string) {
+			if target == want {
+				select {
+				case ch <- struct{}{}:
+				default:
+				}
+			}
+		})
+		notifyMu.Unlock()
+		return func() {
+			select {
+			case <-ch:
+			case <-time.After(5 * time.Second):
+				s.FailNowf("timed out waiting for access notification", "target=%s", want)
+			}
+		}
+	}
 	workers.Go(func() {
 		_ = pgstore.ListenAccess(ctx, s.dbPool, func(active bool) {
 			ws.AccessReady(active)
@@ -57,7 +80,15 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				default:
 				}
 			}
-		}, ws.Invalidate)
+		}, func(target string) {
+			ws.Invalidate(target)
+			notifyMu.Lock()
+			waiters := slices.Clone(notifyWaiters)
+			notifyMu.Unlock()
+			for _, fn := range waiters {
+				fn(target)
+			}
+		})
 	})
 	select {
 	case <-ready:
@@ -84,13 +115,21 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 			}
 			switch source {
 			case "organization admin":
+				await := waitNotify("user:" + user.Id.String())
 				s.Require().NoError(s.organizationsRepo.AddMember(s.ctx, org.ID, user.Id, accessmodel.OrganizationAdmin))
+				await()
 			case "direct moderator":
+				await := waitNotify("user:" + user.Id.String())
 				s.Require().NoError(s.contestsRepo.CreateContestMember(s.ctx, &contestsmodel.CreateContestMemberParams{ContestId: contestID, UserId: user.Id, Role: accessmodel.ContestModerator}))
+				await()
 			case "participant":
+				await := waitNotify("user:" + user.Id.String())
 				s.Require().NoError(s.contestsRepo.CreateContestMember(s.ctx, &contestsmodel.CreateContestMemberParams{ContestId: contestID, UserId: user.Id, Role: accessmodel.ContestParticipant}))
+				await()
 			case "team moderator":
+				await := waitNotify("user:" + user.Id.String())
 				s.Require().NoError(s.teamsRepo.AddTeamMember(s.ctx, team.ID, user.Id, accessmodel.TeamMember))
+				await()
 			}
 			sessionID := uuid.New()
 			s.Require().NoError(authRepo.CreateSession(s.ctx, sessionID, user.Id, time.Now().Add(40*time.Minute)))
