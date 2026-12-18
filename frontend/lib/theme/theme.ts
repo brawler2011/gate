@@ -1,15 +1,19 @@
 import {
   ActionIcon,
+  Alert,
   Badge,
   Button,
   Card,
   createTheme,
   defaultVariantColorsResolver,
+  Divider,
   Input,
+  Menu,
   Modal,
   NavLink,
   Paper,
   parseThemeColor,
+  Popover,
   Select,
   Table,
   TextInput,
@@ -149,6 +153,48 @@ export const theme = createTheme({
       defaultProps: {
         radius: "md",
       },
+      styles: {
+        content: {
+          backgroundColor: "var(--gate-bg-surface)",
+          borderColor: "var(--gate-border)",
+        },
+      },
+    }),
+    Menu: Menu.extend({
+      styles: {
+        dropdown: {
+          backgroundColor: "var(--gate-bg-surface)",
+          borderColor: "var(--gate-border)",
+          borderRadius: "var(--gate-radius-md)",
+        },
+      },
+    }),
+    Popover: Popover.extend({
+      styles: {
+        dropdown: {
+          backgroundColor: "var(--gate-bg-surface)",
+          borderColor: "var(--gate-border)",
+          borderRadius: "var(--gate-radius-md)",
+        },
+      },
+    }),
+    Divider: Divider.extend({
+      styles: {
+        root: {
+          borderColor: "var(--gate-border-subtle)",
+        },
+      },
+    }),
+    Alert: Alert.extend({
+      defaultProps: {
+        radius: "md",
+      },
+      styles: {
+        root: {
+          backgroundColor: "var(--gate-bg-page)",
+          border: "1px solid var(--gate-border)",
+        },
+      },
     }),
     Badge: Badge.extend({
       defaultProps: {
@@ -159,6 +205,7 @@ export const theme = createTheme({
           fontWeight: 500,
           letterSpacing: "0",
           textTransform: "none",
+          fontVariantNumeric: "tabular-nums",
         },
       },
     }),

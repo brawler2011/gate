@@ -1,21 +1,13 @@
-import {lazy, Suspense} from "react";
-import {createRoutesFromElements, Route, Outlet, useParams, ScrollRestoration} from "react-router-dom";
+import {Suspense} from "react";
+import {createRoutesFromElements, Route, Outlet, ScrollRestoration} from "react-router-dom";
 
+import {isUserProfileSlug, OrganizationOrProfile, slugRouteLoader} from "@/app/SlugRoute";
 import {QueryState} from "@/components/shared/QueryState";
 import {RouteError} from "@/components/shared/RouteError";
 import NotFound from "@/pages/NotFoundPage";
 
 import type {ReactNode} from "react";
 
-const UserProfilePage = lazy(() => import("@/pages/users/UserPage"));
-
-const OrganizationOrProfile = (): ReactNode => {
-  const {slug = ""} = useParams();
-  if (slug.startsWith("@")) {
-    return <UserProfilePage />;
-  }
-  return <Outlet />;
-};
 const App = (): ReactNode => {
   return (
     <>
@@ -123,16 +115,7 @@ export const appRoutes = createRoutesFromElements(
         return {Component: page.default};
       }} />
     </Route>
-    <Route path="/:slug" element={<OrganizationOrProfile />} loader={async (args) => {
-      if (args.params.slug?.startsWith("@")) {
-        if (new URL(args.request.url).pathname.split("/").filter(Boolean).length !== 1) {
-          throw new Response("Страница не найдена", {status: 404});
-        }
-        const {loader} = await import("@/pages/users/UserPage");
-        return loader({...args, params: {username: args.params.slug.slice(1)}});
-      }
-      return null;
-    }}>
+    <Route path="/:slug" element={<OrganizationOrProfile />} loader={slugRouteLoader}>
       <Route lazy={async () => ({Component: (await import("@/pages/orgs/OrganizationLayout")).default})}>
         <Route path="members" lazy={async () => {
           const page = await import("@/pages/orgs/members/MembersPage");
@@ -140,7 +123,10 @@ export const appRoutes = createRoutesFromElements(
         }} />
         <Route index lazy={async () => {
           const page = await import("@/pages/orgs/OrganizationPage");
-          return {Component: page.default, loader: (args) => args.params.slug?.startsWith("@") ? null : page.loader(args)};
+          return {
+            Component: page.default,
+            loader: (args) => isUserProfileSlug(args.params.slug) ? null : page.loader(args),
+          };
         }} />
         <Route path="problems" lazy={async () => {
           const page = await import("@/pages/orgs/problems/ProblemsPage");

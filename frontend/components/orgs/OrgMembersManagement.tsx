@@ -1,19 +1,19 @@
-import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Modal, Select, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
+import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconMail, IconSend, IconTrash, IconUserCheck, IconUserPlus, IconUsers, IconX} from "@tabler/icons-react";
 import {useCallback, useState, type ReactNode} from "react";
 
 import {BatchCreateUsersModal} from "@/components/orgs/BatchCreateUsersModal";
+import {ApproveJoinRequestModal, InviteOrgMemberModal} from "@/components/orgs/OrgMemberModals";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
-import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import type {ResolveOrganizationJoinRequestModel, InviteOrganizationMemberRequestModel, OrganizationJoinRequestModel, UserModel} from "@/contracts/core/v1/schema";
+import type {ResolveOrganizationJoinRequestModel, OrganizationJoinRequestModel} from "@/contracts/core/v1/schema";
 
 const ROLE_OPTIONS = [
   {label: "Владелец", value: "owner", color: "red"},
@@ -49,25 +49,6 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
 
   const [inviteModalOpened, {open: openInviteModal, close: closeInviteModal}] = useDisclosure(false);
   const [batchModalOpened, setBatchModalOpened] = useState(false);
-  const {
-    searchQuery,
-    setSearchQuery,
-    results: searchResults,
-    searching,
-    selectedId: selectedUserId,
-    selectOption: setSelectedUserId,
-    reset: resetUserSearch,
-  } = useEntitySearch<UserModel>({
-    searchFn: async (query) => {
-      const {data} = await api.GET("/users", {
-        params: {query: {page: 1, pageSize: 10, search: query}},
-      });
-      return data?.users ?? [];
-    },
-    mapToItem: (u) => ({value: u.id, label: u.username}),
-  });
-  const [selectedRole, setSelectedRole] = useState<string>("member");
-  const [inviting, setInviting] = useState(false);
 
   const [status, setStatus] = useState<{
     type: "success" | "error";
@@ -101,37 +82,6 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
     return data?.requests;
   }, [orgLogin, canManageMembers]);
   const {items: requests, loading: loadingRequests, reload: loadRequests} = useEntityCollection(fetchRequests, false);
-
-  const handleInvite = async () => {
-    if (!selectedUserId) {
-      return;
-    }
-    setInviting(true);
-    const {error} = await api.POST("/organizations/{login}/invitations", {
-      params: {path: {login: orgLogin}},
-      body: {
-        user_id: selectedUserId,
-        role: selectedRole as InviteOrganizationMemberRequestModel["role"],
-      },
-    });
-    setInviting(false);
-    if (error) {
-      notifications.show({
-        title: "Ошибка",
-        message: problemMessage(error, "Не удалось отправить приглашение"),
-        color: "red",
-      });
-      return;
-    }
-    notifications.show({
-      title: "Успех",
-      message: "Приглашение отправлено пользователю",
-      color: "green",
-    });
-    closeInviteModal();
-    resetUserSearch();
-    loadInvitations();
-  };
 
   const handleCancelInvitation = async (invitationId: string) => {
     const error = await mutateInvitations(invitationId, async () => {
@@ -536,83 +486,24 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
         </Tabs>
       </Stack>
 
-      <Modal
+      <InviteOrgMemberModal
         opened={inviteModalOpened}
         onClose={closeInviteModal}
-        title="Пригласить участника в организацию"
-        centered
-      >
-        <Stack gap="md">
-          <Select
-            label="Пользователь"
-            placeholder="Введите имя пользователя..."
-            searchable
-            clearable
-            value={selectedUserId}
-            onChange={setSelectedUserId}
-            data={searchResults}
-            searchValue={searchQuery}
-            onSearchChange={setSearchQuery}
-            nothingFoundMessage={
-              searchQuery.length < 2
-                ? "Введите минимум 2 символа"
-                : "Пользователь не найден"
-            }
-            rightSection={searching ? <Loader size="xs" /> : null}
-          />
-          <Select
-            label="Роль в организации"
-            data={inviteRoles}
-            value={selectedRole}
-            onChange={(v) => setSelectedRole(v ?? "member")}
-          />
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={closeInviteModal}>
-              Отмена
-            </Button>
-            <Button
-              onClick={handleInvite}
-              loading={inviting}
-              disabled={!selectedUserId}
-              leftSection={<IconSend size={16} />}
-            >
-              Отправить приглашение
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        orgLogin={orgLogin}
+        inviteRoles={inviteRoles}
+        onInvited={loadInvitations}
+      />
 
-      <Modal
+      <ApproveJoinRequestModal
         opened={approveModalOpened}
         onClose={closeApproveModal}
-        title={`Одобрить заявку @${selectedRequest?.username}`}
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Выберите роль, с которой пользователь вступит в организацию:
-          </Text>
-          <Select
-            label="Роль"
-            data={ROLE_OPTIONS}
-            value={approveRole}
-            onChange={(v) => setApproveRole(v ?? "member")}
-          />
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={closeApproveModal}>
-              Отмена
-            </Button>
-            <Button
-              color="green"
-              onClick={handleApproveRequest}
-              loading={!!processingRequestId}
-              leftSection={<IconCheck size={16} />}
-            >
-              Подтвердить
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        request={selectedRequest}
+        roleOptions={ROLE_OPTIONS}
+        role={approveRole}
+        onRoleChange={setApproveRole}
+        loading={!!processingRequestId}
+        onConfirm={handleApproveRequest}
+      />
 
       <BatchCreateUsersModal
         opened={batchModalOpened}

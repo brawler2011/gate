@@ -1,13 +1,14 @@
-import {Badge, Box, Button, Code, Grid, Group, MultiSelect, NavLink, NumberInput, ScrollArea, Select, Stack, Text, TextInput} from "@mantine/core";
+import {Badge, Box, Button, Grid, Group, MultiSelect, NavLink, Select, Stack, Text, TextInput} from "@mantine/core";
 import {useState} from "react";
 import {useSearchParams} from "react-router-dom";
 
 import {CheckerTests, ValidatorTests} from "@/components/workshop/ProgramTests";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
-import {useBuildReport, useProblemBuilds} from "@/components/workshop/useProblemBuilds";
+import {ResultBadge, SolutionExpectation, useLastSolutionResults} from "@/components/workshop/SolutionExpectation";
+import {NewStandardChecker, StandardChecker} from "@/components/workshop/StandardCheckerSection";
 import {FileMapPanel} from "@/components/workshop/WorkshopLibTab";
 import {languageName, useLanguages, type SupportedLanguage} from "@/lib/languages";
-import {useStandardCheckers, useSystemLibrary} from "@/lib/systemLibrary";
+import {useSystemLibrary} from "@/lib/systemLibrary";
 
 import {DraftGate} from "./draft/DraftGate";
 import {
@@ -22,7 +23,6 @@ import {
   renameProgram,
   ROLE_LABELS,
   setSingleProgram,
-  setSolutionExpectation,
   setValidatorGroups,
   standardChecker,
   updateProgram,
@@ -34,12 +34,7 @@ import {SourceEditor} from "./draft/SourceEditor";
 import {componentTemplate} from "./draft/templates";
 import {useSaveDraft} from "./draft/useDraft";
 
-import type {
-  ProblemBuildSolution,
-  ProblemDraft,
-  ProblemDraftChecker,
-  ProblemSolutionVerdict,
-} from "@/contracts/core/v1/schema";
+import type {ProblemBuildSolution, ProblemDraft, ProblemDraftChecker} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 type DraftProgram = Pick<ProblemDraftChecker, "language" | "source" | "files">;
@@ -131,187 +126,7 @@ const NewProgramForm = ({withName, saving, onCreate}: {
   );
 };
 
-const cppLanguages = (catalog: SupportedLanguage[]) => catalog.filter((language) => language.extensions.includes("cpp"));
-
-type StandardCheckerSelectProps = {value: string | null; onChange: (name: string) => void};
-
-const StandardCheckerSelect = ({value, onChange}: StandardCheckerSelectProps): ReactNode => {
-  const checkers = useStandardCheckers() ?? [];
-  return (
-    <Select
-      label="Стандартный чекер"
-      description="Готовый чекер testlib"
-      placeholder="Выберите чекер"
-      data={checkers.map((checker) => ({value: checker.name, label: `${checker.name} — ${checker.description}`}))}
-      value={value}
-      searchable
-      allowDeselect={false}
-      onChange={(name) => name && onChange(name)}
-      w={520}
-    />
-  );
-};
-
-type NewStandardCheckerProps = {saving: boolean; onChoose: (name: string, language: string) => Promise<boolean>};
-
-const NewStandardChecker = ({saving, onChoose}: NewStandardCheckerProps): ReactNode => {
-  const [name, setName] = useState<string | null>(null);
-  const language = cppLanguages(useLanguages())[0]?.id;
-  return (
-    <>
-      <StandardCheckerSelect value={name} onChange={setName} />
-      <Button variant="light" disabled={!name || !language} loading={saving} onClick={() => name && language && void onChoose(name, language)}>
-        Выбрать
-      </Button>
-    </>
-  );
-};
-
-type StandardCheckerProps = {
-  checker: ProblemDraftChecker;
-  saving: boolean;
-  onChange: (patch: Partial<ProblemDraftChecker>) => void;
-  onCustomize: (source: string) => void;
-  onDelete: () => void;
-};
-
-const StandardChecker = ({checker, saving, onChange, onCustomize, onDelete}: StandardCheckerProps): ReactNode => {
-  const catalog = useLanguages();
-  const standard = useStandardCheckers()?.find((s) => s.name === checker.standard);
-  return (
-    <SectionPaper>
-      <Stack gap="md">
-        <Group align="flex-end" wrap="wrap">
-          <StandardCheckerSelect value={checker.standard} onChange={(name) => onChange({standard: name})} />
-          <Select
-            label="Язык"
-            description="Компилятор C++"
-            data={languageOptions(cppLanguages(catalog))}
-            value={checker.language}
-            allowDeselect={false}
-            onChange={(value) => value && onChange({language: value})}
-            w={260}
-          />
-        </Group>
-        <Text size="sm" c="dimmed">
-          Каждая сборка берёт текущую версию чекера и компилирует его с системным testlib.h. Чтобы изменить чекер,
-          сделайте редактируемую копию.
-        </Text>
-        <ScrollArea.Autosize mah={480}>
-          <Code block>{standard?.content ?? ""}</Code>
-        </ScrollArea.Autosize>
-        <Group justify="space-between">
-          <Button variant="subtle" color="red" loading={saving} onClick={onDelete}>
-            Удалить
-          </Button>
-          <Button variant="default" disabled={!standard} loading={saving} onClick={() => standard && onCustomize(standard.content)}>
-            Сделать редактируемую копию
-          </Button>
-        </Group>
-      </Stack>
-    </SectionPaper>
-  );
-};
-
 type PanelProps<Role> = {draft: ProblemDraft; problemId: string; role: Role};
-
-const VERDICTS: {value: ProblemSolutionVerdict; label: string}[] = [
-  {value: "OK", label: "OK — принято"},
-  {value: "WA", label: "WA — неправильный ответ"},
-  {value: "PE", label: "PE — ошибка представления"},
-  {value: "TLE", label: "TLE — превышено время"},
-  {value: "ILE", label: "ILE — превышено время ожидания"},
-  {value: "MLE", label: "MLE — превышена память"},
-  {value: "OLE", label: "OLE — превышен вывод"},
-  {value: "RE", label: "RE — ошибка выполнения"},
-  {value: "FAIL", label: "FAIL — сбой чекера"},
-  {value: "POINTS", label: "POINTS — частичные баллы"},
-  {value: "CE", label: "CE — ошибка компиляции"},
-];
-
-// Results of the newest build that got as far as judging the solutions.
-type SolutionResults = {revision: number; solutions: ProblemBuildSolution[]};
-
-const useLastSolutionResults = (problemId: string, enabled: boolean): SolutionResults | null => {
-  const builds = useProblemBuilds(problemId, enabled);
-  const summary = enabled ? builds.data?.find((item) => item.has_solutions) : undefined;
-  const build = useBuildReport(problemId, summary?.id).data;
-  return build?.solutions ? {revision: build.revision, solutions: build.solutions} : null;
-};
-
-const ResultBadge = ({result}: {result: ProblemBuildSolution}): ReactNode => (
-  <Badge size="xs" variant="light" color={result.mismatch ? "red" : "green"} title={result.mismatch || undefined}>
-    {result.verdict}
-  </Badge>
-);
-
-const describeResult = (result: ProblemBuildSolution): string =>
-  [
-    result.test === null ? result.verdict : `${result.verdict} на тесте ${result.test}`,
-    result.verdict === "CE" ? null : `${result.time_ms} мс`,
-    result.points === null ? null : `${result.points} баллов`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-type ExpectationProps = {
-  draft: ProblemDraft;
-  name: string;
-  result: ProblemBuildSolution | undefined;
-  revision: number | undefined;
-  onChange: (change: (current: ProblemDraft) => ProblemDraft) => void;
-};
-
-const SolutionExpectation = ({draft, name, result, revision, onChange}: ExpectationProps): ReactNode => {
-  const solution = draft.solutions.find((s) => s.name === name);
-  // Saved on blur: saving every keystroke races drafts at the same revision.
-  const [points, setPoints] = useState<number | string>(solution?.points ?? "");
-  if (!solution) {
-    return null;
-  }
-  return (
-    <Stack gap={4}>
-      <Group align="flex-end" wrap="wrap">
-        <MultiSelect
-          label="Ожидаемые вердикты"
-          description="На каждом тесте OK или один из них; пусто — не запускать при сборке"
-          data={VERDICTS}
-          value={solution.verdicts}
-          onChange={(verdicts) =>
-            onChange((current) =>
-              setSolutionExpectation(current, name, {verdicts: verdicts as ProblemSolutionVerdict[]}),
-            )
-          }
-          clearable
-          w={420}
-        />
-        {draft.grading === "points" && (
-          <NumberInput
-            label="Ожидаемые баллы"
-            description="Пусто — любые"
-            value={points}
-            min={0}
-            decimalScale={2}
-            onChange={setPoints}
-            onBlur={() => {
-              const next = typeof points === "number" ? points : null;
-              if (next !== solution.points) {
-                onChange((current) => setSolutionExpectation(current, name, {points: next}));
-              }
-            }}
-            w={160}
-          />
-        )}
-      </Group>
-      {result && (
-        <Text size="sm" c={result.mismatch ? "red" : "dimmed"}>
-          Сборка ревизии {revision}: {describeResult(result)}
-          {result.mismatch && ` — не совпадает с ожидаемым (${result.mismatch})`}
-        </Text>
-      )}
-    </Stack>
-  );
-};
 
 const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNode => {
   const {save, isSaving} = useSaveDraft(problemId);

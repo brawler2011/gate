@@ -149,10 +149,6 @@ body {
   border-color: var(--gate-accent);
 }
 
-.mantine-Button-root {
-  border-radius: var(--gate-radius-sm);
-}
-
 .mantine-Button-root[data-variant="default"] {
   background-color: var(--gate-bg-surface-subtle);
   border-color: var(--gate-border);
@@ -181,18 +177,6 @@ body {
 .mantine-ActionIcon-root[data-variant="subtle"]:hover {
   background-color: var(--gate-bg-hover);
   color: var(--gate-text-primary);
-}
-
-.mantine-Menu-dropdown,
-.mantine-Modal-content,
-.mantine-Popover-dropdown {
-  background-color: var(--gate-bg-surface);
-  border-color: var(--gate-border);
-  border-radius: var(--gate-radius-md);
-}
-
-.mantine-Divider-root {
-  border-color: var(--gate-border-subtle);
 }
 
 /* Sidebar NavLink: clean neutral active state */
@@ -247,11 +231,6 @@ body {
 }
 
 /* Badges: colored 6px dot + calm text, no box or border */
-.mantine-Badge-root {
-  font-variant-numeric: tabular-nums;
-  text-transform: none;
-}
-
 .mantine-Badge-root:not([data-circle]) {
   border-radius: var(--gate-radius-sm);
 }
@@ -293,16 +272,6 @@ body {
 
 .mantine-ThemeIcon-root[data-variant="light"] {
   border: none;
-}
-
-/* Alerts: calm page surface with crisp border, no heavy slab fill */
-.mantine-Alert-root {
-  --alert-bg: var(--gate-bg-page);
-  --alert-bd: 1px solid var(--gate-border);
-
-  background-color: var(--gate-bg-page);
-  border: 1px solid var(--gate-border);
-  border-radius: var(--gate-radius-md);
 }
 
 /* SegmentedControl aligned with input surfaces */
