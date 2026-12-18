@@ -5224,7 +5224,6 @@ components:
         - notes
         - interaction
         - scoring
-        - tutorial
         - samples
         - assets
       properties:
@@ -5260,8 +5259,6 @@ components:
         interaction:
           type: string
         scoring:
-          type: string
-        tutorial:
           type: string
         pdf:
           description: Non-empty when the statement is a standalone PDF asset rather than HTML sections.
@@ -5315,7 +5312,6 @@ components:
         - notes
         - interaction
         - scoring
-        - tutorial
         - created_at
         - updated_at
         - samples
@@ -5372,9 +5368,6 @@ components:
           type: string
         scoring:
           type: string
-        tutorial:
-          type: string
-          description: Empty unless the contest settings show tutorials to the caller.
         pdf:
           type: string
           description: Non-empty when the statement is a standalone PDF asset rather than HTML sections.

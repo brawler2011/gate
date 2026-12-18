@@ -28,7 +28,6 @@ type ProblemModelProps = {
   notes: string;
   interaction?: string;
   scoring: string;
-  tutorial?: string;
   pdf?: string;
   created_at: string;
   updated_at: string;
@@ -121,7 +120,6 @@ const ProblemComponent = ({
               <Section title="Примечание" html={problem.notes} assetUrl={assetUrl} />
             </>
           )}
-          <Section title="Разбор" html={problem.tutorial} assetUrl={assetUrl} />
         </>
       )}
     </Stack>
