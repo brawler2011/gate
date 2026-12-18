@@ -25,7 +25,7 @@ export const UsersContent = ({page, search, role}: UsersContentProps): ReactNode
 
   if (error) {
     return (
-      <Container size="xl" py="xl">
+      <Container size="xl" pb="xl">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке пользователей</Title>
@@ -37,7 +37,7 @@ export const UsersContent = ({page, search, role}: UsersContentProps): ReactNode
   }
 
   return (
-    <Container size="xl" py="xl">
+    <Container size="xl" pb="xl">
       <Stack gap="lg">
 
         <Group grow>

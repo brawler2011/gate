@@ -148,7 +148,7 @@ const NewProblemPage = (): ReactNode => {
   }
 
   return (
-    <Container size="md" py="xl">
+    <Container size="md" pb="xl">
       <title>Новая задача</title>
       <Stack gap="lg">
         <div>

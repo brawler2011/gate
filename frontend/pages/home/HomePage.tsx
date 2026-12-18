@@ -27,7 +27,7 @@ const Page = (): ReactNode => {
     return (
       <DefaultLayout headerUser={user}>
         <title>Главная</title>
-        <Container size="lg" py="xl">
+        <Container size="lg" pb="xl">
           <Grid gutter="xl">
             <GridCol span={{base: 12, md: 8}}>
               <Stack gap="xl">
@@ -73,7 +73,7 @@ const Page = (): ReactNode => {
   return (
     <DefaultLayout headerUser={null}>
       <title>Главная</title>
-      <Container size="md" py="xl">
+      <Container size="md" pb="xl">
         <Stack gap="xl">
           <Stack gap="md">
             <Group gap="xs">

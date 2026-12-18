@@ -127,7 +127,7 @@ export const AdminSubmissionsContent = ({
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке посылок</Title>
@@ -159,7 +159,7 @@ export const AdminSubmissionsContent = ({
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <Group wrap="wrap" align="flex-end" gap="sm">
           <Select

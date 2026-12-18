@@ -296,7 +296,7 @@ export const NotificationsClient = (): ReactNode => {
     : "У вас пока нет уведомлений";
 
   return (
-    <Container size="md" py="xl">
+    <Container size="md" pb="xl">
       <Stack gap="lg">
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="xs">

@@ -139,7 +139,7 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке постов</Title>
@@ -157,7 +157,7 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <Group justify="space-between" align="center" gap="md" wrap="wrap">
           <AdminBlogsSearchInput />

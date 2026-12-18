@@ -37,7 +37,7 @@ const Page = (): ReactNode => {
     data;
   const problems = contestResponse.problems || [];
   return (
-    <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}} pt="md">
+    <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}}>
       <title>Сообщения</title>
       <ContestMessagesClient
         contest={contestResponse.contest}

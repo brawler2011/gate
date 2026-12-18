@@ -42,14 +42,14 @@ const TeamPage = (): ReactNode => {
       return <NotFound />;
     }
     return (
-      <Container size="sm" py="lg">
+      <Container size="sm" pb="lg">
         <ErrorDisplay error={error} />
       </Container>
     );
   }
   const team = data!.team;
   return (
-    <Container size="md" py="lg">
+    <Container size="md" pb="lg">
       <title>{team.name}</title>
       <Stack gap="xl">
         <LinkAnchor href={`/${decoded}`} size="sm">

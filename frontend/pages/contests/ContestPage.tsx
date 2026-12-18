@@ -26,7 +26,7 @@ const Contest = ({contest, orgLogin, problems, isManager, isAuthenticated, hasAc
   const showCountdown = !isManager && !hasStarted;
 
   return (
-    <Container size="lg" pt={0} pb={{base: "md", sm: "lg", md: "xl"}}>
+    <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}}>
       <ContestJoinButton
         contest={contest}
         orgLogin={orgLogin}

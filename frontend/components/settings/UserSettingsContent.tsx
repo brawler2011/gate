@@ -169,7 +169,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   };
 
   return (
-    <Container size="md" py="xl">
+    <Container size="md" pb="xl">
       <Stack gap="xl">
         <div>
           <Title order={1} fz={28}>

@@ -6,7 +6,7 @@ import type {GetProblemResponseModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 export const PublishedStatement = ({problem, statement}: GetProblemResponseModel): ReactNode => (
-  <Container size="lg" py="md">
+  <Container size="lg" pb="md">
     {statement ? (
       <Problem
         problem={{...problem, ...statement, permissions: undefined}}

@@ -32,7 +32,7 @@ const OrgsPage = (): ReactNode => {
     return (
       <DefaultLayout headerUser={user}>
         <title>Организации</title>
-        <Container size="lg" py="lg">
+        <Container size="lg" pb="lg">
           <ErrorDisplay error={error} />
         </Container>
       </DefaultLayout>
@@ -42,7 +42,7 @@ const OrgsPage = (): ReactNode => {
   return (
     <DefaultLayout headerUser={user}>
       <title>Организации</title>
-      <Container size="lg" py="lg">
+      <Container size="lg" pb="lg">
         <Stack gap="md">
           <Group justify="space-between" align="flex-end">
             <Title order={2}>Организации</Title>

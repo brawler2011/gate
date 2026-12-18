@@ -120,7 +120,7 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке задач</Title>
@@ -138,7 +138,7 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <TextInput
           placeholder="Поиск задач..."

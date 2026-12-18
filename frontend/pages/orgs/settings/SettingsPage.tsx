@@ -52,7 +52,7 @@ const OrgSettingsPage = (): ReactNode => {
   const validSections = Object.values(SECTIONS);
   const activeSection = (validSections.includes(section as Section) ? section : SECTIONS.SETTINGS) as Section;
   return (
-    <Container size="lg" py="lg">
+    <Container size="lg" pb="lg">
       <title>Настройки</title>
       <Stack gap="md">
         <Box className={classes.manageLayout}>

@@ -110,7 +110,7 @@ const ImportPage = (): ReactNode => {
   return (
     <DefaultLayout headerUser={user}>
       <title>{`Импорт ${imp.archive_name}`}</title>
-      <Container size="md" py="xl">
+      <Container size="md" pb="xl">
         <Stack gap="lg">
           <Group justify="space-between" align="flex-end">
             <div>

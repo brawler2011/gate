@@ -57,7 +57,7 @@ const OrgProblemsPage = (): ReactNode => {
   const problems = problemsData?.problems ?? [];
   const problemsPagination = problemsData?.pagination ?? {page_size: 50, total_items: 0, page: 1, total_pages: 0};
   return (
-    <Container size="lg" py="lg">
+    <Container size="lg" pb="lg">
       <title>Задачи</title>
       {problemsError ? (
         <ErrorDisplay error={problemsError} />

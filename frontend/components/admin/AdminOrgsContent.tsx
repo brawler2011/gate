@@ -121,7 +121,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке организаций</Title>
@@ -139,7 +139,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <Group justify="flex-end" align="center">
           <CreateOrgButton />

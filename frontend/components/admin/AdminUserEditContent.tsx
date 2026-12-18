@@ -261,7 +261,7 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
   };
 
   return (
-    <Container size="md" py="xl">
+    <Container size="md" pb="xl">
       <Stack gap="xl">
         <Group justify="space-between" align="center">
           <Anchor

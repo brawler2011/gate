@@ -80,7 +80,7 @@ const JoinPage = (): ReactNode => {
   return (
     <DefaultLayout headerUser={user}>
       <title>Приглашение</title>
-      <Container size="sm" py="xl">
+      <Container size="sm" pb="xl">
         <Card withBorder p="lg">
           <Stack>
             <Title order={3}>Приглашение</Title>

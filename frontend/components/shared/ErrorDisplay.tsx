@@ -52,7 +52,7 @@ export const ErrorDisplay = ({error}: Props): ReactNode => {
   const returnTo = returnUrl ? `?return_to=${encodeURIComponent(returnUrl)}` : '';
 
   return (
-    <Container size="sm" py="xl">
+    <Container size="sm" pb="xl">
       <Paper p="xl" radius="md" withBorder>
         <Stack align="center" gap="lg">
           <Title order={1}>{display.title}</Title>

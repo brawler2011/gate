@@ -76,10 +76,9 @@ body {
   padding-bottom: 36px;
 }
 
-/* Wide working containers, remove stacked double top-padding */
+/* Wide working containers */
 .mantine-AppShell-main .mantine-Container-root {
   max-width: var(--gate-container-max);
-  padding-top: 0 !important;
   padding-left: 24px;
   padding-right: 24px;
 }
