@@ -271,3 +271,113 @@ func (h *CoreServer) ResolveOrganizationJoinRequest(ctx context.Context, req *co
 	}
 	return h.Organizations.ApproveJoinRequest(ctx, params.Login, params.ID, role)
 }
+
+func (h *CoreServer) ListOrganizationProblemShares(ctx context.Context, params corev1.ListOrganizationProblemSharesParams) (*corev1.ListOrganizationProblemSharesResponseModel, error) {
+	shares, err := h.Organizations.ListProblemShares(ctx, params.Login)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]corev1.OrganizationProblemShareModel, len(shares))
+	for i, s := range shares {
+		items[i] = corev1.OrganizationProblemShareModel{
+			ID:        s.OrganizationID,
+			Login:     s.Login,
+			Name:      s.Name,
+			CreatedAt: s.CreatedAt,
+		}
+	}
+	return &corev1.ListOrganizationProblemSharesResponseModel{Shares: items}, nil
+}
+
+func (h *CoreServer) AddOrganizationProblemShare(ctx context.Context, req *corev1.AddOrganizationProblemShareRequestModel, params corev1.AddOrganizationProblemShareParams) error {
+	if req == nil {
+		return pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
+	}
+	return h.Organizations.AddProblemShare(ctx, params.Login, req.TargetLogin)
+}
+
+func (h *CoreServer) RemoveOrganizationProblemShare(ctx context.Context, params corev1.RemoveOrganizationProblemShareParams) error {
+	return h.Organizations.RemoveProblemShare(ctx, params.Login, params.TargetLogin)
+}
+
+func (h *CoreServer) ListContestFolders(ctx context.Context, params corev1.ListContestFoldersParams) (*corev1.ListContestFoldersResponseModel, error) {
+	folders, err := h.Organizations.ListContestFolders(ctx, params.Login)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]corev1.ContestFolderModel, len(folders))
+	for i, f := range folders {
+		teams := make([]corev1.ContestFolderTeamModel, len(f.Teams))
+		for j, t := range f.Teams {
+			teams[j] = corev1.ContestFolderTeamModel{
+				TeamID:       t.TeamID,
+				TeamName:     t.TeamName,
+				TeamSlug:     t.TeamSlug,
+				TeamArchived: t.TeamArchived,
+				Role:         corev1.ContestFolderTeamModelRole(t.Role),
+			}
+		}
+		items[i] = corev1.ContestFolderModel{
+			ID:             f.ID,
+			OrganizationID: f.OrganizationID,
+			ParentID:       uuidPtrToOptNilUUID(f.ParentID),
+			Title:          f.Title,
+			Archived:       f.Archived,
+			Teams:          teams,
+			CreatedAt:      f.CreatedAt,
+			UpdatedAt:      f.UpdatedAt,
+		}
+	}
+	return &corev1.ListContestFoldersResponseModel{Folders: items}, nil
+}
+
+func (h *CoreServer) CreateContestFolder(ctx context.Context, req *corev1.CreateContestFolderRequestModel, params corev1.CreateContestFolderParams) (*corev1.CreationResponseModel, error) {
+	if req == nil {
+		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
+	}
+	input := organizationsmodel.CreateContestFolderInput{
+		Title:      req.Title,
+		CreateTeam: req.CreateTeam.Or(false),
+	}
+	if v, ok := req.ParentID.Get(); ok {
+		input.ParentID = &v
+	}
+	id, err := h.Organizations.CreateContestFolder(ctx, params.Login, input)
+	if err != nil {
+		return nil, err
+	}
+	return &corev1.CreationResponseModel{ID: id}, nil
+}
+
+func (h *CoreServer) UpdateContestFolder(ctx context.Context, req *corev1.UpdateContestFolderRequestModel, params corev1.UpdateContestFolderParams) error {
+	if req == nil {
+		return pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
+	}
+	input := organizationsmodel.UpdateContestFolderInput{
+		ArchiveTeams: req.ArchiveTeams.Or(false),
+	}
+	if req.Title.IsSet() {
+		v := req.Title.Value
+		input.Title = &v
+	}
+	if req.Archived.IsSet() {
+		v := req.Archived.Value
+		input.Archived = &v
+	}
+	return h.Organizations.UpdateContestFolder(ctx, params.Login, params.FolderID, input)
+}
+
+func (h *CoreServer) DeleteContestFolder(ctx context.Context, params corev1.DeleteContestFolderParams) error {
+	return h.Organizations.DeleteContestFolder(ctx, params.Login, params.FolderID)
+}
+
+func (h *CoreServer) AddContestFolderTeam(ctx context.Context, req *corev1.AddContestFolderTeamRequestModel, params corev1.AddContestFolderTeamParams) error {
+	if req == nil {
+		return pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
+	}
+	return h.Organizations.AddContestFolderTeam(ctx, params.Login, params.FolderID, req.TeamID, accessmodel.ContestRole(req.Role))
+}
+
+func (h *CoreServer) RemoveContestFolderTeam(ctx context.Context, params corev1.RemoveContestFolderTeamParams) error {
+	return h.Organizations.RemoveContestFolderTeam(ctx, params.Login, params.FolderID, params.TeamID)
+}

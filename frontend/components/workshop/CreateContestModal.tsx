@@ -15,6 +15,7 @@ type Props = {
   orgs: OrganizationModel[];
   defaultOrgId?: string;
   lockOrganization?: boolean;
+  folderId?: string | null;
 };
 
 const RESERVED_CONTEST_LOGINS = new Set([
@@ -34,6 +35,7 @@ export const CreateContestModal = ({
   orgs,
   defaultOrgId,
   lockOrganization = false,
+  folderId = null,
 }: Props): ReactNode => {
   const navigate = useNavigate();
   const [title, setTitle] = useState("New Contest");
@@ -80,6 +82,7 @@ export const CreateContestModal = ({
           organization_id: selectedOrg.id,
           title: title.trim() || "New Contest",
           login: trimmedLogin || undefined,
+          folder_id: folderId ?? undefined,
         },
       });
       if (error || !response) {

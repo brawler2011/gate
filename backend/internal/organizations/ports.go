@@ -28,6 +28,9 @@ type OrganizationsRepo interface {
 
 	GetPendingJoinRequest(ctx context.Context, orgID, userID uuid.UUID) (*organizationsmodel.OrganizationJoinRequest, error)
 	ListJoinRequests(ctx context.Context, orgID uuid.UUID, status *string) ([]organizationsmodel.OrganizationJoinRequest, error)
+
+	ListProblemShares(ctx context.Context, ownerOrgID uuid.UUID) ([]organizationsmodel.ProblemShare, error)
+	ListContestFolders(ctx context.Context, orgID uuid.UUID, showAll bool) ([]organizationsmodel.ContestFolder, error)
 }
 
 type TeamsRepo interface {

@@ -102,11 +102,12 @@ func NewOrganizationTransactions(pool *pgxpool.Pool) organizations.OrganizationT
 	return authorizing(pool, func(q *sqlc.Queries) organizations.OrganizationTxStore {
 		return struct {
 			*OrganizationsRepo
+			*TeamsRepo
 			*UsersRepo
 			*NotificationsRepo
 			*BookletsRepo
 			Access
-		}{&OrganizationsRepo{q: q}, &UsersRepo{queries: q}, &NotificationsRepo{queries: q}, &BookletsRepo{q: q}, commandAccess(q)}
+		}{&OrganizationsRepo{q: q}, &TeamsRepo{q: q}, &UsersRepo{queries: q}, &NotificationsRepo{queries: q}, &BookletsRepo{q: q}, commandAccess(q)}
 	})
 }
 

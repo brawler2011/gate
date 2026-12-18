@@ -614,3 +614,49 @@ func (uc *OrganizationsUseCase) GetMyPendingJoinRequest(ctx context.Context, org
 	}
 	return uc.repo.GetPendingJoinRequest(ctx, org.ID, user.Id)
 }
+
+func (uc *OrganizationsUseCase) ListProblemShares(ctx context.Context, orgLogin string) ([]organizationsmodel.ProblemShare, error) {
+	org, err := uc.repo.GetOrganizationByLogin(ctx, orgLogin)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationManage); err != nil {
+		return nil, err
+	}
+	return uc.repo.ListProblemShares(ctx, org.ID)
+}
+
+func (uc *OrganizationsUseCase) AddProblemShare(ctx context.Context, orgLogin, targetLogin string) error {
+	org, err := uc.repo.GetOrganizationByLogin(ctx, orgLogin)
+	if err != nil {
+		return err
+	}
+	targetLogin = strings.TrimSpace(targetLogin)
+	if targetLogin == "" {
+		return pkg.AtField("/target_login", pkg.Invalid(pkg.ErrRequired, "target organization login is required", nil))
+	}
+	return access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManage, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
+		target, err := tx.GetOrganizationByLogin(ctx, targetLogin)
+		if err != nil {
+			return err
+		}
+		if target.ID == org.ID {
+			return pkg.AtField("/target_login", pkg.Wrap(pkg.ErrInvalid, nil, "cannot share problem bank with the same organization"))
+		}
+		return tx.AddProblemShare(ctx, org.ID, target.ID)
+	})
+}
+
+func (uc *OrganizationsUseCase) RemoveProblemShare(ctx context.Context, orgLogin, targetLogin string) error {
+	org, err := uc.repo.GetOrganizationByLogin(ctx, orgLogin)
+	if err != nil {
+		return err
+	}
+	return access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManage, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
+		target, err := tx.GetOrganizationByLogin(ctx, targetLogin)
+		if err != nil {
+			return err
+		}
+		return tx.RemoveProblemShare(ctx, org.ID, target.ID)
+	})
+}

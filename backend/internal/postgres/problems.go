@@ -28,6 +28,7 @@ func (r *ProblemsRepo) CreateProblem(ctx context.Context, params *problemsmodel.
 		ID:             params.ID,
 		OrganizationID: params.OrganizationID,
 		Visibility:     params.Visibility,
+		ForkedFromID:   params.ForkedFromID,
 	})
 	if err != nil {
 		return dbError("create problem", err)
@@ -62,7 +63,8 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 	}
 	params := sqlc.ScopeProblemsParams{
 		ViewerID: viewer, All: all, OrganizationID: filter.OrganizationID,
-		OwnerID: filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
+		IncludeShared: filter.IncludeShared,
+		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
 		IsTemplate: filter.IsTemplate, Descending: descending,
 	}
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]problemsmodel.Problem, int64, error) {
@@ -177,6 +179,7 @@ func mapProblem(p sqlc.ProblemCatalog, orgLogin string) problemsmodel.Problem {
 		TimeLimitMs:       widen(p.TimeLimitMs),
 		MemoryLimitMb:     int(p.MemoryLimitMb),
 		IsTemplate:        p.IsTemplate,
+		ForkedFromID:      p.ForkedFromID,
 		CreatedAt:         p.CreatedAt,
 		UpdatedAt:         p.UpdatedAt,
 	}

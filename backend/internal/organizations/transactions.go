@@ -51,6 +51,20 @@ type OrganizationTxStore interface {
 	UpdateJoinRequestStatus(ctx context.Context, id uuid.UUID, status organizationsmodel.RequestStatus, reviewedBy *uuid.UUID) error
 	GetJoinRequestByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.OrganizationJoinRequest, error)
 	GetMember(ctx context.Context, orgID, userID uuid.UUID) (*organizationsmodel.OrganizationMember, error)
+	GetOrganizationByLogin(ctx context.Context, login string) (*organizationsmodel.Organization, error)
+	AddProblemShare(ctx context.Context, ownerOrgID, targetOrgID uuid.UUID) error
+	RemoveProblemShare(ctx context.Context, ownerOrgID, targetOrgID uuid.UUID) error
+
+	CreateContestFolder(ctx context.Context, orgID uuid.UUID, parentID *uuid.UUID, title string) (*organizationsmodel.ContestFolder, error)
+	GetContestFolderByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.ContestFolder, error)
+	UpdateContestFolder(ctx context.Context, id uuid.UUID, title *string, archived *bool) error
+	ArchiveChildContestFolders(ctx context.Context, parentID uuid.UUID, archived bool) error
+	ArchiveContestFolderTeams(ctx context.Context, folderID uuid.UUID, archived bool) error
+	DeleteContestFolder(ctx context.Context, id uuid.UUID) error
+	AddContestFolderTeam(ctx context.Context, folderID, teamID, orgID uuid.UUID, role accessmodel.ContestRole) error
+	RemoveContestFolderTeam(ctx context.Context, folderID, teamID uuid.UUID) error
+	CreateTeam(ctx context.Context, input *organizationsmodel.CreateTeamInput) (*organizationsmodel.Team, error)
+	AddTeamMember(ctx context.Context, teamID, userID uuid.UUID, role accessmodel.TeamRole) error
 }
 
 type OrganizationTransactions interface {

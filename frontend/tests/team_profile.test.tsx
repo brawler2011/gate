@@ -11,7 +11,7 @@ import type {ContestModel, TeamModel} from "@/contracts/core/v1/schema";
 
 const team: TeamModel = {
   permissions: {manage: false, delete: false, leave: false},
-  id: "team", organization_id: "org", name: "Gate Team", description: "Our team",
+  id: "team", organization_id: "org", name: "Gate Team", description: "Our team", archived: false,
   created_at: "2026-10-01", updated_at: "2026-10-01",
 };
 const contest = (id: string, schedule: Partial<ContestModel> = {}): ContestModel => ({

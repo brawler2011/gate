@@ -86,6 +86,7 @@ type Image struct {
 
 const (
 	ProblemVisibilityPrivate = "private"
+	ProblemVisibilityShared  = "shared"
 	ProblemVisibilityPublic  = "public"
 )
 
@@ -100,6 +101,7 @@ type Problem struct {
 	TimeLimitMs   *int
 	MemoryLimitMb int
 	IsTemplate    bool
+	ForkedFromID  *uuid.UUID
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
@@ -134,8 +136,9 @@ type ProblemPackage struct {
 
 // CreatedDraft is the first draft of a new problem with the objects it uploaded.
 type CreatedDraft struct {
-	Draft   Draft
-	Objects []StoredObject
+	Draft        Draft
+	Objects      []StoredObject
+	ForkedFromID *uuid.UUID
 }
 
 type ImportedProblem struct {
@@ -149,18 +152,26 @@ type CreateProblemInput struct {
 	TemplateID     string
 }
 
+type ForkProblemInput struct {
+	SourceProblemID uuid.UUID
+	OrganizationID  uuid.UUID
+	Title           string
+}
+
 type CreateProblemParams struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID
 	Title          string
 	ShortName      string
 	Visibility     string
+	ForkedFromID   *uuid.UUID
 }
 
 type ProblemsFilter struct {
 	Page           int32
 	PageSize       int32
 	OrganizationID *uuid.UUID
+	IncludeShared  bool
 	OwnerID        *uuid.UUID
 	Search         string
 	Visibility     string

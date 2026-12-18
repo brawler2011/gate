@@ -15,7 +15,8 @@ SELECT * FROM teams WHERE organization_id = $1 AND slug = $2;
 -- name: UpdateTeam :exec
 UPDATE teams
 SET name = COALESCE(sqlc.narg('name'), name),
-    description = COALESCE(sqlc.narg('description'), description)
+    description = COALESCE(sqlc.narg('description'), description),
+    archived = COALESCE(sqlc.narg('archived'), archived)
 WHERE id = $1;
 
 -- name: DeleteTeam :exec

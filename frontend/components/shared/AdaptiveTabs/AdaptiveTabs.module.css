@@ -6,7 +6,7 @@
   display: flex;
   align-items: flex-end;
   min-width: 0;
-  padding-top: 2px;
+  padding-top: 0;
 }
 
 .tabList {
@@ -84,8 +84,8 @@
 
 @media (max-width: $mantine-breakpoint-sm) {
   .navContainer {
-    padding-top: 2px;
-    padding-bottom: 4px;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
   .tabLink,

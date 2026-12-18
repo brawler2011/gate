@@ -39,6 +39,10 @@ func (h *CoreServer) ListProblems(ctx context.Context, params corev1.ListProblem
 		filter.IsTemplate = &isTmpl
 	}
 
+	if params.IncludeShared.IsSet() {
+		filter.IncludeShared = params.IncludeShared.Value
+	}
+
 	problemsList, err := h.Problems.ListProblems(ctx, filter)
 	if err != nil {
 		return nil, err
@@ -69,6 +73,21 @@ func (h *CoreServer) ListProblemTemplates(ctx context.Context, params corev1.Lis
 
 func (h *CoreServer) CreateProblem(ctx context.Context, params corev1.CreateProblemParams) (*corev1.CreationResponseModel, error) {
 	id, err := h.ProblemDrafts.CreateProblem(ctx, &problemsmodel.CreateProblemInput{OrganizationID: params.OrganizationID.Or(uuid.Nil()), Title: params.Title, TemplateID: params.TemplateID})
+	if err != nil {
+		return nil, err
+	}
+	return &corev1.CreationResponseModel{ID: id}, nil
+}
+
+func (h *CoreServer) ForkProblem(ctx context.Context, req *corev1.ForkProblemRequestModel, params corev1.ForkProblemParams) (*corev1.CreationResponseModel, error) {
+	if req == nil {
+		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
+	}
+	id, err := h.ProblemDrafts.ForkProblem(ctx, &problemsmodel.ForkProblemInput{
+		SourceProblemID: params.ID,
+		OrganizationID:  req.OrganizationID,
+		Title:           req.Title.Or(""),
+	})
 	if err != nil {
 		return nil, err
 	}

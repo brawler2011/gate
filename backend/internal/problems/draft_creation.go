@@ -9,6 +9,7 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
@@ -116,6 +117,54 @@ func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreatePr
 	}
 	if err := uc.withinOrgCreate(ctx, org, func(tx DraftTxStore) error {
 		return tx.FinalizeCreate(ctx, org, user.Id, []model.CreatedDraft{{Draft: plan.draft, Objects: objects}}, nil)
+	}); err != nil {
+		return uuid.Nil(), err
+	}
+	return id, nil
+}
+
+func (uc *DraftUseCase) ForkProblem(ctx context.Context, input *model.ForkProblemInput) (uuid.UUID, error) {
+	user, err := accessmodel.RequireUser(ctx)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	if input == nil || input.SourceProblemID == uuid.Nil() {
+		return uuid.Nil(), pkg.Wrap(pkg.ErrInvalid, nil, "source problem is required")
+	}
+	org, err := uc.creationOrg(ctx, user.Id, input.OrganizationID)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	if _, err := access.Organization(ctx, uc.Access, org, accessmodel.OrganizationCreate); err != nil {
+		return uuid.Nil(), err
+	}
+	ctx, cancel := context.WithTimeout(ctx, uc.UploadTTL)
+	defer cancel()
+	exported, err := uc.Export(ctx, input.SourceProblemID)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	id := uuid.New()
+	plan, err := uc.parseImport(ctx, exported, id)
+	closeErr := exported.Close()
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	defer plan.Close()
+	if closeErr != nil {
+		return uuid.Nil(), fmt.Errorf("close: %w", closeErr)
+	}
+	if title := strings.TrimSpace(input.Title); title != "" {
+		plan.draft.Title = title
+	}
+	plan.draft.ShortName = "problem-" + id.String()[:8]
+	objects, err := uc.uploadImport(ctx, org, plan, nil)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	srcID := input.SourceProblemID
+	if err := uc.withinOrgCreate(ctx, org, func(tx DraftTxStore) error {
+		return tx.FinalizeCreate(ctx, org, user.Id, []model.CreatedDraft{{Draft: plan.draft, Objects: objects, ForkedFromID: &srcID}}, nil)
 	}); err != nil {
 		return uuid.Nil(), err
 	}

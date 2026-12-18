@@ -112,6 +112,7 @@ const (
 type CreateContestParams struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID
+	FolderID       *uuid.UUID
 	Visibility     ContestVisibility
 	Title          string
 	Login          string
@@ -122,6 +123,7 @@ type CreateContestParams struct {
 
 type CreateContestInput struct {
 	OrganizationID uuid.UUID
+	FolderID       *uuid.UUID
 	Title          string
 	Login          string
 	Description    string
@@ -136,6 +138,7 @@ type ListContestsFilter struct {
 	Search         string
 	OrganizationID *uuid.UUID
 	TeamID         *uuid.UUID
+	FolderID       *uuid.UUID
 	Visibility     ContestVisibility
 	SortBy         string
 	SortOrder      paging.SortOrder
@@ -148,6 +151,8 @@ type ContestUpdateInput struct {
 	Place        *string
 	Description  *string
 	Visibility   *ContestVisibility
+	FolderID     *uuid.UUID
+	FolderIDSet  bool
 	Settings     ContestSettingsPatch
 	StartTime    *time.Time
 	StartTimeSet bool
@@ -225,6 +230,7 @@ type Contest struct {
 	ID                uuid.UUID
 	OrganizationID    uuid.UUID
 	OrganizationLogin string
+	FolderID          *uuid.UUID
 	Visibility        ContestVisibility
 	Title             string
 	// Empty prints the organization name in booklets.

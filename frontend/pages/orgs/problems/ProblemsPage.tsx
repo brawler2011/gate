@@ -37,6 +37,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
         page: currentPage,
         pageSize: 20,
         organization_id: orgData.organization.id,
+        include_shared: true,
       },
     },
   });

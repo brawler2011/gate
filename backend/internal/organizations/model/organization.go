@@ -104,3 +104,41 @@ type CreateOrganizationJoinRequestInput struct {
 	UserID         uuid.UUID
 	Message        *string
 }
+
+type ProblemShare struct {
+	OrganizationID uuid.UUID
+	Login          string
+	Name           string
+	CreatedAt      time.Time
+}
+
+type ContestFolderTeam struct {
+	TeamID       uuid.UUID
+	TeamName     string
+	TeamSlug     string
+	TeamArchived bool
+	Role         accessmodel.ContestRole
+}
+
+type ContestFolder struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	ParentID       *uuid.UUID
+	Title          string
+	Archived       bool
+	Teams          []ContestFolderTeam
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type CreateContestFolderInput struct {
+	Title      string
+	ParentID   *uuid.UUID
+	CreateTeam bool
+}
+
+type UpdateContestFolderInput struct {
+	Title        *string
+	Archived     *bool
+	ArchiveTeams bool
+}

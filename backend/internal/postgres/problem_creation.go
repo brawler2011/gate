@@ -30,7 +30,7 @@ func (r *ProblemDraftsRepo) finalizeCreate(ctx context.Context, q *sqlc.Queries,
 	repo := &ProblemsRepo{queries: q}
 	for _, c := range created {
 		draft := c.Draft
-		if err := repo.CreateProblem(ctx, &model.CreateProblemParams{ID: draft.ProblemID, OrganizationID: org, Title: draft.Title, ShortName: draft.ShortName, Visibility: model.ProblemVisibilityPrivate}); err != nil {
+		if err := repo.CreateProblem(ctx, &model.CreateProblemParams{ID: draft.ProblemID, OrganizationID: org, Title: draft.Title, ShortName: draft.ShortName, Visibility: model.ProblemVisibilityPrivate, ForkedFromID: c.ForkedFromID}); err != nil {
 			return err
 		}
 		if err := repo.CreateProblemMember(ctx, &model.CreateProblemMemberParams{ProblemID: draft.ProblemID, UserID: user, Role: accessmodel.ProblemOwner}); err != nil {

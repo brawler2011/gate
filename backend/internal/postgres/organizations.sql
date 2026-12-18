@@ -124,3 +124,21 @@ SELECT COUNT(*)
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1;
+
+-- name: ListOrganizationProblemShares :many
+SELECT o.id, o.login, o.name, s.created_at
+FROM organization_problem_shares s
+JOIN organizations o ON o.id = s.target_org_id
+WHERE s.owner_org_id = $1
+ORDER BY s.created_at DESC, o.login;
+
+-- name: AddOrganizationProblemShare :exec
+INSERT INTO organization_problem_shares (owner_org_id, target_org_id)
+VALUES ($1, $2)
+ON CONFLICT (owner_org_id, target_org_id) DO NOTHING
+RETURNING pg_notify('gate_access', 'all');
+
+-- name: RemoveOrganizationProblemShare :execrows
+DELETE FROM organization_problem_shares
+WHERE owner_org_id = $1 AND target_org_id = $2
+RETURNING pg_notify('gate_access', 'all');
