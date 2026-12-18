@@ -36,8 +36,16 @@ func (r *OrganizationsRepo) GetContestFolderByID(ctx context.Context, id uuid.UU
 	return mapContestFolder(row, []organizationsmodel.ContestFolderTeam{}), nil
 }
 
-func (r *OrganizationsRepo) ListContestFolders(ctx context.Context, orgID uuid.UUID) ([]organizationsmodel.ContestFolder, error) {
-	rows, err := r.q.ListContestFoldersByOrganization(ctx, orgID)
+func (r *OrganizationsRepo) ListContestFolders(ctx context.Context, orgID uuid.UUID, showAll bool) ([]organizationsmodel.ContestFolder, error) {
+	viewer, all, err := (Access{q: r.q}).visibility(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.q.ListContestFoldersByOrganization(ctx, sqlc.ListContestFoldersByOrganizationParams{
+		OrganizationID: orgID,
+		ViewerID:       viewer,
+		All:            all || showAll,
+	})
 	if err != nil {
 		return nil, dbError("list contest folders", err)
 	}

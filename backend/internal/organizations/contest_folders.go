@@ -17,10 +17,11 @@ func (uc *OrganizationsUseCase) ListContestFolders(ctx context.Context, orgLogin
 	if err != nil {
 		return nil, err
 	}
-	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationView); err != nil {
+	a, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationView)
+	if err != nil {
 		return nil, err
 	}
-	return uc.repo.ListContestFolders(ctx, org.ID)
+	return uc.repo.ListContestFolders(ctx, org.ID, a.Can(accessmodel.OrganizationCreate))
 }
 
 func (uc *OrganizationsUseCase) CreateContestFolder(ctx context.Context, orgLogin string, input organizationsmodel.CreateContestFolderInput) (uuid.UUID, error) {

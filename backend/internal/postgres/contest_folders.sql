@@ -7,9 +7,21 @@ RETURNING *;
 SELECT * FROM contest_folders WHERE id = $1;
 
 -- name: ListContestFoldersByOrganization :many
-SELECT * FROM contest_folders
-WHERE organization_id = $1
-ORDER BY archived ASC, created_at ASC, id ASC;
+SELECT f.* FROM contest_folders f
+WHERE f.organization_id = sqlc.arg('organization_id')::uuid
+  AND (
+    sqlc.arg('all')::boolean
+    OR EXISTS (
+      SELECT 1
+      FROM contests c
+      LEFT JOIN contest_folders cf ON cf.id = c.folder_id
+      LEFT JOIN contest_access a ON a.contest_id = c.id AND a.user_id = sqlc.arg('viewer_id')::uuid
+      WHERE c.organization_id = f.organization_id
+        AND (c.folder_id = f.id OR cf.parent_id = f.id)
+        AND (c.visibility = 'public' OR a.role IS NOT NULL)
+    )
+  )
+ORDER BY f.archived ASC, f.created_at ASC, f.id ASC;
 
 -- name: ListContestFolderTeamsByOrganization :many
 SELECT ft.folder_id, ft.team_id, ft.role, t.name AS team_name, t.slug AS team_slug, t.archived AS team_archived

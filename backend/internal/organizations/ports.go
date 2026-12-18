@@ -30,7 +30,7 @@ type OrganizationsRepo interface {
 	ListJoinRequests(ctx context.Context, orgID uuid.UUID, status *string) ([]organizationsmodel.OrganizationJoinRequest, error)
 
 	ListProblemShares(ctx context.Context, ownerOrgID uuid.UUID) ([]organizationsmodel.ProblemShare, error)
-	ListContestFolders(ctx context.Context, orgID uuid.UUID) ([]organizationsmodel.ContestFolder, error)
+	ListContestFolders(ctx context.Context, orgID uuid.UUID, showAll bool) ([]organizationsmodel.ContestFolder, error)
 }
 
 type TeamsRepo interface {
