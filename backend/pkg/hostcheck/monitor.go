@@ -35,7 +35,9 @@ type Monitor struct {
 	Probes func(ctx context.Context, n int) ([]sandbox.Probe, error)
 	// Calibrate runs once the host passes the other checks and reports why the host is unfit, if any.
 	Calibrate func(ctx context.Context) []string
-	Logger    *slog.Logger
+	// OnChange runs after initial checks finish or a later check fails.
+	OnChange func()
+	Logger   *slog.Logger
 
 	mu      sync.Mutex
 	checked bool
@@ -85,19 +87,26 @@ func (m *Monitor) WaitReady(ctx context.Context) bool {
 // Admit closes judging if a hypervisor stole time from the judge cores or they were throttled since the last call.
 func (m *Monitor) Admit(ctx context.Context) bool {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if !m.checked || len(m.reasons) > 0 {
+		m.mu.Unlock()
 		return false
 	}
 	now, err := m.Host.counters(m.Cores)
 	if err != nil {
 		m.fail(ctx, []string{err.Error()})
+		m.mu.Unlock()
+		m.notify()
 		return false
 	}
 	reasons := now.changed(m.last, m.Host.maxFrequencyDrift())
 	m.last = now
 	m.fail(ctx, reasons)
-	return len(reasons) == 0
+	m.mu.Unlock()
+	if len(reasons) > 0 {
+		m.notify()
+		return false
+	}
+	return true
 }
 
 func (m *Monitor) Run(ctx context.Context) error {
@@ -123,6 +132,7 @@ func (m *Monitor) Run(ctx context.Context) error {
 	}
 	close(m.ready)
 	m.mu.Unlock()
+	m.notify()
 	if len(reasons) == 0 {
 		m.Logger.InfoContext(ctx, "strict judging host checks passed", "cpus", m.Cores)
 	}
@@ -142,6 +152,9 @@ func (m *Monitor) Run(ctx context.Context) error {
 		m.mu.Lock()
 		m.fail(ctx, reasons)
 		m.mu.Unlock()
+		if len(reasons) > 0 {
+			m.notify()
+		}
 		m.Admit(ctx)
 	}
 	<-ctx.Done()
@@ -192,5 +205,11 @@ func (m *Monitor) fail(ctx context.Context, reasons []string) {
 	m.reasons = append(m.reasons, reasons...)
 	for _, r := range reasons {
 		m.Logger.ErrorContext(ctx, "strict judging host check failed, judging paused until restart", "reason", r)
+	}
+}
+
+func (m *Monitor) notify() {
+	if m.OnChange != nil {
+		m.OnChange()
 	}
 }

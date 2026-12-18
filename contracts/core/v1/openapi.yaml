@@ -719,6 +719,20 @@ paths:
         "200":
           description: OK
           content: {}
+  /admin/status:
+    get:
+      tags: [system]
+      operationId: GetAdminStatus
+      summary: Get worker readiness and queue status
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStatusResponse"
   /organizations/{org_login}/contests/{contest_login}:
     get:
       summary: "Get contest"
@@ -6765,6 +6779,93 @@ components:
         message:
           type: string
           example: Backend is running
+    WorkerStatus:
+      description: "Readiness and heartbeat status of an active worker."
+      type: object
+      required:
+        - id
+        - hostname
+        - mode
+        - ready
+        - reasons
+        - judge_image_digest
+        - concurrency
+        - started_at
+        - last_seen_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-42d3-a456-426614174000
+        hostname:
+          type: string
+          example: judge-01
+        mode:
+          type: string
+          enum: [strict, dirty]
+          example: strict
+        ready:
+          type: boolean
+          example: true
+        reasons:
+          type: array
+          items:
+            type: string
+          example: []
+        judge_image_digest:
+          type: string
+          example: sha256:0123456789abcdef
+        concurrency:
+          type: integer
+          format: int32
+          example: 2
+        started_at:
+          type: string
+          format: date-time
+          example: '2026-01-01T12:00:00Z'
+        last_seen_at:
+          type: string
+          format: date-time
+          example: '2026-01-01T12:05:00Z'
+    QueueStatus:
+      description: "Depth and oldest pending wait time of a background queue."
+      type: object
+      required:
+        - pending
+        - running
+      properties:
+        pending:
+          type: integer
+          format: int64
+          example: 3
+        running:
+          type: integer
+          format: int64
+          example: 1
+        oldest_pending_seconds:
+          type: number
+          format: double
+          example: 12.5
+    AdminStatusResponse:
+      description: "System worker readiness and queue status for administrators."
+      type: object
+      required:
+        - ready
+        - workers
+        - judge_queue
+        - build_queue
+      properties:
+        ready:
+          type: boolean
+          example: true
+        workers:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkerStatus"
+        judge_queue:
+          $ref: "#/components/schemas/QueueStatus"
+        build_queue:
+          $ref: "#/components/schemas/QueueStatus"
     ContestMemberModel:
       description: "Contest member data."
       example:

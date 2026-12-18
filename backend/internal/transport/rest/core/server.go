@@ -41,7 +41,8 @@ type Services struct {
 	Blogs     BlogsUC
 	BlogReads BlogsReader
 
-	Permissions PermissionLoader
+	Permissions  PermissionLoader
+	SystemStatus SystemStatusReader
 }
 
 type CoreServer struct {
