@@ -1,7 +1,11 @@
-import {Flex, Stack, Text, Title} from "@mantine/core";
+"use client";
+
+import {ActionIcon, Stack, Title, Tooltip} from "@mantine/core";
+import {useClipboard} from "@mantine/hooks";
+import {IconCheck, IconCopy} from "@tabler/icons-react";
 import React, {type ReactNode} from "react";
 
-import {ProblemCopyableBlock} from "./ProblemCopyableBlock";
+import classes from "./ProblemSamples.module.css";
 
 interface ProblemSampleItem {
   input: string;
@@ -13,6 +17,28 @@ export interface ProblemSamplesProps {
   title?: string;
 }
 
+const SampleCell = ({value, ariaLabel}: {value: string; ariaLabel: string}): ReactNode => {
+  const clipboard = useClipboard({timeout: 2000});
+
+  return (
+    <div className={classes.sampleCell}>
+      <pre className={classes.code}>{value}</pre>
+      <Tooltip label={clipboard.copied ? "Скопировано!" : "Скопировать"} position="top" withArrow>
+        <ActionIcon
+          variant="subtle"
+          color={clipboard.copied ? "green" : "gray"}
+          onClick={() => clipboard.copy(value)}
+          size="sm"
+          className={classes.copyButton}
+          aria-label={ariaLabel}
+        >
+          {clipboard.copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+        </ActionIcon>
+      </Tooltip>
+    </div>
+  );
+};
+
 export const ProblemSamples = ({
   samples,
   title = "Примеры",
@@ -22,21 +48,26 @@ export const ProblemSamples = ({
   }
 
   return (
-    <Stack gap="xs">
+    <Stack gap="sm">
       <Title order={3}>{title}</Title>
-      <Stack gap="md">
+      <div className={classes.table}>
+        <div className={classes.headerRow}>
+          <div className={classes.headerCell}>Входные данные</div>
+          <div className={classes.headerCell}>Выходные данные</div>
+        </div>
         {samples.map((sample, index) => (
-          <Stack key={index} gap="xs">
-            <Text fw={700} size="sm" c="dimmed">
-              Пример {index + 1}
-            </Text>
-            <Flex gap="md" wrap="wrap">
-              <ProblemCopyableBlock label="Входные данные" value={sample.input} />
-              <ProblemCopyableBlock label="Выходные данные" value={sample.output} />
-            </Flex>
-          </Stack>
+          <div key={index} className={classes.sampleRow}>
+            <SampleCell
+              value={sample.input}
+              ariaLabel={`Скопировать входные данные примера ${index + 1}`}
+            />
+            <SampleCell
+              value={sample.output}
+              ariaLabel={`Скопировать выходные данные примера ${index + 1}`}
+            />
+          </div>
         ))}
-      </Stack>
+      </div>
     </Stack>
   );
 };
