@@ -34,7 +34,14 @@ FROM contests c JOIN organizations o ON o.id = c.organization_id
     AND (sqlc.arg('search')::text = '' OR c.title ILIKE '%' || sqlc.arg('search')::text || '%')
     AND (sqlc.arg('visibility')::text = '' OR c.visibility::text = sqlc.arg('visibility')::text)
     AND (sqlc.narg('team_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM contest_teams link WHERE link.contest_id = c.id AND link.team_id = sqlc.narg('team_id')::uuid))
-    AND (sqlc.narg('folder_id')::uuid IS NULL OR c.folder_id = sqlc.narg('folder_id')::uuid)
+    AND (
+      sqlc.narg('folder_id')::uuid IS NULL
+      OR c.folder_id = sqlc.narg('folder_id')::uuid
+      OR EXISTS (
+        SELECT 1 FROM contest_folders f
+        WHERE f.id = c.folder_id AND f.parent_id = sqlc.narg('folder_id')::uuid
+      )
+    )
 ORDER BY CASE WHEN sqlc.arg('sort_by')::text IN ('', 'created_at') AND sqlc.arg('sort_order')::text = 'asc' THEN c.created_at END ASC,
     CASE WHEN sqlc.arg('sort_by')::text IN ('', 'created_at') AND sqlc.arg('sort_order')::text <> 'asc' THEN c.created_at END DESC,
     CASE WHEN sqlc.arg('sort_by')::text = 'updated_at' AND sqlc.arg('sort_order')::text = 'asc' THEN c.updated_at END ASC,

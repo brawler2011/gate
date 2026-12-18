@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   Group,
+  Menu,
   Modal,
   NavLink,
   Paper,
@@ -18,6 +19,7 @@ import {notifications} from "@mantine/notifications";
 import {
   IconArchive,
   IconArchiveOff,
+  IconDotsVertical,
   IconFolder,
   IconFolderPlus,
   IconTrash,
@@ -213,34 +215,34 @@ export const ContestFoldersPanel = ({
       return null;
     }
     return (
-      <Group gap={2} wrap="nowrap" onClick={(e) => e.stopPropagation()}>
-        <ActionIcon
-          size="xs"
-          variant="subtle"
-          title="Команды папки"
-          onClick={() => setTeamsModalFolder(folder)}
-        >
-          <IconUsers size={14} />
-        </ActionIcon>
-        <ActionIcon
-          size="xs"
-          variant="subtle"
-          color="gray"
-          title={folder.archived ? "Восстановить из архива" : "В архив"}
-          onClick={() => void handleToggleArchive(folder)}
-        >
-          {folder.archived ? <IconArchiveOff size={14} /> : <IconArchive size={14} />}
-        </ActionIcon>
-        <ActionIcon
-          size="xs"
-          variant="subtle"
-          color="red"
-          title="Удалить папку"
-          onClick={() => void handleDelete(folder)}
-        >
-          <IconTrash size={14} />
-        </ActionIcon>
-      </Group>
+      <Menu position="bottom-end" withinPortal>
+        <Menu.Target>
+          <ActionIcon
+            size="sm"
+            variant="subtle"
+            color="gray"
+            title="Действия с папкой"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <IconDotsVertical size={15} />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+          <Menu.Item leftSection={<IconUsers size={14} />} onClick={() => setTeamsModalFolder(folder)}>
+            Команды папки
+          </Menu.Item>
+          <Menu.Item
+            leftSection={folder.archived ? <IconArchiveOff size={14} /> : <IconArchive size={14} />}
+            onClick={() => void handleToggleArchive(folder)}
+          >
+            {folder.archived ? "Восстановить из архива" : "В архив"}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={() => void handleDelete(folder)}>
+            Удалить папку
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
     );
   };
 
