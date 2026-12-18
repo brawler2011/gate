@@ -193,27 +193,31 @@ export const ContestMonitorTable = ({
         <Table verticalSpacing="sm" className={classes.table}>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th style={{width: "50px"}}>№</Table.Th>
+              <Table.Th className={classes.thCenter} style={{width: "52px"}}>№</Table.Th>
               <Table.Th>Название</Table.Th>
               {byPoints ? (
-                <Table.Th className={classes.thCenter} style={{width: "70px"}}>
+                <Table.Th className={classes.thCenter} style={{width: "76px"}}>
                   Баллы
                 </Table.Th>
               ) : (
                 <>
-                  <Table.Th className={classes.thCenter} style={{width: "50px"}}>
+                  <Table.Th className={classes.thCenter} style={{width: "56px"}}>
                     =
                   </Table.Th>
-                  <Table.Th className={classes.thCenter} style={{width: "80px"}}>
+                  <Table.Th className={classes.thCenter} style={{width: "84px"}}>
                     Штраф
                   </Table.Th>
                 </>
               )}
-              {showLast && <Table.Th className={classes.thCenter}>Последний AC</Table.Th>}
+              {showLast && (
+                <Table.Th className={classes.thCenter} style={{width: "128px"}}>
+                  Последний AC
+                </Table.Th>
+              )}
               {problems.map((p) => {
                 const letter = numberToLetters(p.ordinal);
                 return (
-                  <Table.Th key={p.problem_id} className={classes.thCenter} style={{width: "70px"}}>
+                  <Table.Th key={p.problem_id} className={`${classes.thCenter} ${classes.problemColHeader}`} style={{width: "82px"}}>
                     <Tooltip label={p.title} withArrow>
                       <Link
                         to={`/${orgLogin}/${contestLogin}/${letter}`}
@@ -237,13 +241,15 @@ export const ContestMonitorTable = ({
 
               return (
                 <Table.Tr key={`${item.user_id}:${item.virtual ? "virtual" : "official"}`}>
-                  <Table.Td>{item.rank || index + 1}</Table.Td>
+                  <Table.Td className={`${classes.tdCenter} ${classes.rankCell}`}>
+                    {item.rank || index + 1}
+                  </Table.Td>
                   <Table.Td>
-                    <Group gap={6} wrap="nowrap">
+                    <Group gap={8} align="baseline" wrap="nowrap">
                       <Text fw={500} size="sm">
                         {item.username}
                       </Text>
-                      {item.virtual && <Badge size="xs" variant="light" color="violet" tt="none">виртуально</Badge>}
+                      {item.virtual && <span className={classes.virtualLabel}>виртуально</span>}
                     </Group>
                   </Table.Td>
                   {byPoints ? (
@@ -286,15 +292,19 @@ export const ContestMonitorTable = ({
                     const timeStr = formatTimeMinutes(res.time_minutes);
 
                     if (res.solved) {
-                      let label = failed > 0 ? `+${failed}` : "+";
-                      if (hasPending) {
-                        label = `${label} ${pending}?`;
-                      }
-                      const cellClass = hasPending ? classes.cellFrozenPending : classes.cellSolved;
+                      const solvedLabel = failed > 0 ? `+${failed}` : "+";
                       return (
                         <Table.Td key={prob.problem_id} className={classes.tdCenter}>
-                          <div className={cellClass}>
-                            <span>{label}</span>
+                          <div className={classes.cellStack}>
+                            <span className={classes.cellInline}>
+                              <span className={classes.cellSolved}>{solvedLabel}</span>
+                              {hasPending && (
+                                <>
+                                  {" "}
+                                  <span className={classes.cellFrozenPending}>{pending}?</span>
+                                </>
+                              )}
+                            </span>
                             {timeStr && <span className={classes.cellTime}>{timeStr}</span>}
                           </div>
                         </Table.Td>
@@ -302,14 +312,18 @@ export const ContestMonitorTable = ({
                     }
 
                     if (hasPending) {
-                      let label = `?${pending}`;
-                      if (failed > 0) {
-                        label = `-${failed} ${pending}?`;
-                      }
                       return (
                         <Table.Td key={prob.problem_id} className={classes.tdCenter}>
-                          <div className={classes.cellFrozenPending}>
-                            <span>{label}</span>
+                          <div className={classes.cellInline}>
+                            {failed > 0 && (
+                              <>
+                                <span className={classes.cellFailed}>-{failed}</span>
+                                {" "}
+                              </>
+                            )}
+                            <span className={classes.cellFrozenPending}>
+                              {failed > 0 ? `${pending}?` : `?${pending}`}
+                            </span>
                           </div>
                         </Table.Td>
                       );
@@ -331,7 +345,7 @@ export const ContestMonitorTable = ({
               );
             })}
 
-            <Table.Tr>
+            <Table.Tr className={`${classes.summaryRow} ${classes.summaryRowFirst}`}>
               <Table.Td />
               <Table.Td>
                 <Text className={classes.summaryLabelSolved}>Сдали</Text>
@@ -347,7 +361,7 @@ export const ContestMonitorTable = ({
                 </Table.Td>
               ))}
             </Table.Tr>
-            <Table.Tr>
+            <Table.Tr className={classes.summaryRow}>
               <Table.Td />
               <Table.Td>
                 <Text className={classes.summaryLabelAttempted}>Пытались</Text>

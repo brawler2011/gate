@@ -225,13 +225,15 @@ export const ContestFoldersPanel = ({
       <Menu position="bottom-end" withinPortal>
         <Menu.Target>
           <ActionIcon
-            size="sm"
+            size={30}
+            radius="xs"
             variant="subtle"
             color="gray"
             title="Действия с папкой"
+            style={{marginRight: -6, marginTop: -4, marginBottom: -4}}
             onClick={(e) => e.stopPropagation()}
           >
-            <IconDotsVertical size={14} />
+            <IconDotsVertical size={15} />
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
@@ -295,9 +297,9 @@ export const ContestFoldersPanel = ({
 
   return (
     <Paper withBorder radius="md" p="xs">
-      <Stack gap={4}>
-        <Group justify="space-between" align="center" px={6} py={2}>
-          <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+      <Stack gap={2}>
+        <Group justify="space-between" align="center" px={8} py={4}>
+          <Text size="xs" fw={600} c="dimmed">
             Папки
           </Text>
           {org.permissions.create && (

@@ -1,18 +1,18 @@
 .navContainer {
   position: relative;
   width: 100%;
-  max-width: 1920px;
+  max-width: var(--gate-header-max, 100%);
   margin: 0 auto;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   min-width: 0;
   padding-top: 0;
 }
 
 .tabList {
   display: flex;
-  align-items: flex-end;
-  gap: 0;
+  align-items: center;
+  gap: 4px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -24,23 +24,26 @@
   gap: 6px;
   white-space: nowrap;
   text-decoration: none;
-  color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-1));
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
-  padding: 5px var(--mantine-spacing-sm);
-  border-bottom: 2px solid transparent;
-  transition: border-color 120ms ease, color 120ms ease;
+  color: var(--gate-text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 6px 11px 6px 7px;
+  border-radius: var(--gate-radius-sm);
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
   flex-shrink: 0;
 }
 
 .tabLink:hover {
-  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+  background-color: var(--gate-bg-hover);
+  color: var(--gate-text-primary);
   text-decoration: none;
 }
 
 .tabLinkActive {
-  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
-  border-bottom-color: var(--mantine-color-blue-6);
+  background-color: var(--gate-bg-active);
+  color: var(--gate-text-primary);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--gate-border);
 }
 
 .tabBadge {
@@ -56,40 +59,37 @@
   justify-content: center;
   white-space: nowrap;
   height: auto;
-  padding: 5px var(--mantine-spacing-sm);
+  padding: 6px 11px;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--gate-radius-sm);
   background-color: transparent;
-  color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-1));
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
+  color: var(--gate-text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
   flex-shrink: 0;
 }
 
 .moreButton:hover {
-  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+  background-color: var(--gate-bg-hover);
+  color: var(--gate-text-primary);
 }
 
 .moreButton[data-opened] {
-  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
-  border-bottom-color: var(--mantine-color-blue-6);
+  background-color: var(--gate-bg-active);
+  color: var(--gate-text-primary);
+  box-shadow: inset 0 0 0 1px var(--gate-border);
 }
 
 .menuItemActive {
-  background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  background-color: var(--gate-bg-active);
   font-weight: 600;
 }
 
 @media (max-width: $mantine-breakpoint-sm) {
-  .navContainer {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
   .tabLink,
   .moreButton {
-    font-size: 12px;
+    font-size: 12.5px;
   }
 }

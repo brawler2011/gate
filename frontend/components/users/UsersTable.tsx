@@ -1,4 +1,4 @@
-import {ActionIcon, Group, Select, Stack, Table, Text} from "@mantine/core";
+import {ActionIcon, Box, Group, Select, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconFileCode, IconSettings} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
@@ -87,78 +87,87 @@ export const UsersTable = ({users, pagination, page, search, role, onRefresh}: P
 
   return (
     <>
-      <Table striped highlightOnHover style={{tableLayout: "fixed"}}>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th style={{width: "25%"}}>Имя пользователя</Table.Th>
-            <Table.Th style={{width: "25%"}}>ID</Table.Th>
-            <Table.Th style={{width: "20%"}}>Роль</Table.Th>
-            <Table.Th style={{width: "15%"}}>Дата создания</Table.Th>
-            <Table.Th style={{width: "15%"}}>Действия</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {users.map((user: UserModel) => (
-            <Table.Tr
-              key={user.id}
-              onClick={(e) => {
-                const target = e.target as HTMLElement;
-                if (target.closest('button') || target.closest('.mantine-Select-root') || target.closest('.mantine-ActionIcon-root')) {
-                  return;
-                }
-                navigate(`/@${user.username}`);
-              }}
-              style={{cursor: "pointer"}}
-            >
-              <Table.Td style={{maxWidth: 0, overflow: "hidden"}}>{user.username}</Table.Td>
-              <Table.Td style={{maxWidth: 0, overflow: "hidden"}}>
-                <TruncatedWithCopy value={user.id} />
-              </Table.Td>
-              <Table.Td style={{maxWidth: 0, overflow: "hidden"}} onClick={(e) => e.stopPropagation()}>
-                <Select
-                  size="xs"
-                  value={user.role}
-                  disabled={updatingId === user.id}
-                  data={[
-                    {value: "user", label: "Пользователь"},
-                    {value: "admin", label: "Администратор"},
-                  ]}
-                  onChange={(val) => {
-                    if (val && val !== user.role) {
-                      handleRoleChange(user, val);
-                    }
-                  }}
-                  style={{maxWidth: 150}}
-                />
-              </Table.Td>
-              <Table.Td style={{maxWidth: 0, overflow: "hidden"}}>
-                {new Date(user.created_at).toLocaleDateString("ru-RU")}
-              </Table.Td>
-              <Table.Td style={{maxWidth: 0, overflow: "hidden"}} onClick={(e) => e.stopPropagation()}>
-                <Group gap="xs">
-                  <ActionIcon
-                    variant="subtle"
-                    color="blue"
-                    title="Редактировать пользователя"
-                    onClick={() => navigate(`/admin/users/${user.username}`)}
-                  >
-                    <IconSettings size={18} />
-                  </ActionIcon>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    title="Посмотреть посылки пользователя"
-                    onClick={() => navigate(`/admin/submissions?userId=${user.id}`)}
-                  >
-                    <IconFileCode size={18} />
-                  </ActionIcon>
-                </Group>
-              </Table.Td>
-
+      <Box
+        style={{
+          border: "1px solid var(--gate-border)",
+          borderRadius: "var(--gate-radius-md)",
+          backgroundColor: "var(--gate-bg-page)",
+          overflow: "hidden",
+        }}
+      >
+        <Table striped highlightOnHover style={{tableLayout: "fixed"}}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th style={{width: "25%"}}>Имя пользователя</Table.Th>
+              <Table.Th style={{width: "25%"}}>ID</Table.Th>
+              <Table.Th style={{width: "20%"}}>Роль</Table.Th>
+              <Table.Th style={{width: "15%"}}>Дата создания</Table.Th>
+              <Table.Th style={{width: "15%"}}>Действия</Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {users.map((user: UserModel) => (
+              <Table.Tr
+                key={user.id}
+                onClick={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.closest('button') || target.closest('.mantine-Select-root') || target.closest('.mantine-ActionIcon-root')) {
+                    return;
+                  }
+                  navigate(`/@${user.username}`);
+                }}
+                style={{cursor: "pointer"}}
+              >
+                <Table.Td style={{maxWidth: 0, overflow: "hidden"}}>{user.username}</Table.Td>
+                <Table.Td style={{maxWidth: 0, overflow: "hidden"}}>
+                  <TruncatedWithCopy value={user.id} />
+                </Table.Td>
+                <Table.Td style={{maxWidth: 0, overflow: "hidden"}} onClick={(e) => e.stopPropagation()}>
+                  <Select
+                    size="xs"
+                    value={user.role}
+                    disabled={updatingId === user.id}
+                    data={[
+                      {value: "user", label: "Пользователь"},
+                      {value: "admin", label: "Администратор"},
+                    ]}
+                    onChange={(val) => {
+                      if (val && val !== user.role) {
+                        handleRoleChange(user, val);
+                      }
+                    }}
+                    style={{maxWidth: 150}}
+                  />
+                </Table.Td>
+                <Table.Td style={{maxWidth: 0, overflow: "hidden"}}>
+                  {new Date(user.created_at).toLocaleDateString("ru-RU")}
+                </Table.Td>
+                <Table.Td style={{maxWidth: 0, overflow: "hidden"}} onClick={(e) => e.stopPropagation()}>
+                  <Group gap="xs">
+                    <ActionIcon
+                      variant="subtle"
+                      color="blue"
+                      title="Редактировать пользователя"
+                      onClick={() => navigate(`/admin/users/${user.username}`)}
+                    >
+                      <IconSettings size={18} />
+                    </ActionIcon>
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      title="Посмотреть посылки пользователя"
+                      onClick={() => navigate(`/admin/submissions?userId=${user.id}`)}
+                    >
+                      <IconFileCode size={18} />
+                    </ActionIcon>
+                  </Group>
+                </Table.Td>
+
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Box>
 
       {totalPages > 1 && (
         <Stack align="center" gap="md">

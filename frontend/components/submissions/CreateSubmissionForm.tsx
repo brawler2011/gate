@@ -220,20 +220,21 @@ const CreateSubmissionForm = ({
         onDragLeave={handleDragLeave}
         data-dragging={isDragging}
       >
-        <Group justify="space-between" gap="xs" wrap="nowrap">
-          <div style={{flex: 1, minWidth: 0}}>
+        <Group justify={problemSelect ? "flex-start" : "space-between"} gap="sm" wrap="wrap">
+          <div style={problemSelect ? {flex: "1 1 260px", maxWidth: 380, minWidth: 0} : {flex: 1, minWidth: 0}}>
             {problemSelect || languageSelect}
           </div>
           {problemSelect && (
-            <div style={{flex: 1, minWidth: 0, display: "flex", justifyContent: "center"}}>
+            <div style={{flex: "0 1 240px", minWidth: 180}}>
               {languageSelect}
             </div>
           )}
-          <div style={problemSelect ? {flex: 1, display: "flex", justifyContent: "flex-end"} : {flexShrink: 0}}>
+          <div style={{flexShrink: 0}}>
             <Button
               component="label"
-              variant="subtle"
-              leftSection={<IconPaperclip size={16} />}
+              variant="default"
+              size="sm"
+              leftSection={<IconPaperclip size={15} />}
               classNames={{
                 label: classes.pinFileLabel,
                 section: classes.pinFileSection,
@@ -304,14 +305,28 @@ const CreateSubmissionForm = ({
           )}
         </div>
 
-        <Button
-          type="submit"
-          loading={isPending}
-          disabled={disabled || !selected}
-          color={APP_COLORS.submissions}
-        >
-          Отправить решение
-        </Button>
+        {large ? (
+          <Group justify="flex-end">
+            <Button
+              type="submit"
+              size="md"
+              loading={isPending}
+              disabled={disabled || !selected}
+              color={APP_COLORS.actions.primary}
+            >
+              Отправить решение
+            </Button>
+          </Group>
+        ) : (
+          <Button
+            type="submit"
+            loading={isPending}
+            disabled={disabled || !selected}
+            color={APP_COLORS.actions.primary}
+          >
+            Отправить решение
+          </Button>
+        )}
       </Stack>
     </form>
   );

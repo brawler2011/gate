@@ -112,14 +112,12 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
   return (
     <Box style={{maxWidth: "100%", margin: "0 auto"}}>
       <Paper
-        shadow="sm"
-        p="md"
+        p="lg"
         withBorder
-        bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))"
         style={{
-          borderRadius: "var(--mantine-radius-md)",
-          borderColor:
-            "light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-5))",
+          borderRadius: "var(--gate-radius-md)",
+          backgroundColor: "transparent",
+          borderColor: "var(--gate-border-subtle)",
         }}
       >
         {selectedProblem?.type === "output-only" ? (

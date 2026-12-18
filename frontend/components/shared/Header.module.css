@@ -1,15 +1,16 @@
 .header {
-    min-height: 48px;
-    padding-left: var(--mantine-spacing-md);
-    padding-right: var(--mantine-spacing-md);
+  min-height: 58px;
+  padding-top: 8px;
+  padding-left: 24px;
+  padding-right: 24px;
 }
 
 .headerTop {
-    height: 48px;
+  height: 46px;
 }
 
 .headerWithSecondaryNav .headerTop {
-    height: 44px;
+  height: 44px;
 }
 
 /* stylelint-disable block-no-empty -- Preserve CSS module exports consumed by Header. */
@@ -22,146 +23,143 @@
 /* stylelint-enable block-no-empty */
 
 .logoLink {
-    display: flex;
-    align-items: center;
-    height: 40px;
-    text-decoration: none;
-    color: var(--mantine-color-text);
-    flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  text-decoration: none;
+  color: var(--gate-text-primary);
+  flex-shrink: 0;
 }
 
 .brandingGroup {
-    min-width: 0;
-    max-width: min(50vw, 640px);
+  min-width: 0;
+  max-width: min(50vw, 680px);
 }
 
 .brandTitleLink {
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-    color: var(--mantine-color-text);
-    min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--gate-text-primary);
+  min-width: 0;
 }
 
 .brandTitleLink:hover {
-    text-decoration: underline;
+  text-decoration: none;
+  opacity: 0.85;
 }
 
 .brandTitleText {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: var(--mantine-font-size-xl);
-    font-weight: 700;
-    max-width: min(24vw, 280px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  max-width: min(24vw, 300px);
 }
 
 .organizationCrumb {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .organizationSlash {
-    color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
-    font-size: var(--mantine-font-size-lg);
-    line-height: 1;
+  color: var(--gate-text-muted);
+  font-size: 16px;
+  line-height: 1;
 }
 
 .organizationLink {
-    color: var(--mantine-color-text);
-    text-decoration: none;
-    font-weight: 600;
-    font-size: var(--mantine-font-size-md);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: min(24vw, 280px);
+  color: var(--gate-text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(26vw, 340px);
 }
 
 .organizationLink:hover {
-    text-decoration: underline;
+  color: var(--gate-text-primary);
+  text-decoration: none;
 }
 
 .logoImage {
-    filter: none !important;
-    color: transparent !important;
+  filter: none !important;
+  color: transparent !important;
+  width: 34px;
+  height: 34px;
 }
 
 .link {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    padding-left: var(--mantine-spacing-sm);
-    padding-right: var(--mantine-spacing-sm);
-    text-decoration: none;
-    color: var(--mantine-color-text);
-    font-weight: 600;
-    font-size: var(--mantine-font-size-md);
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: var(--mantine-spacing-sm);
+  padding-right: var(--mantine-spacing-sm);
+  text-decoration: none;
+  color: var(--gate-text-secondary);
+  font-weight: 500;
+  font-size: var(--mantine-font-size-sm);
+  border-radius: var(--gate-radius-sm);
 
-    @mixin hover {
-        background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
-    }
-
-    @media (max-width: $mantine-breakpoint-sm) {
-        padding-left: var(--mantine-spacing-sm);
-        padding-right: var(--mantine-spacing-sm);
-    }
+  @mixin hover {
+    background-color: var(--gate-bg-hover);
+    color: var(--gate-text-primary);
+  }
 }
 
 .icon {
-    width: 22px;
-    height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .secondaryNavSection {
-    position: relative;
-    padding-top: 0;
-    padding-bottom: 0;
+  position: relative;
+  padding-top: 8px;
+  padding-bottom: 10px;
 }
 
 .headerWithSecondaryNav .secondaryNavSection {
-    padding-top: 0;
+  padding-top: 8px;
 }
 
 @media (max-width: $mantine-breakpoint-sm) {
-    .brandingGroup {
-        max-width: calc(100vw - 185px);
-    }
+  .header {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
 
-    .organizationLink {
-        max-width: 40vw;
-        font-size: var(--mantine-font-size-sm);
-    }
+  .brandingGroup {
+    max-width: calc(100vw - 185px);
+  }
 
-    .secondaryNavSection {
-        padding-top: 0;
-        padding-bottom: 0;
-    }
-
-    .headerWithSecondaryNav .secondaryNavSection {
-        padding-top: 0;
-        padding-bottom: 0;
-    }
+  .organizationLink {
+    max-width: 40vw;
+    font-size: var(--mantine-font-size-sm);
+  }
 }
 
 .dark {
-    @mixin dark {
-        display: none;
-    }
+  @mixin dark {
+    display: none;
+  }
 
-    @mixin light {
-        display: block;
-    }
+  @mixin light {
+    display: block;
+  }
 }
 
 .light {
-    @mixin light {
-        display: none;
-    }
+  @mixin light {
+    display: none;
+  }
 
-    @mixin dark {
-        display: block;
-    }
+  @mixin dark {
+    display: block;
+  }
 }

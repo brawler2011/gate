@@ -35,10 +35,11 @@ const Layout = ({
       zIndex: "auto",
     },
     main: {
+      paddingTop: `var(--gate-page-pt, 16px)`,
       paddingBottom: `var(--mantine-spacing-lg)`,
     },
   },
-  paddingConfig = "md",
+  paddingConfig = "sm",
 }: LayoutProps): ReactNode => {
   return (
     <AppShell

@@ -102,7 +102,7 @@ export const OrgContestsTab = ({
 
   return (
     <Group align="flex-start" gap="md" wrap="wrap">
-      <Box w={{base: "100%", md: 260}}>
+      <Box w={{base: "100%", md: 272}}>
         <ContestFoldersPanel
           org={org}
           selectedFolderId={selectedFolderId}
@@ -111,30 +111,28 @@ export const OrgContestsTab = ({
       </Box>
 
       <Stack gap="md" style={{flex: 1, minWidth: 0}}>
-        <Group justify="space-between" align="center">
+        <Group justify="space-between" align="center" gap="sm" wrap="nowrap">
           <Input
             placeholder="Поиск контестов..."
             leftSection={<IconSearch size={16} />}
             value={searchValue}
             onChange={(event) => setSearchValue(event.currentTarget.value)}
-            radius="md"
+            radius="sm"
             size="md"
             style={{flex: 1}}
           />
-          <Group gap="sm">
-            <OrgJoinButton org={org} isAuthenticated={isAuthenticated} isMember={isMember} />
-            {org.permissions.create && (
-              <Button
-                title="Создать новый контест"
-                onClick={() => setCreateOpened(true)}
-                size="md"
-                leftSection={<IconPlus size={18} />}
-                radius="md"
-              >
-                Создать контест
-              </Button>
-            )}
-          </Group>
+          <OrgJoinButton org={org} isAuthenticated={isAuthenticated} isMember={isMember} />
+          {org.permissions.create && (
+            <Button
+              title="Создать новый контест"
+              onClick={() => setCreateOpened(true)}
+              size="md"
+              leftSection={<IconPlus size={18} />}
+              radius="sm"
+            >
+              Создать контест
+            </Button>
+          )}
         </Group>
 
         {contests.length === 0 ? (

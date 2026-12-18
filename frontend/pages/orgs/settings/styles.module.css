@@ -1,7 +1,7 @@
 .manageLayout {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: 20px;
   width: 100%;
 }
 
@@ -11,11 +11,11 @@
 }
 
 .contentPanel {
-  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-5));
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
-  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--gate-border-subtle);
+  background-color: transparent;
+  border-radius: var(--gate-radius-md);
   overflow: hidden;
-  padding: var(--mantine-spacing-md);
+  padding: 20px 24px;
 }
 
 @media (max-width: $mantine-breakpoint-sm) {

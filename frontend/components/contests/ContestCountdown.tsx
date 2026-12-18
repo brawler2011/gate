@@ -134,7 +134,7 @@ const TimeBlock = ({value, label}: TimeBlockProps) => {
           {value}
         </Text>
       </Paper>
-      <Text size="xs" c="dimmed" fw={600} tt="uppercase">
+      <Text size="xs" c="dimmed" fw={500}>
         {label}
       </Text>
     </Stack>

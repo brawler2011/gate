@@ -14,14 +14,13 @@ export const SectionPaper = ({title, actions, children}: Props): ReactNode => {
   return (
     <Paper
       withBorder
-      p="lg"
+      p="md"
       radius="md"
-      style={{borderColor: "var(--mantine-color-default-border)"}}
     >
-      <Stack gap="md">
+      <Stack gap="sm">
         {(title || actions) && (
           <Group justify="space-between" wrap="nowrap" gap="sm">
-            <Text fw={600} size="sm" tt="uppercase" c="dimmed" style={{letterSpacing: "0.05em"}}>
+            <Text fw={600} size="sm" c="dimmed">
               {title}
             </Text>
             {actions}

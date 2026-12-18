@@ -1,4 +1,4 @@
-import {Container, Paper, Stack} from "@mantine/core";
+import {Container, Stack} from "@mantine/core";
 import {useLoaderData, redirect, Navigate} from "react-router-dom";
 
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
@@ -84,25 +84,12 @@ const Page = (): ReactNode => {
     <Container size="xl" pb="xl">
       <title>Мои посылки</title>
       {contestData?.contest ? (
-        <Paper
-          withBorder
-          p="sm"
-          w="100%"
-          shadow="sm"
-          radius="md"
-          style={{
-            backgroundColor: "light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))",
-            borderColor: "light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-5))",
-          }}
-        >
-          <Stack gap="md">
-            <SubmissionsListClient
-              selection={selection}
-              showUser={false}
-            />
-
-          </Stack>
-        </Paper>
+        <Stack gap="md">
+          <SubmissionsListClient
+            selection={selection}
+            showUser={false}
+          />
+        </Stack>
       ) : (
         <ErrorDisplay error={{status: 404}} />
       )}

@@ -116,13 +116,12 @@ export const SubmissionsListClient = ({
   return (
     <>
       {canRejudge && filter.orgLogin && filter.contestLogin && (
-        <Group justify="flex-end" mb="xs">
+        <Group justify="flex-end" mb="xs" gap="xs">
           {filter.problemId && (
             <Button
-              size="xs"
-              variant="outline"
-              color="orange"
-              leftSection={<IconRefresh size="0.9rem" />}
+              size="sm"
+              variant="default"
+              leftSection={<IconRefresh size={15} color="var(--mantine-color-orange-5)" />}
               onClick={() =>
                 setModalState({type: "problem", problemId: filter.problemId!})
               }
@@ -131,11 +130,15 @@ export const SubmissionsListClient = ({
             </Button>
           )}
           <Button
-            size="xs"
-            variant="outline"
-            color="red"
-            leftSection={<IconRefresh size="0.9rem" />}
+            size="sm"
+            variant="default"
+            leftSection={<IconRefresh size={15} color="var(--mantine-color-red-5)" />}
             onClick={() => setModalState({type: "all"})}
+            styles={{
+              root: {
+                transition: "border-color 120ms ease, background-color 120ms ease",
+              },
+            }}
           >
             Перетестировать все решения
           </Button>

@@ -249,7 +249,7 @@ export const Header = ({
         <div className={classes.headerTop}>
           <Group
             h="100%"
-            maw="1920px"
+            maw="var(--gate-header-max, 100%)"
             mx="auto"
             wrap="nowrap"
             justify="space-between"
@@ -337,11 +337,11 @@ export const Header = ({
                 <Button
                   component={Link}
                   to="/admin"
-                  variant="filled"
+                  variant="default"
+                  size="xs"
                   visibleFrom="sm"
-                  color={APP_COLORS.admin}
                 >
-                  ADMIN
+                  Админ
                 </Button>
               )}
               <ActionIcon
@@ -350,17 +350,19 @@ export const Header = ({
                     computedColorScheme === "light" ? "dark" : "light",
                   )
                 }
-                variant="default"
-                size="input-sm"
+                variant="subtle"
+                color="gray"
+                size={36}
+                radius="xl"
                 aria-label="Toggle color scheme"
               >
                 <IconSun
                   className={cx(classes.icon, classes.light)}
-                  stroke={1.5}
+                  size={20}
                 />
                 <IconMoon
                   className={cx(classes.icon, classes.dark)}
-                  stroke={1.5}
+                  size={20}
                 />
               </ActionIcon>
               <Profile user={user} />

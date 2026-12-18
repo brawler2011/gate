@@ -1,108 +1,136 @@
+.tableWrapper {
+  overflow-x: auto;
+  border: 1px solid var(--gate-border);
+  border-radius: var(--gate-radius-md);
+  background-color: var(--gate-bg-page);
+}
+
 .table {
-    width: 100%;
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 .table th,
 .table td {
-    white-space: nowrap;
+  white-space: nowrap;
+}
+
+.table thead tr th {
+  background-color: var(--gate-bg-table-header);
+  color: var(--gate-text-table-header);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gate-border-table-header);
+}
+
+.table tbody tr td {
+  font-size: 14px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--gate-border-subtle);
+  vertical-align: middle;
+}
+
+.table tbody tr:first-child td {
+  border-top: none;
+}
+
+.table tbody tr:nth-child(even) {
+  background-color: var(--gate-bg-zebra);
+}
+
+.table tbody tr:hover {
+  background-color: var(--gate-bg-hover);
 }
 
 .row {
-    cursor: pointer;
+  cursor: pointer;
 }
 
 /* Long problem titles and language names shrink instead of widening the table. */
 .truncate {
-    max-width: 16rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .numeric {
-    font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Fits live "Тест N" progress so the column does not jump while judging. */
 .colVerdict {
-    width: 7.5rem;
+  width: 7.5rem;
 }
 
 .colActions {
-    width: 1%;
+  width: 1%;
 }
 
 .progressText {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    gap: 8px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--mantine-color-gray-7);
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-}
-
-[data-mantine-color-scheme="dark"] .progressText {
-    color: var(--mantine-color-gray-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gate-text-secondary);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .queueText {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--mantine-color-gray-6);
-    white-space: nowrap;
-}
-
-[data-mantine-color-scheme="dark"] .queueText {
-    color: var(--mantine-color-gray-5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gate-text-muted);
+  white-space: nowrap;
 }
 
 .rowHighlight {
-    animation: highlightFade 2s ease-out forwards;
+  animation: highlightFade 2s ease-out forwards;
 }
 
 @keyframes highlightFade {
-    0% {
-        background-color: var(--mantine-color-blue-light);
-    }
+  0% {
+    background-color: var(--gate-bg-active);
+  }
 
-    100% {
-        background-color: transparent;
-    }
+  100% {
+    background-color: transparent;
+  }
 }
 
 .rowNew {
-    animation: slideInFade 0.4s ease-out forwards;
+  animation: slideInFade 0.4s ease-out forwards;
 }
 
 @keyframes slideInFade {
-    0% {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
 
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .rowHighlight {
-        animation: none;
-        background-color: var(--mantine-color-blue-light);
-    }
+  .rowHighlight {
+    animation: none;
+    background-color: var(--gate-bg-active);
+  }
 
-    .rowNew {
-        animation: none;
-        opacity: 1;
-        transform: none;
-    }
-
+  .rowNew {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }

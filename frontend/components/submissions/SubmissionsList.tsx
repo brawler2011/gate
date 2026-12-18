@@ -252,40 +252,42 @@ const SubmissionsList = ({
 
   return (
     <>
-      <TableScrollContainer minWidth={720}>
-        <Table className={styles.table} highlightOnHover verticalSpacing={6}>
-          <TableThead>
-            <TableTr>
-              <TableTh>Когда</TableTh>
-              {showUser && <TableTh>Кто</TableTh>}
-              <TableTh>Задача</TableTh>
-              <TableTh>Язык</TableTh>
-              <TableTh ta="center" className={styles.colVerdict}>Вердикт</TableTh>
-              <TableTh ta="right">Время</TableTh>
-              <TableTh ta="right">Память</TableTh>
-              <TableTh className={styles.colActions} />
-            </TableTr>
-          </TableThead>
-          <TableTbody>
-            {submissions.map((submission) => (
-              <SubmissionRow
-                key={submission.id}
-                submission={submission}
-                isHighlighted={highlightedIds.has(submission.id)}
-                isNew={submission.isNew ?? false}
-                canRejudge={canRejudge}
-                onRejudgeSubmission={onRejudgeSubmission}
-                rejudgingId={rejudgingId}
-                showUser={showUser}
-                onOpenDetails={(id) => setSelectedSubmissionId(id)}
-                onOpenSanctionModal={(actionType, sub) =>
-                  setSanctionState({actionType, submission: sub})
-                }
-              />
-            ))}
-          </TableTbody>
-        </Table>
-      </TableScrollContainer>
+      <div className={styles.tableWrapper}>
+        <TableScrollContainer minWidth={720}>
+          <Table className={styles.table} highlightOnHover>
+            <TableThead>
+              <TableTr>
+                <TableTh>Когда</TableTh>
+                {showUser && <TableTh>Кто</TableTh>}
+                <TableTh>Задача</TableTh>
+                <TableTh>Язык</TableTh>
+                <TableTh ta="center" className={styles.colVerdict}>Вердикт</TableTh>
+                <TableTh ta="right">Время</TableTh>
+                <TableTh ta="right">Память</TableTh>
+                <TableTh className={styles.colActions} />
+              </TableTr>
+            </TableThead>
+            <TableTbody>
+              {submissions.map((submission) => (
+                <SubmissionRow
+                  key={submission.id}
+                  submission={submission}
+                  isHighlighted={highlightedIds.has(submission.id)}
+                  isNew={submission.isNew ?? false}
+                  canRejudge={canRejudge}
+                  onRejudgeSubmission={onRejudgeSubmission}
+                  rejudgingId={rejudgingId}
+                  showUser={showUser}
+                  onOpenDetails={(id) => setSelectedSubmissionId(id)}
+                  onOpenSanctionModal={(actionType, sub) =>
+                    setSanctionState({actionType, submission: sub})
+                  }
+                />
+              ))}
+            </TableTbody>
+          </Table>
+        </TableScrollContainer>
+      </div>
       {submissions.length === 0 && (
         <Text c="dimmed" ta="center" py="md">
           Посылок нет

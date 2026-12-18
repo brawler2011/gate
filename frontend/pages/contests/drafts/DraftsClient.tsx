@@ -183,10 +183,10 @@ export const DraftsClient = ({
         </Box>
       )}
 
-      <Grid gutter="lg">
+      <Grid gutter="lg" align="stretch">
         <Grid.Col span={{base: 12, md: 7}}>
-          <Paper withBorder p="md" radius="md" shadow="xs">
-            <Stack gap="md">
+          <Paper withBorder p="md" radius="md" h="100%" style={{display: "flex", flexDirection: "column"}}>
+            <Stack gap="md" style={{flex: 1}}>
               <Group justify="flex-start" wrap="wrap" gap="xs">
                 <Button
                   leftSection={<IconDeviceFloppy size="1.1rem" />}
@@ -198,7 +198,7 @@ export const DraftsClient = ({
                 </Button>
                 <Tooltip label="Копировать код из редактора">
                   <Button
-                    variant="light"
+                    variant="default"
                     leftSection={editorCopied ? <IconCheck size="1.1rem" /> : <IconCopy size="1.1rem" />}
                     onClick={() => handleCopyCode(code)}
                     disabled={!code.trim()}
@@ -215,14 +215,15 @@ export const DraftsClient = ({
                 minRows={20}
                 autosize
                 className={classes.codeTextarea}
+                style={{flex: 1}}
               />
             </Stack>
           </Paper>
         </Grid.Col>
 
         <Grid.Col span={{base: 12, md: 5}}>
-          <Paper withBorder p="md" radius="md" shadow="xs" style={{minHeight: 400}}>
-            <Stack gap="sm">
+          <Paper withBorder p="md" radius="md" h="100%" style={{display: "flex", flexDirection: "column"}}>
+            <Stack gap="sm" style={{flex: 1}}>
               <Group justify="space-between" wrap="wrap">
                 <Group gap="xs">
                   <IconFileCode size="1.2rem" />
