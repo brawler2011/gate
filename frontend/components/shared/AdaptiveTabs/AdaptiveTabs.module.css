@@ -4,33 +4,48 @@
   max-width: var(--gate-header-max, 100%);
   margin: 0 auto 0 -11px;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   min-width: 0;
   padding-top: 0;
 }
 
 .tabList {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  gap: 2px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
 }
 
 .tabLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
   text-decoration: none;
-  color: var(--gate-text-muted);
+  color: var(--gate-text-secondary);
   font-size: 13.5px;
   font-weight: 500;
-  padding: 6px 11px;
-  border-radius: var(--gate-radius-sm);
-  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+  line-height: 1.25;
+  padding: 8px 11px;
+  border-radius: var(--gate-radius-sm) var(--gate-radius-sm) 0 0;
+  transition: color 120ms ease, background-color 120ms ease;
   flex-shrink: 0;
+}
+
+.tabLink svg {
+  color: var(--gate-text-muted);
+  transition: color 120ms ease;
+}
+
+.tabLinkActive {
+  color: var(--gate-text-primary);
+}
+
+.tabLinkActive svg {
+  color: var(--gate-text-primary);
 }
 
 .tabLink:hover {
@@ -39,11 +54,18 @@
   text-decoration: none;
 }
 
-.tabLinkActive {
-  background-color: var(--gate-bg-active);
+.tabLink:hover svg {
   color: var(--gate-text-primary);
-  font-weight: 500;
-  box-shadow: inset 0 0 0 1px var(--gate-border);
+}
+
+.tabLinkActive::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--gate-accent);
 }
 
 .tabBadge {
@@ -59,15 +81,16 @@
   justify-content: center;
   white-space: nowrap;
   height: auto;
-  padding: 6px 11px;
+  padding: 8px 11px;
   border: none;
-  border-radius: var(--gate-radius-sm);
+  border-radius: var(--gate-radius-sm) var(--gate-radius-sm) 0 0;
   background-color: transparent;
-  color: var(--gate-text-muted);
+  color: var(--gate-text-secondary);
   font-size: 13.5px;
   font-weight: 500;
+  line-height: 1.25;
   cursor: pointer;
-  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+  transition: color 120ms ease, background-color 120ms ease;
   flex-shrink: 0;
 }
 
@@ -79,7 +102,6 @@
 .moreButton[data-opened] {
   background-color: var(--gate-bg-active);
   color: var(--gate-text-primary);
-  box-shadow: inset 0 0 0 1px var(--gate-border);
 }
 
 .menuItemActive {

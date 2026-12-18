@@ -1,37 +1,42 @@
 .header {
-  min-height: 58px;
-  padding-top: 8px;
+  min-height: 48px;
+  padding-top: 0;
   padding-left: 24px;
   padding-right: 24px;
 }
 
+.headerWithSecondaryNav {
+  padding-top: 4px;
+}
+
 .headerTop {
-  height: 46px;
+  height: 48px;
 }
 
 .headerWithSecondaryNav .headerTop {
-  height: 44px;
+  height: 40px;
 }
 
-/* stylelint-disable block-no-empty -- Preserve CSS module exports consumed by Header. */
 .leftSection {
+  flex: 1;
+  min-width: 0;
 }
 
 .rightSection {
+  flex-shrink: 0;
 }
-
-/* stylelint-enable block-no-empty */
 
 .logoLink {
   display: flex;
   align-items: center;
-  height: 36px;
+  height: 30px;
   text-decoration: none;
   color: var(--gate-text-primary);
   flex-shrink: 0;
 }
 
 .brandingGroup {
+  flex: 1;
   min-width: 0;
   max-width: min(50vw, 680px);
 }
@@ -91,8 +96,8 @@
 .logoImage {
   filter: none !important;
   color: transparent !important;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
 }
 
 .link {
@@ -120,12 +125,12 @@
 
 .secondaryNavSection {
   position: relative;
-  padding-top: 8px;
-  padding-bottom: 10px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .headerWithSecondaryNav .secondaryNavSection {
-  padding-top: 8px;
+  padding-top: 0;
 }
 
 @media (max-width: $mantine-breakpoint-sm) {
@@ -135,12 +140,29 @@
   }
 
   .brandingGroup {
-    max-width: calc(100vw - 185px);
+    max-width: 100%;
+  }
+
+  .hideOnMobileCrumb {
+    display: none;
+  }
+
+  .brandTitleText {
+    font-size: 15px;
+    max-width: 100%;
+  }
+
+  .organizationCrumb {
+    flex: 1;
+    min-width: 0;
+    gap: 6px;
   }
 
   .organizationLink {
-    max-width: 40vw;
-    font-size: var(--mantine-font-size-sm);
+    max-width: 100%;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gate-text-primary);
   }
 }
 

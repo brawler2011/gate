@@ -1,7 +1,7 @@
 .tableContainer {
   border-radius: var(--gate-radius-md);
   border: 1px solid var(--gate-border);
-  overflow: hidden;
+  overflow-x: auto;
   background-color: var(--gate-bg-page);
 }
 
@@ -73,4 +73,19 @@
   text-align: center;
   font-weight: 600;
   color: var(--gate-text-secondary);
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .thead tr th {
+    padding: 9px 10px;
+  }
+
+  .tbody tr td {
+    padding: 9px 10px;
+  }
+
+  .positionCell {
+    width: 38px;
+    font-size: 14.5px;
+  }
 }

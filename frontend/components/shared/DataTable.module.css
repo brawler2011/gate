@@ -2,7 +2,7 @@
   border-radius: var(--gate-radius-md);
   border: 1px solid var(--gate-border);
   background-color: var(--gate-bg-page);
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .table {
@@ -54,6 +54,7 @@
   font-weight: 500;
   font-size: 14px;
   color: var(--gate-text-primary);
+  min-width: 160px;
 }
 
 .metaCell {
@@ -79,4 +80,14 @@
 
 .actionsCell {
   width: 80px;
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .thead tr th {
+    padding: 9px 12px;
+  }
+
+  .tbody tr td {
+    padding: 9px 12px;
+  }
 }
