@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// FormatVersion is written by Gate; author packages may omit it.
-const FormatVersion = "2.0"
+// FormatVersion is the gfmt specification version required in problem.yaml.
+const FormatVersion = "1.0"
 
 func TestOutputNames(name string) []string {
 	var candidates []string

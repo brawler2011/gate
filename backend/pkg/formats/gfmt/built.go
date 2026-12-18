@@ -1,8 +1,10 @@
 package gfmt
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -26,7 +28,9 @@ func OpenBuilt(dir string) (*Built, error) {
 		return nil, fmt.Errorf("read problem.yaml: %w", err)
 	}
 	var p *Problem
-	if err := yaml.Unmarshal(data, &p); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&p); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("parse problem.yaml: %w", err)
 	}
 	if p == nil {
@@ -92,12 +96,6 @@ func (p *Problem) CheckBuilt(regular func(string) error) error {
 	}
 	roles := map[string]int{}
 	for path, source := range p.Sources {
-		if strings.HasPrefix(path, GraderFolder+"/") {
-			if err := regular(path); err != nil {
-				return err
-			}
-			continue
-		}
 		if strings.Count(path, "/") != 1 {
 			continue
 		}

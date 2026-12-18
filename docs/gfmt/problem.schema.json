@@ -1,0 +1,516 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/brawler2011/gate/main/docs/gfmt/problem.schema.json",
+  "title": "Gate Problem Package Manifest (gfmt 1.0)",
+  "description": "Schema for problem.yaml in a Gate problem package (gfmt 1.0), covering both author packages and built packages.",
+  "type": "object",
+  "required": [
+    "format_version",
+    "title",
+    "type",
+    "grading",
+    "limits",
+    "testset"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Package format version. Required to identify gfmt 1.0."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Default problem title."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "interactive",
+        "communication",
+        "output-only"
+      ],
+      "description": "Execution model for participant solutions."
+    },
+    "grading": {
+      "type": "string",
+      "enum": [
+        "pass-fail",
+        "points"
+      ],
+      "description": "Scoring mode: all-or-nothing (pass-fail) or partial/subtask points."
+    },
+    "max_score": {
+      "$ref": "#/$defs/points",
+      "description": "Built-package only: total maximum score of a points problem, written by Gate for the judge and recomputed on import."
+    },
+    "limits": {
+      "$ref": "#/$defs/limits"
+    },
+    "input_file": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional file name for solution input; omit for standard input."
+    },
+    "output_file": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional file name for solution output; omit for standard output."
+    },
+    "allow_stdio": {
+      "type": "boolean",
+      "description": "When true alongside input_file/output_file, solutions may also use standard input/output."
+    },
+    "processes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8,
+      "description": "Number of concurrent solution processes for communication problems (1..8)."
+    },
+    "passes": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 32,
+      "description": "Maximum number of passes for multi-pass standard or interactive problems (2..32)."
+    },
+    "solution_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Module or class name under which graders import the participant solution."
+    },
+    "checker": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of a built-in system checker (e.g. wcmp, ncmp, fcmp, rcmp4, yesno). Omit when providing a custom checker file under checkers/."
+    },
+    "main_solution": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Filename under solutions/ used to generate answers for tests without an explicit answer."
+    },
+    "system_library": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "System library filenames (e.g. testlib.h) provided by Gate under lib/ without copying them into the author package."
+    },
+    "statements": {
+      "type": "object",
+      "description": "Per-language statement metadata keyed by BCP 47 / ISO language tag (e.g. en, ru). Section .tex files live under statements/<lang>/<section>.tex.",
+      "additionalProperties": {
+        "$ref": "#/$defs/statement"
+      }
+    },
+    "testset": {
+      "$ref": "#/$defs/rootGroup"
+    },
+    "solutions": {
+      "type": "object",
+      "description": "Expected verdicts (and optional scores) for files under solutions/, keyed by filename.",
+      "additionalProperties": {
+        "$ref": "#/$defs/expectation"
+      }
+    },
+    "sources": {
+      "type": "object",
+      "description": "Per-file metadata overrides keyed by package-relative path (e.g. checkers/checker.cpp, validators/val.cpp, lib/testlib.h).",
+      "additionalProperties": {
+        "$ref": "#/$defs/source"
+      }
+    }
+  },
+  "$defs": {
+    "points": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "Non-negative score with up to two fractional digits."
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "memory_mb"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "time_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Time limit in milliseconds. May be omitted in author packages when time_rule is set; always present in built packages."
+        },
+        "memory_mb": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Memory limit in megabytes."
+        },
+        "time_rule": {
+          "$ref": "#/$defs/timeRule"
+        }
+      }
+    },
+    "timeRule": {
+      "type": "object",
+      "required": [
+        "accepted_factor",
+        "tle_factor",
+        "resolution_ms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "accepted_factor": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Multiplier applied to the slowest accepted solution runtime to derive time_ms (1..100)."
+        },
+        "tle_factor": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Required margin factor for TLE solutions relative to time_ms (1..100)."
+        },
+        "resolution_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Rounding granularity in milliseconds for derived time_ms."
+        }
+      }
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Localized title overriding the top-level title for this language."
+        },
+        "pdf": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Asset filename under assets/ holding the full statement as a PDF."
+        }
+      }
+    },
+    "rootGroup": {
+      "type": "object",
+      "description": "Root testset group. Must not specify name or requires.",
+      "additionalProperties": false,
+      "properties": {
+        "aggregate": {
+          "$ref": "#/$defs/aggregation"
+        },
+        "stop_on_failure": {
+          "type": "boolean",
+          "description": "Stop scoring remaining tests/subgroups in this group after the first failure."
+        },
+        "feedback": {
+          "$ref": "#/$defs/feedback"
+        },
+        "checker_args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra arguments appended to the checker/interactor for this group's direct tests."
+        },
+        "validator_args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra arguments appended to validators for this group's direct tests."
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/test"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique group/subtask name."
+        },
+        "aggregate": {
+          "$ref": "#/$defs/aggregation"
+        },
+        "stop_on_failure": {
+          "type": "boolean",
+          "description": "Stop scoring remaining tests/subgroups in this group after the first failure."
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Names of groups that must pass completely (transitively) for this group to score."
+        },
+        "feedback": {
+          "$ref": "#/$defs/feedback"
+        },
+        "checker_args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra arguments appended to the checker/interactor for this group's direct tests."
+        },
+        "validator_args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra arguments appended to validators for this group's direct tests."
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/test"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      }
+    },
+    "aggregation": {
+      "type": "string",
+      "enum": [
+        "sum",
+        "min",
+        "max",
+        "avg"
+      ],
+      "description": "How child test/subgroup scores are combined (default: sum)."
+    },
+    "feedback": {
+      "type": "string",
+      "enum": [
+        "complete",
+        "icpc",
+        "points",
+        "none"
+      ],
+      "description": "Contest feedback policy for this group's direct tests (default: complete)."
+    },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-based global test number. Assigned automatically on import if omitted; required in built packages."
+        },
+        "points": {
+          "$ref": "#/$defs/points",
+          "description": "Points awarded for passing this test in a points problem."
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Input filename relative to tests/."
+        },
+        "generate": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Generator command line (generator stem + args; pipe | chains generators)."
+        },
+        "generate_file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File written by the generator to use as test input instead of stdout."
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Answer filename relative to tests/. If omitted for static tests, auto-detected via .out/.ans/.a/.output."
+        },
+        "answer_solution": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filename under solutions/ whose output produces the answer for this test."
+        },
+        "sample": {
+          "type": "boolean",
+          "description": "Marks this test as a sample shown in the statement."
+        },
+        "pretest": {
+          "type": "boolean",
+          "description": "Marks this test as a pretest."
+        },
+        "statement_input": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filename relative to tests/ shown in the statement instead of the sample's actual input."
+        },
+        "statement_output": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filename relative to tests/ shown in the statement instead of the sample's actual answer."
+        }
+      }
+    },
+    "solutionVerdict": {
+      "type": "string",
+      "enum": [
+        "OK",
+        "WA",
+        "PE",
+        "TLE",
+        "ILE",
+        "MLE",
+        "OLE",
+        "RE",
+        "FAIL",
+        "POINTS",
+        "CE"
+      ]
+    },
+    "expectation": {
+      "description": "Expected outcome for a solution: a single verdict, a list of allowed verdicts, or an object with verdicts and optional points.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/solutionVerdict"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/solutionVerdict"
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "verdicts"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "verdicts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/solutionVerdict"
+              }
+            },
+            "points": {
+              "$ref": "#/$defs/points"
+            }
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Explicit sandbox language ID; if omitted, inferred from the file extension."
+        },
+        "auto_update": {
+          "type": "boolean",
+          "description": "For files under lib/ or program subfolders matching a system library: true replaces with the current system file on import; false pins the packaged copy."
+        },
+        "adapter": {
+          "type": "string",
+          "minLength": 1,
+          "description": "System adapter name (under adapters/ in built packages) for running a checker, interactor, or validator of another format."
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Default command-line arguments passed to this checker, interactor, or validator."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "For validators: restricts validation to tests in these groups (empty means all tests)."
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/programTest"
+          },
+          "description": "Unit tests for a checker or validator."
+        }
+      }
+    },
+    "programTest": {
+      "type": "object",
+      "required": [
+        "input",
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Input filename relative to tests/."
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Checker test only: contestant output filename relative to tests/."
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Checker test only: jury answer filename relative to tests/."
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "OK",
+            "WA",
+            "PE",
+            "FAIL",
+            "POINTS",
+            "valid",
+            "invalid"
+          ],
+          "description": "Expected verdict: OK/WA/PE/FAIL/POINTS for checker tests, or valid/invalid for validator tests."
+        },
+        "points": {
+          "$ref": "#/$defs/points",
+          "description": "Checker test only: expected partial score when verdict is POINTS."
+        },
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Validator test only: group name passed to the validator."
+        }
+      }
+    }
+  }
+}
