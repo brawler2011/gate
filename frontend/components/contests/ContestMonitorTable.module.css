@@ -73,19 +73,19 @@
   background-color: var(--gate-bg-hover);
 }
 
-.problemColHeader {
+.table thead tr th.problemColHeader {
   font-family: var(--mantine-font-family-monospace);
-  font-size: 13.5px !important;
-  font-weight: 700 !important;
+  font-size: 13.5px;
+  font-weight: 700;
   min-width: 78px;
 }
 
-.thCenter {
-  text-align: center !important;
+.table thead tr th.thCenter {
+  text-align: center;
 }
 
-.tdCenter {
-  text-align: center !important;
+.table tbody tr td.tdCenter {
+  text-align: center;
 }
 
 .rankCell {
@@ -146,12 +146,13 @@
   margin-top: 2px;
 }
 
-.summaryRow {
-  background-color: transparent !important;
+.table tbody tr.summaryRow,
+.table tbody tr.summaryRow:hover {
+  background-color: transparent;
 }
 
 .table tbody tr.summaryRowFirst td {
-  border-top: 1px solid var(--gate-border-table-header) !important;
+  border-top: 1px solid var(--gate-border-table-header);
 }
 
 .summaryLabelSolved {

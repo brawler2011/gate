@@ -137,7 +137,7 @@ export const AdminContestsTable = ({contests, onDeleteContest}: AdminContestsTab
                   </Table.Td>
                   <Table.Td>
                     <Badge
-                      variant="filled"
+                      variant="light"
                       color={visibilityDisplay.color}
                       tt="none"
                       size="sm"

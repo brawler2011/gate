@@ -176,7 +176,6 @@ body {
 
 /* Sidebar NavLink: clean neutral active state */
 .mantine-NavLink-root {
-  border-radius: var(--gate-radius-sm) !important;
   color: var(--gate-text-secondary);
   font-weight: 500;
   transition: background-color 100ms ease, color 100ms ease;
@@ -240,8 +239,8 @@ body {
 .mantine-Badge-root[data-variant="outline"]:not([data-circle]) {
   display: inline-flex;
   align-items: center;
-  background: transparent !important;
-  border: none !important;
+  background: transparent;
+  border: none;
   padding-inline: 0;
   color: var(--gate-text-primary);
   gap: 6px;
