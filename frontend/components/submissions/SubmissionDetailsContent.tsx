@@ -1,4 +1,5 @@
 import {ActionIcon, Alert, Badge, Box, Button, Card, Divider, Group, ScrollArea, SimpleGrid, Stack, Table, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Title, Tooltip} from "@mantine/core";
+import {useClipboard} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconAlertCircle, IconAlertTriangle, IconBan, IconCheck, IconCopy, IconDownload, IconFileCode, IconInfoCircle, IconLockOpen, IconRefresh} from "@tabler/icons-react";
 import React, {useState, type ReactNode} from "react";
@@ -7,7 +8,7 @@ import {Link} from "react-router-dom";
 import {CodeBlock} from "@/components/shared/CodeBlock";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {languageName, OUTPUTS_LANGUAGE, useLanguages} from "@/lib/languages";
-import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
+import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateString, SubmissionState, TimeBeautify} from "@/lib/lib";
 
 import {SubmissionKindBadge} from "./SubmissionKindBadge";
 import {SubmissionSanctionsModal, type SanctionActionType} from "./SubmissionSanctionsModal";
@@ -112,7 +113,7 @@ const TestDataBlock = ({title, data, filename, badgeLabel, badgeColor}: TestData
           m={0}
           p="xs"
           style={{
-            fontFamily: "monospace",
+            fontFamily: "var(--mantine-font-family-monospace)",
             fontSize: "12px",
             whiteSpace: "pre-wrap",
             wordBreak: "break-all",
@@ -135,13 +136,11 @@ export const SubmissionDetailsContent = ({
   isRejudging,
 }: SubmissionDetailsContentProps): ReactNode => {
   const languages = useLanguages();
-  const [copiedCode, setCopiedCode] = useState(false);
+  const clipboard = useClipboard({timeout: 2000});
   const [sanctionAction, setSanctionAction] = useState<SanctionActionType | null>(null);
 
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(submission.submission ?? "");
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
+    clipboard.copy(submission.submission ?? "");
     notifications.show({
       title: "Успех",
       message: "Исходный код скопирован",
@@ -154,7 +153,7 @@ export const SubmissionDetailsContent = ({
   const failedDetails = testDetails?.failed_test_details;
   const compilerOutput = testDetails?.compiler_output;
   const compilationReason = testDetails?.compilation_reason;
-  const verdict = submission.state === 101 && compilationReason
+  const verdict = submission.state === SubmissionState.COMPILATION_ERROR && compilationReason
     ? compilationReasons[compilationReason]
     : StateString(submission.state, submission.failed_test, submission.pretests);
   const tests = testDetails?.tests;
@@ -268,7 +267,7 @@ export const SubmissionDetailsContent = ({
 
               {submission.organization_login && submission.contest_login && (
                 <>
-                  {submission.state === 300 ? (
+                  {submission.state === SubmissionState.DISQUALIFIED ? (
                     <Button
                       variant="outline"
                       color="blue"
@@ -352,13 +351,13 @@ export const SubmissionDetailsContent = ({
             m={0}
             p="sm"
             style={{
-              fontFamily: "monospace",
+              fontFamily: "var(--mantine-font-family-monospace)",
               fontSize: "12px",
               whiteSpace: "pre-wrap",
               wordBreak: "break-all",
               backgroundColor: "var(--gate-bg-editor)",
               border: "1px solid var(--gate-border)",
-              color: "#ff8787",
+              color: "var(--mantine-color-red-text)",
               borderRadius: "var(--gate-radius-sm)",
             }}
           >
@@ -547,12 +546,12 @@ export const SubmissionDetailsContent = ({
             <Button
               size="xs"
               variant="light"
-              color={copiedCode ? "green" : "blue"}
-              leftSection={copiedCode ? <IconCheck size={14} /> : <IconCopy size={14} />}
+              color={clipboard.copied ? "green" : "blue"}
+              leftSection={clipboard.copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
               onClick={handleCopyCode}
               disabled={submission.submission === undefined}
             >
-              {copiedCode ? "Скопировано!" : "Копировать код"}
+              {clipboard.copied ? "Скопировано!" : "Копировать код"}
             </Button>
           </Group>
 

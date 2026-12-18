@@ -1,5 +1,4 @@
 import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, Modal, NumberInput, Select, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
-import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
 import {useInfiniteQuery, useQueryClient} from "@tanstack/react-query";
@@ -9,6 +8,7 @@ import {useRevalidator} from "react-router-dom";
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
+import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {api, unwrap} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
@@ -116,11 +116,27 @@ export const ProblemsSection = ({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
-  const [searchResults, setSearchResults] = useState<corev1.ProblemsListItemModel[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
+  const {
+    searchQuery,
+    setSearchQuery,
+    results: autocompleteData,
+    rawResults: searchResults,
+    searching,
+    selectedId: selectedProblemId,
+    selectOption: setSelectedProblemId,
+    reset: resetProblemSearch,
+  } = useEntitySearch<corev1.ProblemsListItemModel>({
+    searchFn: async (query) => {
+      const {data: response, error} = await api.GET("/problems", {
+        params: {query: {page: 1, pageSize: 10, search: query}},
+      });
+      if (error) {
+        return [];
+      }
+      return response?.problems ?? [];
+    },
+    mapToItem: (p) => ({value: p.id, label: p.title}),
+  });
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -138,36 +154,6 @@ export const ProblemsSection = ({
     setSavedProblems(initialProblems);
     setHasUnsavedChanges(false);
   }, [initialProblems]);
-
-  useEffect(() => {
-    const searchProblemsAsync = async () => {
-      if (!debouncedQuery || debouncedQuery.length < 2) {
-        setSearchResults([]);
-        return;
-      }
-
-      setSearching(true);
-      const {data: response, error} = await api.GET("/problems", {
-        params: {
-          query: {
-            page: 1,
-            pageSize: 10,
-            search: debouncedQuery,
-          },
-        },
-      });
-      setSearching(false);
-
-      if (error) {
-        console.error("Failed to search problems:", error);
-        return;
-      }
-
-      setSearchResults(response?.problems || []);
-    };
-
-    searchProblemsAsync();
-  }, [debouncedQuery]);
 
   const handleAddProblem = async () => {
     if (!selectedProblemId) {
@@ -205,8 +191,7 @@ export const ProblemsSection = ({
       message: "Задача добавлена в контест",
     });
 
-    setSearchQuery("");
-    setSelectedProblemId(null);
+    resetProblemSearch();
     void queryClient.invalidateQueries({queryKey: contestQueryKey});
     void queryClient.invalidateQueries({queryKey: bookletsKey});
     void revalidator.revalidate();
@@ -415,11 +400,6 @@ export const ProblemsSection = ({
     void queryClient.invalidateQueries({queryKey: bookletsKey});
     void revalidator.revalidate();
   };
-
-  const autocompleteData = searchResults.map((p) => ({
-    value: p.id,
-    label: p.title,
-  }));
 
   return (
     <>

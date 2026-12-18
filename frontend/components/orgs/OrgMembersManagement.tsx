@@ -1,20 +1,19 @@
-"use client";
-
 import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Modal, Select, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
-import {useDebouncedValue, useDisclosure} from "@mantine/hooks";
+import {useDisclosure} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconMail, IconSend, IconTrash, IconUserCheck, IconUserPlus, IconUsers, IconX} from "@tabler/icons-react";
-import {useCallback, useEffect, useState, type ReactNode} from "react";
+import {useCallback, useState, type ReactNode} from "react";
 
 import {BatchCreateUsersModal} from "@/components/orgs/BatchCreateUsersModal";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
+import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import type {ResolveOrganizationJoinRequestModel, InviteOrganizationMemberRequestModel, OrganizationJoinRequestModel} from "@/contracts/core/v1/schema";
+import type {ResolveOrganizationJoinRequestModel, InviteOrganizationMemberRequestModel, OrganizationJoinRequestModel, UserModel} from "@/contracts/core/v1/schema";
 
 const ROLE_OPTIONS = [
   {label: "Владелец", value: "owner", color: "red"},
@@ -50,11 +49,23 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
 
   const [inviteModalOpened, {open: openInviteModal, close: closeInviteModal}] = useDisclosure(false);
   const [batchModalOpened, setBatchModalOpened] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
-  const [searchResults, setSearchResults] = useState<{value: string; label: string}[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const {
+    searchQuery,
+    setSearchQuery,
+    results: searchResults,
+    searching,
+    selectedId: selectedUserId,
+    selectOption: setSelectedUserId,
+    reset: resetUserSearch,
+  } = useEntitySearch<UserModel>({
+    searchFn: async (query) => {
+      const {data} = await api.GET("/users", {
+        params: {query: {page: 1, pageSize: 10, search: query}},
+      });
+      return data?.users ?? [];
+    },
+    mapToItem: (u) => ({value: u.id, label: u.username}),
+  });
   const [selectedRole, setSelectedRole] = useState<string>("member");
   const [inviting, setInviting] = useState(false);
 
@@ -91,24 +102,6 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
   }, [orgLogin, canManageMembers]);
   const {items: requests, loading: loadingRequests, reload: loadRequests} = useEntityCollection(fetchRequests, false);
 
-  useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-    setSearching(true);
-    api.GET("/users", {
-      params: {
-        query: {page: 1, pageSize: 10, search: debouncedQuery},
-      },
-    }).then(({data}) => {
-      setSearching(false);
-      setSearchResults(
-        (data?.users ?? []).map((u) => ({value: u.id, label: u.username})),
-      );
-    });
-  }, [debouncedQuery]);
-
   const handleInvite = async () => {
     if (!selectedUserId) {
       return;
@@ -136,8 +129,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
       color: "green",
     });
     closeInviteModal();
-    setSearchQuery("");
-    setSelectedUserId(null);
+    resetUserSearch();
     loadInvitations();
   };
 

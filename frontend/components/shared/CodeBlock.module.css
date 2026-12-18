@@ -1,0 +1,41 @@
+.root {
+  width: 100%;
+  margin: 0;
+  padding: 12px 0;
+  background-color: var(--gate-bg-editor);
+  border: 1px solid var(--gate-border);
+  border-radius: var(--gate-radius-sm);
+  color: var(--gate-text-primary);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+.code {
+  display: block;
+  font-family: inherit;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  padding: 0 14px 0 0;
+}
+
+.lineNumber {
+  flex: 0 0 auto;
+  min-width: 3.2em;
+  padding: 0 12px 0 10px;
+  text-align: right;
+  color: var(--gate-text-muted);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.lineContent {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

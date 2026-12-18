@@ -1,5 +1,3 @@
-"use client";
-
 import {Center, Container, Skeleton, Stack, Text, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useQuery} from "@tanstack/react-query";

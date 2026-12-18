@@ -3,15 +3,36 @@ import {refractor, type Syntax} from 'refractor/core';
 
 import type {Root, Element, Text} from 'hast';
 
+export const grammarLoaders: Record<string, () => Promise<{default: Syntax}>> = {
+  c: () => import('refractor/c'),
+  cpp: () => import('refractor/cpp'),
+  csharp: () => import('refractor/csharp'),
+  d: () => import('refractor/d'),
+  go: () => import('refractor/go'),
+  haskell: () => import('refractor/haskell'),
+  java: () => import('refractor/java'),
+  javascript: () => import('refractor/javascript'),
+  kotlin: () => import('refractor/kotlin'),
+  ocaml: () => import('refractor/ocaml'),
+  pascal: () => import('refractor/pascal'),
+  perl: () => import('refractor/perl'),
+  php: () => import('refractor/php'),
+  python: () => import('refractor/python'),
+  ruby: () => import('refractor/ruby'),
+  rust: () => import('refractor/rust'),
+  scala: () => import('refractor/scala'),
+};
+
 const loadGrammar = async (syntax: string): Promise<boolean> => {
   if (refractor.registered(syntax)) {
     return true;
   }
-  if (!/^[a-z0-9-]+$/.test(syntax)) {
+  const loader = grammarLoaders[syntax];
+  if (!loader) {
     return false;
   }
   // Let failed imports reject so the query retries instead of caching plain text.
-  const grammar = await import(`../../node_modules/refractor/lang/${syntax}.js`) as {default: Syntax};
+  const grammar = await loader();
   refractor.register(grammar.default);
   return true;
 };
@@ -73,9 +94,17 @@ const escapeHtml = (str: string): string => {
     .replace(/'/g, '&#039;');
 };
 
-export const highlightCode = (code: string, grammar: string): string => {
+export const highlightAst = (code: string, grammar: string): Root | null => {
   if (!refractor.registered(grammar)) {
+    return null;
+  }
+  return refractor.highlight(code, grammar);
+};
+
+export const highlightCode = (code: string, grammar: string): string => {
+  const ast = highlightAst(code, grammar);
+  if (!ast) {
     return escapeHtml(code);
   }
-  return hastToHtml(refractor.highlight(code, grammar), true);
+  return hastToHtml(ast, true);
 };

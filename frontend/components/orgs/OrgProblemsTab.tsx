@@ -1,5 +1,3 @@
-"use client";
-
 import {Button, Center, Group, Stack, Text, TextInput} from "@mantine/core";
 import {IconPlus, IconSearch} from "@tabler/icons-react";
 import {useMemo, useState} from "react";

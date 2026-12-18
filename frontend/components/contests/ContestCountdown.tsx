@@ -1,5 +1,3 @@
-"use client";
-
 import {Paper, Text, Group, Stack, Title} from "@mantine/core";
 import {useEffect, useState} from "react";
 
@@ -118,7 +116,7 @@ const TimeBlock = ({value, label}: TimeBlockProps) => {
           background: "var(--gate-bg-surface)",
         }}
       >
-        <Text size="2rem" fw={700} style={{fontFamily: "monospace", lineHeight: 1}}>
+        <Text size="2rem" fw={700} style={{fontFamily: "var(--mantine-font-family-monospace)", lineHeight: 1}}>
           {value}
         </Text>
       </Paper>

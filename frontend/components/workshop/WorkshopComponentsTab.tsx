@@ -1,5 +1,3 @@
-"use client";
-
 import {Badge, Box, Button, Code, Grid, Group, MultiSelect, NavLink, NumberInput, ScrollArea, Select, Stack, Text, TextInput} from "@mantine/core";
 import {useState} from "react";
 import {useSearchParams} from "react-router-dom";

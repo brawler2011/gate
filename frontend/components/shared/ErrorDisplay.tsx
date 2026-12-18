@@ -1,6 +1,8 @@
 import {Container, Title, Text, Button, Stack, Paper, Code, Group} from "@mantine/core";
 import {useLocation, Link} from "react-router-dom";
 
+import {loginPath} from "@/lib/routes";
+
 import {RefreshButton} from "./RefreshButton";
 
 import type {ReactNode} from "react";
@@ -42,17 +44,9 @@ const getErrorDisplay = (status: number): { title: string; description: string }
 export const ErrorDisplay = ({error}: Props): ReactNode => {
   const display = getErrorDisplay(error.status);
   const {pathname} = useLocation();
-  const getReturnUrl = () => {
-    if (!pathname || pathname === '/' || pathname.startsWith('/auth')) {
-      return null;
-    }
-    return pathname;
-  };
-  const returnUrl = getReturnUrl();
-  const returnTo = returnUrl ? `?return_to=${encodeURIComponent(returnUrl)}` : '';
 
   return (
-    <Container size="sm" pb="xl">
+    <Container size="sm" py="xl">
       <Paper p="xl" radius="md" withBorder>
         <Stack align="center" gap="lg">
           <Title order={1}>{display.title}</Title>
@@ -67,7 +61,7 @@ export const ErrorDisplay = ({error}: Props): ReactNode => {
 
           <Group>
             {error.status === 401 ? (
-              <Link to={`/auth/login${returnTo}`} style={{textDecoration: 'none'}}>
+              <Link to={loginPath(pathname)} style={{textDecoration: 'none'}}>
                 <Button variant="filled">
                   Войти
                 </Button>

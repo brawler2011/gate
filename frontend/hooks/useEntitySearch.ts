@@ -1,5 +1,3 @@
-"use client";
-
 import {useDebouncedValue} from "@mantine/hooks";
 import {useCallback, useEffect, useRef, useState} from "react";
 

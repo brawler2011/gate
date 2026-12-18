@@ -1,5 +1,3 @@
-"use client";
-
 import {Avatar, Badge, Group, Paper, Stack, Text, Title} from "@mantine/core";
 import {IconCalendar} from "@tabler/icons-react";
 

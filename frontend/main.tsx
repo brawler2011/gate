@@ -6,6 +6,8 @@ import {Providers} from "@/app/providers";
 
 import {appRoutes} from "./app/App";
 
+import "@fontsource-variable/golos-text";
+import "@fontsource-variable/jetbrains-mono";
 import "@mantine/core/styles.css";
 import "@mantine/dropzone/styles.css";
 import "@mantine/notifications/styles.css";

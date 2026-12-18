@@ -9,6 +9,7 @@ import Image from "@/components/shared/Image";
 import {useSession} from "@/contexts/SessionContext";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
+import {registrationPath} from "@/lib/routes";
 
 const LoginPage = (): ReactNode => {
   return (
@@ -189,7 +190,7 @@ const LoginPageContent = () => {
             Ещё нет аккаунта?{" "}
             <Anchor
               component={Link}
-              to={`/auth/registration${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}
+              to={registrationPath(returnTo)}
               fz={14}
               fw={600}
               underline="hover"

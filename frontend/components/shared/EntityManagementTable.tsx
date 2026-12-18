@@ -1,5 +1,3 @@
-"use client";
-
 import {ActionIcon, Badge, Center, Group, Loader, Stack, Table, Text} from "@mantine/core";
 import {IconEdit, IconTrash} from "@tabler/icons-react";
 import React, {type ReactNode} from "react";

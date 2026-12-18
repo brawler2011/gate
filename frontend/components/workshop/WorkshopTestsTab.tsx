@@ -1,5 +1,3 @@
-"use client";
-
 import {ActionIcon, Anchor, Badge, Box, Button, Checkbox, Group, MultiSelect, NumberInput, Select, Stack, Table, Text, TextInput, Tooltip} from "@mantine/core";
 import {IconArrowDown, IconArrowUp, IconPencil, IconTrash} from "@tabler/icons-react";
 import {useState} from "react";

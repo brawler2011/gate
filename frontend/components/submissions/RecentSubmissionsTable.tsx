@@ -1,5 +1,3 @@
-"use client";
-
 import {Loader, Table, Text, Tooltip} from "@mantine/core";
 import {useContext, useState} from "react";
 

@@ -1,5 +1,3 @@
-"use client";
-
 import {AppShell, AppShellFooter, AppShellHeader, AppShellMain, Box} from "@mantine/core";
 import React, {type ReactNode} from "react";
 

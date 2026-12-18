@@ -1,5 +1,3 @@
-"use client";
-
 import {Button, Center, Container, Group, Skeleton, Stack, Text, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconPlus} from "@tabler/icons-react";

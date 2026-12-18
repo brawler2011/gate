@@ -1,5 +1,3 @@
-"use client";
-
 import {Alert, Stack, Title} from "@mantine/core";
 import {IconEyeOff} from "@tabler/icons-react";
 import {type ReactNode} from "react";

@@ -4,7 +4,7 @@ import React, {useEffect, useState, type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
 import {languageName, useLanguages} from "@/lib/languages";
-import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
+import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateString, SubmissionState, TimeBeautify} from "@/lib/lib";
 
 import {SubmissionDetailsModal} from "./SubmissionDetailsModal";
 import {SubmissionKindBadge} from "./SubmissionKindBadge";
@@ -194,7 +194,7 @@ const SubmissionRow = ({
                     </Tooltip>
                   </MenuTarget>
                   <MenuDropdown>
-                    {submission.state === 300 ? (
+                    {submission.state === SubmissionState.DISQUALIFIED ? (
                       <MenuItem
                         color="blue"
                         leftSection={<IconLockOpen size={14} />}

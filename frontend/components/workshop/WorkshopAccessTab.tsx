@@ -1,5 +1,3 @@
-"use client";
-
 import {Container} from "@mantine/core";
 
 import {ProblemMembersManagement} from "@/components/problems/ProblemMembersManagement";

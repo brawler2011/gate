@@ -1,5 +1,3 @@
-"use client";
-
 import {ActionIcon, Alert, Badge, Button, CopyButton, Group, Modal, NumberInput, ScrollArea, Stack, Table, Text, TextInput, Tooltip} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";

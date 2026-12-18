@@ -32,6 +32,17 @@
   --gate-text-muted: #64748b;
   --gate-accent: #2563eb;
   --gate-accent-text: #1d4ed8;
+  --gate-syntax-comment: #008000;
+  --gate-syntax-punctuation: #334155;
+  --gate-syntax-number: #098658;
+  --gate-syntax-keyword: #00f;
+  --gate-syntax-control: #af00db;
+  --gate-syntax-string: #a31515;
+  --gate-syntax-function: #795e26;
+  --gate-syntax-type: #267f99;
+  --gate-syntax-variable: #001080;
+  --gate-syntax-regex: #811f3f;
+  --gate-syntax-escape: #b45309;
 }
 
 [data-mantine-color-scheme="dark"] {
@@ -56,6 +67,17 @@
   --gate-text-muted: #8b95a5;
   --gate-accent: #3b82f6;
   --gate-accent-text: #60a5fa;
+  --gate-syntax-comment: #6a9955;
+  --gate-syntax-punctuation: #d4d4d4;
+  --gate-syntax-number: #b5cea8;
+  --gate-syntax-keyword: #569cd6;
+  --gate-syntax-control: #c586c0;
+  --gate-syntax-string: #ce9178;
+  --gate-syntax-function: #dcdcaa;
+  --gate-syntax-type: #4ec9b0;
+  --gate-syntax-variable: #9cdcfe;
+  --gate-syntax-regex: #d16969;
+  --gate-syntax-escape: #d7ba7d;
 }
 
 /* Base canvas & typography */

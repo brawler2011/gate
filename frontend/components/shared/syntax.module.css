@@ -1,0 +1,87 @@
+.syntax :global(.token.comment),
+.syntax :global(.token.prolog) {
+  color: var(--gate-syntax-comment);
+}
+
+.syntax :global(.token.punctuation),
+.syntax :global(.token.operator) {
+  color: var(--gate-syntax-punctuation);
+}
+
+.syntax :global(.token.property),
+.syntax :global(.token.tag),
+.syntax :global(.token.constant),
+.syntax :global(.token.symbol),
+.syntax :global(.token.inserted),
+.syntax :global(.token.unit),
+.syntax :global(.token.number) {
+  color: var(--gate-syntax-number);
+}
+
+.syntax :global(.token.boolean),
+.syntax :global(.token.entity),
+.syntax :global(.token.keyword),
+.syntax :global(.token.important),
+.syntax :global(.token.macro),
+.syntax :global(.token.punctuation.interpolation-punctuation) {
+  color: var(--gate-syntax-keyword);
+}
+
+.syntax :global(.token.keyword.control-flow),
+.syntax :global(.token.keyword-control-flow),
+.syntax :global(.token.keyword.module),
+.syntax :global(.token.keyword-module),
+.syntax :global(.token.directive),
+.syntax :global(.token.directive-hash),
+.syntax :global(.token.package) {
+  color: var(--gate-syntax-control);
+}
+
+.syntax :global(.token.selector),
+.syntax :global(.token.attr-name),
+.syntax :global(.token.attr-value),
+.syntax :global(.token.string),
+.syntax :global(.token.char),
+.syntax :global(.token.deleted),
+.syntax :global(.token.triple-quoted-string) {
+  color: var(--gate-syntax-string);
+}
+
+.syntax :global(.token.builtin),
+.syntax :global(.token.function),
+.syntax :global(.token.function-variable),
+.syntax :global(.token.function-definition),
+.syntax :global(.token.decorator),
+.syntax :global(.token.annotation) {
+  color: var(--gate-syntax-function);
+}
+
+.syntax :global(.token.class-name),
+.syntax :global(.token.maybe-class-name) {
+  color: var(--gate-syntax-type);
+}
+
+.syntax :global(.token.namespace) {
+  color: var(--gate-syntax-type);
+  opacity: 0.7;
+}
+
+.syntax :global(.token.variable),
+.syntax :global(.token.parameter),
+.syntax :global(.token.property-access),
+.syntax :global(.token.console),
+.syntax :global(.token.interpolation) {
+  color: var(--gate-syntax-variable);
+}
+
+.syntax :global(.token.regex) {
+  color: var(--gate-syntax-regex);
+}
+
+.syntax :global(.token.escape) {
+  color: var(--gate-syntax-escape);
+}
+
+.syntax :global(.token.italic) {
+  font-style: italic;
+}

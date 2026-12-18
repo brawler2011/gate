@@ -1,5 +1,3 @@
-"use client";
-
 import {Badge, Button, Group, PasswordInput, Stack, Table, Text, TextInput, Title} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";

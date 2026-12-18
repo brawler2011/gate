@@ -8,6 +8,7 @@ import logoUrl from "@/assets/gate_logo.svg?no-inline";
 import Image from "@/components/shared/Image";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
+import {loginPath} from "@/lib/routes";
 
 const RegistrationPage = (): ReactNode => {
   return (
@@ -135,7 +136,7 @@ const RegistrationPageContent = () => {
 
                 <Button
                   component={Link}
-                  to={`/auth/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}
+                  to={loginPath(returnTo)}
                   variant="filled"
                   size="sm"
                 >
@@ -204,7 +205,7 @@ const RegistrationPageContent = () => {
                 Уже есть аккаунт?{" "}
                 <Anchor
                   component={Link}
-                  to={`/auth/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`}
+                  to={loginPath(returnTo)}
                   fz={14}
                   fw={600}
                   underline="hover"
