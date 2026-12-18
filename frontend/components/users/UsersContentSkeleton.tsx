@@ -7,7 +7,7 @@ import type {ReactNode} from "react";
 
 export const UsersContentSkeleton = (): ReactNode => {
   return (
-    <Container size="xl" py="xl">
+    <Container size="xl" pb="xl">
       <Stack gap="lg">
         <Group grow>
           <UsersSearchInput />

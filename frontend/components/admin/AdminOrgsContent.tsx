@@ -5,13 +5,13 @@ import {useQuery} from "@tanstack/react-query";
 import {useEffect, useRef, useState} from "react";
 import {useNavigate, useSearchParams} from "react-router-dom";
 
+import classes from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {api, unwrap} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
-import classes from "./AdminPage.module.css";
 import {DeleteOrgModal} from "./DeleteOrgModal";
 import {CreateOrgButton} from "../orgs/CreateOrgButton";
 
@@ -121,7 +121,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке организаций</Title>
@@ -139,7 +139,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <Group justify="flex-end" align="center">
           <CreateOrgButton />

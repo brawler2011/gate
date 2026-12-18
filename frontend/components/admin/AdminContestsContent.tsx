@@ -65,7 +65,7 @@ export const AdminContestsContent = ({page, search}: AdminContestsContentProps):
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке контестов</Title>
@@ -83,7 +83,7 @@ export const AdminContestsContent = ({page, search}: AdminContestsContentProps):
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <AdminContestsSearchInput />
 

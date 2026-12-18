@@ -80,11 +80,9 @@ const Task = ({
       >
         <Box style={{width: CONTEST_SIDEBAR_LEFT_WIDTH}} visibleFrom="sm">
           <Paper
-            shadow="sm"
             radius="md"
-            p="md"
+            p="sm"
             withBorder
-            bg="var(--mantine-color-gray-light)"
             style={{
               maxHeight: "calc(100vh - 32px)",
               overflowY: "auto",
@@ -92,11 +90,11 @@ const Task = ({
               top: "16px",
             }}
           >
-            <Stack gap="sm">
-              <Title order={5} c="dimmed">
+            <Stack gap="xs">
+              <Title order={5} c="dimmed" px={10} pt={2}>
                 Задачи
               </Title>
-              <Stack gap="xs">
+              <Stack gap={2}>
                 {tasks.map((t, index) => {
                   const letter = numberToLetters(t.position);
                   const isCurrent = t.problem_id === problemId;
@@ -111,18 +109,13 @@ const Task = ({
                       active={isActive}
                       styles={{
                         root: {
-                          borderRadius: "var(--mantine-radius-sm)",
-                          fontWeight: isActive ? 600 : 400,
-                          backgroundColor: isActive
-                            ? "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))"
-                            : "transparent",
-                          color: isActive
-                            ? "light-dark(var(--mantine-color-dark-9), var(--mantine-color-gray-0))"
-                            : "light-dark(var(--mantine-color-dark-6), var(--mantine-color-gray-3))",
+                          borderRadius: "var(--gate-radius-sm)",
+                          fontWeight: 500,
+                          backgroundColor: isActive ? "var(--gate-bg-active)" : "transparent",
+                          color: isActive ? "var(--gate-text-primary)" : "var(--gate-text-secondary)",
                           "&:hover": {
-                            backgroundColor: isActive
-                              ? "light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))"
-                              : "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))",
+                            backgroundColor: isActive ? "var(--gate-bg-active)" : "var(--gate-bg-hover)",
+                            color: "var(--gate-text-primary)",
                           },
                         },
                       }}
@@ -161,14 +154,7 @@ const Task = ({
             style={{width: CONTEST_SIDEBAR_RIGHT_WIDTH}}
           >
             <Stack gap="md">
-              <Paper
-                shadow="sm"
-                radius="md"
-                p="md"
-                withBorder
-                bg="var(--mantine-color-gray-light)"
-                style={{width: "100%"}}
-              >
+              <Box style={{width: "100%"}}>
                 {task.type === "output-only" ? (
                   <OutputsSubmissionForm
                     contestId={contest.id}
@@ -178,11 +164,11 @@ const Task = ({
                 ) : (
                   <CreateSubmissionForm languages={languages} onSubmit={onSubmit} disabled={!task.permissions.submit} />
                 )}
-                {task.disabled && <Text size="sm" c="dimmed">Приём посылок по этой задаче временно отключён</Text>}
+                {task.disabled && <Text size="sm" c="dimmed" mt="xs">Приём посылок по этой задаче временно отключён</Text>}
                 {!task.disabled && !task.permissions.submit && !contest.enable_upsolving && ended && (
                   <Text size="sm" c="dimmed" mt="xs">Контест завершён, дорешивание отключено</Text>
                 )}
-              </Paper>
+              </Box>
 
               <RecentSubmissionsTable
                 submissions={submissions}

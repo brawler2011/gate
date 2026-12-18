@@ -1,10 +1,11 @@
-import {ActionIcon, Alert, Badge, Box, Button, Card, Divider, Group, Paper, ScrollArea, SimpleGrid, Stack, Table, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Title, Tooltip} from "@mantine/core";
+import {ActionIcon, Alert, Badge, Box, Button, Card, Divider, Group, ScrollArea, SimpleGrid, Stack, Table, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconAlertCircle, IconAlertTriangle, IconBan, IconCheck, IconCopy, IconDownload, IconFileCode, IconInfoCircle, IconLockOpen, IconRefresh} from "@tabler/icons-react";
 import React, {useState, type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
 import {CodeBlock} from "@/components/shared/CodeBlock";
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {languageName, OUTPUTS_LANGUAGE, useLanguages} from "@/lib/languages";
 import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
 
@@ -66,8 +67,8 @@ const TestDataBlock = ({title, data, filename, badgeLabel, badgeColor}: TestData
   const displayData = trimmed.length === 0 ? "—" : data;
 
   return (
-    <Paper withBorder p="xs" radius="sm" bg="var(--mantine-color-body)">
-      <Group justify="space-between" mb="xs" wrap="nowrap">
+    <Stack gap={6}>
+      <Group justify="space-between" wrap="nowrap">
         <Group gap="xs">
           <Text fw={600} size="sm">
             {title}
@@ -115,14 +116,15 @@ const TestDataBlock = ({title, data, filename, badgeLabel, badgeColor}: TestData
             fontSize: "12px",
             whiteSpace: "pre-wrap",
             wordBreak: "break-all",
-            backgroundColor: "var(--mantine-color-default-hover)",
-            borderRadius: "var(--mantine-radius-xs)",
+            backgroundColor: "var(--gate-bg-editor)",
+            border: "1px solid var(--gate-border)",
+            borderRadius: "var(--gate-radius-sm)",
           }}
         >
           {displayData}
         </Box>
       </ScrollArea.Autosize>
-    </Paper>
+    </Stack>
   );
 };
 
@@ -327,8 +329,8 @@ export const SubmissionDetailsContent = ({
       )}
 
       {compilerOutput && (
-        <Card withBorder radius="md" p="md" style={{borderColor: "var(--mantine-color-red-6)"}}>
-          <Group justify="space-between" mb="xs">
+        <Stack gap="xs">
+          <Group justify="space-between">
             <Group gap="xs">
               <IconAlertCircle size={20} color="var(--mantine-color-red-6)" />
               <Title order={4} c="red.6">
@@ -354,22 +356,23 @@ export const SubmissionDetailsContent = ({
               fontSize: "12px",
               whiteSpace: "pre-wrap",
               wordBreak: "break-all",
-              backgroundColor: "var(--mantine-color-dark-8, #1a1b1e)",
+              backgroundColor: "var(--gate-bg-editor)",
+              border: "1px solid var(--gate-border)",
               color: "#ff8787",
-              borderRadius: "var(--mantine-radius-sm)",
+              borderRadius: "var(--gate-radius-sm)",
             }}
           >
             {compilerOutput}
           </Box>
           {testDetails?.compiler_output_truncated && (
-            <Text size="xs" c="dimmed" mt="xs">Показано только начало вывода компилятора.</Text>
+            <Text size="xs" c="dimmed">Показано только начало вывода компилятора.</Text>
           )}
-        </Card>
+        </Stack>
       )}
 
       {failedDetails && (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Group justify="space-between" mb="sm">
+        <Stack gap="sm">
+          <Group justify="space-between">
             <Group gap="xs">
               <IconAlertTriangle size={20} color="var(--mantine-color-orange-6)" />
               <Title order={4}>
@@ -384,7 +387,6 @@ export const SubmissionDetailsContent = ({
               title="Данные теста обрезаны"
               color="orange"
               variant="light"
-              mb="md"
             >
               Входные/выходные данные превысили лимит 128 КБ и были частично обрезаны для оптимизации отображения.
             </Alert>
@@ -428,84 +430,84 @@ export const SubmissionDetailsContent = ({
               />
             )}
           </Stack>
-        </Card>
+        </Stack>
       )}
 
       {scoredGroups.length > 0 && (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Title order={4} mb="sm">
+        <Stack gap="xs">
+          <Title order={4}>
             Группы
           </Title>
-          <Table striped withTableBorder verticalSpacing="xs">
-            <TableThead>
-              <TableTr>
-                <TableTh>Группа</TableTh>
-                <TableTh ta="center">Баллы</TableTh>
-              </TableTr>
-            </TableThead>
-            <TableTbody>
-              {scoredGroups.map((g) => (
-                <TableTr key={g.name}>
-                  <TableTd>{g.name}</TableTd>
-                  <TableTd ta="center">
-                    {g.score} / {g.points}
-                  </TableTd>
+          <div className={tableClasses.tableContainer}>
+            <Table className={tableClasses.table}>
+              <TableThead className={tableClasses.thead}>
+                <TableTr>
+                  <TableTh>Группа</TableTh>
+                  <TableTh ta="center">Баллы</TableTh>
                 </TableTr>
-              ))}
-            </TableTbody>
-          </Table>
-        </Card>
+              </TableThead>
+              <TableTbody className={tableClasses.tbody}>
+                {scoredGroups.map((g) => (
+                  <TableTr key={g.name}>
+                    <TableTd>{g.name}</TableTd>
+                    <TableTd ta="center">
+                      {g.score} / {g.points}
+                    </TableTd>
+                  </TableTr>
+                ))}
+              </TableTbody>
+            </Table>
+          </div>
+        </Stack>
       )}
 
       {tests && tests.length > 0 && (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Group justify="space-between" mb="sm">
+        <Stack gap="xs">
+          <Group justify="space-between">
             <Title order={4}>Протокол тестирования ({tests.length} тестов)</Title>
           </Group>
-          <ScrollArea.Autosize mah={300} type="auto">
-            <Table striped highlightOnHover withTableBorder verticalSpacing="xs">
-              <TableThead>
-                <TableTr>
-                  <TableTh ta="center" style={{width: 60}}>#</TableTh>
-                  <TableTh ta="center">Вердикт</TableTh>
-                  {scoredTests && <TableTh ta="center">Баллы</TableTh>}
-                  <TableTh ta="center">Время</TableTh>
-                  <TableTh ta="center">Память</TableTh>
-                </TableTr>
-              </TableThead>
-              <TableTbody>
-                {tests.map((t) => {
-                  const isOk = t.verdict === "OK" || t.verdict === "AC" || t.verdict === "Accepted";
-                  const isFailed = failedDetails?.test_index === t.test_index;
-                  return (
-                    <TableTr
-                      key={t.test_index}
-                      style={
-                        isFailed
-                          ? {backgroundColor: "rgba(255, 0, 0, 0.08)", fontWeight: 600}
-                          : undefined
-                      }
-                    >
-                      <TableTd ta="center">{t.test_index}{t.sample ? " (пример)" : ""}</TableTd>
-                      <TableTd ta="center">
-                        <Badge
-                          size="sm"
-                          color={isOk ? "green" : "red"}
-                          variant={isOk ? "light" : "filled"}
-                        >
-                          {t.verdict}
-                        </Badge>
-                      </TableTd>
-                      {scoredTests && <TableTd ta="center">{t.points ?? "—"}</TableTd>}
-                      <TableTd ta="center">{t.time_ms} ms</TableTd>
-                      <TableTd ta="center">{t.memory_kb} КБ</TableTd>
-                    </TableTr>
-                  );
-                })}
-              </TableTbody>
-            </Table>
-          </ScrollArea.Autosize>
-        </Card>
+          <div className={tableClasses.tableContainer}>
+            <ScrollArea.Autosize mah={300} type="auto">
+              <Table className={tableClasses.table}>
+                <TableThead className={tableClasses.thead}>
+                  <TableTr>
+                    <TableTh ta="center" style={{width: 60}}>#</TableTh>
+                    <TableTh ta="center">Вердикт</TableTh>
+                    {scoredTests && <TableTh ta="center">Баллы</TableTh>}
+                    <TableTh ta="center">Время</TableTh>
+                    <TableTh ta="center">Память</TableTh>
+                  </TableTr>
+                </TableThead>
+                <TableTbody className={tableClasses.tbody}>
+                  {tests.map((t) => {
+                    const isOk = t.verdict === "OK" || t.verdict === "AC" || t.verdict === "Accepted";
+                    const isFailed = failedDetails?.test_index === t.test_index;
+                    return (
+                      <TableTr
+                        key={t.test_index}
+                        style={isFailed ? {fontWeight: 600} : undefined}
+                      >
+                        <TableTd ta="center">{t.test_index}{t.sample ? " (пример)" : ""}</TableTd>
+                        <TableTd ta="center">
+                          <Badge
+                            size="sm"
+                            color={isOk ? "green" : "red"}
+                            variant={isOk ? "light" : "filled"}
+                          >
+                            {t.verdict}
+                          </Badge>
+                        </TableTd>
+                        {scoredTests && <TableTd ta="center">{t.points ?? "—"}</TableTd>}
+                        <TableTd ta="center">{t.time_ms} ms</TableTd>
+                        <TableTd ta="center">{t.memory_kb} КБ</TableTd>
+                      </TableTr>
+                    );
+                  })}
+                </TableTbody>
+              </Table>
+            </ScrollArea.Autosize>
+          </div>
+        </Stack>
       )}
 
       {!testDetails && (
@@ -536,8 +538,8 @@ export const SubmissionDetailsContent = ({
           </Group>
         </Card>
       ) : (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Group justify="space-between" align="center" mb="sm">
+        <Stack gap="xs">
+          <Group justify="space-between" align="center">
             <Group gap="xs">
               <IconFileCode size={20} />
               <Title order={4}>Исходный код решения</Title>
@@ -562,7 +564,7 @@ export const SubmissionDetailsContent = ({
               syntax={languages.find((language) => language.id === submission.language)?.syntax ?? ""}
             />
           )}
-        </Card>
+        </Stack>
       )}
 
       <SubmissionSanctionsModal

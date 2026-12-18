@@ -51,7 +51,7 @@ export const AdminDashboardContent = (): ReactNode => {
   ];
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="lg">
         <div>
           <Title order={4} mb="md">

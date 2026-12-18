@@ -63,7 +63,7 @@ export const AdminBlogsSearchInput = (): ReactNode => {
       leftSection={<IconSearch size={16} />}
       value={search}
       onChange={(e) => setSearch(e.currentTarget.value)}
-      style={{maxWidth: 400}}
+      style={{flex: 1, maxWidth: 400}}
     />
   );
 };

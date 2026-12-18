@@ -1,4 +1,4 @@
-import {ActionIcon, Anchor, Avatar, Badge, Box, Burger, Button, Center, Divider, Drawer, Group, Image, Indicator, Loader, Menu, ScrollArea, Skeleton, Stack, Title, useComputedColorScheme, useMantineColorScheme} from "@mantine/core";
+import {ActionIcon, Anchor, Avatar, Badge, Burger, Button, Center, Divider, Drawer, Group, Image, Indicator, Loader, Menu, ScrollArea, Skeleton, Stack, Title, useComputedColorScheme, useMantineColorScheme} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {IconBell, IconBuilding, IconLogout, IconMoon, IconSettings, IconSun, IconUser} from "@tabler/icons-react";
 import cx from "clsx";
@@ -88,7 +88,7 @@ const Profile = ({user: propUser}: { user?: UserModel | null }) => {
 
   if (user) {
     return (
-      <Group justify="flex-end" gap="xs">
+      <Group justify="flex-end" wrap="nowrap" gap="xs">
         <Indicator
           disabled={unreadCount === 0}
           label={unreadCount > 99 ? "99+" : unreadCount}
@@ -237,6 +237,7 @@ export const Header = ({
   const {unreadCount} = useUnreadNotificationsCount(Boolean(user));
 
   const hasSecondaryNav = Boolean(secondaryNav || (secondaryNavItems && secondaryNavItems.length > 0));
+  const hasChildCrumb = Boolean(organization && (contest || problem));
 
   return (
     <>
@@ -249,7 +250,7 @@ export const Header = ({
         <div className={classes.headerTop}>
           <Group
             h="100%"
-            maw="1920px"
+            maw="var(--gate-header-max, 100%)"
             mx="auto"
             wrap="nowrap"
             justify="space-between"
@@ -258,6 +259,7 @@ export const Header = ({
             <Group
               justify="flex-start"
               h="100%"
+              wrap="nowrap"
               className={classes.leftSection}
               gap="xs"
             >
@@ -283,7 +285,10 @@ export const Header = ({
                   <>
                     <Link
                       to={`/${organization.login || organization.id}`}
-                      className={classes.brandTitleLink}
+                      className={cx(
+                        classes.brandTitleLink,
+                        hasChildCrumb && classes.hideOnMobileCrumb,
+                      )}
                       title={organization.name}
                     >
                       <Title order={1} className={classes.brandTitleText}>
@@ -293,7 +298,14 @@ export const Header = ({
 
                     {contest && (
                       <div className={classes.organizationCrumb}>
-                        <span className={classes.organizationSlash}>/</span>
+                        <span
+                          className={cx(
+                            classes.organizationSlash,
+                            classes.hideOnMobileCrumb,
+                          )}
+                        >
+                          /
+                        </span>
                         <Link
                           to={`/${organization.login || organization.id}/${contest.login || contest.id}`}
                           className={classes.organizationLink}
@@ -305,7 +317,14 @@ export const Header = ({
                     )}
                     {!contest && problem && (
                       <div className={classes.organizationCrumb}>
-                        <span className={classes.organizationSlash}>/</span>
+                        <span
+                          className={cx(
+                            classes.organizationSlash,
+                            classes.hideOnMobileCrumb,
+                          )}
+                        >
+                          /
+                        </span>
                         <Link
                           to={`/${organization.login || organization.id}/problems/${problem.id}`}
                           className={classes.organizationLink}
@@ -326,10 +345,10 @@ export const Header = ({
               </Group>
             </Group>
 
-            <Box hiddenFrom="sm" style={{flex: 1}} />
             <Group
               justify="flex-end"
               h="100%"
+              wrap="nowrap"
               gap="xs"
               className={classes.rightSection}
             >
@@ -337,11 +356,11 @@ export const Header = ({
                 <Button
                   component={Link}
                   to="/admin"
-                  variant="filled"
+                  variant="default"
+                  size="xs"
                   visibleFrom="sm"
-                  color={APP_COLORS.admin}
                 >
-                  ADMIN
+                  Админ
                 </Button>
               )}
               <ActionIcon
@@ -350,17 +369,20 @@ export const Header = ({
                     computedColorScheme === "light" ? "dark" : "light",
                   )
                 }
-                variant="default"
-                size="input-sm"
+                variant="subtle"
+                color="gray"
+                size={36}
+                radius="xl"
+                visibleFrom="sm"
                 aria-label="Toggle color scheme"
               >
                 <IconSun
                   className={cx(classes.icon, classes.light)}
-                  stroke={1.5}
+                  size={20}
                 />
                 <IconMoon
                   className={cx(classes.icon, classes.dark)}
-                  stroke={1.5}
+                  size={20}
                 />
               </ActionIcon>
               <Profile user={user} />
@@ -394,6 +416,17 @@ export const Header = ({
       >
         <ScrollArea h="calc(100vh - 80px)" mx="-md">
           <Stack gap="xs" p="md">
+            {organization && (
+              <Anchor
+                component={Link}
+                to={`/${organization.login || organization.id}`}
+                className={classes.link}
+                underline="never"
+                onClick={closeDrawer}
+              >
+                {organization.name}
+              </Anchor>
+            )}
             {user?.role === "admin" && (
               <Anchor
                 component={Link}

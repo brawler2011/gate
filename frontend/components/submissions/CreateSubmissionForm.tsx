@@ -62,7 +62,6 @@ const CreateSubmissionForm = ({
   });
   const options = languages.map((language) => ({value: language.id, label: language.name}));
   const grammar = useGrammar(selected?.syntax);
-  const selectWidth = `${(selected?.name.length ?? 6) + 6}ch`;
   const accept = [...new Set(languages.flatMap((language) => language.extensions)), "txt"].map((extension) => "." + extension);
 
   React.useEffect(() => {
@@ -195,21 +194,30 @@ const CreateSubmissionForm = ({
     }
   };
 
-  const languageSelect = (
+  const languageSelectEl = (
     <Select
       data={options}
       aria-label="Язык программирования"
       allowDeselect={false}
-      variant="subtle"
+      variant="default"
       classNames={{input: classes.languageSelectInput}}
       comboboxProps={{position: "bottom-start"}}
       styles={{dropdown: {minWidth: "max-content"}}}
       value={selected?.id ?? null}
       onChange={selectLanguage}
-      style={{width: selectWidth, maxWidth: "100%"}}
+      style={problemSelect ? {gridArea: "1 / 1", width: 0, minWidth: "100%"} : {width: "100%"}}
       disabled={disabled}
     />
   );
+
+  const languageSelect = problemSelect ? (
+    <div className={classes.autoSizeSelect}>
+      <span className={classes.autoSizeMirror} aria-hidden="true">
+        {selected?.name ?? "Язык"}
+      </span>
+      {languageSelectEl}
+    </div>
+  ) : languageSelectEl;
 
   return (
     <form onSubmit={onSubmitHandler}>
@@ -220,20 +228,21 @@ const CreateSubmissionForm = ({
         onDragLeave={handleDragLeave}
         data-dragging={isDragging}
       >
-        <Group justify="space-between" gap="xs" wrap="nowrap">
-          <div style={{flex: 1, minWidth: 0}}>
+        <Group justify={problemSelect ? "flex-start" : "space-between"} gap="sm" wrap={problemSelect ? "wrap" : "nowrap"}>
+          <div style={problemSelect ? {flex: "0 1 auto", maxWidth: "100%", minWidth: 0} : {flex: 1, minWidth: 0}}>
             {problemSelect || languageSelect}
           </div>
           {problemSelect && (
-            <div style={{flex: 1, minWidth: 0, display: "flex", justifyContent: "center"}}>
+            <div style={{flex: "0 1 auto", maxWidth: "100%", minWidth: 0}}>
               {languageSelect}
             </div>
           )}
-          <div style={problemSelect ? {flex: 1, display: "flex", justifyContent: "flex-end"} : {flexShrink: 0}}>
+          <div style={{flexShrink: 0}}>
             <Button
               component="label"
-              variant="subtle"
-              leftSection={<IconPaperclip size={16} />}
+              variant="default"
+              size="sm"
+              leftSection={<IconPaperclip size={15} />}
               classNames={{
                 label: classes.pinFileLabel,
                 section: classes.pinFileSection,
@@ -293,7 +302,7 @@ const CreateSubmissionForm = ({
                     highlightCode(code, grammar)
                   }
                   padding={10}
-                  placeholder="Введите ваше решение здесь, перетащите файл или текст..."
+                  placeholder="Введите ваше решение здесь"
                   className={classes.codeEditor}
                   disabled={disabled}
                   textareaId="code-editor-textarea"
@@ -304,14 +313,28 @@ const CreateSubmissionForm = ({
           )}
         </div>
 
-        <Button
-          type="submit"
-          loading={isPending}
-          disabled={disabled || !selected}
-          color={APP_COLORS.submissions}
-        >
-          Отправить решение
-        </Button>
+        {large ? (
+          <Group justify="flex-end">
+            <Button
+              type="submit"
+              size="md"
+              loading={isPending}
+              disabled={disabled || !selected}
+              color={APP_COLORS.actions.primary}
+            >
+              Отправить решение
+            </Button>
+          </Group>
+        ) : (
+          <Button
+            type="submit"
+            loading={isPending}
+            disabled={disabled || !selected}
+            color={APP_COLORS.actions.primary}
+          >
+            Отправить решение
+          </Button>
+        )}
       </Stack>
     </form>
   );

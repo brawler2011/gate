@@ -4,6 +4,7 @@ import {IconPlus, IconTrash} from "@tabler/icons-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -108,37 +109,39 @@ export const OrgProblemSharesSection = ({orgLogin}: Props): ReactNode => {
           Банк задач пока не расшарен ни с одной организацией.
         </Text>
       ) : (
-        <Table verticalSpacing="xs">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Организация</Table.Th>
-              <Table.Th>Логин</Table.Th>
-              <Table.Th w={48} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {shares.map((s) => (
-              <Table.Tr key={s.id}>
-                <Table.Td>{s.name}</Table.Td>
-                <Table.Td>
-                  <Text size="sm" c="dimmed">
-                    {s.login}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <ActionIcon
-                    color="red"
-                    variant="subtle"
-                    title="Отозвать доступ"
-                    onClick={() => void handleRemove(s.login)}
-                  >
-                    <IconTrash size={16} />
-                  </ActionIcon>
-                </Table.Td>
+        <div className={tableClasses.tableContainer}>
+          <Table className={tableClasses.table}>
+            <Table.Thead className={tableClasses.thead}>
+              <Table.Tr>
+                <Table.Th>Организация</Table.Th>
+                <Table.Th>Логин</Table.Th>
+                <Table.Th w={48} />
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody className={tableClasses.tbody}>
+              {shares.map((s) => (
+                <Table.Tr key={s.id}>
+                  <Table.Td>{s.name}</Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {s.login}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <ActionIcon
+                      color="red"
+                      variant="subtle"
+                      title="Отозвать доступ"
+                      onClick={() => void handleRemove(s.login)}
+                    >
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </div>
       )}
     </Stack>
   );

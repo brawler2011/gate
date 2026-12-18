@@ -36,7 +36,12 @@ export const OrgDangerZone = ({orgLogin, orgName}: Props): ReactNode => {
       <Alert color="red" title="Опасная зона" icon={<IconAlertTriangle size={16} />}>
         <Stack gap="sm">
           <Text size="sm">Удаление организации необратимо. Все данные будут потеряны.</Text>
-          <Button color="red" variant="outline" onClick={open} w="fit-content">
+          <Button
+            variant="default"
+            onClick={open}
+            w="fit-content"
+            styles={{root: {color: "var(--mantine-color-red-5)"}}}
+          >
             Удалить организацию
           </Button>
         </Stack>

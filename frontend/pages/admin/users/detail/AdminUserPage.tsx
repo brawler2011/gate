@@ -38,7 +38,7 @@ const AdminUserEditPage = (): ReactNode => {
       return <NotFound />;
     }
     return (
-      <Container size="sm" py="lg">
+      <Container size="sm" pb="lg">
         <ErrorDisplay error={error} />
       </Container>
     );

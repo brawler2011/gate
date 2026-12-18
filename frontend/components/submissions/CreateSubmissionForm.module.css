@@ -1,95 +1,97 @@
 .input {
-    min-height: 180px;
-    height: 180px;
-    padding: var(--mantine-spacing-sm);
-    border: none;
-    resize: none;
-    width: 100%;
-    box-sizing: border-box;
+  min-height: 180px;
+  height: 180px;
+  padding: var(--mantine-spacing-sm);
+  border: none;
+  resize: none;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .editorContainer {
-    min-height: 180px;
-    height: 180px;
-    width: 100%;
-    box-sizing: border-box;
-    overflow-y: auto; /* Container handles scrolling */
-    background-color: #252526; /* VS Code sidebar background - slightly lighter */
-    border: none;
-    border-radius: var(--mantine-radius-sm);
+  min-height: 180px;
+  height: 180px;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background-color: var(--gate-bg-editor);
+  border: none;
+  border-radius: var(--gate-radius-sm);
 }
 
 .codeEditor {
-    min-height: 100%; /* Allow editor to grow */
-    width: 100%;
-    box-sizing: border-box;
-    background-color: #252526; /* VS Code sidebar background - slightly lighter */
-    color: #d4d4d4; /* VS Code Dark+ default text color */
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    font-size: 14px;
+  min-height: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--gate-bg-editor);
+  color: var(--gate-text-primary);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 .codeEditor textarea {
-    outline: none;
-    color: #d4d4d4; /* VS Code Dark+ text color for input */
-    caret-color: #d4d4d4; /* Cursor color */
+  outline: none;
+  color: var(--gate-text-primary);
+  caret-color: var(--gate-text-primary);
 }
 
 .codeEditor textarea,
 .codeEditor pre {
-    font-family: inherit !important;
-    font-size: inherit !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
 }
 
 .code {
-    width: 100%;
-    height: fit-content;
+  width: 100%;
+  height: fit-content;
 }
 
 .dropZone {
-    position: relative;
-    height: 188px; /* Фиксированная высота */
-    border: 1px solid #3c3c3c; /* VS Code border color */
-    border-radius: var(--mantine-radius-default);
-    background-color: #252526; /* VS Code sidebar background - slightly lighter */
-    transition: border-color 0.2s ease, background-color 0.2s ease;
-    padding: 4px;
-    box-sizing: border-box;
+  position: relative;
+  height: 188px;
+  border: 1px solid var(--gate-border);
+  border-radius: var(--gate-radius-md);
+  background-color: var(--gate-bg-editor);
+  transition: border-color 140ms ease, background-color 140ms ease;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.dropZone:focus-within {
+  border-color: var(--gate-accent);
 }
 
 .dragOverlay {
-    position: absolute;
-    inset: 0;
-    background-color: light-dark(
-            var(--mantine-color-blue-0),
-            var(--mantine-color-blue-9)
-    );
-    opacity: 0;
-    transition: opacity 0.2s ease;
-    pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-color: var(--gate-bg-active);
+  opacity: 0;
+  transition: opacity 150ms ease;
+  pointer-events: none;
 }
 
 .fileAttached {
-    padding: var(--mantine-spacing-sm);
-    height: 180px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    position: relative;
-    box-sizing: border-box;
+  padding: var(--mantine-spacing-sm);
+  height: 180px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  box-sizing: border-box;
 }
 
 .fileInfo {
-    display: flex;
-    align-items: center;
-    gap: var(--mantine-spacing-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
 }
 
 .deleteButton {
-    position: absolute;
-    top: var(--mantine-spacing-xs);
-    right: var(--mantine-spacing-xs);
+  position: absolute;
+  top: var(--mantine-spacing-xs);
+  right: var(--mantine-spacing-xs);
 }
 
 /* stylelint-disable block-no-empty -- Preserve Mantine Button classNames hooks. */
@@ -99,88 +101,111 @@
 .pinFileSection {
 }
 
-.pinFileRoot {
+.pinFileRoot[data-variant="default"] {
+  background-color: var(--gate-bg-input);
+  border-color: var(--gate-border);
+  color: var(--gate-text-primary);
+  font-weight: 400;
+  height: 36px;
+}
+
+.pinFileRoot[data-variant="default"]:hover:not(:disabled) {
+  background-color: var(--gate-bg-hover);
 }
 
 /* stylelint-enable block-no-empty */
 
+.autoSizeSelect {
+  display: inline-grid;
+  align-items: center;
+  max-width: 100%;
+}
+
+.autoSizeMirror {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+  padding: 0 46px 0 14px;
+  font-size: 14px;
+  font-family: inherit;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .languageSelectInput {
-    transition: background-color 0.15s ease;
-    text-overflow: ellipsis;
+  transition: background-color 140ms ease;
+  text-overflow: ellipsis;
+  min-width: 0;
+  width: 100%;
 }
 
 .languageSelectInput:hover:not(:disabled) {
-    background-color: light-dark(
-            var(--mantine-color-gray-1),
-            var(--mantine-color-dark-5)
-    );
+  background-color: var(--gate-bg-hover);
 }
 
 .codeLarge .input {
-    min-height: 500px;
-    height: 500px;
+  min-height: 460px;
+  height: 460px;
 }
 
 .codeLarge .editorContainer {
-    min-height: 500px;
-    height: 500px;
+  min-height: 460px;
+  height: 460px;
 }
 
 .codeLarge .dropZone {
-    height: 508px;
+  height: 468px;
 }
 
 .codeLarge .fileAttached {
-    height: 500px;
+  height: 460px;
 }
 
 .code[data-dragging="true"] .dropZone {
-    border-color: var(--mantine-color-blue-6);
-    background-color: light-dark(
-            var(--mantine-color-blue-0),
-            var(--mantine-color-blue-9)
-    );
+  border-color: var(--gate-accent);
+  background-color: var(--gate-bg-active);
 }
 
 .code[data-dragging="true"] .dragOverlay {
-    opacity: 1;
+  opacity: 1;
 }
 
 @media (max-width: $mantine-breakpoint-lg) {
-    .dropZone {
-        height: 130px;
-        padding: 4px;
-    }
+  .dropZone {
+    height: 130px;
+    padding: 4px;
+  }
 
-    .input {
-        min-height: 122px;
-        height: 122px;
-        padding: var(--mantine-spacing-xs);
-    }
+  .input {
+    min-height: 122px;
+    height: 122px;
+    padding: var(--mantine-spacing-xs);
+  }
 
-    .editorContainer {
-        min-height: 122px;
-        height: 122px;
-    }
+  .editorContainer {
+    min-height: 122px;
+    height: 122px;
+  }
 
-    .fileAttached {
-        height: 122px;
-        padding: var(--mantine-spacing-xs);
-    }
+  .fileAttached {
+    height: 122px;
+    padding: var(--mantine-spacing-xs);
+  }
 
-    .pinFileLabel {
-        display: none;
-    }
+  .pinFileLabel {
+    display: none;
+  }
 
-    .pinFileSection {
-        margin: 0
-    }
+  .pinFileSection {
+    margin: 0;
+  }
 
-    .pinFileRoot {
-        padding: 0 12px;
-    }
+  .pinFileRoot {
+    padding: 0 12px;
+  }
 
-    .code {
-        width: 100%;
-    }
+  .code {
+    width: 100%;
+  }
 }

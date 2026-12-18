@@ -1,81 +1,168 @@
+/* Scoreboard matrix layout: calm low-glare grid blending with canvas */
+
 .container {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-md);
+  gap: 14px;
 }
 
 .topBar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
 }
 
 .title {
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .searchInput {
-  width: 240px;
+  width: 260px;
 }
 
 .tableWrapper {
   overflow-x: auto;
+  border: 1px solid var(--gate-border);
+  border-radius: var(--gate-radius-md);
+  background-color: var(--gate-bg-page);
 }
 
 .table {
   width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
-.thCenter {
-  text-align: center !important;
+.table thead tr th {
+  background-color: var(--gate-bg-table-header);
+  color: var(--gate-text-table-header);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gate-border-table-header);
+  white-space: nowrap;
 }
 
-.tdCenter {
-  text-align: center !important;
+.table thead tr th + th {
+  border-left: 1px solid var(--gate-border-subtle);
+}
+
+.table tbody tr td {
+  font-size: 14px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--gate-border-subtle);
+  vertical-align: middle;
+}
+
+.table tbody tr td + td {
+  border-left: 1px solid var(--gate-border-subtle);
+}
+
+.table tbody tr:first-child td {
+  border-top: none;
+}
+
+.table tbody tr:nth-child(even) {
+  background-color: var(--gate-bg-zebra);
+}
+
+.table tbody tr:hover {
+  background-color: var(--gate-bg-hover);
+}
+
+.table thead tr th.problemColHeader {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13.5px;
+  font-weight: 700;
+  min-width: 78px;
+}
+
+.table thead tr th.thCenter {
+  text-align: center;
+}
+
+.table tbody tr td.tdCenter {
+  text-align: center;
+}
+
+.rankCell {
+  color: var(--gate-text-primary);
+  font-weight: 500;
+}
+
+.virtualLabel {
+  color: var(--gate-text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.cellStack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+
+.cellInline {
+  display: inline-block;
+  line-height: 1.2;
 }
 
 .cellSolved {
   color: var(--mantine-color-green-5, #40c057);
   font-weight: 600;
-  line-height: 1.15;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .cellPartial {
-  color: var(--mantine-color-orange-6, #e8590c);
+  color: var(--mantine-color-orange-5, #fd7e14);
   font-weight: 600;
-  line-height: 1.15;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .cellFailed {
-  color: var(--mantine-color-red-6, #e03131);
+  color: var(--mantine-color-red-5, #fa5252);
   font-weight: 600;
+  font-size: 14px;
 }
 
 .cellFrozenPending {
-  color: var(--mantine-color-yellow-6, #e67700);
-  background-color: light-dark(rgb(252 196 25 / 12%), rgb(252 196 25 / 18%));
-  border-radius: var(--mantine-radius-sm, 4px);
-  padding: 2px 4px;
+  color: var(--mantine-color-yellow-5, #fab005);
   font-weight: 600;
-  display: inline-block;
-  line-height: 1.15;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .cellTime {
-  font-size: 11px;
-  color: var(--mantine-color-dimmed, #868e96);
+  font-size: 11.5px;
+  color: var(--gate-text-muted);
   font-weight: 400;
   display: block;
-  margin-top: 1px;
+  margin-top: 2px;
+}
+
+.table tbody tr.summaryRow,
+.table tbody tr.summaryRow:hover {
+  background-color: transparent;
+}
+
+.table tbody tr.summaryRowFirst td {
+  border-top: 1px solid var(--gate-border-table-header);
 }
 
 .summaryLabelSolved {
   color: var(--mantine-color-green-5, #40c057);
   font-weight: 600;
+  font-size: 13.5px;
 }
 
 .summaryLabelAttempted {
-  color: var(--mantine-color-text);
+  color: var(--gate-text-secondary);
   font-weight: 600;
+  font-size: 13.5px;
 }

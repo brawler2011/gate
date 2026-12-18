@@ -34,19 +34,14 @@ export const getOrgSettingsIcon = (
 export const getOrgSettingsNavTabStyles = (isActive: boolean): ButtonProps["styles"] => {
   return {
     root: {
-      backgroundColor: isActive
-        ? "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))"
-        : "transparent",
-      color:
-        "light-dark(var(--mantine-color-dark-7), var(--mantine-color-dark-0))",
+      backgroundColor: isActive ? "var(--gate-bg-active)" : "transparent",
+      color: isActive ? "var(--gate-text-primary)" : "var(--gate-text-secondary)",
       border: "1px solid transparent",
+      fontWeight: 500,
       transition: "background-color 120ms ease, color 120ms ease",
       "&:hover": {
-        backgroundColor: isActive
-          ? "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))"
-          : "transparent",
-        color:
-          "light-dark(var(--mantine-color-black), var(--mantine-color-white))",
+        backgroundColor: isActive ? "var(--gate-bg-active)" : "var(--gate-bg-hover)",
+        color: "var(--gate-text-primary)",
       },
     },
     section: {

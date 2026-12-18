@@ -16,7 +16,7 @@
 }
 
 .rowDragOver {
-  background-color: light-dark(var(--mantine-color-blue-0), var(--mantine-color-dark-5));
-  outline: 2px dashed var(--mantine-color-blue-5);
+  background-color: var(--gate-bg-active);
+  outline: 2px dashed var(--gate-accent);
   outline-offset: -2px;
 }

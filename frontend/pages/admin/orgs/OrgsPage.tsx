@@ -9,7 +9,7 @@ import type {ReactNode} from "react";
 
 const AdminOrgsContentSkeleton = () => {
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <Skeleton height={36} width={400} radius="sm" />
         <Stack gap="sm">

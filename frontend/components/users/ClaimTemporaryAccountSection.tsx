@@ -1,11 +1,12 @@
 "use client";
 
-import {Badge, Button, Group, Paper, PasswordInput, Stack, Table, Text, TextInput, Title} from "@mantine/core";
+import {Badge, Button, Group, PasswordInput, Stack, Table, Text, TextInput, Title} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconLink} from "@tabler/icons-react";
 import {useCallback, useEffect, useState} from "react";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -72,60 +73,60 @@ export const ClaimTemporaryAccountSection = (): ReactNode => {
   };
 
   return (
-    <Paper shadow="sm" p="lg" radius="md">
-      <Stack gap="md">
-        <Group justify="space-between" align="center">
-          <div>
-            <Title order={3} size="h4">
-              Привязка результатов олимпиад
-            </Title>
-            <Text size="sm" c="dimmed" mt={4}>
-              Свяжите временный аккаунт участника с вашим постоянным профилем для доступа к контестам и
-              дорешиванию.
-            </Text>
-          </div>
+    <Stack gap="md">
+      <Group justify="space-between" align="center">
+        <div>
+          <Title order={3} size="h4">
+            Привязка результатов олимпиад
+          </Title>
+          <Text size="sm" c="dimmed" mt={4}>
+            Свяжите временный аккаунт участника с вашим постоянным профилем для доступа к контестам и
+            дорешиванию.
+          </Text>
+        </div>
+      </Group>
+
+      <form onSubmit={form.onSubmit(handleClaim)}>
+        <Group align="flex-end" gap="md">
+          <TextInput
+            label="Логин временного аккаунта"
+            placeholder="school_olymp_01"
+            required
+            style={{flex: 1}}
+            {...form.getInputProps("username")}
+          />
+          <PasswordInput
+            label="Пароль"
+            placeholder="Пароль от временного аккаунта"
+            required
+            style={{flex: 1}}
+            {...form.getInputProps("password")}
+          />
+          <Button
+            type="submit"
+            loading={loading}
+            leftSection={<IconLink size={16} />}
+          >
+            Привязать
+          </Button>
         </Group>
+      </form>
 
-        <form onSubmit={form.onSubmit(handleClaim)}>
-          <Group align="flex-end" gap="md">
-            <TextInput
-              label="Логин временного аккаунта"
-              placeholder="school_olymp_01"
-              required
-              style={{flex: 1}}
-              {...form.getInputProps("username")}
-            />
-            <PasswordInput
-              label="Пароль"
-              placeholder="Пароль от временного аккаунта"
-              required
-              style={{flex: 1}}
-              {...form.getInputProps("password")}
-            />
-            <Button
-              type="submit"
-              loading={loading}
-              leftSection={<IconLink size={16} />}
-            >
-              Привязать
-            </Button>
-          </Group>
-        </form>
-
-        {claimedAccounts.length > 0 && (
-          <Stack gap="xs" mt="sm">
-            <Text size="sm" fw={600}>
-              Привязанные олимпиадные аккаунты:
-            </Text>
-            <Table withTableBorder highlightOnHover>
-              <Table.Thead>
+      {claimedAccounts.length > 0 && (
+        <Stack gap="xs" mt="sm">
+          <Text size="sm" fw={600}>
+            Привязанные олимпиадные аккаунты:
+          </Text>
+          <div className={tableClasses.tableContainer}>
+            <Table className={tableClasses.table}>
+              <Table.Thead className={tableClasses.thead}>
                 <Table.Tr>
                   <Table.Th>Логин</Table.Th>
                   <Table.Th>Дата привязки</Table.Th>
                   <Table.Th>Срок действия</Table.Th>
                 </Table.Tr>
               </Table.Thead>
-              <Table.Tbody>
+              <Table.Tbody className={tableClasses.tbody}>
                 {claimedAccounts.map((account) => (
                   <Table.Tr key={account.id}>
                     <Table.Td>
@@ -158,15 +159,15 @@ export const ClaimTemporaryAccountSection = (): ReactNode => {
                 ))}
               </Table.Tbody>
             </Table>
-          </Stack>
-        )}
+          </div>
+        </Stack>
+      )}
 
-        {!fetchingList && claimedAccounts.length === 0 && (
-          <Text size="xs" c="dimmed" fs="italic">
-            У вас пока нет привязанных временных аккаунтов.
-          </Text>
-        )}
-      </Stack>
-    </Paper>
+      {!fetchingList && claimedAccounts.length === 0 && (
+        <Text size="xs" c="dimmed" fs="italic">
+          У вас пока нет привязанных временных аккаунтов.
+        </Text>
+      )}
+    </Stack>
   );
 };

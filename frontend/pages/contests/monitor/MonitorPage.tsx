@@ -18,7 +18,7 @@ const Page = (): ReactNode => {
     return <Navigate to={`/${slug}/${contestLogin}`} replace />;
   }
   return (
-    <Container size="lg" py="md">
+    <Container size="lg" pb="md">
       <title>Монитор</title>
       <ContestMonitorTable
         orgLogin={slug}

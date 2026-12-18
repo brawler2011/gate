@@ -172,7 +172,6 @@ func GetContestProblemResponseDTO(contestProblem contestsmodel.ContestProblem, p
 			Notes:        statementField(statement, func(s problemsmodel.Statement) string { return s.Notes }),
 			Interaction:  statementField(statement, func(s problemsmodel.Statement) string { return s.Interaction }),
 			Scoring:      statementField(statement, func(s problemsmodel.Statement) string { return s.Scoring }),
-			Tutorial:     statementField(statement, func(s problemsmodel.Statement) string { return s.Tutorial }),
 			Pdf:          corev1.OptString{Value: statementField(statement, func(s problemsmodel.Statement) string { return s.PDF }), Set: statement != nil && statement.PDF != ""},
 			CreatedAt:    problem.CreatedAt,
 			UpdatedAt:    problem.UpdatedAt,

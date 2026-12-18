@@ -1,5 +1,5 @@
 .codeTextarea {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--mantine-font-family-monospace);
   font-size: 14px;
 }
 
@@ -7,18 +7,21 @@
   font-family: inherit;
   font-size: inherit;
   min-height: 480px;
+  background-color: var(--gate-bg-editor);
+  border-color: var(--gate-border);
 }
 
 .draftCard {
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .draftCard:hover {
-  border-color: var(--mantine-color-blue-5);
+  border-color: var(--gate-border-table-header);
+  background-color: var(--gate-bg-hover);
 }
 
 .draftCard[data-selected] {
-  border-color: var(--mantine-color-blue-6);
-  background-color: var(--mantine-color-blue-light);
+  border-color: var(--gate-accent);
+  background-color: var(--gate-bg-active);
 }

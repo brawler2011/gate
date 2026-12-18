@@ -296,7 +296,7 @@ export const NotificationsClient = (): ReactNode => {
     : "У вас пока нет уведомлений";
 
   return (
-    <Container size="md" py="xl">
+    <Container size="md" pb="xl">
       <Stack gap="lg">
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="xs">
@@ -370,10 +370,10 @@ export const NotificationsClient = (): ReactNode => {
                   style={{
                     backgroundColor: notif.is_read
                       ? undefined
-                      : "var(--mantine-color-blue-light)",
-                    borderColor: notif.is_read
+                      : "var(--gate-bg-surface)",
+                    borderLeft: notif.is_read
                       ? undefined
-                      : "var(--mantine-color-blue-light-color)",
+                      : "3px solid var(--gate-accent)",
                     transition: "all 0.15s ease",
                   }}
                 >
@@ -384,7 +384,7 @@ export const NotificationsClient = (): ReactNode => {
                         h={36}
                         style={{
                           borderRadius: "50%",
-                          backgroundColor: "var(--mantine-color-default)",
+                          backgroundColor: "var(--gate-bg-surface-subtle)",
                           flexShrink: 0,
                         }}
                       >

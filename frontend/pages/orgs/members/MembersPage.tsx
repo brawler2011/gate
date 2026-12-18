@@ -27,7 +27,7 @@ const OrgMembersPage = (): ReactNode => {
     return <NotFound />;
   }
   return (
-    <Container size="lg" py="lg">
+    <Container size="lg" pb="lg">
       <title>Участники</title>
       <OrgMembersManagement orgLogin={decoded} canManageMembers={permissions.manage_members} />
     </Container>

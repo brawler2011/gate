@@ -5,14 +5,13 @@ import {useQuery} from "@tanstack/react-query";
 import {useState} from "react";
 import {useLocation, useNavigate, useSearchParams, Link} from "react-router-dom";
 
+import classes from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {SubmissionDetailsModal} from '@/components/submissions';
 import {api, unwrap} from "@/lib/api";
 import {languageName, useLanguages} from "@/lib/languages";
 import {ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
-
-import classes from "./AdminPage.module.css";
 
 import type {SubmissionModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -128,7 +127,7 @@ export const AdminSubmissionsContent = ({
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке посылок</Title>
@@ -160,7 +159,7 @@ export const AdminSubmissionsContent = ({
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
         <Group wrap="wrap" align="flex-end" gap="sm">
           <Select

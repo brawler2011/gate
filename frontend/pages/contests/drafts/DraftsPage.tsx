@@ -56,7 +56,7 @@ const Page = (): ReactNode => {
   const {contestResponse, isManager, isContestEnded, draftsResponse} = data;
   const initialDrafts = draftsResponse?.drafts || [];
   return (
-    <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}} pt="md">
+    <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}}>
       <title>Черновики</title>
       <DraftsClient
         contest={contestResponse.contest}

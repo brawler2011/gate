@@ -28,7 +28,7 @@ const Page = (): ReactNode => {
   return (
     <DefaultLayout>
       <title>{post.title}</title>
-      <Container size="md" py="xl">
+      <Container size="md" pb="xl">
         <article className={classes.article}>
           <Stack gap="xl">
             <Stack gap="md">

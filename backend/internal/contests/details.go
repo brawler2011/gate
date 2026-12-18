@@ -95,9 +95,6 @@ func (r *DetailsReader) GetContestProblemDetails(ctx context.Context, contestID,
 	if statementVisible {
 		content := r.statements.ReadStatement(ctx, id, link.PackageID, "")
 		result.Statement, result.Samples, result.Assets = content.Statement, content.Samples, content.Assets
-		if result.Statement != nil && !a.Can(accessmodel.ContestViewTutorials) {
-			result.Statement.Tutorial = ""
-		}
 	}
 	return result, nil
 }

@@ -12,14 +12,6 @@
   gap: var(--mantine-spacing-sm);
 }
 
-.card {
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.card:hover {
-  border-color: var(--mantine-color-blue-4);
-}
-
 .cardHeader {
   display: flex;
   justify-content: space-between;
@@ -48,16 +40,16 @@
 }
 
 .questionBox {
-  border-left: 3px solid var(--mantine-color-blue-6);
+  border-left: 3px solid var(--gate-accent);
   padding: 8px 12px;
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
-  border-radius: var(--mantine-radius-sm);
+  background-color: var(--gate-bg-surface);
+  border-radius: var(--gate-radius-sm);
 }
 
 .answerBox {
   border-left: 3px solid var(--mantine-color-teal-6);
   padding: 8px 12px;
-  background-color: light-dark(var(--mantine-color-teal-0), rgb(18 184 134 / 8%));
-  border-radius: var(--mantine-radius-sm);
+  background-color: var(--gate-bg-surface);
+  border-radius: var(--gate-radius-sm);
 }
 

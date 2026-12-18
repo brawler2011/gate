@@ -1,6 +1,6 @@
 "use client";
 
-import {Alert, Badge, Button, Container, Divider, Group, Paper, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Badge, Button, Container, Divider, Group, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconKey, IconMail, IconUser} from "@tabler/icons-react";
@@ -169,7 +169,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   };
 
   return (
-    <Container size="md" py="xl">
+    <Container size="md" pb="xl">
       <Stack gap="xl">
         <div>
           <Title order={1} fz={28}>
@@ -180,203 +180,197 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
           </Text>
         </div>
 
-        <Paper withBorder radius="md" p="xl">
-          <Stack gap="md">
-            <Group justify="space-between" align="center">
-              <Group gap="sm">
-                <ThemeIcon size={40} radius="md" color={APP_COLORS.users} variant="light">
-                  <IconUser size={24} />
-                </ThemeIcon>
-                <div>
-                  <Title order={3} fz={18}>
-                    Учётная запись
-                  </Title>
-                  <Text c="dimmed" fz={13}>
-                    Основные данные профиля
-                  </Text>
-                </div>
-              </Group>
-              <Badge
-                color={user.role === "admin" ? APP_COLORS.admin : "blue"}
-                variant="light"
-                size="md"
-              >
-                {user.role === "admin" ? "Администратор" : "Пользователь"}
-              </Badge>
+        <Stack gap="md">
+          <Group justify="space-between" align="center">
+            <Group gap="sm">
+              <ThemeIcon size={40} radius="md" color={APP_COLORS.users} variant="light">
+                <IconUser size={24} />
+              </ThemeIcon>
+              <div>
+                <Title order={3} fz={18}>
+                  Учётная запись
+                </Title>
+                <Text c="dimmed" fz={13}>
+                  Основные данные профиля
+                </Text>
+              </div>
+            </Group>
+            <Badge
+              color={user.role === "admin" ? APP_COLORS.admin : "blue"}
+              variant="light"
+              size="md"
+            >
+              {user.role === "admin" ? "Администратор" : "Пользователь"}
+            </Badge>
+          </Group>
+
+          <Stack gap="xs">
+            <Group justify="space-between">
+              <Text fw={500} fz={14}>
+                Имя пользователя:
+              </Text>
+              <Text fz={14}>@{user.username}</Text>
             </Group>
 
-            <Divider />
-
-            <Stack gap="xs">
-              <Group justify="space-between">
-                <Text fw={500} fz={14}>
-                  Имя пользователя:
-                </Text>
-                <Text fz={14}>@{user.username}</Text>
-              </Group>
-
-              <Group justify="space-between" align="center">
-                <Text fw={500} fz={14}>
-                  Email:
-                </Text>
-                <Group gap="xs">
-                  <Text fz={14}>{user.email || "Не указан"}</Text>
-                  {user.email && (
-                    user.is_email_verified ? (
-                      <Badge color="green" variant="light" size="sm">
-                        Подтверждён
+            <Group justify="space-between" align="center">
+              <Text fw={500} fz={14}>
+                Email:
+              </Text>
+              <Group gap="xs">
+                <Text fz={14}>{user.email || "Не указан"}</Text>
+                {user.email && (
+                  user.is_email_verified ? (
+                    <Badge color="green" variant="light" size="sm">
+                      Подтверждён
+                    </Badge>
+                  ) : (
+                    <Group gap={6}>
+                      <Badge color="orange" variant="light" size="sm">
+                        Не подтверждён
                       </Badge>
-                    ) : (
-                      <Group gap={6}>
-                        <Badge color="orange" variant="light" size="sm">
-                          Не подтверждён
-                        </Badge>
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          loading={resendLoading}
-                          onClick={handleResendCurrentEmailVerification}
-                        >
-                          Подтвердить
-                        </Button>
-                      </Group>
-                    )
-                  )}
-                </Group>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        loading={resendLoading}
+                        onClick={handleResendCurrentEmailVerification}
+                      >
+                        Подтвердить
+                      </Button>
+                    </Group>
+                  )
+                )}
               </Group>
+            </Group>
 
-              <Group justify="space-between">
-                <Text fw={500} fz={14}>
-                  Дата регистрации:
-                </Text>
-                <Text fz={14} c="dimmed">
-                  {new Date(user.created_at).toLocaleDateString("ru-RU", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </Text>
+            <Group justify="space-between">
+              <Text fw={500} fz={14}>
+                Дата регистрации:
+              </Text>
+              <Text fz={14} c="dimmed">
+                {new Date(user.created_at).toLocaleDateString("ru-RU", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </Text>
+            </Group>
+          </Stack>
+        </Stack>
+
+        <Divider />
+
+        <Stack gap="md">
+          <Group gap="sm">
+            <ThemeIcon size={40} radius="md" color="teal" variant="light">
+              <IconMail size={24} />
+            </ThemeIcon>
+            <div>
+              <Title order={3} fz={18}>
+                Смена адреса электронной почты
+              </Title>
+              <Text c="dimmed" fz={13}>
+                Для смены email необходимо ввести текущий пароль
+              </Text>
+            </div>
+          </Group>
+
+          {emailChangeSuccess && (
+            <Alert
+              icon={<IconCheck size={18} />}
+              color="green"
+              title="Запрос на смену email отправлен"
+              radius="md"
+            >
+              Мы отправили ссылку для подтверждения на адрес <b>{emailChangeSuccess}</b>,
+              а также оповещение на ваш текущий email. Перейдите по ссылке для завершения смены.
+            </Alert>
+          )}
+
+          <form onSubmit={emailForm.onSubmit(handleRequestEmailChange)}>
+            <Stack gap="md">
+              <TextInput
+                label="Новый Email"
+                placeholder="new-email@example.com"
+                type="email"
+                required
+                {...emailForm.getInputProps("newEmail")}
+              />
+
+              <PasswordInput
+                label="Текущий пароль"
+                placeholder="Введите пароль для подтверждения"
+                required
+                {...emailForm.getInputProps("currentPassword")}
+              />
+
+              <Text c="dimmed" fz={12}>
+                На новый адрес будет отправлена ссылка для подтверждения.
+                До момента перехода по ссылке старый адрес останется активным.
+              </Text>
+
+              <Group justify="flex-end">
+                <Button type="submit" loading={emailLoading} color="teal">
+                  Запросить смену email
+                </Button>
               </Group>
             </Stack>
-          </Stack>
-        </Paper>
+          </form>
+        </Stack>
 
-        <Paper withBorder radius="md" p="xl">
-          <Stack gap="md">
-            <Group gap="sm">
-              <ThemeIcon size={40} radius="md" color="teal" variant="light">
-                <IconMail size={24} />
-              </ThemeIcon>
-              <div>
-                <Title order={3} fz={18}>
-                  Смена адреса электронной почты
-                </Title>
-                <Text c="dimmed" fz={13}>
-                  Для смены email необходимо ввести текущий пароль
-                </Text>
-              </div>
-            </Group>
+        <Divider />
 
-            <Divider />
+        <Stack gap="md">
+          <Group gap="sm">
+            <ThemeIcon size={40} radius="md" color="indigo" variant="light">
+              <IconKey size={24} />
+            </ThemeIcon>
+            <div>
+              <Title order={3} fz={18}>
+                Смена пароля
+              </Title>
+              <Text c="dimmed" fz={13}>
+                Обновите пароль вашей учётной записи
+              </Text>
+            </div>
+          </Group>
 
-            {emailChangeSuccess && (
-              <Alert
-                icon={<IconCheck size={18} />}
-                color="green"
-                title="Запрос на смену email отправлен"
-                radius="md"
-              >
-                Мы отправили ссылку для подтверждения на адрес <b>{emailChangeSuccess}</b>,
-                а также оповещение на ваш текущий email. Перейдите по ссылке для завершения смены.
-              </Alert>
-            )}
+          <form onSubmit={passwordForm.onSubmit(handleChangePassword)}>
+            <Stack gap="md">
+              <PasswordInput
+                label="Текущий пароль"
+                placeholder="Введите текущий пароль"
+                required
+                {...passwordForm.getInputProps("oldPassword")}
+              />
 
-            <form onSubmit={emailForm.onSubmit(handleRequestEmailChange)}>
-              <Stack gap="md">
-                <TextInput
-                  label="Новый Email"
-                  placeholder="new-email@example.com"
-                  type="email"
-                  required
-                  {...emailForm.getInputProps("newEmail")}
-                />
+              <PasswordInput
+                label="Новый пароль"
+                placeholder="Не менее 8 символов"
+                required
+                {...passwordForm.getInputProps("newPassword")}
+              />
 
-                <PasswordInput
-                  label="Текущий пароль"
-                  placeholder="Введите пароль для подтверждения"
-                  required
-                  {...emailForm.getInputProps("currentPassword")}
-                />
+              <PasswordInput
+                label="Подтверждение нового пароля"
+                placeholder="Повторите новый пароль"
+                required
+                {...passwordForm.getInputProps("confirmNewPassword")}
+              />
 
-                <Text c="dimmed" fz={12}>
-                  На новый адрес будет отправлена ссылка для подтверждения.
-                  До момента перехода по ссылке старый адрес останется активным.
-                </Text>
+              <Text c="dimmed" fz={12}>
+                После смены пароля все остальные активные сессии на других устройствах будут принудительно завершены.
+              </Text>
 
-                <Group justify="flex-end">
-                  <Button type="submit" loading={emailLoading} color="teal">
-                    Запросить смену email
-                  </Button>
-                </Group>
-              </Stack>
-            </form>
-          </Stack>
-        </Paper>
+              <Group justify="flex-end">
+                <Button type="submit" loading={passwordLoading} color="indigo">
+                  Изменить пароль
+                </Button>
+              </Group>
+            </Stack>
+          </form>
+        </Stack>
 
-        <Paper withBorder radius="md" p="xl">
-          <Stack gap="md">
-            <Group gap="sm">
-              <ThemeIcon size={40} radius="md" color="indigo" variant="light">
-                <IconKey size={24} />
-              </ThemeIcon>
-              <div>
-                <Title order={3} fz={18}>
-                  Смена пароля
-                </Title>
-                <Text c="dimmed" fz={13}>
-                  Обновите пароль вашей учётной записи
-                </Text>
-              </div>
-            </Group>
-
-            <Divider />
-
-            <form onSubmit={passwordForm.onSubmit(handleChangePassword)}>
-              <Stack gap="md">
-                <PasswordInput
-                  label="Текущий пароль"
-                  placeholder="Введите текущий пароль"
-                  required
-                  {...passwordForm.getInputProps("oldPassword")}
-                />
-
-                <PasswordInput
-                  label="Новый пароль"
-                  placeholder="Не менее 8 символов"
-                  required
-                  {...passwordForm.getInputProps("newPassword")}
-                />
-
-                <PasswordInput
-                  label="Подтверждение нового пароля"
-                  placeholder="Повторите новый пароль"
-                  required
-                  {...passwordForm.getInputProps("confirmNewPassword")}
-                />
-
-                <Text c="dimmed" fz={12}>
-                  После смены пароля все остальные активные сессии на других устройствах будут принудительно завершены.
-                </Text>
-
-                <Group justify="flex-end">
-                  <Button type="submit" loading={passwordLoading} color="indigo">
-                    Изменить пароль
-                  </Button>
-                </Group>
-              </Stack>
-            </form>
-          </Stack>
-        </Paper>
+        <Divider />
 
         <ClaimTemporaryAccountSection />
       </Stack>

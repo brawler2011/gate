@@ -11,7 +11,7 @@ type Props = {
 };
 
 export const WorkshopAccessTab = ({problemId}: Props): ReactNode => (
-  <Container size="lg" py="lg">
+  <Container size="lg" pb="lg">
     <ProblemMembersManagement problemId={problemId} />
   </Container>
 );

@@ -24,17 +24,17 @@ export interface ProblemLimitsProps {
 
 export const ProblemLimits = ({timeLimit, memoryLimit, inputFile, outputFile}: ProblemLimitsProps): ReactNode => {
   return (
-    <Stack align="center" gap={0}>
+    <Stack align="center" gap={0} mt={4}>
       {(inputFile || outputFile) && (
         <>
-          <Text>ввод: {inputFile || "стандартный ввод"}</Text>
-          <Text>вывод: {outputFile || "стандартный вывод"}</Text>
+          <Text size="sm" lh={1.3}>ввод: {inputFile || "стандартный ввод"}</Text>
+          <Text size="sm" lh={1.3}>вывод: {outputFile || "стандартный вывод"}</Text>
         </>
       )}
-      <Text>
+      <Text size="sm" lh={1.3}>
         ограничение по времени: {prettifyTimeLimit(timeLimit)}
       </Text>
-      <Text>
+      <Text size="sm" lh={1.3}>
         ограничение по памяти: {prettifyMemoryLimit(memoryLimit)}
       </Text>
     </Stack>

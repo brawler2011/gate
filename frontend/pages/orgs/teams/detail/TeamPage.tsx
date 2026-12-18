@@ -1,4 +1,4 @@
-import {Avatar, Badge, Container, Group, Paper, Stack, Tabs, Text, Title} from "@mantine/core";
+import {Avatar, Badge, Container, Group, Stack, Tabs, Text, Title} from "@mantine/core";
 import {IconArrowLeft, IconTrophy, IconUsers} from "@tabler/icons-react";
 import {useLoaderData} from "react-router-dom";
 
@@ -42,14 +42,14 @@ const TeamPage = (): ReactNode => {
       return <NotFound />;
     }
     return (
-      <Container size="sm" py="lg">
+      <Container size="sm" pb="lg">
         <ErrorDisplay error={error} />
       </Container>
     );
   }
   const team = data!.team;
   return (
-    <Container size="md" py="lg">
+    <Container size="md" pb="lg">
       <title>{team.name}</title>
       <Stack gap="xl">
         <LinkAnchor href={`/${decoded}`} size="sm">
@@ -89,26 +89,24 @@ const TeamPage = (): ReactNode => {
           />
         )}
 
-        <Paper radius="md" p="md" withBorder>
-          <Tabs defaultValue="members">
-            <Tabs.List mb="md">
-              <Tabs.Tab value="members" leftSection={<IconUsers size={16} />}>
-                Участники
-              </Tabs.Tab>
-              <Tabs.Tab value="contests" leftSection={<IconTrophy size={16} />}>
-                Контесты
-              </Tabs.Tab>
-            </Tabs.List>
+        <Tabs defaultValue="members">
+          <Tabs.List mb="md">
+            <Tabs.Tab value="members" leftSection={<IconUsers size={16} />}>
+              Участники
+            </Tabs.Tab>
+            <Tabs.Tab value="contests" leftSection={<IconTrophy size={16} />}>
+              Контесты
+            </Tabs.Tab>
+          </Tabs.List>
 
-            <Tabs.Panel value="members">
-              <TeamMembersManagement teamId={team_id} />
-            </Tabs.Panel>
+          <Tabs.Panel value="members">
+            <TeamMembersManagement teamId={team_id} />
+          </Tabs.Panel>
 
-            <Tabs.Panel value="contests">
-              <TeamContestsTab teamId={team_id} />
-            </Tabs.Panel>
-          </Tabs>
-        </Paper>
+          <Tabs.Panel value="contests">
+            <TeamContestsTab teamId={team_id} />
+          </Tabs.Panel>
+        </Tabs>
       </Stack>
     </Container>
   );

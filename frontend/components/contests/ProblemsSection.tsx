@@ -7,6 +7,7 @@ import {useEffect, useState} from "react";
 import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {api, unwrap} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
@@ -514,111 +515,113 @@ export const ProblemsSection = ({
             </Stack>
           </Center>
         ) : (
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th style={{width: 36}} />
-                <Table.Th style={{width: 60}}>№</Table.Th>
-                <Table.Th>Название</Table.Th>
-                <Table.Th style={{width: 120}}>Время</Table.Th>
-                <Table.Th style={{width: 120}}>Память</Table.Th>
-                {ranking === "points" && (
-                  <Table.Th style={{width: 110}}>
-                    <Tooltip label="Задача по баллам стоит свой максимум; pass-fail — сколько указано" withArrow>
-                      <span>Баллы</span>
-                    </Tooltip>
-                  </Table.Th>
-                )}
-                {ranking === "points" && <Table.Th>Бонус за AC</Table.Th>}
-                <Table.Th>Приём посылок</Table.Th>
-                <Table.Th style={{width: 130}}>Действия</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {problems.map((problem, index) => (
-                <Table.Tr
-                  key={problem.problem_id}
-                  draggable={problem.permissions.manage}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  className={`
-                    ${draggedIndex === index ? classes.rowDragging : ""}
-                    ${dragOverIndex === index && draggedIndex !== index ? classes.rowDragOver : ""}
-                  `}
-                >
-                  <Table.Td style={{width: 36, paddingLeft: 8, paddingRight: 4}}>
-                    <Tooltip label="Перетащите для изменения порядка" withArrow>
-                      <div className={classes.dragHandle}>
-                        <IconGripVertical size={16} />
-                      </div>
-                    </Tooltip>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge variant="light" color="blue">
-                      {numberToLetters(problem.position)}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm" fw={500}>
-                      {problem.title}
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      {problem.problem_id?.toString().slice(0, 8)}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{problem.time_limit}ms</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{problem.memory_limit}MB</Text>
-                  </Table.Td>
-                  {ranking === "points" && (["points", "bonus"] as const).map((field) => (
-                    <Table.Td key={field}>
-                      <PointsCell field={field} contestId={contestId} problem={problem} onSaved={refreshSettings} />
-                    </Table.Td>
-                  ))}
-                  <Table.Td>
-                    <Switch checked={!problem.disabled} disabled={!problem.permissions.manage}
-                      aria-label={`Приём посылок по задаче ${problem.title}`}
-                      onChange={() => void toggleProblem(problem)} />
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap="xs" wrap="nowrap">
-                      <Tooltip label="Заменить пакет" withArrow>
-                        <ActionIcon
-                          aria-label={`Заменить пакет ${problem.title}`}
-                          disabled={!problem.permissions.manage}
-                          color="blue"
-                          variant="subtle"
-                          onClick={() =>
-                            openReplacePackageModal(
-                              problem.problem_id,
-                              problem.title,
-                            )
-                          }
-                        >
-                          <IconRefresh size={16} />
-                        </ActionIcon>
+          <div className={tableClasses.tableContainer}>
+            <Table className={tableClasses.table}>
+              <Table.Thead className={tableClasses.thead}>
+                <Table.Tr>
+                  <Table.Th style={{width: 36}} />
+                  <Table.Th style={{width: 60}}>№</Table.Th>
+                  <Table.Th>Название</Table.Th>
+                  <Table.Th style={{width: 120}}>Время</Table.Th>
+                  <Table.Th style={{width: 120}}>Память</Table.Th>
+                  {ranking === "points" && (
+                    <Table.Th style={{width: 110}}>
+                      <Tooltip label="Задача по баллам стоит свой максимум; pass-fail — сколько указано" withArrow>
+                        <span>Баллы</span>
                       </Tooltip>
-                      <Tooltip label="Удалить задачу" withArrow>
-                        <ActionIcon
-                          color="red"
-                          variant="subtle"
-                          disabled={!problem.permissions.manage}
-                          onClick={() => handleDeleteProblem(problem.problem_id)}
-                          loading={deletingId === problem.problem_id}
-                        >
-                          <IconTrash size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Table.Td>
+                    </Table.Th>
+                  )}
+                  {ranking === "points" && <Table.Th>Бонус за AC</Table.Th>}
+                  <Table.Th>Приём посылок</Table.Th>
+                  <Table.Th style={{width: 130}}>Действия</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody className={tableClasses.tbody}>
+                {problems.map((problem, index) => (
+                  <Table.Tr
+                    key={problem.problem_id}
+                    draggable={problem.permissions.manage}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    className={`
+                      ${draggedIndex === index ? classes.rowDragging : ""}
+                      ${dragOverIndex === index && draggedIndex !== index ? classes.rowDragOver : ""}
+                    `}
+                  >
+                    <Table.Td style={{width: 36, paddingLeft: 8, paddingRight: 4}}>
+                      <Tooltip label="Перетащите для изменения порядка" withArrow>
+                        <div className={classes.dragHandle}>
+                          <IconGripVertical size={16} />
+                        </div>
+                      </Tooltip>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge variant="light" color="blue">
+                        {numberToLetters(problem.position)}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={500}>
+                        {problem.title}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {problem.problem_id?.toString().slice(0, 8)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{problem.time_limit}ms</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{problem.memory_limit}MB</Text>
+                    </Table.Td>
+                    {ranking === "points" && (["points", "bonus"] as const).map((field) => (
+                      <Table.Td key={field}>
+                        <PointsCell field={field} contestId={contestId} problem={problem} onSaved={refreshSettings} />
+                      </Table.Td>
+                    ))}
+                    <Table.Td>
+                      <Switch checked={!problem.disabled} disabled={!problem.permissions.manage}
+                        aria-label={`Приём посылок по задаче ${problem.title}`}
+                        onChange={() => void toggleProblem(problem)} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap="xs" wrap="nowrap">
+                        <Tooltip label="Заменить пакет" withArrow>
+                          <ActionIcon
+                            aria-label={`Заменить пакет ${problem.title}`}
+                            disabled={!problem.permissions.manage}
+                            color="blue"
+                            variant="subtle"
+                            onClick={() =>
+                              openReplacePackageModal(
+                                problem.problem_id,
+                                problem.title,
+                              )
+                            }
+                          >
+                            <IconRefresh size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Удалить задачу" withArrow>
+                          <ActionIcon
+                            color="red"
+                            variant="subtle"
+                            disabled={!problem.permissions.manage}
+                            onClick={() => handleDeleteProblem(problem.problem_id)}
+                            loading={deletingId === problem.problem_id}
+                          >
+                            <IconTrash size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </div>
         )}
       </Stack>
 

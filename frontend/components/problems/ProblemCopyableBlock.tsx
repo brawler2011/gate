@@ -33,12 +33,12 @@ export const ProblemCopyableBlock = ({label, value}: ProblemCopyableBlockProps):
       <Box
         component="pre"
         p="xs"
-        bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))"
         style={{
-          border: "1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-5))",
-          borderRadius: "var(--mantine-radius-sm)",
+          backgroundColor: "var(--gate-bg-editor)",
+          border: "1px solid var(--gate-border)",
+          borderRadius: "var(--gate-radius-sm)",
           overflowX: "auto",
-          fontFamily: "var(--mantine-font-monospace)",
+          fontFamily: "var(--mantine-font-family-monospace)",
           fontSize: "var(--mantine-font-size-sm)",
           whiteSpace: "pre",
           margin: 0,

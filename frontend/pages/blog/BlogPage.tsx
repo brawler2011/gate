@@ -35,7 +35,7 @@ const Page = (): ReactNode => {
   return (
     <DefaultLayout>
       <title>Блог</title>
-      <Container size="md" py="xl">
+      <Container size="md" pb="xl">
         <Stack gap="xl">
           <Group gap="xs">
             <IconNews size={32} color="var(--mantine-color-orange-6)" />

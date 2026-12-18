@@ -3,10 +3,10 @@ import {IconEdit, IconTrash} from "@tabler/icons-react";
 import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
+import classes from "@/components/shared/DataTable.module.css";
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {formatDate} from "@/lib/lib";
 
-import classes from "./AdminPage.module.css";
 import {DeleteBlogPostModal} from "./DeleteBlogPostModal";
 
 import type {PostModel} from "@/contracts/core/v1/schema";
@@ -75,7 +75,7 @@ export const AdminBlogsTable = ({posts, onDeletePost, onEditPost}: AdminBlogsTab
               <Table.Th style={{width: "10%"}}>Действия</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody className={classes.tbody}>
+          <Table.Tbody className={`${classes.tbody} ${classes.tbodyClickable}`}>
             {posts.map((post) => {
               return (
                 <Table.Tr

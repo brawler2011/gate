@@ -82,7 +82,7 @@ const Page = (): ReactNode => {
   const {search, folder, org, contestsError, contests, contestsPagination, isAuthenticated, isMember} =
     data;
   return (
-    <Container size="lg" py="lg">
+    <Container size="lg" pb="lg">
       <title>{org.name}</title>
       {contestsError ? (
         <ErrorDisplay error={contestsError} />

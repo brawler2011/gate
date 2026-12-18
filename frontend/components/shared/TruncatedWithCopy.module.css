@@ -1,31 +1,24 @@
 .container {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .textWrapper {
   position: relative;
   overflow: hidden;
   display: inline-block;
-  padding-right: 4px;
+  min-width: 0;
 }
 
 .text {
-  display: inline-block;
+  display: block;
   white-space: nowrap;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    rgb(0 0 0 / 100%) 0%,
-    rgb(0 0 0 / 100%) calc(100% - 10px),
-    rgb(0 0 0 / 0%) 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    rgb(0 0 0 / 100%) 0%,
-    rgb(0 0 0 / 100%) calc(100% - 10px),
-    rgb(0 0 0 / 0%) 100%
-  );
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  color: var(--gate-text-secondary);
 }
 
 .fadeOut {
@@ -36,32 +29,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--mantine-color-gray-2);
-  border: none;
+  background-color: transparent;
+  border: 1px solid transparent;
   cursor: pointer;
   padding: 4px;
-  border-radius: 4px;
-  color: var(--mantine-color-text);
-  transition: all 0.2s ease;
+  border-radius: var(--gate-radius-sm);
+  color: var(--gate-text-muted);
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
   flex-shrink: 0;
-  margin-left: -8px;
-}
-
-[data-mantine-color-scheme="dark"] .iconWrapper {
-  background-color: var(--mantine-color-dark-5);
 }
 
 .iconWrapper:hover {
-  color: var(--mantine-color-text);
-  background-color: var(--mantine-color-default-hover);
+  color: var(--gate-text-primary);
+  background-color: var(--gate-bg-hover);
+  border-color: var(--gate-border-subtle);
 }
 
 .showOnHover {
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 150ms ease;
 }
 
 tr:hover .showOnHover {
   opacity: 1;
 }
-

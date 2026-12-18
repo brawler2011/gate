@@ -55,7 +55,7 @@ const OrgTeamsPage = (): ReactNode => {
   const {org, teamsError, teamsData} = data;
   const teams = teamsData?.teams ?? [];
   return (
-    <Container size="lg" py="lg">
+    <Container size="lg" pb="lg">
       <title>Команды</title>
       {teamsError ? (
         <ErrorDisplay error={teamsError} />

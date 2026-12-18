@@ -7,6 +7,7 @@ import {IconCheck, IconEdit, IconMail, IconSend, IconTrash, IconUser, IconUserCh
 import {useQuery} from "@tanstack/react-query";
 import {useCallback, useEffect, useState} from "react";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
 import {StatusMessage} from '@/components/shared/StatusMessage';
 import {api, unwrap} from "@/lib/api";
@@ -352,9 +353,9 @@ export const ParticipantsSection = ({
             leftSection={<IconUser size={16} />}
             rightSection={
               participants.length > 0 ? (
-                <Badge size="xs" variant="light">
+                <Text size="xs" c="dimmed" fw={500}>
                   {participants.length}
-                </Badge>
+                </Text>
               ) : null
             }
           >
@@ -365,9 +366,9 @@ export const ParticipantsSection = ({
             leftSection={<IconMail size={16} />}
             rightSection={
               pendingInvitations.length > 0 ? (
-                <Badge size="xs" variant="light">
+                <Text size="xs" c="dimmed" fw={500}>
                   {pendingInvitations.length}
-                </Badge>
+                </Text>
               ) : null
             }
           >
@@ -432,58 +433,60 @@ export const ParticipantsSection = ({
             )}
             {!loading && participants.length > 0 && (
               <Stack gap="md">
-                <Table striped highlightOnHover withTableBorder withColumnBorders>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Пользователь</Table.Th>
-                      <Table.Th style={{textAlign: 'center'}}>Роль</Table.Th>
-                      <Table.Th style={{width: 100}}>Действия</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {participants.map((user) => (
-                      <Table.Tr key={user.user_id}>
-                        <Table.Td>
-                          <Text fw={500}>@{user.username}</Text>
-                        </Table.Td>
-                        <Table.Td style={{textAlign: 'center'}}>
-                          <Badge
-                            variant="filled"
-                            color={getRoleDisplay(user.contest_role).color}
-                            tt="none"
-                            size="md"
-                          >
-                            {getRoleDisplay(user.contest_role).label}
-                          </Badge>
-                        </Table.Td>
-                        <Table.Td>
-                          <Group gap="xs" wrap="nowrap">
-                            {user.permissions.change_role ? (
-                              <ActionIcon
-                                color="blue"
-                                variant="subtle"
-                                onClick={() => handleEditRole(user)}
-                              >
-                                <IconEdit size={16} />
-                              </ActionIcon>
-                            ) : (
-                              <div style={{width: 28}} />
-                            )}
-                            <ActionIcon
-                              disabled={!user.permissions.remove}
-                              color="red"
-                              variant="subtle"
-                              onClick={() => handleDeleteParticipant(user.user_id)}
-                              loading={deletingId === user.user_id}
-                            >
-                              <IconTrash size={16} />
-                            </ActionIcon>
-                          </Group>
-                        </Table.Td>
+                <div className={tableClasses.tableContainer}>
+                  <Table className={tableClasses.table}>
+                    <Table.Thead className={tableClasses.thead}>
+                      <Table.Tr>
+                        <Table.Th>Пользователь</Table.Th>
+                        <Table.Th style={{textAlign: 'center'}}>Роль</Table.Th>
+                        <Table.Th style={{width: 100}}>Действия</Table.Th>
                       </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
+                    </Table.Thead>
+                    <Table.Tbody className={tableClasses.tbody}>
+                      {participants.map((user) => (
+                        <Table.Tr key={user.user_id}>
+                          <Table.Td>
+                            <Text fw={500}>@{user.username}</Text>
+                          </Table.Td>
+                          <Table.Td style={{textAlign: 'center'}}>
+                            <Badge
+                              variant="filled"
+                              color={getRoleDisplay(user.contest_role).color}
+                              tt="none"
+                              size="md"
+                            >
+                              {getRoleDisplay(user.contest_role).label}
+                            </Badge>
+                          </Table.Td>
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap">
+                              {user.permissions.change_role ? (
+                                <ActionIcon
+                                  color="blue"
+                                  variant="subtle"
+                                  onClick={() => handleEditRole(user)}
+                                >
+                                  <IconEdit size={16} />
+                                </ActionIcon>
+                              ) : (
+                                <div style={{width: 28}} />
+                              )}
+                              <ActionIcon
+                                disabled={!user.permissions.remove}
+                                color="red"
+                                variant="subtle"
+                                onClick={() => handleDeleteParticipant(user.user_id)}
+                                loading={deletingId === user.user_id}
+                              >
+                                <IconTrash size={16} />
+                              </ActionIcon>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                </div>
 
                 {totalPages > 1 && (
                   <Center>
@@ -513,42 +516,44 @@ export const ParticipantsSection = ({
             </Card>
           )}
           {pendingInvitations.length > 0 && (
-            <Table highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Пользователь</Table.Th>
-                  <Table.Th>Пригласил</Table.Th>
-                  <Table.Th>Дата</Table.Th>
-                  <Table.Th style={{width: 120}} />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {pendingInvitations.map((inv) => (
-                  <Table.Tr key={inv.id}>
-                    <Table.Td>
-                      <Text size="sm" fw={500}>@{inv.username}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">@{inv.inviter_username}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">{new Date(inv.created_at).toLocaleDateString("ru-RU")}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        size="xs"
-                        color="red"
-                        variant="subtle"
-                        onClick={() => handleCancelInvitation(inv.id)}
-                        loading={cancelingId === inv.id}
-                      >
-                        Отменить
-                      </Button>
-                    </Table.Td>
+            <div className={tableClasses.tableContainer}>
+              <Table className={tableClasses.table}>
+                <Table.Thead className={tableClasses.thead}>
+                  <Table.Tr>
+                    <Table.Th>Пользователь</Table.Th>
+                    <Table.Th>Пригласил</Table.Th>
+                    <Table.Th>Дата</Table.Th>
+                    <Table.Th style={{width: 120}} />
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+                </Table.Thead>
+                <Table.Tbody className={tableClasses.tbody}>
+                  {pendingInvitations.map((inv) => (
+                    <Table.Tr key={inv.id}>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>@{inv.username}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">@{inv.inviter_username}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">{new Date(inv.created_at).toLocaleDateString("ru-RU")}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Button
+                          size="xs"
+                          color="red"
+                          variant="subtle"
+                          onClick={() => handleCancelInvitation(inv.id)}
+                          loading={cancelingId === inv.id}
+                        >
+                          Отменить
+                        </Button>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </div>
           )}
         </Tabs.Panel>
 
@@ -571,68 +576,70 @@ export const ParticipantsSection = ({
               </Card>
             )}
             {!loadingRequests && requests.length > 0 && (
-              <Table highlightOnHover withTableBorder>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Пользователь</Table.Th>
-                    <Table.Th>Комментарий</Table.Th>
-                    <Table.Th>Дата заявки</Table.Th>
-                    <Table.Th style={{width: 180}}>Решение</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {requests.map((req) => (
-                    <Table.Tr key={req.id}>
-                      <Table.Td>
-                        <Stack gap={2}>
-                          <Text size="sm" fw={500}>
-                            @{req.username}
-                          </Text>
-                          {req.email && (
-                            <Text size="xs" c="dimmed">
-                              {req.email}
-                            </Text>
-                          )}
-                        </Stack>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c={req.message ? undefined : "dimmed"}>
-                          {req.message || "—"}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {new Date(req.created_at).toLocaleDateString("ru-RU")}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap="xs">
-                          <Button
-                            size="xs"
-                            color="green"
-                            variant="filled"
-                            leftSection={<IconCheck size={14} />}
-                            onClick={() => handleApproveRequest(req.id, req.username)}
-                            loading={processingRequestId === req.id}
-                          >
-                            Одобрить
-                          </Button>
-                          <Button
-                            size="xs"
-                            color="red"
-                            variant="light"
-                            leftSection={<IconX size={14} />}
-                            onClick={() => handleRejectRequest(req.id, req.username)}
-                            loading={processingRequestId === req.id}
-                          >
-                            Отклонить
-                          </Button>
-                        </Group>
-                      </Table.Td>
+              <div className={tableClasses.tableContainer}>
+                <Table className={tableClasses.table}>
+                  <Table.Thead className={tableClasses.thead}>
+                    <Table.Tr>
+                      <Table.Th>Пользователь</Table.Th>
+                      <Table.Th>Комментарий</Table.Th>
+                      <Table.Th>Дата заявки</Table.Th>
+                      <Table.Th style={{width: 180}}>Решение</Table.Th>
                     </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
+                  </Table.Thead>
+                  <Table.Tbody className={tableClasses.tbody}>
+                    {requests.map((req) => (
+                      <Table.Tr key={req.id}>
+                        <Table.Td>
+                          <Stack gap={2}>
+                            <Text size="sm" fw={500}>
+                            @{req.username}
+                            </Text>
+                            {req.email && (
+                              <Text size="xs" c="dimmed">
+                                {req.email}
+                              </Text>
+                            )}
+                          </Stack>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm" c={req.message ? undefined : "dimmed"}>
+                            {req.message || "—"}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm" c="dimmed">
+                            {new Date(req.created_at).toLocaleDateString("ru-RU")}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Group gap="xs">
+                            <Button
+                              size="xs"
+                              color="green"
+                              variant="filled"
+                              leftSection={<IconCheck size={14} />}
+                              onClick={() => handleApproveRequest(req.id, req.username)}
+                              loading={processingRequestId === req.id}
+                            >
+                            Одобрить
+                            </Button>
+                            <Button
+                              size="xs"
+                              color="red"
+                              variant="light"
+                              leftSection={<IconX size={14} />}
+                              onClick={() => handleRejectRequest(req.id, req.username)}
+                              loading={processingRequestId === req.id}
+                            >
+                            Отклонить
+                            </Button>
+                          </Group>
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </div>
             )}
           </Stack>
         </Tabs.Panel>

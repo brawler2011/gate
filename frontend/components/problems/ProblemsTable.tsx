@@ -1,7 +1,7 @@
 import {Box, Table, Text} from "@mantine/core";
 import {useNavigate} from "react-router-dom";
 
-import classes from "@/components/contests/ContestsTable.module.css";
+import classes from "@/components/shared/DataTable.module.css";
 
 import type {ProblemsListItemModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -18,7 +18,7 @@ export const ProblemsTable = ({problems}: {problems: ProblemsListItemModel[]}): 
 
   return (
     <Box className={classes.tableContainer}>
-      <Table className={classes.table} verticalSpacing="sm">
+      <Table className={classes.table}>
         <Table.Thead className={classes.thead}>
           <Table.Tr>
             <Table.Th style={{width: "40%"}}>Название</Table.Th>
@@ -27,7 +27,7 @@ export const ProblemsTable = ({problems}: {problems: ProblemsListItemModel[]}): 
             <Table.Th style={{width: "20%"}}>Дата создания</Table.Th>
           </Table.Tr>
         </Table.Thead>
-        <Table.Tbody className={classes.tbody}>
+        <Table.Tbody className={`${classes.tbody} ${classes.tbodyClickable}`}>
           {problems.map((problem) => (
             <Table.Tr key={problem.id} onClick={() => navigate(`/${problem.organization_login}/problems/${problem.id}`)}>
               <Table.Td>

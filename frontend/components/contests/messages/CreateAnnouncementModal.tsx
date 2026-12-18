@@ -151,7 +151,7 @@ export const CreateAnnouncementModal = ({
             required
           />
         ) : (
-          <Paper withBorder p="sm" mih={120} bg="var(--mantine-color-default-hover)">
+          <Paper withBorder p="sm" mih={120}>
             {body.trim() ? (
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
             ) : (

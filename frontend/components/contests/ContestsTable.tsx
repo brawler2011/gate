@@ -1,7 +1,7 @@
 import {Box, Table, Text} from "@mantine/core";
 import {useNavigate} from "react-router-dom";
 
-import classes from "./ContestsTable.module.css";
+import classes from "@/components/shared/DataTable.module.css";
 
 import type {ContestModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -15,16 +15,16 @@ export const ContestsTable = ({contests}: ContestsTableProps): ReactNode => {
 
   return (
     <Box className={classes.tableContainer}>
-      <Table className={classes.table} verticalSpacing="sm">
+      <Table className={classes.table}>
         <Table.Thead className={classes.thead}>
           <Table.Tr>
-            <Table.Th style={{width: "40%"}}>Название</Table.Th>
-            <Table.Th style={{width: "20%"}}>Участники</Table.Th>
-            <Table.Th style={{width: "20%"}}>Задачи</Table.Th>
+            <Table.Th style={{width: "52%"}}>Название</Table.Th>
+            <Table.Th style={{width: "14%"}}>Участники</Table.Th>
+            <Table.Th style={{width: "14%"}}>Задачи</Table.Th>
             <Table.Th style={{width: "20%"}}>Дата создания</Table.Th>
           </Table.Tr>
         </Table.Thead>
-        <Table.Tbody className={classes.tbody}>
+        <Table.Tbody className={`${classes.tbody} ${classes.tbodyClickable}`}>
           {contests.map((contest: ContestModel) => (
             <Table.Tr
               key={contest.id}

@@ -139,7 +139,7 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
 
   if (error) {
     return (
-      <Container size="xl" py="md">
+      <Container size="xl" pb="md">
         <Center>
           <Stack align="center">
             <Title order={2}>Ошибка при загрузке постов</Title>
@@ -157,9 +157,10 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container size="xl" pb="md">
       <Stack gap="md">
-        <Group justify="flex-end" align="center">
+        <Group justify="space-between" align="center" gap="md" wrap="wrap">
+          <AdminBlogsSearchInput />
           <Button
             leftSection={<IconPlus size={16} />}
             onClick={handleCreatePost}
@@ -167,8 +168,6 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
             Создать пост
           </Button>
         </Group>
-
-        <AdminBlogsSearchInput />
 
         {isLoading && (
           <Stack gap="sm">

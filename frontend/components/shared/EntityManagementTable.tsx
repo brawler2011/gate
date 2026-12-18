@@ -1,8 +1,10 @@
 "use client";
 
-import {ActionIcon, Badge, Card, Center, Group, Loader, Stack, Table, Text} from "@mantine/core";
+import {ActionIcon, Badge, Center, Group, Loader, Stack, Table, Text} from "@mantine/core";
 import {IconEdit, IconTrash} from "@tabler/icons-react";
 import React, {type ReactNode} from "react";
+
+import tableClasses from "./DataTable.module.css";
 
 interface EntityColumn<T> {
   header: string;
@@ -83,10 +85,10 @@ export const EntityManagementTable = <T,>({
   const hasActions = Boolean(onEdit || onDelete);
 
   return (
-    <Card withBorder radius="md" p={0}>
-      <Table.ScrollContainer minWidth={500}>
-        <Table verticalSpacing="sm" horizontalSpacing="md" striped highlightOnHover>
-          <Table.Thead>
+    <div className={tableClasses.tableContainer}>
+      <Table.ScrollContainer minWidth={500} type="native">
+        <Table className={tableClasses.table}>
+          <Table.Thead className={tableClasses.thead}>
             <Table.Tr>
               {columns ? (
                 columns.map((col, index) => (
@@ -103,7 +105,7 @@ export const EntityManagementTable = <T,>({
               {hasActions && <Table.Th style={{width: 100, textAlign: "right"}}>Действия</Table.Th>}
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody className={tableClasses.tbody}>
             {items.map((item) => {
               const key = getItemKey(item);
               const isDeleting = deletingId === key;
@@ -179,6 +181,6 @@ export const EntityManagementTable = <T,>({
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-    </Card>
+    </div>
   );
 };

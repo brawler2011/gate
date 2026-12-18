@@ -1,6 +1,6 @@
 "use client";
 
-import {ActionIcon, Badge, Box, Button, Card, Divider, Grid, Group, Loader, Paper, Stack, Text, Textarea, Tooltip} from "@mantine/core";
+import {ActionIcon, Badge, Box, Button, Card, Grid, Group, Loader, Paper, Stack, Text, Textarea, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconCopy, IconDeviceFloppy, IconFileCode, IconInfoCircle, IconTrash} from "@tabler/icons-react";
 import React, {useCallback, useState, useTransition, type ReactNode} from "react";
@@ -183,136 +183,135 @@ export const DraftsClient = ({
         </Box>
       )}
 
-      <Grid gutter="lg">
+      <Grid gutter="lg" align="stretch">
         <Grid.Col span={{base: 12, md: 7}}>
-          <Paper withBorder p="md" radius="md" shadow="xs">
-            <Stack gap="md">
-              <Group justify="flex-start" wrap="wrap" gap="xs">
+          <Stack gap="sm" h="100%">
+            <Group justify="flex-start" wrap="wrap" gap="xs">
+              <Button
+                leftSection={<IconDeviceFloppy size="1.1rem" />}
+                onClick={handleSaveDraft}
+                loading={isPending}
+                disabled={isSaveDisabled}
+              >
+                Сохранить черновик
+              </Button>
+              <Tooltip label="Копировать код из редактора">
                 <Button
-                  leftSection={<IconDeviceFloppy size="1.1rem" />}
-                  onClick={handleSaveDraft}
-                  loading={isPending}
-                  disabled={isSaveDisabled}
+                  variant="default"
+                  leftSection={editorCopied ? <IconCheck size="1.1rem" /> : <IconCopy size="1.1rem" />}
+                  onClick={() => handleCopyCode(code)}
+                  disabled={!code.trim()}
                 >
-                  Сохранить черновик
+                  {editorCopied ? "Скопировано" : "Копировать код"}
                 </Button>
-                <Tooltip label="Копировать код из редактора">
-                  <Button
-                    variant="light"
-                    leftSection={editorCopied ? <IconCheck size="1.1rem" /> : <IconCopy size="1.1rem" />}
-                    onClick={() => handleCopyCode(code)}
-                    disabled={!code.trim()}
-                  >
-                    {editorCopied ? "Скопировано" : "Копировать код"}
-                  </Button>
-                </Tooltip>
-              </Group>
+              </Tooltip>
+            </Group>
 
-              <Textarea
-                value={code}
-                onChange={(e) => setCode(e.currentTarget.value)}
-                placeholder="// Введите или вставьте ваш код здесь..."
-                minRows={20}
-                autosize
-                className={classes.codeTextarea}
-              />
-            </Stack>
-          </Paper>
+            <Textarea
+              value={code}
+              onChange={(e) => setCode(e.currentTarget.value)}
+              placeholder="// Введите или вставьте ваш код здесь..."
+              minRows={20}
+              autosize
+              className={classes.codeTextarea}
+              style={{flex: 1}}
+            />
+          </Stack>
         </Grid.Col>
 
         <Grid.Col span={{base: 12, md: 5}}>
-          <Paper withBorder p="md" radius="md" shadow="xs" style={{minHeight: 400}}>
-            <Stack gap="sm">
-              <Group justify="space-between" wrap="wrap">
-                <Group gap="xs">
-                  <IconFileCode size="1.2rem" />
-                  <Text fw={600}>История черновиков</Text>
-                  <Badge variant="light" size="sm">
-                    {drafts.length}
-                  </Badge>
-                </Group>
+          <Stack gap="sm" h="100%">
+            <Group justify="space-between" wrap="wrap" mih={36} align="center">
+              <Group gap="xs">
+                <IconFileCode size="1.2rem" />
+                <Text fw={600}>История черновиков</Text>
+                <Text size="sm" c="dimmed" fw={500}>
+                  {drafts.length}
+                </Text>
               </Group>
+            </Group>
 
-              <Divider />
-
-              {loading && (
-                <Stack align="center" py="xl">
+            {loading && (
+              <Paper withBorder p="xl" radius="md" style={{flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 480}}>
+                <Stack align="center">
                   <Loader size="md" />
                   <Text size="sm" c="dimmed">Загрузка черновиков...</Text>
                 </Stack>
-              )}
+              </Paper>
+            )}
 
-              {!loading && drafts.length === 0 && (
-                <Stack align="center" py="xl" gap="xs">
+            {!loading && drafts.length === 0 && (
+              <Paper withBorder p="xl" radius="md" style={{flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 480}}>
+                <Stack align="center" gap="xs">
                   <IconInfoCircle size="2rem" color="gray" />
                   <Text size="sm" c="dimmed" ta="center">
                     У вас пока нет сохраненных черновиков в этом контесте.
                   </Text>
                 </Stack>
-              )}
+              </Paper>
+            )}
 
-              {!loading && drafts.length > 0 && (
-                <Stack gap="sm" style={{maxHeight: 520, overflowY: "auto"}}>
-                  {drafts.map((draft) => {
-                    const isCopied = copiedDraftId === draft.id;
-                    const isDeleting = deletingId === draft.id;
-                    const isSelected = selectedDraftId === draft.id;
-                    const firstLine = draft.code.split("\n").find((line) => line.trim())?.trim() ?? "";
-                    const lineCount = draft.code.split("\n").length;
+            {!loading && drafts.length > 0 && (
+              <Stack gap="sm" style={{maxHeight: 520, overflowY: "auto"}}>
+                {drafts.map((draft) => {
+                  const isCopied = copiedDraftId === draft.id;
+                  const isDeleting = deletingId === draft.id;
+                  const isSelected = selectedDraftId === draft.id;
+                  const firstLine = draft.code.split("\n").find((line) => line.trim())?.trim() ?? "";
+                  const lineCount = draft.code.split("\n").length;
 
-                    return (
-                      <Card
-                        key={draft.id}
-                        withBorder
-                        padding="xs"
-                        radius="md"
-                        className={classes.draftCard}
-                        data-selected={isSelected || undefined}
-                        onClick={() => handleLoadDraft(draft)}
-                      >
-                        <Group justify="space-between" align="center" wrap="nowrap">
-                          <Stack gap={0} miw={0}>
-                            <Text size="sm" fw={500}>
-                              {new Date(draft.created_at).toLocaleString()}
-                            </Text>
-                            <Text size="xs" c="dimmed" ff="monospace" truncate="end">
-                              {lineCount} стр. · {firstLine}
-                            </Text>
-                          </Stack>
-                          <Group gap={6} wrap="nowrap" onClick={(e) => e.stopPropagation()}>
-                            <Tooltip label={isCopied ? "Скопировано!" : "Копировать код"}>
+                  return (
+                    <Card
+                      key={draft.id}
+                      withBorder
+                      padding="xs"
+                      radius="md"
+                      className={classes.draftCard}
+                      data-selected={isSelected || undefined}
+                      onClick={() => handleLoadDraft(draft)}
+                    >
+                      <Group justify="space-between" align="center" wrap="nowrap">
+                        <Stack gap={0} miw={0}>
+                          <Text size="sm" fw={500}>
+                            {new Date(draft.created_at).toLocaleString()}
+                          </Text>
+                          <Text size="xs" c="dimmed" ff="monospace" truncate="end">
+                            {lineCount} стр. · {firstLine}
+                          </Text>
+                        </Stack>
+                        <Group gap={6} wrap="nowrap" onClick={(e) => e.stopPropagation()}>
+                          <Tooltip label={isCopied ? "Скопировано!" : "Копировать код"}>
+                            <ActionIcon
+                              variant="subtle"
+                              size="sm"
+                              onClick={() => handleCopyCode(draft.code, draft.id)}
+                              aria-label="Копировать код"
+                            >
+                              {isCopied ? <IconCheck size="1rem" color="green" /> : <IconCopy size="1rem" />}
+                            </ActionIcon>
+                          </Tooltip>
+                          {(!isContestEnded || isManager) && (
+                            <Tooltip label="Удалить черновик">
                               <ActionIcon
                                 variant="subtle"
+                                color="red"
                                 size="sm"
-                                onClick={() => handleCopyCode(draft.code, draft.id)}
-                                aria-label="Копировать код"
+                                onClick={() => handleDeleteDraft(draft.id)}
+                                loading={isDeleting}
+                                aria-label="Удалить черновик"
                               >
-                                {isCopied ? <IconCheck size="1rem" color="green" /> : <IconCopy size="1rem" />}
+                                <IconTrash size="1rem" />
                               </ActionIcon>
                             </Tooltip>
-                            {(!isContestEnded || isManager) && (
-                              <Tooltip label="Удалить черновик">
-                                <ActionIcon
-                                  variant="subtle"
-                                  color="red"
-                                  size="sm"
-                                  onClick={() => handleDeleteDraft(draft.id)}
-                                  loading={isDeleting}
-                                  aria-label="Удалить черновик"
-                                >
-                                  <IconTrash size="1rem" />
-                                </ActionIcon>
-                              </Tooltip>
-                            )}
-                          </Group>
+                          )}
                         </Group>
-                      </Card>
-                    );
-                  })}
-                </Stack>
-              )}
-            </Stack>
-          </Paper>
+                      </Group>
+                    </Card>
+                  );
+                })}
+              </Stack>
+            )}
+          </Stack>
         </Grid.Col>
       </Grid>
     </Stack>

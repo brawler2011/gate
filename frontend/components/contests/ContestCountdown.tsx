@@ -63,49 +63,38 @@ export const ContestCountdown = ({startTime, title}: ContestCountdownProps): Rea
   });
 
   return (
-    <Paper
-      shadow="md"
-      radius="lg"
-      p="xl"
-      withBorder
-      style={{
-        background: "rgba(255, 255, 255, 0.02)",
-        backdropFilter: "blur(8px)",
-        border: "1px solid var(--mantine-color-default-border)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: "300px",
-      }}
+    <Stack
+      gap="lg"
+      align="center"
+      justify="center"
+      py="xl"
+      style={{minHeight: "300px", width: "100%"}}
     >
-      <Stack gap="lg" align="center" style={{width: "100%"}}>
-        <Title order={2} c="dimmed" size="h3" fw={600} ta="center">
-          {title}
-        </Title>
-        <Text size="lg" fw={500} ta="center" c={APP_COLORS.contests || "blue"}>
-          До начала соревнования осталось:
-        </Text>
+      <Title order={2} c="dimmed" size="h3" fw={600} ta="center">
+        {title}
+      </Title>
+      <Text size="lg" fw={500} ta="center" c={APP_COLORS.contests || "blue"}>
+        До начала соревнования осталось:
+      </Text>
 
-        <Group gap="xs" justify="center" wrap="nowrap">
-          {timeLeft.days > 0 && (
-            <>
-              <TimeBlock value={pad(timeLeft.days)} label="дн." />
-              <Colon />
-            </>
-          )}
-          <TimeBlock value={pad(timeLeft.hours)} label="час." />
-          <Colon />
-          <TimeBlock value={pad(timeLeft.minutes)} label="мин." />
-          <Colon />
-          <TimeBlock value={pad(timeLeft.seconds)} label="сек." />
-        </Group>
+      <Group gap="xs" justify="center" wrap="nowrap">
+        {timeLeft.days > 0 && (
+          <>
+            <TimeBlock value={pad(timeLeft.days)} label="дн." />
+            <Colon />
+          </>
+        )}
+        <TimeBlock value={pad(timeLeft.hours)} label="час." />
+        <Colon />
+        <TimeBlock value={pad(timeLeft.minutes)} label="мин." />
+        <Colon />
+        <TimeBlock value={pad(timeLeft.seconds)} label="сек." />
+      </Group>
 
-        <Text size="sm" c="dimmed" ta="center">
-          Начало: {formattedStart} (по местному времени)
-        </Text>
-      </Stack>
-    </Paper>
+      <Text size="sm" c="dimmed" ta="center">
+        Начало: {formattedStart} (по местному времени)
+      </Text>
+    </Stack>
   );
 };
 
@@ -118,7 +107,6 @@ const TimeBlock = ({value, label}: TimeBlockProps) => {
   return (
     <Stack gap={4} align="center" style={{minWidth: "60px"}}>
       <Paper
-        shadow="xs"
         radius="md"
         p="xs"
         withBorder
@@ -127,14 +115,14 @@ const TimeBlock = ({value, label}: TimeBlockProps) => {
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          background: "var(--mantine-color-body)",
+          background: "var(--gate-bg-surface)",
         }}
       >
         <Text size="2rem" fw={700} style={{fontFamily: "monospace", lineHeight: 1}}>
           {value}
         </Text>
       </Paper>
-      <Text size="xs" c="dimmed" fw={600} tt="uppercase">
+      <Text size="xs" c="dimmed" fw={500}>
         {label}
       </Text>
     </Stack>

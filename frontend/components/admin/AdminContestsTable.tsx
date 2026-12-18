@@ -4,11 +4,11 @@ import {IconDeviceDesktop, IconEdit, IconFileCode, IconRefresh, IconTrash} from 
 import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
+import classes from "@/components/shared/DataTable.module.css";
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import classes from "./AdminPage.module.css";
 import {DeleteContestModal} from "./DeleteContestModal";
 
 import type {ContestModel} from "@/contracts/core/v1/schema";
@@ -118,7 +118,7 @@ export const AdminContestsTable = ({contests, onDeleteContest}: AdminContestsTab
               <Table.Th style={{width: "21%"}}>Действия</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody className={classes.tbody}>
+          <Table.Tbody className={`${classes.tbody} ${classes.tbodyClickable}`}>
             {contests.map((contest) => {
               const visibilityDisplay = getVisibilityDisplay(contest.visibility);
               return (
@@ -137,7 +137,7 @@ export const AdminContestsTable = ({contests, onDeleteContest}: AdminContestsTab
                   </Table.Td>
                   <Table.Td>
                     <Badge
-                      variant="filled"
+                      variant="light"
                       color={visibilityDisplay.color}
                       tt="none"
                       size="sm"

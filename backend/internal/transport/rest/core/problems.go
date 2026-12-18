@@ -116,7 +116,7 @@ func (h *CoreServer) GetProblem(ctx context.Context, params corev1.GetProblemPar
 	if ok {
 		s := content.Statement
 		stmt := corev1.ProblemStatementModel{
-			Type: corev1.ProblemType(ready.Type), Grading: corev1.ProblemGrading(ready.Grading), Title: s.Title, Legend: s.Legend, InputFormat: s.InputFormat, OutputFormat: s.OutputFormat, Notes: s.Notes, Interaction: s.Interaction, Scoring: s.Scoring, Tutorial: s.Tutorial,
+			Type: corev1.ProblemType(ready.Type), Grading: corev1.ProblemGrading(ready.Grading), Title: s.Title, Legend: s.Legend, InputFormat: s.InputFormat, OutputFormat: s.OutputFormat, Notes: s.Notes, Interaction: s.Interaction, Scoring: s.Scoring,
 			TimeLimit: ready.TimeLimitMs, MemoryLimit: ready.MemoryLimitMb, InputFile: ready.InputFile, OutputFile: ready.OutputFile, Files: ready.Files,
 			Samples: SamplesDTO(content.Samples), Assets: content.Assets,
 		}
