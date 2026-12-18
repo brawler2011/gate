@@ -2,6 +2,7 @@ import {Box, Container, Stack} from "@mantine/core";
 import {useLoaderData} from "react-router-dom";
 
 import {OrgDangerZone} from "@/components/orgs/OrgDangerZone";
+import {OrgProblemSharesSection} from "@/components/orgs/OrgProblemSharesSection";
 import {OrgSettingsForm} from "@/components/orgs/OrgSettingsForm";
 import {OrgSettingsMobileNav} from "@/components/orgs/OrgSettingsMobileNav";
 import {ORG_SETTINGS_NAV_SECTIONS} from "@/components/orgs/OrgSettingsNavShared";
@@ -69,7 +70,12 @@ const OrgSettingsPage = (): ReactNode => {
             />
 
             <Box className={classes.contentPanel}>
-              {activeSection === SECTIONS.SETTINGS && <OrgSettingsForm org={org} />}
+              {activeSection === SECTIONS.SETTINGS && (
+                <>
+                  <OrgSettingsForm org={org} />
+                  <OrgProblemSharesSection orgLogin={org.login} />
+                </>
+              )}
               {activeSection === SECTIONS.DANGER && org.permissions.delete
                 && <OrgDangerZone orgLogin={org.login} orgName={org.name} />}
             </Box>

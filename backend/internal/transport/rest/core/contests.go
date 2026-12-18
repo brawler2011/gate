@@ -25,6 +25,9 @@ func (h *CoreServer) CreateContest(ctx context.Context, req *corev1.CreateContes
 		Login:          req.Login.Value,
 		Visibility:     contestsmodel.ContestVisibilityPrivate,
 	}
+	if v, ok := req.FolderID.Get(); ok {
+		input.FolderID = &v
+	}
 
 	id, login, err := h.Contests.CreateContest(ctx, input)
 	if err != nil {
@@ -44,6 +47,9 @@ func (h *CoreServer) ListContests(ctx context.Context, params corev1.ListContest
 	}
 	if v, ok := params.TeamID.Get(); ok {
 		filter.TeamID = &v
+	}
+	if v, ok := params.FolderID.Get(); ok {
+		filter.FolderID = &v
 	}
 	if v, ok := params.Visibility.Get(); ok {
 		filter.Visibility = string(v)
@@ -186,6 +192,11 @@ func (h *CoreServer) UpdateContest(ctx context.Context, req *corev1.UpdateContes
 		endTime = &req.EndTime.Value
 	}
 
+	var reqFolderID *uuid.UUID
+	if v, ok := req.FolderID.Get(); ok {
+		reqFolderID = &v
+	}
+
 	err = h.Contests.UpdateContest(ctx, contestsmodel.ContestUpdateInput{
 		ID:           params.ContestID,
 		Login:        newLogin,
@@ -193,6 +204,8 @@ func (h *CoreServer) UpdateContest(ctx context.Context, req *corev1.UpdateContes
 		Place:        reqPlace,
 		Description:  reqDesc,
 		Visibility:   reqVisibility,
+		FolderID:     reqFolderID,
+		FolderIDSet:  req.FolderID.IsSet(),
 		Settings:     settings,
 		StartTime:    startTime,
 		StartTimeSet: req.StartTime.IsSet(),

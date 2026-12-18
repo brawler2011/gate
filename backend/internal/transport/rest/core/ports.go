@@ -103,6 +103,17 @@ type OrganizationsUC interface {
 	ApproveJoinRequest(ctx context.Context, orgLogin string, requestID uuid.UUID, role accessmodel.OrganizationRole) error
 	RejectJoinRequest(ctx context.Context, orgLogin string, requestID uuid.UUID) error
 	GetMyPendingJoinRequest(ctx context.Context, orgLogin string) (*organizationsmodel.OrganizationJoinRequest, error)
+
+	ListProblemShares(ctx context.Context, orgLogin string) ([]organizationsmodel.ProblemShare, error)
+	AddProblemShare(ctx context.Context, orgLogin, targetLogin string) error
+	RemoveProblemShare(ctx context.Context, orgLogin, targetLogin string) error
+
+	ListContestFolders(ctx context.Context, orgLogin string) ([]organizationsmodel.ContestFolder, error)
+	CreateContestFolder(ctx context.Context, orgLogin string, input organizationsmodel.CreateContestFolderInput) (uuid.UUID, error)
+	UpdateContestFolder(ctx context.Context, orgLogin string, folderID uuid.UUID, input organizationsmodel.UpdateContestFolderInput) error
+	DeleteContestFolder(ctx context.Context, orgLogin string, folderID uuid.UUID) error
+	AddContestFolderTeam(ctx context.Context, orgLogin string, folderID, teamID uuid.UUID, role accessmodel.ContestRole) error
+	RemoveContestFolderTeam(ctx context.Context, orgLogin string, folderID, teamID uuid.UUID) error
 }
 
 type InvitationsUC interface {

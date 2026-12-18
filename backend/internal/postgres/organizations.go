@@ -487,3 +487,44 @@ func (r *OrganizationsRepo) UpdateJoinRequestStatus(ctx context.Context, id uuid
 	}
 	return nil
 }
+
+func (r *OrganizationsRepo) ListProblemShares(ctx context.Context, ownerOrgID uuid.UUID) ([]organizationsmodel.ProblemShare, error) {
+	rows, err := r.q.ListOrganizationProblemShares(ctx, ownerOrgID)
+	if err != nil {
+		return nil, dbError("list organization problem shares", err)
+	}
+	shares := make([]organizationsmodel.ProblemShare, len(rows))
+	for i, row := range rows {
+		shares[i] = organizationsmodel.ProblemShare{
+			OrganizationID: row.ID,
+			Login:          row.Login,
+			Name:           row.Name,
+			CreatedAt:      row.CreatedAt,
+		}
+	}
+	return shares, nil
+}
+
+func (r *OrganizationsRepo) AddProblemShare(ctx context.Context, ownerOrgID, targetOrgID uuid.UUID) error {
+	if err := r.q.AddOrganizationProblemShare(ctx, sqlc.AddOrganizationProblemShareParams{
+		OwnerOrgID:  ownerOrgID,
+		TargetOrgID: targetOrgID,
+	}); err != nil {
+		return dbError("add organization problem share", err)
+	}
+	return nil
+}
+
+func (r *OrganizationsRepo) RemoveProblemShare(ctx context.Context, ownerOrgID, targetOrgID uuid.UUID) error {
+	affected, err := r.q.RemoveOrganizationProblemShare(ctx, sqlc.RemoveOrganizationProblemShareParams{
+		OwnerOrgID:  ownerOrgID,
+		TargetOrgID: targetOrgID,
+	})
+	if err != nil {
+		return dbError("remove organization problem share", err)
+	}
+	if affected == 0 {
+		return pkg.Wrap(pkg.ErrNotFound, nil, "problem share not found")
+	}
+	return nil
+}

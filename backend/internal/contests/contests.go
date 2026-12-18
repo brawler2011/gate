@@ -55,6 +55,7 @@ func (uc *ContestsUseCase) CreateContest(
 	params := &contestsmodel.CreateContestParams{
 		ID:             uuid.New(),
 		OrganizationID: c.OrganizationID,
+		FolderID:       c.FolderID,
 		Visibility:     c.Visibility,
 		Title:          c.Title,
 		Login:          c.Login,

@@ -15,6 +15,7 @@ import (
 
 type ProblemDraftUC interface {
 	CreateProblem(context.Context, *model.CreateProblemInput) (uuid.UUID, error)
+	ForkProblem(context.Context, *model.ForkProblemInput) (uuid.UUID, error)
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, uuid.UUID, int64, model.Draft) (model.Draft, error)
 	RequestBuild(context.Context, uuid.UUID, int64) (uuid.UUID, error)

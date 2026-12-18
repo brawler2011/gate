@@ -15,6 +15,7 @@ type Team struct {
 	Name           string
 	Slug           string
 	Description    string
+	Archived       bool
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
@@ -38,6 +39,7 @@ type CreateTeamInput struct {
 type UpdateTeamInput struct {
 	Name        *string
 	Description *string
+	Archived    *bool
 }
 
 type AddTeamMemberInput struct {
@@ -49,6 +51,7 @@ type AddTeamMemberInput struct {
 type TeamsFilter struct {
 	OrganizationID *uuid.UUID
 	Search         string
+	Archived       *bool
 	Page           int32
 	PageSize       int32
 }

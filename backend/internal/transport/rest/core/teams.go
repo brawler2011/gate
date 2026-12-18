@@ -20,6 +20,10 @@ func (h *CoreServer) ListTeams(ctx context.Context, params corev1.ListTeamsParam
 	if params.OrganizationID.IsSet() {
 		filter.OrganizationID = &params.OrganizationID.Value
 	}
+	if params.Archived.IsSet() {
+		v := params.Archived.Value
+		filter.Archived = &v
+	}
 	result, err := h.Teams.ListTeams(ctx, filter)
 	if err != nil {
 		return nil, err
@@ -72,6 +76,7 @@ func (h *CoreServer) UpdateTeam(ctx context.Context, req *corev1.UpdateTeamReque
 	}
 
 	var reqName, reqDesc *string
+	var reqArchived *bool
 	if req != nil {
 		if req.Name.IsSet() {
 			reqName = &req.Name.Value
@@ -79,11 +84,16 @@ func (h *CoreServer) UpdateTeam(ctx context.Context, req *corev1.UpdateTeamReque
 		if req.Description.IsSet() {
 			reqDesc = &req.Description.Value
 		}
+		if req.Archived.IsSet() {
+			v := req.Archived.Value
+			reqArchived = &v
+		}
 	}
 
 	input := &organizationsmodel.UpdateTeamInput{
 		Name:        reqName,
 		Description: reqDesc,
+		Archived:    reqArchived,
 	}
 
 	err := h.Teams.UpdateTeam(ctx, params.ID, input)

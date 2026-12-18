@@ -400,6 +400,11 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: include_shared
+          description: "When true with organization_id, also include problems shared with that organization."
+          in: query
+          schema:
+            type: boolean
       responses:
         default:
           $ref: "#/components/responses/Problem"
@@ -510,6 +515,29 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ProblemTemplateModel"
+  /problems/{id}/fork:
+    post:
+      tags: [problems]
+      operationId: ForkProblem
+      summary: Fork a readable problem into another organization
+      parameters:
+        - $ref: "#/components/parameters/ProblemIDPath"
+      requestBody:
+        description: "Target organization and optional title for the forked problem."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForkProblemRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Problem forked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreationResponseModel"
   /problems/{id}:
     get:
       summary: "Get problem"
@@ -576,6 +604,12 @@ paths:
         - $ref: "#/components/parameters/OrganizationIDQuery"
         - name: team_id
           description: "Only contests the team is registered in."
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: folder_id
+          description: "Only contests inside this contest folder."
           in: query
           schema:
             type: string
@@ -2301,6 +2335,195 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: Organization deleted successfully
+  /organizations/{login}/problem-shares:
+    get:
+      tags: [organizations]
+      operationId: ListOrganizationProblemShares
+      summary: List organizations with access to this organization's shared problem bank
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Organizations with problem bank access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizationProblemSharesResponseModel"
+    post:
+      tags: [organizations]
+      operationId: AddOrganizationProblemShare
+      summary: Share this organization's problem bank with another organization
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+      requestBody:
+        description: "Target organization to grant shared problem bank access."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddOrganizationProblemShareRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Problem bank shared
+  /organizations/{login}/problem-shares/{target_login}:
+    delete:
+      tags: [organizations]
+      operationId: RemoveOrganizationProblemShare
+      summary: Revoke problem bank access from a target organization
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - name: target_login
+          description: "Login of the organization to revoke access from."
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Problem bank access revoked
+  /organizations/{login}/contest-folders:
+    get:
+      tags: [organizations]
+      operationId: ListContestFolders
+      summary: List contest folders and their attached teams
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: List of contest folders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListContestFoldersResponseModel"
+    post:
+      tags: [organizations]
+      operationId: CreateContestFolder
+      summary: Create a contest folder (up to 2 levels deep)
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+      requestBody:
+        description: "Fields for creating a contest folder."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateContestFolderRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Contest folder created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreationResponseModel"
+  /organizations/{login}/contest-folders/{folder_id}:
+    patch:
+      tags: [organizations]
+      operationId: UpdateContestFolder
+      summary: Update a contest folder (title or archived status)
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - name: folder_id
+          description: "Contest folder identifier."
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: "Fields for updating a contest folder."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateContestFolderRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Contest folder updated
+    delete:
+      tags: [organizations]
+      operationId: DeleteContestFolder
+      summary: Delete a contest folder (contests in it become unfiled)
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - name: folder_id
+          description: "Contest folder identifier."
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Contest folder deleted
+  /organizations/{login}/contest-folders/{folder_id}/teams:
+    post:
+      tags: [organizations]
+      operationId: AddContestFolderTeam
+      summary: Attach a team to a contest folder so its members inherit access to contests in the folder
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - name: folder_id
+          description: "Contest folder identifier."
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: "Team and role to attach to the contest folder."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddContestFolderTeamRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Team attached to contest folder
+  /organizations/{login}/contest-folders/{folder_id}/teams/{team_id}:
+    delete:
+      tags: [organizations]
+      operationId: RemoveContestFolderTeam
+      summary: Detach a team from a contest folder
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - name: folder_id
+          description: "Contest folder identifier."
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: team_id
+          description: "Team identifier."
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Team detached from contest folder
   /organizations/{login}/members:
     get:
       tags: [organizations]
@@ -2612,6 +2835,11 @@ paths:
         - $ref: "#/components/parameters/PageSizeQuery"
         - $ref: "#/components/parameters/SearchQuery"
         - $ref: "#/components/parameters/OrganizationIDQuery"
+        - name: archived
+          description: "Filter teams by archived state."
+          in: query
+          schema:
+            type: boolean
       responses:
         default:
           $ref: "#/components/responses/Problem"
@@ -4820,6 +5048,10 @@ components:
         is_private:
           type: boolean
           example: true
+        forked_from_id:
+          type: string
+          format: uuid
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -4876,6 +5108,10 @@ components:
           description: Null while builds derive the limit by the draft's time rule.
         is_template:
           type: boolean
+        forked_from_id:
+          type: string
+          format: uuid
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -5340,6 +5576,10 @@ components:
           format: uuid
         organization_login:
           type: string
+        folder_id:
+          type: string
+          format: uuid
+          nullable: true
         title:
           type: string
           example: Test contest
@@ -5744,6 +5984,11 @@ components:
         visibility:
           type: string
           example: private
+        folder_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Contest folder identifier; null moves the contest out of its folder.
         scoreboard_during:
           $ref: "#/components/schemas/ContestScope"
         scoreboard_after:
@@ -6365,6 +6610,11 @@ components:
         login:
           description: "Login within the organization; generated from the title when omitted."
           type: string
+        folder_id:
+          description: "Optional contest folder identifier."
+          type: string
+          format: uuid
+          nullable: true
     BlockProblemRequestModel:
       description: "Fields for the block problem request."
       example:
@@ -6975,6 +7225,7 @@ components:
         id: 123e4567-e89b-42d3-a456-426614174000
         name: main.cpp
         organization_id: 123e4567-e89b-42d3-a456-426614174000
+        archived: false
         created_at: '2026-01-01T12:00:00Z'
         updated_at: '2026-01-01T12:00:00Z'
       type: object
@@ -6983,6 +7234,7 @@ components:
         - id
         - name
         - organization_id
+        - archived
         - created_at
         - updated_at
       properties:
@@ -6998,6 +7250,8 @@ components:
           format: uuid
         description:
           type: string
+        archived:
+          type: boolean
         created_at:
           type: string
           format: date-time
@@ -7051,12 +7305,214 @@ components:
       example:
         name: main.cpp
         description: Example description
+        archived: false
       type: object
       properties:
         name:
           type: string
         description:
           type: string
+        archived:
+          type: boolean
+    ForkProblemRequestModel:
+      description: "Fields for forking a problem into another organization."
+      example:
+        organization_id: 123e4567-e89b-42d3-a456-426614174000
+        title: Forked problem
+      type: object
+      required:
+        - organization_id
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+    OrganizationProblemShareModel:
+      description: "Organization that has read access to shared problems of another organization."
+      example:
+        id: 123e4567-e89b-42d3-a456-426614174000
+        login: sch9
+        name: School 9
+        created_at: '2026-01-01T12:00:00Z'
+      type: object
+      required:
+        - id
+        - login
+        - name
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        login:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    ListOrganizationProblemSharesResponseModel:
+      description: "List of organizations with shared problem bank access."
+      example:
+        shares:
+        - id: 123e4567-e89b-42d3-a456-426614174000
+          login: sch9
+          name: School 9
+          created_at: '2026-01-01T12:00:00Z'
+      type: object
+      required:
+        - shares
+      properties:
+        shares:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationProblemShareModel"
+    AddOrganizationProblemShareRequestModel:
+      description: "Target organization login to share the problem bank with."
+      example:
+        target_login: sch9
+      type: object
+      required:
+        - target_login
+      properties:
+        target_login:
+          type: string
+    ContestFolderTeamModel:
+      description: "Team attached to a contest folder."
+      example:
+        team_id: 123e4567-e89b-42d3-a456-426614174000
+        team_name: Parallel B
+        team_slug: parallel-b
+        team_archived: false
+        role: participant
+      type: object
+      required:
+        - team_id
+        - team_name
+        - team_slug
+        - team_archived
+        - role
+      properties:
+        team_id:
+          type: string
+          format: uuid
+        team_name:
+          type: string
+        team_slug:
+          type: string
+        team_archived:
+          type: boolean
+        role:
+          type: string
+          enum: [participant, moderator]
+    ContestFolderModel:
+      description: "Contest folder (up to 2 levels deep) with attached teams."
+      example:
+        id: 123e4567-e89b-42d3-a456-426614174000
+        organization_id: 123e4567-e89b-42d3-a456-426614174000
+        parent_id: null
+        title: Winter 2027
+        archived: false
+        teams: []
+        created_at: '2026-01-01T12:00:00Z'
+        updated_at: '2026-01-01T12:00:00Z'
+      type: object
+      required:
+        - id
+        - organization_id
+        - title
+        - archived
+        - teams
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        archived:
+          type: boolean
+        teams:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContestFolderTeamModel"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ListContestFoldersResponseModel:
+      description: "Contest folders of an organization."
+      example:
+        folders: []
+      type: object
+      required:
+        - folders
+      properties:
+        folders:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContestFolderModel"
+    CreateContestFolderRequestModel:
+      description: "Fields for creating a contest folder."
+      example:
+        title: Parallel B
+        parent_id: 123e4567-e89b-42d3-a456-426614174000
+        create_team: true
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        create_team:
+          description: "When true, also creates a participant team and attaches it to the folder."
+          type: boolean
+    UpdateContestFolderRequestModel:
+      description: "Fields for updating a contest folder."
+      example:
+        title: Winter 2027
+        archived: true
+        archive_teams: true
+      type: object
+      properties:
+        title:
+          type: string
+        archived:
+          type: boolean
+        archive_teams:
+          description: "When archiving or unarchiving, also update archived status of teams attached to this folder and its children."
+          type: boolean
+    AddContestFolderTeamRequestModel:
+      description: "Fields for attaching a team to a contest folder."
+      example:
+        team_id: 123e4567-e89b-42d3-a456-426614174000
+        role: participant
+      type: object
+      required:
+        - team_id
+        - role
+      properties:
+        team_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [participant, moderator]
     TeamMemberModel:
       description: "Team member data."
       example:

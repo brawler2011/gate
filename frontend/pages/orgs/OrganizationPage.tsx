@@ -13,7 +13,7 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs) => {
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const {slug} = routeParams as {slug: string};
-  const {page, search} = searchParams;
+  const {page, search, folder} = searchParams;
 
   const decoded = slug;
 
@@ -37,6 +37,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
           pageSize: 10,
           search,
           organization_id: org.id,
+          folder_id: folder || undefined,
         },
       },
     }),
@@ -73,12 +74,12 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
       memberPage++;
     }
   }
-  return {search, org, contestsError, contests, contestsPagination, isAuthenticated, isMember};
+  return {search, folder: folder ?? null, org, contestsError, contests, contestsPagination, isAuthenticated, isMember};
 }) satisfies LoaderFunction;
 
 const Page = (): ReactNode => {
   const data = useLoaderData<typeof loader>();
-  const {search, org, contestsError, contests, contestsPagination, isAuthenticated, isMember} =
+  const {search, folder, org, contestsError, contests, contestsPagination, isAuthenticated, isMember} =
     data;
   return (
     <Container size="lg" py="lg">
@@ -93,6 +94,7 @@ const Page = (): ReactNode => {
           isAuthenticated={isAuthenticated}
           isMember={isMember}
           search={search}
+          selectedFolderId={folder}
         />
       )}
     </Container>

@@ -42,6 +42,7 @@ func (r *TeamsRepo) CreateTeam(ctx context.Context, input *organizationsmodel.Cr
 		Name:           team.Name,
 		Slug:           team.Slug,
 		Description:    team.Description,
+		Archived:       team.Archived,
 		CreatedAt:      team.CreatedAt,
 		UpdatedAt:      team.UpdatedAt,
 	}, nil
@@ -59,6 +60,7 @@ func (r *TeamsRepo) GetTeamByID(ctx context.Context, id uuid.UUID) (*organizatio
 		Name:           team.Name,
 		Slug:           team.Slug,
 		Description:    team.Description,
+		Archived:       team.Archived,
 		CreatedAt:      team.CreatedAt,
 		UpdatedAt:      team.UpdatedAt,
 	}, nil
@@ -79,6 +81,7 @@ func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug str
 		Name:           team.Name,
 		Slug:           team.Slug,
 		Description:    team.Description,
+		Archived:       team.Archived,
 		CreatedAt:      team.CreatedAt,
 		UpdatedAt:      team.UpdatedAt,
 	}, nil
@@ -92,7 +95,7 @@ func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.Te
 	if actor.IsGuest() {
 		return []organizationsmodel.Team{}, 0, nil
 	}
-	params := sqlc.ScopeTeamsParams{OrganizationID: filter.OrganizationID, Search: filter.Search}
+	params := sqlc.ScopeTeamsParams{OrganizationID: filter.OrganizationID, Search: filter.Search, Archived: filter.Archived}
 	return visiblePage(ctx, r.pool, r.q, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]organizationsmodel.Team, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeTeams(ctx, params)
@@ -119,6 +122,9 @@ func (r *TeamsRepo) UpdateTeam(ctx context.Context, id uuid.UUID, input *organiz
 	}
 	if input.Description != nil {
 		params.Description = input.Description
+	}
+	if input.Archived != nil {
+		params.Archived = input.Archived
 	}
 
 	if err := r.q.UpdateTeam(ctx, params); err != nil {
@@ -239,6 +245,7 @@ func mapTeams(teams []sqlc.Team) []organizationsmodel.Team {
 			Name:           t.Name,
 			Slug:           t.Slug,
 			Description:    t.Description,
+			Archived:       t.Archived,
 			CreatedAt:      t.CreatedAt,
 			UpdatedAt:      t.UpdatedAt,
 		}

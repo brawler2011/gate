@@ -265,6 +265,12 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   );
 };
 
+const PROBLEM_VISIBILITY_OPTIONS = [
+  {value: "private", label: "Приватная (только эта организация и явные участники)"},
+  {value: "shared", label: "Дружественные организации (преподаватели организаций с доступом к банку)"},
+  {value: "public", label: "Публичная (видна всем)"},
+];
+
 const CatalogSettings = ({problemId}: Props): ReactNode => {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
@@ -273,17 +279,19 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
     queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
   });
   const isTemplate = data?.problem.is_template ?? false;
+  const visibility = data?.problem.visibility ?? "private";
+  const canEdit = data?.problem.permissions.edit ?? false;
 
-  const toggle = (checked: boolean) => {
+  const updateMeta = (body: {is_template?: boolean; visibility?: string}, errFallback: string) => {
     startTransition(async () => {
       const {error} = await api.PATCH("/problems/{id}", {
         params: {path: {id: problemId}},
-        body: {is_template: checked},
+        body,
       });
       if (error) {
         notifications.show({
           title: "Ошибка",
-          message: problemMessage(error, "Не удалось обновить настройки шаблона"),
+          message: problemMessage(error, errFallback),
           color: "red",
         });
         return;
@@ -294,13 +302,28 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
 
   return (
     <SectionPaper title="Каталог">
-      <Switch
-        label="Шаблонная задача (доступна при создании других задач)"
-        description="Для шаблона требуется хотя бы один успешно собранный пакет"
-        checked={isTemplate}
-        disabled={!data || isPending}
-        onChange={(event) => toggle(event.currentTarget.checked)}
-      />
+      <Stack gap="md">
+        <Select
+          label="Видимость задачи"
+          description="Приватные задачи (например, свежие олимпиады) скрыты от дружественных организаций"
+          data={PROBLEM_VISIBILITY_OPTIONS}
+          value={visibility}
+          allowDeselect={false}
+          disabled={!data || !canEdit || isPending}
+          onChange={(value) => {
+            if (value && value !== visibility) {
+              updateMeta({visibility: value}, "Не удалось обновить видимость");
+            }
+          }}
+        />
+        <Switch
+          label="Шаблонная задача (доступна при создании других задач)"
+          description="Для шаблона требуется хотя бы один успешно собранный пакет"
+          checked={isTemplate}
+          disabled={!data || !canEdit || isPending}
+          onChange={(event) => updateMeta({is_template: event.currentTarget.checked}, "Не удалось обновить настройки шаблона")}
+        />
+      </Stack>
     </SectionPaper>
   );
 };
@@ -308,39 +331,62 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
 const ForkSection = ({problemId}: Props): ReactNode => {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
+  const [targetOrgId, setTargetOrgId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const {data} = useQuery({
     queryKey: ["problem", problemId],
     queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
   });
+  const {data: orgsData} = useQuery({
+    queryKey: ["organizations-for-fork"],
+    queryFn: () => unwrap(api.GET("/organizations", {params: {query: {page: 1, pageSize: 100}}})),
+  });
+
+  const writableOrgs = (orgsData?.organizations ?? []).filter((o) => o.permissions.create);
+  const resolvedOrgId =
+    targetOrgId ??
+    (writableOrgs.some((o) => o.id === data?.problem.organization_id)
+      ? data?.problem.organization_id ?? null
+      : writableOrgs[0]?.id ?? null);
 
   const fork = async (): Promise<void> => {
-    if (!data) {
+    if (!data || !resolvedOrgId) {
       return;
     }
-    const {problem} = data;
+    const targetOrg = writableOrgs.find((o) => o.id === resolvedOrgId);
     setLoading(true);
-    const {data: created, error} = await api.POST("/problems", {
-      params: {
-        query: {title: title.trim() || problem.title, organization_id: problem.organization_id, template_id: problemId},
+    const {data: created, error} = await api.POST("/problems/{id}/fork", {
+      params: {path: {id: problemId}},
+      body: {
+        organization_id: resolvedOrgId,
+        title: title.trim() || undefined,
       },
     });
     setLoading(false);
-    if (error) {
-      notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось создать копию"), color: "red"});
+    if (error || !created) {
+      notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось форкнуть задачу"), color: "red"});
       return;
     }
-    navigate(`/${problem.organization_login}/problems/${created.id}`);
+    navigate(`/${targetOrg?.login ?? data.problem.organization_login}/problems/${created.id}`);
   };
 
   return (
-    <SectionPaper title="Копия">
+    <SectionPaper title="Форк / копия">
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
-          Новая задача в этой организации из последнего собранного пакета. Вы станете её владельцем,
+          Создаёт независимую приватную копию задачи в выбранной организации. Вы станете её владельцем,
           оригинал не изменится.
         </Text>
         <Group align="flex-end">
+          <Select
+            label="Целевая организация"
+            placeholder="Выберите организацию"
+            data={writableOrgs.map((o) => ({value: o.id, label: `${o.name} (${o.login})`}))}
+            value={resolvedOrgId}
+            onChange={setTargetOrgId}
+            disabled={writableOrgs.length === 0}
+            style={{minWidth: 240}}
+          />
           <TextInput
             label="Название копии"
             placeholder={data?.problem.title}
@@ -348,8 +394,8 @@ const ForkSection = ({problemId}: Props): ReactNode => {
             onChange={(e) => setTitle(e.currentTarget.value)}
             style={{flex: 1}}
           />
-          <Button variant="default" loading={loading} disabled={!data} onClick={() => void fork()}>
-            Создать копию
+          <Button variant="default" loading={loading} disabled={!data || !resolvedOrgId} onClick={() => void fork()}>
+            Форкнуть
           </Button>
         </Group>
       </Stack>

@@ -71,6 +71,13 @@ func uuidPtrToOptUUID(u *uuid.UUID) corev1.OptUUID {
 	return corev1.NewOptUUID(*u)
 }
 
+func uuidPtrToOptNilUUID(u *uuid.UUID) corev1.OptNilUUID {
+	if u == nil || *u == uuid.Nil() {
+		return corev1.OptNilUUID{}
+	}
+	return corev1.NewOptNilUUID(*u)
+}
+
 func timeLimitDTO(ms *int) corev1.NilInt32 {
 	if ms == nil {
 		return corev1.NilInt32{Null: true}
@@ -199,6 +206,7 @@ func ContestDTO(c contestsmodel.Contest) corev1.ContestModel {
 		Login:                 c.Login,
 		OrganizationID:        c.OrganizationID,
 		OrganizationLogin:     c.OrganizationLogin,
+		FolderID:              uuidPtrToOptNilUUID(c.FolderID),
 		Title:                 title,
 		Place:                 c.Place,
 		Description:           c.Description,
@@ -267,6 +275,7 @@ func ProblemsListItemDTO(p problemsmodel.Problem) corev1.ProblemsListItemModel {
 		MemoryLimit:       safeInt32(p.MemoryLimitMb),
 		TimeLimit:         timeLimitDTO(p.TimeLimitMs),
 		IsTemplate:        p.IsTemplate,
+		ForkedFromID:      uuidPtrToOptNilUUID(p.ForkedFromID),
 		CreatedAt:         p.CreatedAt,
 		UpdatedAt:         p.UpdatedAt,
 	}
@@ -282,6 +291,7 @@ func ProblemDTO(p problemsmodel.Problem) *corev1.ProblemModel {
 		TimeLimit:         timeLimitDTO(p.TimeLimitMs),
 		MemoryLimit:       safeInt32(p.MemoryLimitMb),
 		IsTemplate:        p.IsTemplate,
+		ForkedFromID:      uuidPtrToOptNilUUID(p.ForkedFromID),
 		CreatedAt:         p.CreatedAt,
 		UpdatedAt:         p.UpdatedAt,
 	}
@@ -543,6 +553,7 @@ func teamDTO(t organizationsmodel.Team) corev1.TeamModel {
 		Name:           t.Name,
 		OrganizationID: t.OrganizationID,
 		Description:    stringToOptString(t.Description),
+		Archived:       t.Archived,
 		CreatedAt:      t.CreatedAt,
 		UpdatedAt:      t.UpdatedAt,
 	}

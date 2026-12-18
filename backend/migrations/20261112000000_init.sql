@@ -64,6 +64,7 @@ CREATE TYPE problem_role AS ENUM (
 
 CREATE TYPE problem_visibility AS ENUM (
     'private',
+    'shared',
     'public'
 );
 
@@ -200,6 +201,17 @@ CREATE INDEX org_join_requests_user_idx ON organization_join_requests USING btre
 
 CREATE TRIGGER on_organizations_update BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION updated_at_update();
 
+CREATE TABLE organization_problem_shares (
+    owner_org_id uuid NOT NULL,
+    target_org_id uuid NOT NULL,
+    created_at timestamptz DEFAULT now() NOT NULL,
+    CONSTRAINT organization_problem_shares_pkey PRIMARY KEY (owner_org_id, target_org_id),
+    CONSTRAINT organization_problem_shares_diff CHECK ((owner_org_id <> target_org_id)),
+    CONSTRAINT organization_problem_shares_owner_fkey FOREIGN KEY (owner_org_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    CONSTRAINT organization_problem_shares_target_fkey FOREIGN KEY (target_org_id) REFERENCES organizations(id) ON DELETE CASCADE
+);
+CREATE INDEX organization_problem_shares_target_idx ON organization_problem_shares USING btree (target_org_id);
+
 
 CREATE TABLE teams (
     id uuid DEFAULT uuidv7() NOT NULL,
@@ -207,6 +219,7 @@ CREATE TABLE teams (
     name text NOT NULL,
     slug text NOT NULL,
     description text DEFAULT ''::text NOT NULL,
+    archived boolean DEFAULT false NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
     updated_at timestamptz DEFAULT now() NOT NULL,
     CONSTRAINT teams_name_check CHECK ((length(name) > 0)),
@@ -254,13 +267,16 @@ CREATE TABLE problems (
     visibility problem_visibility DEFAULT 'private'::problem_visibility NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
     is_template boolean DEFAULT false NOT NULL,
+    forked_from_id uuid,
     CONSTRAINT problems_id_organization_unique UNIQUE (id, organization_id),
     CONSTRAINT problems_pkey PRIMARY KEY (id),
-    CONSTRAINT problems_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
+    CONSTRAINT problems_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    CONSTRAINT problems_forked_from_id_fkey FOREIGN KEY (forked_from_id) REFERENCES problems(id) ON DELETE SET NULL
 );
 CREATE INDEX problems_created_at_idx ON problems USING btree (created_at DESC);
 CREATE INDEX problems_organization_id_idx ON problems USING btree (organization_id);
 CREATE INDEX problems_visibility_idx ON problems USING btree (visibility);
+CREATE INDEX problems_forked_from_id_idx ON problems USING btree (forked_from_id) WHERE (forked_from_id IS NOT NULL);
 
 CREATE TABLE problem_members (
     problem_id uuid NOT NULL,
@@ -335,6 +351,7 @@ CREATE VIEW problem_catalog AS
     p.organization_id,
     p.visibility,
     p.is_template,
+    p.forked_from_id,
     p.created_at,
     d.updated_at,
     d.title,
@@ -453,9 +470,40 @@ CREATE TABLE problem_package_pdfs (
 CREATE INDEX problem_package_pdfs_object ON problem_package_pdfs USING btree (object_id);
 
 
+CREATE TABLE contest_folders (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    parent_id uuid,
+    title text NOT NULL,
+    archived boolean DEFAULT false NOT NULL,
+    created_at timestamptz DEFAULT now() NOT NULL,
+    updated_at timestamptz DEFAULT now() NOT NULL,
+    CONSTRAINT contest_folders_title_check CHECK ((length(title) > 0)),
+    CONSTRAINT contest_folders_pkey PRIMARY KEY (id),
+    CONSTRAINT contest_folders_id_organization_unique UNIQUE (id, organization_id),
+    CONSTRAINT contest_folders_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    CONSTRAINT contest_folders_parent_fkey FOREIGN KEY (parent_id, organization_id) REFERENCES contest_folders(id, organization_id) ON DELETE CASCADE
+);
+CREATE INDEX contest_folders_organization_id_idx ON contest_folders USING btree (organization_id);
+CREATE TRIGGER on_contest_folders_update BEFORE UPDATE ON contest_folders FOR EACH ROW EXECUTE FUNCTION updated_at_update();
+
+CREATE TABLE contest_folder_teams (
+    folder_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    role contest_role DEFAULT 'participant'::contest_role NOT NULL,
+    created_at timestamptz DEFAULT now() NOT NULL,
+    CONSTRAINT contest_folder_teams_role_check CHECK ((role <> 'owner'::contest_role)),
+    CONSTRAINT contest_folder_teams_pkey PRIMARY KEY (folder_id, team_id),
+    CONSTRAINT contest_folder_teams_folder_fkey FOREIGN KEY (folder_id, organization_id) REFERENCES contest_folders(id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT contest_folder_teams_team_fkey FOREIGN KEY (team_id, organization_id) REFERENCES teams(id, organization_id) ON DELETE CASCADE
+);
+CREATE INDEX contest_folder_teams_team_id_idx ON contest_folder_teams USING btree (team_id);
+
 CREATE TABLE contests (
     id uuid DEFAULT uuidv7() NOT NULL,
     organization_id uuid NOT NULL,
+    folder_id uuid,
     visibility contest_visibility DEFAULT 'private'::contest_visibility NOT NULL,
     title text NOT NULL,
     -- Printed in booklet headers; empty prints the organization name.
@@ -513,11 +561,13 @@ CREATE TABLE contests (
     CONSTRAINT contests_login_check CHECK (((length((login)::text) >= 3) AND (length((login)::text) <= 64))),
     CONSTRAINT contests_pkey PRIMARY KEY (id),
     CONSTRAINT contests_id_organization_unique UNIQUE (id, organization_id),
-    CONSTRAINT contests_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
+    CONSTRAINT contests_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    CONSTRAINT contests_folder_fkey FOREIGN KEY (folder_id, organization_id) REFERENCES contest_folders(id, organization_id) ON DELETE SET NULL (folder_id)
 );
 CREATE INDEX contests_created_at_idx ON contests USING btree (created_at DESC);
 CREATE UNIQUE INDEX contests_org_id_login_lower_idx ON contests USING btree (organization_id, lower((login)::text));
 CREATE INDEX contests_organization_id_idx ON contests USING btree (organization_id);
+CREATE INDEX contests_folder_id_idx ON contests USING btree (folder_id) WHERE (folder_id IS NOT NULL);
 CREATE INDEX contests_start_time_idx ON contests USING btree (start_time);
 CREATE INDEX contests_title_trgm_idx ON contests USING gin (title gin_trgm_ops);
 CREATE INDEX contests_visibility_idx ON contests USING btree (visibility);
@@ -887,6 +937,13 @@ SELECT problem_id, user_id, max(role) AS role FROM (
     SELECT p.id, om.user_id, CASE om.role WHEN 'owner' THEN 'owner'::problem_role WHEN 'admin' THEN 'admin'::problem_role ELSE 'viewer'::problem_role END
     FROM problems p JOIN organization_members om ON om.organization_id = p.organization_id
     WHERE om.role IN ('maintainer', 'admin', 'owner')
+    UNION ALL
+    SELECT p.id, om.user_id, 'viewer'::problem_role
+    FROM problems p
+    JOIN organization_problem_shares s ON s.owner_org_id = p.organization_id
+    JOIN organization_members om ON om.organization_id = s.target_org_id
+    WHERE p.visibility IN ('shared', 'public')
+      AND om.role IN ('maintainer', 'admin', 'owner')
 ) grants GROUP BY problem_id, user_id;
 
 CREATE VIEW contest_access AS
@@ -895,6 +952,12 @@ SELECT contest_id, user_id, max(role) AS role FROM (
     UNION ALL
     SELECT link.contest_id, tm.user_id, link.role
     FROM contest_teams link JOIN team_members tm ON tm.team_id = link.team_id
+    UNION ALL
+    SELECT c.id, tm.user_id, ft.role
+    FROM contests c
+    JOIN contest_folders f ON f.id = c.folder_id
+    JOIN contest_folder_teams ft ON ft.folder_id IN (f.id, f.parent_id)
+    JOIN team_members tm ON tm.team_id = ft.team_id
     UNION ALL
     SELECT c.id, om.user_id, CASE om.role WHEN 'owner' THEN 'owner'::contest_role ELSE 'moderator'::contest_role END
     FROM contests c JOIN organization_members om ON om.organization_id = c.organization_id

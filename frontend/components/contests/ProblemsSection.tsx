@@ -152,7 +152,6 @@ export const ProblemsSection = ({
             page: 1,
             pageSize: 10,
             search: debouncedQuery,
-            owner: true,
           },
         },
       });

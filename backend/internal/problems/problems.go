@@ -24,6 +24,13 @@ func NewProblemsUseCase(repo ProblemsRepo, transactions ProblemTransactions, org
 }
 
 func (uc *ProblemsUseCase) UpdateProblem(ctx context.Context, id uuid.UUID, problem *problemsmodel.ProblemUpdate) error {
+	if problem.Visibility != nil {
+		switch *problem.Visibility {
+		case problemsmodel.ProblemVisibilityPrivate, problemsmodel.ProblemVisibilityShared, problemsmodel.ProblemVisibilityPublic:
+		default:
+			return pkg.AtField("/visibility", pkg.Wrap(pkg.ErrInvalid, nil, "invalid visibility"))
+		}
+	}
 	return access.WithinProblem(ctx, uc.transactions, id, accessmodel.ProblemEdit, func(tx ProblemTxStore, _ access.ProblemAccess) error {
 		if problem.IsTemplate != nil && *problem.IsTemplate {
 			if _, err := tx.GetReadyPackage(ctx, id); err != nil {

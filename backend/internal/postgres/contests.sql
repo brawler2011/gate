@@ -1,7 +1,7 @@
 
 -- name: CreateContest :one
-INSERT INTO contests (id, organization_id, visibility, title, login, description, start_time, end_time)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO contests (id, organization_id, folder_id, visibility, title, login, description, start_time, end_time)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (organization_id, lower(login)) DO NOTHING
 RETURNING id;
 
@@ -69,11 +69,13 @@ SET login = COALESCE(sqlc.narg('login'), login),
     ranking = COALESCE(sqlc.narg('ranking'), ranking),
     tie_break = COALESCE(sqlc.narg('tie_break'), tie_break),
     languages = COALESCE(sqlc.narg('languages')::text[], languages),
+    folder_id = CASE WHEN sqlc.arg('folder_id_set')::boolean THEN sqlc.narg('folder_id')::uuid ELSE folder_id END,
     start_time = CASE WHEN sqlc.arg('start_time_set')::boolean THEN sqlc.narg('start_time')::timestamptz ELSE start_time END,
     end_time = CASE WHEN sqlc.arg('end_time_set')::boolean THEN sqlc.narg('end_time')::timestamptz ELSE end_time END
 WHERE id = $1
 RETURNING pg_notify('gate_access', CASE WHEN sqlc.narg('visibility')::contest_visibility IS NOT NULL
  OR sqlc.narg('join_policy')::join_policy IS NOT NULL OR sqlc.narg('enable_upsolving')::boolean IS NOT NULL
+ OR sqlc.arg('folder_id_set')::boolean
  THEN 'contest:' ELSE 'phase:' END || id);
 
 -- name: DeleteContest :exec

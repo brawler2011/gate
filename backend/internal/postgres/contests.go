@@ -45,6 +45,7 @@ func (r *ContestsRepo) CreateContest(ctx context.Context, params *contestsmodel.
 	_, err := r.queries.CreateContest(ctx, sqlc.CreateContestParams{
 		ID:             params.ID,
 		OrganizationID: params.OrganizationID,
+		FolderID:       params.FolderID,
 		Visibility:     params.Visibility,
 		Title:          params.Title,
 		Login:          params.Login,
@@ -143,6 +144,8 @@ func (r *ContestsRepo) UpdateContest(ctx context.Context, c contestsmodel.Contes
 		ShowLastAccepted:      s.ShowLastAccepted,
 		TieBreak:              (*string)(s.TieBreak),
 		Languages:             s.Languages,
+		FolderIDSet:           c.FolderIDSet,
+		FolderID:              c.FolderID,
 		StartTime:             c.StartTime,
 		StartTimeSet:          c.StartTimeSet,
 		EndTime:               c.EndTime,
@@ -167,7 +170,7 @@ func (r *ContestsRepo) ListContests(ctx context.Context, filter contestsmodel.Li
 	if err != nil {
 		return nil, err
 	}
-	return r.listScopedContests(ctx, sqlc.ScopeContestsParams{OrganizationID: filter.OrganizationID, TeamID: filter.TeamID, Search: filter.Search, Visibility: filter.Visibility, SortBy: filter.SortBy, SortOrder: filter.SortOrder}, page, size)
+	return r.listScopedContests(ctx, sqlc.ScopeContestsParams{OrganizationID: filter.OrganizationID, TeamID: filter.TeamID, FolderID: filter.FolderID, Search: filter.Search, Visibility: filter.Visibility, SortBy: filter.SortBy, SortOrder: filter.SortOrder}, page, size)
 }
 
 func (r *ContestsRepo) listScopedContests(ctx context.Context, params sqlc.ScopeContestsParams, page, size int32) (*contestsmodel.ContestsList, error) {
@@ -485,6 +488,7 @@ func mapContest(c sqlc.Contest, orgLogin string) contestsmodel.Contest {
 		ID:                c.ID,
 		OrganizationID:    c.OrganizationID,
 		OrganizationLogin: orgLogin,
+		FolderID:          c.FolderID,
 		Visibility:        c.Visibility,
 		Title:             c.Title,
 		Place:             c.Place,

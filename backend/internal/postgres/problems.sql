@@ -1,7 +1,7 @@
 
 -- name: CreateProblem :one
-INSERT INTO problems (id, organization_id, visibility)
-VALUES ($1, $2, $3)
+INSERT INTO problems (id, organization_id, visibility, forked_from_id)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: GetProblemByID :one
