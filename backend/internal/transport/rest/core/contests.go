@@ -111,6 +111,7 @@ func (h *CoreServer) UpdateContest(ctx context.Context, req *corev1.UpdateContes
 		FeedbackAfter:       optFeedback(req.FeedbackAfter),
 		FreezeHidesAttempts: optBool(req.FreezeHidesAttempts),
 		UnfreezeTimeSet:     req.UnfreezeTime.IsSet(),
+		PenaltySet:          req.Penalty.IsSet(),
 		FreezeDurationSet:   req.FreezeDurationMinutes.IsSet(),
 		HideStatements:      optBool(req.HideStatements),
 		AllowClarifications: optBool(req.AllowClarifications),
@@ -118,6 +119,16 @@ func (h *CoreServer) UpdateContest(ctx context.Context, req *corev1.UpdateContes
 		EnableUpsolving:     optBool(req.EnableUpsolving),
 		AllowVirtual:        optBool(req.AllowVirtual),
 		Pretests:            optBool(req.Pretests),
+	}
+	settings.IgnoreCE, settings.ShowLastAccepted = optBool(req.IgnoreCe), optBool(req.ShowLastAccepted)
+	if v, ok := req.Penalty.Get(); ok {
+		settings.Penalty = &v
+	}
+	if v, ok := req.TryLimit.Get(); ok {
+		settings.TryLimit = &v
+	}
+	if v, ok := req.ScorePolicy.Get(); ok {
+		settings.ScorePolicy = new(contestsmodel.ScorePolicy(v))
 	}
 	if v, ok := req.Ranking.Get(); ok {
 		ranking := contestsmodel.Ranking(v)
@@ -305,11 +316,22 @@ func (h *CoreServer) DeleteContestProblem(ctx context.Context, params corev1.Del
 }
 
 func (h *CoreServer) UpdateContestProblem(ctx context.Context, req *corev1.UpdateContestProblemRequestModel, params corev1.UpdateContestProblemParams) error {
-	value, ok := points.FromFloat(req.Points)
-	if !ok {
-		return pkg.Wrap(pkg.ErrInvalid, nil, "points are out of range")
+	patch := contestsmodel.ContestProblemPatch{Disabled: optBool(req.Disabled)}
+	if v, ok := req.Points.Get(); ok {
+		value, valid := points.FromFloat(v)
+		if !valid {
+			return pkg.Wrap(pkg.ErrInvalid, nil, "points are out of range")
+		}
+		patch.Points = &value
 	}
-	return h.Contests.UpdateContestProblemPoints(ctx, params.ContestID, params.ProblemID, value)
+	if v, ok := req.Bonus.Get(); ok {
+		value, valid := points.FromFloat(v)
+		if !valid {
+			return pkg.Wrap(pkg.ErrInvalid, nil, "bonus is out of range")
+		}
+		patch.Bonus = &value
+	}
+	return h.Contests.UpdateContestProblemSettings(ctx, params.ContestID, params.ProblemID, patch)
 }
 
 func (h *CoreServer) ReorderContestProblems(ctx context.Context, req *corev1.ReorderContestProblemsRequestModel, params corev1.ReorderContestProblemsParams) error {

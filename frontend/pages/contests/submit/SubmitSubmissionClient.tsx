@@ -1,4 +1,5 @@
 import {Box, Paper, Select, Stack} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
@@ -7,6 +8,7 @@ import {OutputsSubmissionForm} from "@/components/submissions/OutputsSubmissionF
 import {api} from "@/lib/api";
 import {useContestLanguages} from "@/lib/languages";
 import {numberToLetters} from "@/lib/lib";
+import {problemMessage} from "@/lib/problemText";
 
 import classes from "./SubmitSubmissionClient.module.css";
 
@@ -31,7 +33,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
 
   const problemOptions = problems.map((problem) => ({
     value: problem.problem_id,
-    label: `${numberToLetters(problem.position)}. ${problem.title}`,
+    label: `${numberToLetters(problem.position)}. ${problem.title}${problem.disabled ? " (отключена)" : ""}`,
     disabled: !problem.permissions.submit,
   }));
 
@@ -63,7 +65,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
     });
 
     if (error) {
-      console.error("Failed to create submission:", error);
+      notifications.show({title: "Решение не отправлено", message: problemMessage(error, "Не удалось отправить решение"), color: "red"});
       return null;
     }
 

@@ -22,7 +22,7 @@ type benchmarkScoreboardRepo struct {
 	batch []contestsmodel.ScoreboardSubmission
 }
 
-func (r *benchmarkScoreboardRepo) GetContestScoreboardSubmissions(context.Context, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error) {
+func (r *benchmarkScoreboardRepo) GetScoreboardSubmissions(context.Context, contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error) {
 	return r.batch, nil
 }
 

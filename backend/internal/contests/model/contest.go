@@ -83,7 +83,15 @@ func (p Phased[T]) At(after bool) T {
 	return p.During
 }
 
-const PenaltyPerAttempt int32 = 20
+const DefaultICPCPenalty int32 = 20
+
+type ScorePolicy string
+
+const (
+	ScoreBest           ScorePolicy = "best"
+	ScoreLast           ScorePolicy = "last"
+	ScoreBestPerSubtask ScorePolicy = "best_per_subtask"
+)
 
 type Ranking string
 
@@ -235,9 +243,16 @@ type ContestsList struct {
 	Pagination paging.Pagination
 }
 
+type ContestProblemPatch struct {
+	Points, Bonus *points.Value
+	Disabled      *bool
+}
+
 type ContestProblem struct {
-	Type    string
-	Grading string
+	Bonus    points.Value
+	Disabled bool
+	Type     string
+	Grading  string
 	// MaxScore is what full marks score under points ranking: the package max, or the contest's value for a pass-fail problem.
 	MaxScore      points.Value
 	TimeLimitMs   int
@@ -247,11 +262,11 @@ type ContestProblem struct {
 	// Languages a submission may use; empty allows every language.
 	Languages []string
 	// Files reports that participants can download the package's files archive.
-	Files      bool
-	UpdatedAt  time.Time
-	ContestID  uuid.UUID
-	ProblemID  uuid.UUID
-	PackageID  uuid.UUID
+	Files     bool
+	UpdatedAt time.Time
+	ContestID uuid.UUID
+	ProblemID uuid.UUID
+	PackageID uuid.UUID
 	Ordinal   int
 	Title     string
 	ShortName string
@@ -292,7 +307,12 @@ type CreateContestJoinRequestInput struct {
 }
 
 type ContestSettings struct {
-	JoinPolicy accessmodel.JoinPolicy
+	ScorePolicy      ScorePolicy
+	Penalty          int32
+	TryLimit         int32
+	IgnoreCE         bool
+	ShowLastAccepted bool
+	JoinPolicy       accessmodel.JoinPolicy
 	// Scoreboard, Submissions, Sources and Reports admit viewers of other people's results.
 	Scoreboard            Phased[ContestScope]
 	Submissions           Phased[ContestScope]
@@ -317,8 +337,18 @@ type ContestSettings struct {
 	Languages             []string
 }
 
-// Nil fields keep the stored value; FreezeDurationSet distinguishes clearing the duration from omitting it.
+func (s ContestSettings) UsesSubtasks() bool {
+	return s.Ranking == RankingPoints && s.ScorePolicy == ScoreBestPerSubtask
+}
+
+// Nil fields keep stored values unless the corresponding Set flag requests a reset.
 type ContestSettingsPatch struct {
+	PenaltySet            bool
+	ScorePolicy           *ScorePolicy
+	Penalty               *int32
+	TryLimit              *int32
+	IgnoreCE              *bool
+	ShowLastAccepted      *bool
 	JoinPolicy            *accessmodel.JoinPolicy
 	ScoreboardDuring      *ContestScope
 	ScoreboardAfter       *ContestScope
@@ -427,14 +457,15 @@ func (c *Contest) Shift(run VirtualRun) Contest {
 }
 
 type ContestProblemResult struct {
-	ProblemID       uuid.UUID  `json:"problem_id"`
-	Solved          bool       `json:"solved"`
-	FailedAttempts  int32      `json:"failed_attempts"`
-	PendingAttempts int32      `json:"pending_attempts"`
-	FirstACTime     *time.Time `json:"first_ac_time,omitempty"`
-	TimeMinutes     *int32     `json:"time_minutes,omitempty"`
-	Penalty         int32      `json:"penalty"`
-	// Score and ScoredAt, the first time the best score was reached, are set under points ranking.
+	Bonus           points.Value `json:"bonus,omitempty"`
+	ProblemID       uuid.UUID    `json:"problem_id"`
+	Solved          bool         `json:"solved"`
+	FailedAttempts  int32        `json:"failed_attempts"`
+	PendingAttempts int32        `json:"pending_attempts"`
+	FirstACTime     *time.Time   `json:"first_ac_time,omitempty"`
+	TimeMinutes     *int32       `json:"time_minutes,omitempty"`
+	Penalty         int64        `json:"penalty"`
+	// Score and ScoredAt, when the credited score was reached, are set under points ranking.
 	Score    *points.Value `json:"score,omitempty"`
 	ScoredAt *time.Time    `json:"scored_at,omitempty"`
 }
@@ -443,7 +474,7 @@ type ScoreboardItem struct {
 	UserID         uuid.UUID              `json:"user_id"`
 	Username       string                 `json:"username"`
 	ProblemsSolved int32                  `json:"problems_solved"`
-	TotalPenalty   int32                  `json:"total_penalty"`
+	TotalPenalty   int64                  `json:"total_penalty"`
 	LastAcceptedAt *time.Time             `json:"last_accepted_at,omitempty"`
 	Score          *points.Value          `json:"score,omitempty"`
 	ScoredAt       *time.Time             `json:"scored_at,omitempty"`
@@ -453,6 +484,7 @@ type ScoreboardItem struct {
 }
 
 type ScoreboardProblemHeader struct {
+	Bonus     points.Value `json:"bonus"`
 	ProblemID uuid.UUID    `json:"problem_id"`
 	Title     string       `json:"title"`
 	ShortName string       `json:"short_name"`
@@ -460,10 +492,8 @@ type ScoreboardProblemHeader struct {
 	MaxScore  points.Value `json:"max_score"`
 }
 
-// ScoreboardProjection renders either view from the same contest history.
-type ScoreboardProjection func(unfrozen bool) *ScoreboardResponse
-
 type ScoreboardResponse struct {
+	ShowLastAccepted  bool                      `json:"show_last_accepted"`
 	ContestID         uuid.UUID                 `json:"contest_id"`
 	ContestLogin      string                    `json:"contest_login"`
 	OrganizationLogin string                    `json:"organization_login"`
@@ -476,6 +506,13 @@ type ScoreboardResponse struct {
 	Items             []ScoreboardItem          `json:"items"`
 }
 
+type ScoreboardFilter struct {
+	ContestID       uuid.UUID
+	UserID          *uuid.UUID
+	Kind            submissionsmodel.Kind
+	IncludeSubtasks bool
+}
+
 type ScoreboardSubmission struct {
 	UserID    uuid.UUID
 	ProblemID uuid.UUID
@@ -483,6 +520,9 @@ type ScoreboardSubmission struct {
 }
 
 type SubmissionForScoreboard struct {
+	PackageID uuid.UUID
+	Pretests  bool
+	Subtasks  []points.Value
 	State     submissionsmodel.State
 	Score     points.Value
 	CreatedAt time.Time

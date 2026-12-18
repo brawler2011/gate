@@ -189,15 +189,15 @@ func TestScoringNestedGroups(t *testing.T) {
 	test := func(ordinal int, score points.Value) gfmt.Test {
 		return gfmt.Test{Ordinal: ordinal, Points: score * points.Unit}
 	}
-	p := &gfmt.Problem{Type: "standard", Grading: "points", Testset: gfmt.Group{Groups: []gfmt.Group{
+	p := &gfmt.Problem{Type: "standard", Grading: "points", Testset: gfmt.Group{Tests: []gfmt.Test{test(8, 3)}, Groups: []gfmt.Group{
 		{Name: "a", StopOnFailure: true, Tests: []gfmt.Test{test(1, 10), test(2, 10), test(5, 10)},
 			Groups: []gfmt.Group{{Name: "b", Aggregate: "min", Tests: []gfmt.Test{test(3, 5), test(4, 5)}}}},
 		{Name: "c", Aggregate: "avg", Tests: []gfmt.Test{test(6, 10), test(7, 20)}},
 		{Name: "empty", Aggregate: "max"},
 	}}}
-	verdicts := map[int]sandbox.Status{1: sandbox.StatusOK, 2: sandbox.StatusOK, 3: sandbox.StatusWA, 4: sandbox.StatusOK, 5: sandbox.StatusOK, 6: sandbox.StatusOK, 7: sandbox.StatusTLE}
+	verdicts := map[int]sandbox.Status{1: sandbox.StatusOK, 2: sandbox.StatusOK, 3: sandbox.StatusWA, 4: sandbox.StatusOK, 5: sandbox.StatusOK, 6: sandbox.StatusOK, 7: sandbox.StatusTLE, 8: sandbox.StatusOK}
 	var results []TestResult
-	for ordinal := 1; ordinal <= 7; ordinal++ {
+	for ordinal := 1; ordinal <= 8; ordinal++ {
 		results = append(results, TestResult{TestNumber: ordinal, Verdict: verdicts[ordinal]})
 	}
 	verdict := NewVerdictCalculator(p).Calculate(award(p, results))
@@ -206,9 +206,10 @@ func TestScoringNestedGroups(t *testing.T) {
 	for _, g := range verdict.TestDetails.Groups {
 		report = append(report, g.Name+" "+g.Score.String()+"/"+g.Points.String())
 	}
+	assert.Equal(t, []points.Value{20 * points.Unit, 5 * points.Unit, 0, 3 * points.Unit}, verdict.TestDetails.Subtasks)
 	// a stops at b before test 5; c averages 10 and 0; the empty group neither scores nor counts.
-	assert.Equal(t, []string{" 25.00/50.00", "a 20.00/35.00", "b 0.00/5.00", "c 5.00/15.00"}, report)
-	assert.Equal(t, 25*points.Unit, verdict.Score)
+	assert.Equal(t, []string{" 28.00/53.00", "a 20.00/35.00", "b 0.00/5.00", "c 5.00/15.00"}, report)
+	assert.Equal(t, 28*points.Unit, verdict.Score)
 }
 
 // Leaving out results after a failure never lifts an average above its maximum.

@@ -12,6 +12,7 @@ import (
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
+	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/jackc/pgx/v5"
@@ -134,6 +135,12 @@ func (r *ContestsRepo) UpdateContest(ctx context.Context, c contestsmodel.Contes
 		AllowVirtual:          s.AllowVirtual,
 		Pretests:              s.Pretests,
 		Ranking:               (*string)(s.Ranking),
+		ScorePolicy:           (*string)(s.ScorePolicy),
+		PenaltySet:            s.PenaltySet || s.Penalty != nil,
+		Penalty:               s.Penalty,
+		TryLimit:              s.TryLimit,
+		IgnoreCe:              s.IgnoreCE,
+		ShowLastAccepted:      s.ShowLastAccepted,
 		TieBreak:              (*string)(s.TieBreak),
 		Languages:             s.Languages,
 		StartTime:             c.StartTime,
@@ -215,10 +222,10 @@ func (r *ContestsRepo) ResolveContestProblemPackage(ctx context.Context, problem
 	return contestsmodel.PackageRef{ID: row.ID, ProblemID: row.ProblemID}, nil
 }
 
-func (r *ContestsRepo) UpdateContestProblemPoints(ctx context.Context, contestID, problemID uuid.UUID, value points.Value) error {
-	n, err := r.queries.UpdateContestProblemPoints(ctx, sqlc.UpdateContestProblemPointsParams{ContestID: contestID, ProblemID: problemID, Points: value})
+func (r *ContestsRepo) UpdateContestProblemSettings(ctx context.Context, contestID, problemID uuid.UUID, patch contestsmodel.ContestProblemPatch) error {
+	n, err := r.queries.UpdateContestProblemSettings(ctx, sqlc.UpdateContestProblemSettingsParams{ContestID: contestID, ProblemID: problemID, Points: patch.Points, Bonus: patch.Bonus, Disabled: patch.Disabled})
 	if err != nil {
-		return dbError("update contest problem points", err)
+		return dbError("update contest problem settings", err)
 	}
 	if n == 0 {
 		return pkg.ErrNotFound
@@ -468,6 +475,12 @@ func (r *ContestsRepo) AddContestMemberIfNotExists(ctx context.Context, contestI
 }
 
 func mapContest(c sqlc.Contest, orgLogin string) contestsmodel.Contest {
+	var penalty int32
+	if c.Penalty != nil {
+		penalty = *c.Penalty
+	} else if c.Ranking == string(contestsmodel.RankingICPC) {
+		penalty = contestsmodel.DefaultICPCPenalty
+	}
 	return contestsmodel.Contest{
 		ID:                c.ID,
 		OrganizationID:    c.OrganizationID,
@@ -498,6 +511,11 @@ func mapContest(c sqlc.Contest, orgLogin string) contestsmodel.Contest {
 			AllowVirtual:          c.AllowVirtual,
 			Pretests:              c.Pretests,
 			Ranking:               contestsmodel.Ranking(c.Ranking),
+			ScorePolicy:           contestsmodel.ScorePolicy(c.ScorePolicy),
+			Penalty:               penalty,
+			TryLimit:              c.TryLimit,
+			IgnoreCE:              c.IgnoreCe,
+			ShowLastAccepted:      c.ShowLastAccepted,
 			TieBreak:              contestsmodel.TieBreak(c.TieBreak),
 			Languages:             c.Languages,
 		},
@@ -510,7 +528,7 @@ func mapContest(c sqlc.Contest, orgLogin string) contestsmodel.Contest {
 
 func mapGetContestProblemRow(c sqlc.GetContestProblemRow) contestsmodel.ContestProblem {
 	return contestsmodel.ContestProblem{
-		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
+		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, Bonus: c.Bonus, Disabled: c.Disabled, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
 		ContestID: c.ContestID,
 		ProblemID: c.ProblemID,
 		PackageID: c.PackageID,
@@ -523,7 +541,7 @@ func mapGetContestProblemRow(c sqlc.GetContestProblemRow) contestsmodel.ContestP
 
 func mapListContestProblemsRow(c sqlc.ListContestProblemsRow) contestsmodel.ContestProblem {
 	return contestsmodel.ContestProblem{
-		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
+		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, Bonus: c.Bonus, Disabled: c.Disabled, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
 		ContestID: c.ContestID,
 		ProblemID: c.ProblemID,
 		PackageID: c.PackageID,
@@ -566,28 +584,25 @@ func (r *ContestsRepo) ListContestParticipants(ctx context.Context, contestID uu
 	return users, nil
 }
 
-func (r *ContestsRepo) GetContestScoreboardSubmissions(ctx context.Context, contestID uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error) {
-	rows, err := r.queries.GetContestScoreboardSubmissions(ctx, contestID)
+func (r *ContestsRepo) GetScoreboardSubmissions(ctx context.Context, f contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error) {
+	rows, err := r.queries.GetScoreboardSubmissions(ctx, sqlc.GetScoreboardSubmissionsParams{
+		ContestID: f.ContestID, OwnerID: f.UserID, Kind: f.Kind, IncludeSubtasks: f.IncludeSubtasks,
+	})
 	if err != nil {
-		return nil, dbError("get contest scoreboard submissions", err)
+		return nil, dbError("get scoreboard submissions", err)
 	}
 	subs := make([]contestsmodel.ScoreboardSubmission, len(rows))
 	for i, row := range rows {
-		subs[i] = contestsmodel.ScoreboardSubmission{UserID: *row.OwnerID, ProblemID: *row.ProblemID,
-			SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: row.State, Score: row.Score, CreatedAt: row.CreatedAt}}
-	}
-	return subs, nil
-}
-
-func (r *ContestsRepo) GetUserScoreboardSubmissions(ctx context.Context, contestID, userID uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error) {
-	rows, err := r.queries.GetUserScoreboardSubmissions(ctx, sqlc.GetUserScoreboardSubmissionsParams{ContestID: contestID, OwnerID: userID})
-	if err != nil {
-		return nil, dbError("get user scoreboard submissions", err)
-	}
-	subs := make([]contestsmodel.ScoreboardSubmission, len(rows))
-	for i, row := range rows {
-		subs[i] = contestsmodel.ScoreboardSubmission{UserID: *row.OwnerID, ProblemID: *row.ProblemID,
-			SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: row.State, Score: row.Score, CreatedAt: row.CreatedAt}}
+		sub := &subs[i]
+		sub.UserID, sub.ProblemID = *row.OwnerID, *row.ProblemID
+		sub.State, sub.Score, sub.CreatedAt = row.State, row.Score, row.CreatedAt
+		if row.PackageID != nil && len(row.SubtaskScores) > 0 {
+			sub.PackageID, sub.Pretests = *row.PackageID, row.Pretests
+			sub.Subtasks = make([]points.Value, len(row.SubtaskScores))
+			for j, s := range row.SubtaskScores {
+				sub.Subtasks[j] = points.Value(s)
+			}
+		}
 	}
 	return subs, nil
 }
@@ -833,8 +848,8 @@ func (r *ContestsRepo) FinishVirtualRun(ctx context.Context, contestID, userID u
 	return dbError("finish virtual run", err)
 }
 
-func (r *ContestsRepo) ListVirtualRuns(ctx context.Context, contestID uuid.UUID) ([]contestsmodel.VirtualRun, error) {
-	rows, err := r.queries.ListVirtualRuns(ctx, contestID)
+func (r *ContestsRepo) ListVirtualRuns(ctx context.Context, contestID uuid.UUID, userID *uuid.UUID) ([]contestsmodel.VirtualRun, error) {
+	rows, err := r.queries.ListVirtualRuns(ctx, sqlc.ListVirtualRunsParams{ContestID: contestID, UserID: userID})
 	if err != nil {
 		return nil, dbError("list virtual runs", err)
 	}
@@ -845,15 +860,10 @@ func (r *ContestsRepo) ListVirtualRuns(ctx context.Context, contestID uuid.UUID)
 	return runs, nil
 }
 
-func (r *ContestsRepo) GetVirtualScoreboardSubmissions(ctx context.Context, contestID uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error) {
-	rows, err := r.queries.GetVirtualScoreboardSubmissions(ctx, contestID)
+func (r *ContestsRepo) CountAttempts(ctx context.Context, c *submissionsmodel.SubmissionCreation, ignoreCE bool) (int64, error) {
+	n, err := r.queries.CountAttempts(ctx, sqlc.CountAttemptsParams{ContestID: &c.ContestId, OwnerID: &c.UserId, ProblemID: &c.ProblemId, Kind: c.Kind, IgnoreCe: ignoreCE, Ce: submissionsmodel.GotCE, InternalError: submissionsmodel.GotIE})
 	if err != nil {
-		return nil, dbError("get virtual scoreboard submissions", err)
+		return 0, dbError("count submission attempts", err)
 	}
-	subs := make([]contestsmodel.ScoreboardSubmission, len(rows))
-	for i, row := range rows {
-		subs[i] = contestsmodel.ScoreboardSubmission{UserID: *row.OwnerID, ProblemID: *row.ProblemID,
-			SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: row.State, Score: row.Score, CreatedAt: row.CreatedAt}}
-	}
-	return subs, nil
+	return n, nil
 }

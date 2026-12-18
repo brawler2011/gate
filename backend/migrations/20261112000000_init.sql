@@ -490,9 +490,13 @@ CREATE TABLE contests (
     allow_virtual boolean DEFAULT false NOT NULL,
     -- Contest submissions are judged on pretests until the end, then on all tests.
     pretests boolean DEFAULT false NOT NULL,
-    -- icpc ranks by solved problems and penalty; points by the sum of each problem's best score.
     ranking text DEFAULT 'icpc'::text NOT NULL,
-    -- How points ranking orders equal totals: shared places, or earlier last score improvement first.
+    score_policy text NOT NULL DEFAULT 'best' CHECK (score_policy IN ('best', 'last', 'best_per_subtask')),
+    -- NULL uses the default penalty for the ranking.
+    penalty integer CHECK (penalty >= 0),
+    try_limit integer NOT NULL DEFAULT 0 CHECK (try_limit >= 0),
+    ignore_ce boolean NOT NULL DEFAULT true,
+    show_last_accepted boolean NOT NULL DEFAULT false,
     tie_break text DEFAULT 'shared'::text NOT NULL,
     languages text[] DEFAULT '{}'::text[] NOT NULL,
     start_time timestamptz,
@@ -543,6 +547,8 @@ CREATE TABLE contest_teams (
 CREATE INDEX contest_teams_team_id_idx ON contest_teams USING btree (team_id);
 
 CREATE TABLE contest_problems (
+    bonus numeric(12,2) NOT NULL DEFAULT 0 CHECK (bonus >= 0),
+    disabled boolean NOT NULL DEFAULT false,
     contest_id uuid NOT NULL,
     problem_id uuid NOT NULL,
     package_id uuid NOT NULL,
@@ -749,6 +755,7 @@ CREATE TABLE submissions (
     created_at timestamptz DEFAULT now() NOT NULL,
     updated_at timestamptz DEFAULT now() NOT NULL,
     test_details jsonb,
+    subtask_scores bigint[],
     ban_reason text,
     revision bigint DEFAULT 1 NOT NULL,
     package_id uuid,
@@ -767,7 +774,7 @@ CREATE INDEX submissions_contest_problem_idx ON submissions USING btree (contest
 CREATE INDEX submissions_created_at_idx ON submissions USING btree (created_at DESC, id DESC);
 CREATE INDEX submissions_owner_id_idx ON submissions USING btree (owner_id);
 CREATE INDEX submissions_problem_id_idx ON submissions USING btree (problem_id);
-CREATE INDEX submissions_scoreboard_idx ON submissions USING btree (contest_id, owner_id, problem_id, created_at) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL));
+CREATE INDEX submissions_scoreboard_idx ON submissions USING btree (contest_id, kind, owner_id, problem_id, created_at, id) INCLUDE (state, score, package_id, pretests, subtask_scores) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL));
 CREATE INDEX submissions_scoreboard_state_idx ON submissions USING btree (contest_id, owner_id, state, created_at) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL));
 CREATE INDEX submissions_state_idx ON submissions USING btree (state);
 CREATE INDEX submissions_pretests_idx ON submissions USING btree (contest_id) WHERE pretests;

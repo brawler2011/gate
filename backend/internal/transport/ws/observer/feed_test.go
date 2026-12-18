@@ -25,7 +25,7 @@ func (*feedRecords) GetClarificationByID(context.Context, uuid.UUID) (*contestsm
 }
 
 func TestFeedDropsProgressOfFinishedSubmission(t *testing.T) {
-	hub := NewHub(nil, nil)
+	hub := NewHub(nil)
 	sub := hub.subscribe(&SubmissionsFilter{audience: access.AudienceManagers})
 	id := uuid.New()
 	records := &feedRecords{submission: sm.Submission{ID: id, State: sm.Disqualified, Revision: 3}}

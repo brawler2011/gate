@@ -73,17 +73,13 @@ func (s *Observer) AccessReady(ready bool) {
 func (s *Observer) Invalidate(target string) {
 	if raw, ok := strings.CutPrefix(target, "phase:"); ok {
 		if id, err := uuid.Parse(raw); err == nil {
-			if b := s.hub.board(id); b != nil {
-				go s.hub.refreshBoard(id, b, false)
-			}
+			s.hub.notifyScoreboard(id)
 		}
 		return
 	}
 	if raw, ok := strings.CutPrefix(target, "scoreboard:"); ok {
 		if id, err := uuid.Parse(raw); err == nil {
-			if b := s.hub.board(id); b != nil {
-				go s.hub.refreshBoard(id, b, true)
-			}
+			s.hub.notifyScoreboard(id)
 		}
 		return
 	}

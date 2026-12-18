@@ -36,7 +36,7 @@ const formatScore = (score: number): string => Number.isInteger(score) ? String(
 const PointsCell = ({result}: {result: ScoreboardProblemResultModel}): React.ReactNode => {
   const score = result.score ?? 0;
   const pending = result.pending_attempts || 0;
-  if (score === 0 && !result.failed_attempts && !pending) {
+  if (score === 0 && !result.solved && !result.failed_attempts && !pending) {
     return null;
   }
   let cellClass = score > 0 ? classes.cellPartial : classes.cellFailed;
@@ -49,6 +49,8 @@ const PointsCell = ({result}: {result: ScoreboardProblemResultModel}): React.Rea
   return (
     <div className={cellClass}>
       <span>{pending > 0 ? `${formatScore(score)} ${pending}?` : formatScore(score)}</span>
+      {!!result.bonus && <span className={classes.cellTime}>Бонус +{formatScore(result.bonus)}</span>}
+      {!!result.penalty && <span className={classes.cellTime}>Штраф −{result.penalty}</span>}
       {timeStr && <span className={classes.cellTime}>{timeStr}</span>}
     </div>
   );
@@ -64,9 +66,8 @@ export const ContestMonitorTable = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [showRealMonitor, setShowRealMonitor] = useState(false);
   const [showVirtual, setShowVirtual] = useState(false);
-  const {replaying, pending, known} = useVirtualRun(orgLogin, contestLogin);
-  const polled = !known || replaying || showVirtual;
-  // Live updates carry official rows at the present moment, so replayed and virtual views poll instead.
+  const {replaying, pending} = useVirtualRun(orgLogin, contestLogin);
+  // Active virtual replays advance along their own elapsed clock even without new contest submissions.
   const scoreboard = api.useQuery('get', '/contests/{contest_id}/scoreboard', {
     params: {
       path: {contest_id: contestId},
@@ -75,8 +76,7 @@ export const ContestMonitorTable = ({
   }, {
     enabled: !pending,
     placeholderData: keepPreviousData,
-    meta: {unfrozen: showRealMonitor, polled},
-    refetchInterval: polled ? 30_000 : false,
+    refetchInterval: replaying ? 30_000 : false,
   });
   useEffect(() => {
     if (scoreboard.error) {
@@ -122,6 +122,7 @@ export const ContestMonitorTable = ({
     return <QueryState error={scoreboard.error} />;
   }
   const {problems, is_frozen: isFrozen} = scoreboard.data;
+  const showLast = scoreboard.data.show_last_accepted;
   const byPoints = scoreboard.data.ranking === "points";
   return (
     <Box className={classes.container}>
@@ -189,6 +190,7 @@ export const ContestMonitorTable = ({
                   </Table.Th>
                 </>
               )}
+              {showLast && <Table.Th className={classes.thCenter}>Последний AC</Table.Th>}
               {problems.map((p) => {
                 const letter = numberToLetters(p.ordinal);
                 return (
@@ -199,7 +201,7 @@ export const ContestMonitorTable = ({
                         style={{color: "inherit", textDecoration: "none"}}
                       >
                         <span>{letter}</span>
-                        {byPoints && <span className={classes.cellTime}>{formatScore(p.max_score)}</span>}
+                        {byPoints && <span className={classes.cellTime}>{formatScore(p.max_score)}{p.bonus > 0 && ` + ${formatScore(p.bonus)}`}</span>}
                       </Link>
                     </Tooltip>
                   </Table.Th>
@@ -243,6 +245,9 @@ export const ContestMonitorTable = ({
                       </Table.Td>
                     </>
                   )}
+                  {showLast && <Table.Td className={classes.tdCenter}>
+                    {item.last_accepted_at ? new Date(item.last_accepted_at).toLocaleTimeString("ru-RU") : "—"}
+                  </Table.Td>}
                   {problems.map((prob) => {
                     const res = resultMap.get(prob.problem_id);
                     if (!res) {
@@ -314,6 +319,7 @@ export const ContestMonitorTable = ({
               </Table.Td>
               <Table.Td />
               {!byPoints && <Table.Td />}
+              {showLast && <Table.Td />}
               {problems.map((prob) => (
                 <Table.Td key={prob.problem_id} className={classes.tdCenter}>
                   <Text className={classes.summaryLabelSolved}>
@@ -329,6 +335,7 @@ export const ContestMonitorTable = ({
               </Table.Td>
               <Table.Td />
               {!byPoints && <Table.Td />}
+              {showLast && <Table.Td />}
               {problems.map((prob) => (
                 <Table.Td key={prob.problem_id} className={classes.tdCenter}>
                   <Text className={classes.summaryLabelAttempted}>

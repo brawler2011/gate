@@ -1,4 +1,4 @@
-import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, Modal, NumberInput, Select, Stack, Table, Text, Tooltip} from "@mantine/core";
+import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, Modal, NumberInput, Select, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
@@ -28,33 +28,35 @@ interface ProblemsSectionProps {
 interface PointsCellProps {
   contestId: string;
   problem: corev1.ContestProblemListItemModel;
+  field: "points" | "bonus";
   onSaved: () => void;
 }
 
-const PointsCell = ({contestId, problem, onSaved}: PointsCellProps): ReactNode => {
-  const [value, setValue] = useState<string | number>(problem.max_score);
-  useEffect(() => setValue(problem.max_score), [problem.max_score]);
-  if (problem.grading === "points" || !problem.permissions.manage) {
-    return <Text size="sm">{problem.max_score}</Text>;
+const PointsCell = ({contestId, problem, field, onSaved}: PointsCellProps): ReactNode => {
+  const current = field === "points" ? problem.max_score : problem.bonus;
+  const [value, setValue] = useState<string | number>(current);
+  useEffect(() => setValue(current), [current]);
+  if ((field === "points" && problem.grading === "points") || !problem.permissions.manage) {
+    return <Text size="sm">{current}</Text>;
   }
   const save = async () => {
-    if (value === "" || Number(value) === problem.max_score) {
-      setValue(problem.max_score);
+    if (value === "" || Number(value) === current) {
+      setValue(current);
       return;
     }
     const {error} = await api.PATCH("/contests/{contest_id}/problems/{problem_id}", {
       params: {path: {contest_id: contestId, problem_id: problem.problem_id}},
-      body: {points: Number(value)},
+      body: {[field]: Number(value)},
     });
     if (error) {
       notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось сохранить баллы"), color: "red"});
-      setValue(problem.max_score);
+      setValue(current);
       return;
     }
     onSaved();
   };
   return (
-    <NumberInput size="xs" w={90} min={0} decimalScale={2} aria-label={`Баллы за ${problem.title}`}
+    <NumberInput size="xs" w={90} min={0} decimalScale={2} aria-label={`${field === "points" ? "Баллы" : "Бонус"} за ${problem.title}`}
       value={value} onChange={setValue} onBlur={() => void save()} />
   );
 };
@@ -90,6 +92,21 @@ export const ProblemsSection = ({
   const contestQueryKey = api.queryOptions("get", "/organizations/{org_login}/contests/{contest_login}", {
     params: {path: {org_login: orgLogin, contest_login: contestLogin}},
   }).queryKey;
+  const refreshSettings = () => {
+    void queryClient.invalidateQueries({queryKey: contestQueryKey});
+    void revalidator.revalidate();
+  };
+  const toggleProblem = async (problem: corev1.ContestProblemListItemModel) => {
+    const {error} = await api.PATCH("/contests/{contest_id}/problems/{problem_id}", {
+      params: {path: {contest_id: contestId, problem_id: problem.problem_id}},
+      body: {disabled: !problem.disabled},
+    });
+    if (error) {
+      notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось изменить приём посылок"), color: "red"});
+      return;
+    }
+    refreshSettings();
+  };
   const [problems, setProblems] = useState(initialProblems);
   const [savedProblems, setSavedProblems] = useState(initialProblems);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -513,6 +530,8 @@ export const ProblemsSection = ({
                     </Tooltip>
                   </Table.Th>
                 )}
+                {ranking === "points" && <Table.Th>Бонус за AC</Table.Th>}
+                <Table.Th>Приём посылок</Table.Th>
                 <Table.Th style={{width: 130}}>Действия</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -556,14 +575,16 @@ export const ProblemsSection = ({
                   <Table.Td>
                     <Text size="sm">{problem.memory_limit}MB</Text>
                   </Table.Td>
-                  {ranking === "points" && (
-                    <Table.Td>
-                      <PointsCell contestId={contestId} problem={problem} onSaved={() => {
-                        void queryClient.invalidateQueries({queryKey: contestQueryKey});
-                        void revalidator.revalidate();
-                      }} />
+                  {ranking === "points" && (["points", "bonus"] as const).map((field) => (
+                    <Table.Td key={field}>
+                      <PointsCell field={field} contestId={contestId} problem={problem} onSaved={refreshSettings} />
                     </Table.Td>
-                  )}
+                  ))}
+                  <Table.Td>
+                    <Switch checked={!problem.disabled} disabled={!problem.permissions.manage}
+                      aria-label={`Приём посылок по задаче ${problem.title}`}
+                      onChange={() => void toggleProblem(problem)} />
+                  </Table.Td>
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">
                       <Tooltip label="Заменить пакет" withArrow>

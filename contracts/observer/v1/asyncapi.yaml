@@ -592,17 +592,11 @@ components:
           $ref: "#/components/schemas/MessageScoreboardUpdated"
     MessageScoreboardUpdated:
       type: object
-      required: [user_id, unfrozen, replace, scoreboard]
+      required: [contest_id]
       properties:
-        user_id:
+        contest_id:
           type: string
           format: uuid
-        unfrozen:
-          type: boolean
-        replace:
-          type: boolean
-        scoreboard:
-          $ref: "../../core/v1/openapi.yaml#/components/schemas/ScoreboardResponseModel"
 
   securitySchemes:
     session:

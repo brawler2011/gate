@@ -390,7 +390,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	contestDetails := contests.NewDetailsReader(contestsRepo, packageContent, accessLoader)
 	booklets := &contests.Booklets{Store: pgstore.NewBookletsRepo(pool), Files: objectStore, Bucket: defaultS3ObjectBucket, Access: accessLoader}
 
-	observerHub := wsobserver.NewHub(contestsRepo, contestsUC)
+	observerHub := wsobserver.NewHub(contestsRepo)
 	contestsObserverHub := wsobserver.NewContestsHub()
 	importsObserverHub := wsobserver.NewImportsHub()
 	feed := &wsobserver.Feed{Hub: observerHub, Contests: contestsObserverHub, Imports: importsObserverHub, Records: struct {

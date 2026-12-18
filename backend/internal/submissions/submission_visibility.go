@@ -68,6 +68,7 @@ func (v SubmissionVisibility) Report(details *submissionsmodel.SubmissionTestDet
 		return nil
 	}
 	report := *details
+	report.Subtasks = nil
 	if v.Groups {
 		report = limitGroups(report)
 	}

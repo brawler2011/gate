@@ -54,6 +54,9 @@ const tooLargeText = (params: Params): string => {
 
 const limitText = (params: Params): string => {
   const limit = bound(params, "limit");
+  if (params?.resource === "attempts" && limit !== undefined) {
+    return `Исчерпан лимит попыток по задаче (${limit})`;
+  }
   return limit === undefined ? "Достигнут лимит" : `Достигнут лимит: ${limit}`;
 };
 

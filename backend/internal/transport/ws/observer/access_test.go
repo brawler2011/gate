@@ -95,7 +95,7 @@ type wsFixture struct {
 func newWSFixture(t *testing.T) *wsFixture {
 	t.Helper()
 	stub := &accessStub{user: accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}, contest: contestsmodel.Contest{ID: uuid.New(), OrganizationID: uuid.New(), Visibility: "public", Settings: contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, FreezeStatus: contestsmodel.FreezeStatusAuto, Scoreboard: contestsmodel.Same(contestsmodel.ScopePublic), Submissions: contestsmodel.Same(contestsmodel.ScopeModerator), Sources: contestsmodel.Same(contestsmodel.ScopeModerator), Reports: contestsmodel.Same(contestsmodel.ScopeModerator), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}}}
-	f := &wsFixture{stub: stub, hub: NewHub(stub, nil), contests: NewContestsHub(), session: uuid.New()}
+	f := &wsFixture{stub: stub, hub: NewHub(stub), contests: NewContestsHub(), session: uuid.New()}
 	observer := NewObserver(f.hub, f.contests, NewImportsHub(), middleware.AuthMiddleware(stub, middleware.ResponseErrorHandler(slog.Default())), stub, stub, nil)
 	f.observer = observer
 	observer.AccessReady(true)
@@ -155,10 +155,26 @@ func (f *wsFixture) publish(t *testing.T, eventType string, event any) {
 }
 
 func (f *wsFixture) meta(author uuid.UUID) submissionsmodel.SubmissionEventMeta {
-	return submissionsmodel.SubmissionEventMeta{UserId: &author, ContestId: &f.stub.contest.ID, ProblemId: ptrUUID(uuid.New()), CreatedAt: time.Now(), Language: "cpp17"}
+	return submissionsmodel.SubmissionEventMeta{UserId: &author, ContestId: &f.stub.contest.ID, ProblemId: ptrUUID(uuid.New()), Kind: submissionsmodel.KindContest, CreatedAt: time.Now(), Language: "cpp17"}
 }
 
 func ptrUUID(v uuid.UUID) *uuid.UUID { return &v }
+
+func readSubmissionPayload(t *testing.T, conn *websocket.Conn) (string, map[string]any) {
+	t.Helper()
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	for {
+		var frame struct {
+			EventType string         `json:"event_type"`
+			Payload   map[string]any `json:"payload"`
+		}
+		require.NoError(t, conn.ReadJSON(&frame))
+		if frame.EventType == "scoreboard.updated" {
+			continue
+		}
+		return frame.EventType, frame.Payload
+	}
+}
 
 func readPayload(t *testing.T, conn *websocket.Conn) map[string]any {
 	t.Helper()
@@ -237,21 +253,16 @@ func TestFrozenSubmissionFrames(t *testing.T) {
 	conn := f.connect(t, f.path("submissions"))
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, completed)
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
-	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
 	var kinds []string
 	for range 2 {
-		var frame struct {
-			EventType string         `json:"event_type"`
-			Payload   map[string]any `json:"payload"`
-		}
-		require.NoError(t, conn.ReadJSON(&frame))
-		kinds = append(kinds, frame.EventType)
+		eventType, payload := readSubmissionPayload(t, conn)
+		kinds = append(kinds, eventType)
 		require.Equal(t, map[string]any{
 			"id": created.Id.String(), "revision": float64(meta.Revision), "result_hidden": true,
 			"created_at": meta.CreatedAt.Format(time.RFC3339Nano), "updated_at": meta.UpdatedAt.Format(time.RFC3339Nano),
 			"contest_id": meta.ContestId.String(), "user_id": other.String(),
 			"problem_id": meta.ProblemId.String(), "language": meta.Language,
-		}, frame.Payload)
+		}, payload)
 	}
 	require.ElementsMatch(t, []string{"submissions.created_hidden", "submissions.completed_hidden"}, kinds)
 	// Hidden test progress never arrives; the own completion that follows remains complete.
@@ -259,7 +270,7 @@ func TestFrozenSubmissionFrames(t *testing.T) {
 	own := *completed
 	own.SubmissionEventMeta = f.meta(f.stub.user.Id)
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &own)
-	payload := readPayload(t, conn)
+	_, payload := readSubmissionPayload(t, conn)
 	require.InDelta(t, float64(submissionsmodel.Accepted), payload["state"], 0)
 	require.Equal(t, true, payload["pretests"])
 	require.NotContains(t, payload, "result_hidden")
@@ -276,10 +287,12 @@ func TestConnectionLifetime(t *testing.T) {
 			})
 			if kind == "submissions" {
 				f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: 200, SubmissionEventMeta: f.meta(f.stub.user.Id)})
+				require.Contains(t, readPayload(t, conn), "id")
+				require.Equal(t, f.stub.contest.ID.String(), readPayload(t, conn)["contest_id"])
 			} else {
 				f.publish(t, contestsmodel.ContestEventAnnouncementDeleted, &contestsmodel.ContestAnnouncementDeletedEvent{ContestID: f.stub.contest.ID, ID: uuid.New()})
+				require.Contains(t, readPayload(t, conn), "id")
 			}
-			require.Contains(t, readPayload(t, conn), "id")
 			f.observer.AccessReady(false)
 			requireClose(t, conn, websocket.CloseTryAgainLater)
 		})
@@ -295,25 +308,29 @@ func TestSourceDetailsAndModeratorDemotion(t *testing.T) {
 	id := uuid.New()
 	created := &submissionsmodel.SubmissionCreatedEvent{SubmissionEventMeta: meta, Id: id, State: 1, Source: "code"}
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
-	require.Equal(t, "code", readPayload(t, conn)["source"])
+	_, payload := readSubmissionPayload(t, conn)
+	require.Equal(t, "code", payload["source"])
 	f.publish(t, submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{SubmissionEventMeta: meta, Id: id, Number: 7})
-	require.InDelta(t, float64(7), readPayload(t, conn)["number"], 0)
+	_, payload = readSubmissionPayload(t, conn)
+	require.InDelta(t, float64(7), payload["number"], 0)
 	f.stub.change(func() { f.stub.role = "" })
 	f.invalidate()
 	requireClose(t, conn, websocket.CloseTryAgainLater)
 	conn = f.connect(t, f.path("submissions"))
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
-	require.Equal(t, true, readPayload(t, conn)["result_hidden"])
+	_, payload = readSubmissionPayload(t, conn)
+	require.Equal(t, true, payload["result_hidden"])
 	f.stub.change(func() {
 		f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusUnfrozen
 	})
 	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
-	payload := readPayload(t, conn)
+	_, payload = readSubmissionPayload(t, conn)
 	require.NotContains(t, payload, "source")
 	require.NotContains(t, payload, "result_hidden")
 	f.publish(t, submissionsmodel.SubmissionEventTestStarted, &submissionsmodel.SubmissionTestStartedEvent{SubmissionEventMeta: meta, Id: id, Number: 7})
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: id, State: 200})
 	require.InDelta(t, float64(200), readPayload(t, conn)["state"], 0)
+	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, conn)["contest_id"])
 	// A participant can reconnect to the own projection without review permission.
 	f.stub.change(func() { f.stub.role = accessmodel.ContestParticipant })
 	f.invalidate()
@@ -465,8 +482,9 @@ func TestUpsolverGetsPublicAudience(t *testing.T) {
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: 200, SubmissionEventMeta: f.meta(uuid.New())})
 	own := uuid.New()
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{Id: own, State: 200, SubmissionEventMeta: f.meta(f.stub.user.Id)})
-	// Participant-scoped submissions of others must not reach an upsolver, so the first frame is its own.
-	require.Equal(t, own.String(), readPayload(t, conn)["id"])
+	// Participant-scoped submissions of others must not reach an upsolver, so the first submission frame is its own.
+	_, ownPayload := readSubmissionPayload(t, conn)
+	require.Equal(t, own.String(), ownPayload["id"])
 }
 
 func TestInvalidSessionNeverDowngradesToPublicGuest(t *testing.T) {

@@ -80,7 +80,6 @@ func (s *Observer) admitSubmissions(ctx context.Context, f *SubmissionsFilter, g
 	if own && f.audience != access.AudienceManagers {
 		f.owner = &user.Id
 	}
-	f.board = scoreboardConfigurationAt(a.Facts.Contest, a.Facts.Now)
 	return s.validate(ctx, g)
 }
 

@@ -91,9 +91,12 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 			current, err := repo.GetContest(ctx, contest)
 			require.NoError(t, err)
 			recorder.reset()
-			project, err := uc.LoadScoreboard(ctx, current, nil)
+			public, err := uc.ProjectScoreboard(ctx, current, false)
 			require.NoError(t, err)
-			public, live := project(false), project(true)
+			require.Equal(t, 1, history())
+			recorder.reset()
+			live, err := uc.ProjectScoreboard(ctx, current, true)
+			require.NoError(t, err)
 			require.Equal(t, 1, history())
 			for unfrozen, snapshot := range map[bool]*contestsmodel.ScoreboardResponse{false: public, true: live} {
 				pending := 3
@@ -118,16 +121,6 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 							require.Zero(t, item.TotalPenalty)
 						}
 					}
-					recorder.reset()
-					render, err := uc.LoadScoreboard(ctx, current, &item.UserID)
-					require.NoError(t, err)
-					require.Equal(t, 1, history())
-					row := render(unfrozen)
-					require.Len(t, row.Items, 1)
-					actual := row.Items[0]
-					require.ElementsMatch(t, item.ProblemResults, actual.ProblemResults)
-					actual.ProblemResults, actual.Rank = item.ProblemResults, item.Rank
-					require.Equal(t, item, actual)
 				}
 			}
 		})
@@ -164,16 +157,18 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 		}
 		problems = append(problems, problem)
 	}
-	require.NoError(t, repo.UpdateContestProblemPoints(ctx, contest, problems[0], 30*points.Unit))
+	require.NoError(t, repo.UpdateContestProblemSettings(ctx, contest, problems[0], contestsmodel.ContestProblemPatch{Points: new(30 * points.Unit)}))
 	user := uuid.New()
 	exec(`INSERT INTO users(id,username,password_hash) VALUES ($1,$2,'unused')`, user, "points_"+suffix)
 	require.NoError(t, repo.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{ContestId: contest, UserId: user, Role: accessmodel.ContestParticipant}))
-	add := func(p uuid.UUID, state submissionsmodel.State, score string, minute int) {
-		exec(`INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,language,state,score,created_at) VALUES ($1,$2,$3,'contest','print(1)',30,$4,$5::numeric,$6)`, contest, user, p, state, score, start.Add(time.Duration(minute)*time.Minute))
+	add := func(p uuid.UUID, state submissionsmodel.State, score string, minute int, subtasks []int64) {
+		exec(`INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,language,state,score,created_at,package_id,subtask_scores)
+ SELECT contest_id,$2,problem_id,'contest','print(1)',30,$4,$5::numeric,$6,package_id,$7::bigint[]
+ FROM contest_problems WHERE contest_id=$1 AND problem_id=$3`, contest, user, p, state, score, start.Add(time.Duration(minute)*time.Minute), subtasks)
 	}
-	add(problems[0], submissionsmodel.Accepted, "0", 10)
-	add(problems[1], submissionsmodel.Partial, "55.5", 20)
-	add(problems[1], submissionsmodel.Partial, "40", 30)
+	add(problems[0], submissionsmodel.Accepted, "0", 10, nil)
+	add(problems[1], submissionsmodel.Partial, "55.5", 20, []int64{1550, 4000})
+	add(problems[1], submissionsmodel.Partial, "40", 30, []int64{4000, 0})
 
 	current, err := repo.GetContest(ctx, contest)
 	require.NoError(t, err)
@@ -183,6 +178,24 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 	require.Len(t, sb.Items, 1)
 	require.Equal(t, 8550*points.Unit/100, *sb.Items[0].Score)
 	require.True(t, start.Add(20*time.Minute).Equal(*sb.Items[0].ScoredAt))
+
+	policy := contestsmodel.ScoreBestPerSubtask
+	require.NoError(t, repo.UpdateContest(ctx, contestsmodel.ContestUpdateInput{ID: contest, Settings: contestsmodel.ContestSettingsPatch{ScorePolicy: &policy, Penalty: new(int32(2)), ShowLastAccepted: new(true)}}))
+	require.NoError(t, repo.UpdateContestProblemSettings(ctx, contest, problems[0], contestsmodel.ContestProblemPatch{Bonus: new(5 * points.Unit)}))
+	current, err = repo.GetContest(ctx, contest)
+	require.NoError(t, err)
+	live, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(ctx, current, false)
+	require.NoError(t, err)
+	require.True(t, live.ShowLastAccepted)
+	require.Equal(t, 113*points.Unit, *live.Items[0].Score)
+
+	// The same group names can mean different things after a package change.
+	other, err := dbfixtures.InsertPackage(ctx, pool, problems[1], org, time.Time{})
+	require.NoError(t, err)
+	exec(`UPDATE submissions SET package_id=$2 WHERE contest_id=$1 AND score=40`, contest, other)
+	board, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(ctx, current, false)
+	require.NoError(t, err)
+	require.Equal(t, 9050*points.Unit/100, *board.Items[0].Score)
 }
 
 // ICPC freeze: only submissions made after the freeze stay hidden; earlier ones show whenever they are judged or rejudged.

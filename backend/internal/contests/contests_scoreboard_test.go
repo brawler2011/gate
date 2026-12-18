@@ -58,22 +58,19 @@ func (r *scoreboardRepo) GetContestProblem(_ context.Context, input contestsmode
 	return contestsmodel.ContestProblem{}, pkg.ErrNotFound
 }
 
-func (r *scoreboardRepo) GetContestScoreboardSubmissions(_ context.Context, contest uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error) {
-	return r.scoreboardHistory(contest, nil), r.historyErr
-}
-
-func (r *scoreboardRepo) GetUserScoreboardSubmissions(_ context.Context, contest, user uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error) {
-	return r.scoreboardHistory(contest, &user), r.historyErr
-}
-
-func (r *scoreboardRepo) scoreboardHistory(contest uuid.UUID, user *uuid.UUID) []contestsmodel.ScoreboardSubmission {
+func (r *scoreboardRepo) GetScoreboardSubmissions(_ context.Context, filter contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error) {
+	contest, user := filter.ContestID, filter.UserID
 	var rows []contestsmodel.ScoreboardSubmission
 	for _, sub := range r.submissions {
 		if sub.ContestID == nil || *sub.ContestID != contest || sub.CreatedBy == nil || sub.ProblemID == nil || (user != nil && *sub.CreatedBy != *user) {
 			continue
 		}
+		var subtasks []points.Value
+		if filter.IncludeSubtasks && sub.TestDetails != nil {
+			subtasks = sub.TestDetails.Subtasks
+		}
 		rows = append(rows, contestsmodel.ScoreboardSubmission{UserID: *sub.CreatedBy, ProblemID: *sub.ProblemID,
-			SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: sub.State, Score: sub.Score, CreatedAt: sub.CreatedAt}})
+			SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{Subtasks: subtasks, State: sub.State, Score: sub.Score, CreatedAt: sub.CreatedAt}})
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].UserID != rows[j].UserID {
@@ -84,7 +81,7 @@ func (r *scoreboardRepo) scoreboardHistory(contest uuid.UUID, user *uuid.UUID) [
 		}
 		return rows[i].CreatedAt.Before(rows[j].CreatedAt)
 	})
-	return rows
+	return rows, r.historyErr
 }
 
 func (r *scoreboardRepo) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]string, error) {
@@ -107,7 +104,7 @@ func newScoreboardFixture(names ...string) *scoreboardFixture {
 	start := time.Date(2020, 1, 1, 10, 0, 0, 0, time.UTC)
 	end := start.Add(2 * time.Hour)
 	r := &scoreboardRepo{
-		contest: contestsmodel.Contest{ID: uuid.New(), StartTime: &start, EndTime: &end, Settings: contestsmodel.ContestSettings{FreezeStatus: contestsmodel.FreezeStatusUnfrozen, FreezeDurationMinutes: new(int32(60))}},
+		contest: contestsmodel.Contest{ID: uuid.New(), StartTime: &start, EndTime: &end, Settings: contestsmodel.ContestSettings{Penalty: 20, IgnoreCE: true, FreezeStatus: contestsmodel.FreezeStatusUnfrozen, FreezeDurationMinutes: new(int32(60))}},
 		users:   map[uuid.UUID]string{}, roles: map[uuid.UUID]accessmodel.ContestRole{}, submissions: map[uuid.UUID]submissionsmodel.Submission{},
 	}
 	for i, name := range []string{"A", "B"} {
@@ -141,6 +138,7 @@ func (f *scoreboardFixture) scoreboard(t *testing.T, unfrozen bool) *contestsmod
 func TestScoreboardPointsRanking(t *testing.T) {
 	f := newScoreboardFixture("alice", "bob", "carol", "dave", "eve")
 	f.repo.contest.Settings.Ranking = contestsmodel.RankingPoints
+	f.repo.contest.Settings.Penalty = 0
 	f.repo.problems[0].Grading, f.repo.problems[0].MaxScore = spec.GradingPoints, 100*points.Unit
 	f.repo.problems[1].Grading, f.repo.problems[1].MaxScore = "pass-fail", 50*points.Unit
 	scored := func(user string, problem int, state submissionsmodel.State, score points.Value, minute int) {
@@ -199,10 +197,11 @@ func TestScoreboardPointsRanking(t *testing.T) {
 func TestScoreboardRecomputesAfterEveryVerdict(t *testing.T) {
 	f := newScoreboardFixture("alice")
 	for _, tc := range []struct {
-		state           submissionsmodel.State
-		minute          int
-		solved          bool
-		failed, penalty int32
+		state   submissionsmodel.State
+		minute  int
+		solved  bool
+		failed  int32
+		penalty int64
 	}{
 		{submissionsmodel.GotCE, 5, false, 0, 0}, {submissionsmodel.Saved, 6, false, 0, 0},
 		{submissionsmodel.GotWA, 10, false, 1, 0}, {submissionsmodel.Disqualified, 15, false, 2, 0},
@@ -246,8 +245,9 @@ func TestScoreboardFrozenAndLiveViews(t *testing.T) {
 	require.Equal(t, f.repo.contest.EndTime.Add(-time.Hour), *frozen.FreezeTime)
 	require.Len(t, frozen.Items, 6)
 	for i, expected := range []struct {
-		name            string
-		solved, penalty int32
+		name    string
+		solved  int32
+		penalty int64
 	}{
 		{"alice", 2, 55}, {"eve", 1, 5}, {"bob", 1, 15}, {"charlie", 0, 0}, {"dave", 0, 0}, {"frank", 0, 0},
 	} {
@@ -397,44 +397,74 @@ func TestScoreboardPenaltyAndTieBreaks(t *testing.T) {
 	require.EqualValues(t, 55, sb.Items[0].TotalPenalty)
 }
 
-func TestScoreboardUserUpdateMatchesSnapshot(t *testing.T) {
-	f := newScoreboardFixture("alice", "bob", "charlie", "idle")
-	f.submit(t, "alice", 0, submissionsmodel.GotWA, 10*time.Minute)
-	accepted := f.submit(t, "alice", 0, submissionsmodel.Accepted, 80*time.Minute)
-	f.submit(t, "alice", 1, submissionsmodel.GotCE, 20*time.Minute)
-	f.submit(t, "bob", 0, submissionsmodel.Saved, 70*time.Minute)
-	f.submit(t, "charlie", 0, submissionsmodel.Accepted, -time.Minute)
-	check := func() {
-		t.Helper()
-		for _, frozen := range []contestsmodel.FreezeStatus{contestsmodel.FreezeStatusUnfrozen, contestsmodel.FreezeStatusAuto, contestsmodel.FreezeStatusFrozen} {
-			f.repo.contest.Settings.FreezeStatus = frozen
-			for _, unfrozen := range []bool{false, true} {
-				snapshot := f.scoreboard(t, unfrozen)
-				for _, item := range snapshot.Items {
-					project, err := f.uc.LoadScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest, &item.UserID)
-					require.NoError(t, err)
-					update := project(unfrozen)
-					require.Equal(t, snapshot.Problems, update.Problems)
-					require.Equal(t, snapshot.IsFrozen, update.IsFrozen)
-					require.Equal(t, snapshot.FreezeTime, update.FreezeTime)
-					require.Equal(t, snapshot.PenaltyPerAttempt, update.PenaltyPerAttempt)
-					require.Len(t, update.Items, 1)
-					actual := update.Items[0]
-					require.ElementsMatch(t, item.ProblemResults, actual.ProblemResults)
-					// A single row cannot know its place; clients rank merged rows themselves.
-					actual.ProblemResults, actual.Rank = item.ProblemResults, item.Rank
-					require.Equal(t, item, actual)
-				}
-			}
+func TestScoreboardConfigurablePenalty(t *testing.T) {
+	f := newScoreboardFixture("alice")
+	s := &f.repo.contest.Settings
+	s.Penalty = 7
+	f.submit(t, "alice", 0, submissionsmodel.GotCE, time.Minute)
+	f.submit(t, "alice", 0, submissionsmodel.GotWA, 2*time.Minute)
+	f.submit(t, "alice", 0, submissionsmodel.Accepted, 3*time.Minute)
+	require.EqualValues(t, 10, f.scoreboard(t, false).Items[0].TotalPenalty)
+	s.IgnoreCE = false
+	require.EqualValues(t, 17, f.scoreboard(t, false).Items[0].TotalPenalty)
+	s.Ranking = contestsmodel.RankingPoints
+	f.repo.problems[0].MaxScore = 100 * points.Unit
+	f.repo.problems[0].Bonus = 10 * points.Unit
+	r := f.scoreboard(t, false).Items[0].ProblemResults[0]
+	require.Equal(t, 96*points.Unit, *r.Score)
+	require.Equal(t, 10*points.Unit, r.Bonus)
+	require.EqualValues(t, 14, r.Penalty)
+	s.Penalty = 1 << 30
+	require.Zero(t, *f.scoreboard(t, false).Items[0].Score)
+	s.Ranking = contestsmodel.RankingICPC
+	require.EqualValues(t, 2147483651, f.scoreboard(t, false).Items[0].TotalPenalty)
+}
+
+func TestScoreboardScorePolicies(t *testing.T) {
+	f := newScoreboardFixture("alice")
+	s := &f.repo.contest.Settings
+	s.Ranking, s.Penalty = contestsmodel.RankingPoints, 0
+	p := &f.repo.problems[0]
+	p.Grading, p.MaxScore = spec.GradingPoints, 100*points.Unit
+	add := func(minute int, a, b points.Value) {
+		state := submissionsmodel.Partial
+		if a+b == 100 {
+			state = submissionsmodel.Accepted
 		}
+		id := f.submit(t, "alice", 0, state, time.Duration(minute)*time.Minute)
+		sub := f.repo.submissions[id]
+		sub.Score = (a + b) * points.Unit
+		sub.TestDetails = &submissionsmodel.SubmissionTestDetails{Subtasks: []points.Value{a * points.Unit, b * points.Unit}}
+		f.repo.submissions[id] = sub
 	}
-	check()
-	sub := f.repo.submissions[accepted]
-	sub.State = submissionsmodel.Saved
-	f.repo.submissions[accepted] = sub
-	check()
-	delete(f.repo.roles, f.users["alice"])
-	project, err := f.uc.LoadScoreboard(accessmodel.WithReadTime(context.Background(), f.repo.contest.EndTime.Add(-time.Nanosecond)), f.repo.contest, new(f.users["alice"]))
-	require.NoError(t, err)
-	require.Empty(t, project(false).Items)
+	add(1, 50, 0)
+	add(2, 20, 50)
+	add(3, 0, 30)
+	for _, tc := range []struct {
+		policy          contestsmodel.ScorePolicy
+		penalty, minute int32
+		score           points.Value
+	}{
+		{contestsmodel.ScoreBest, 0, 2, 70},
+		{contestsmodel.ScoreBest, 25, 1, 50},
+		{contestsmodel.ScoreLast, 0, 3, 30},
+		{contestsmodel.ScoreBestPerSubtask, 0, 2, 100},
+	} {
+		s.ScorePolicy, s.Penalty = tc.policy, tc.penalty
+		r := f.scoreboard(t, false).Items[0].ProblemResults[0]
+		require.Equal(t, tc.score*points.Unit, *r.Score)
+		require.Equal(t, tc.minute, *r.TimeMinutes)
+	}
+	s.ScorePolicy = contestsmodel.ScoreLast
+	add(4, 50, 50)
+	add(5, 50, 50)
+	add(6, 12, 15)
+	f.submit(t, "alice", 0, submissionsmodel.Saved, 7*time.Minute)
+	require.Equal(t, 27*points.Unit, *f.scoreboard(t, false).Items[0].Score)
+	f.submit(t, "alice", 0, submissionsmodel.GotWA, 8*time.Minute)
+	row := f.scoreboard(t, false).Items[0]
+	require.Zero(t, *row.Score)
+	require.Nil(t, row.ScoredAt)
+	require.Zero(t, row.ProblemsSolved)
+	require.Equal(t, f.repo.contest.StartTime.Add(5*time.Minute), *row.LastAcceptedAt)
 }

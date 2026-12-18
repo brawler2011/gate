@@ -54,9 +54,27 @@ const JOIN_POLICY_OPTIONS = [
   {label: "Только по приглашению", value: "invite_only", color: "orange"},
 ];
 
-const RANKING_OPTIONS = [
-  {label: "ICPC: решённые задачи и штраф", value: "icpc", color: "blue"},
-  {label: "IOI: сумма лучших баллов по задачам", value: "points", color: "green"},
+type Scoring = Pick<corev1.ContestModel, "ranking" | "score_policy"> & {penalty: number | ""};
+
+const PRESETS = [
+  {label: "ICPC", value: "icpc", color: "blue", ranking: "icpc", score_policy: "best", penalty: ""},
+  {label: "Балльная (IOI)", value: "ioi", color: "green", ranking: "points", score_policy: "best", penalty: 0},
+  {label: "Кировская система", value: "kirov", color: "orange", ranking: "points", score_policy: "best", penalty: 1},
+  {label: "Классическая OI", value: "oi", color: "cyan", ranking: "points", score_policy: "last", penalty: 0},
+  {label: "IOI по подзадачам", value: "subtasks", color: "violet", ranking: "points", score_policy: "best_per_subtask", penalty: 0},
+] satisfies Array<typeof SCOPE_OPTIONS[number] & Scoring>;
+
+const activePreset = ({ranking, score_policy, penalty}: Scoring) => {
+  const choices = PRESETS.filter((preset) =>
+    preset.ranking === ranking && (ranking === "icpc" || preset.score_policy === score_policy)
+  );
+  return (choices.find((preset) => Boolean(preset.penalty) === Boolean(penalty)) ?? choices[0]).value;
+};
+
+const POLICY_OPTIONS = [
+  {label: "Лучшая посылка", value: "best", color: "green"},
+  {label: "Последняя посылка", value: "last", color: "cyan"},
+  {label: "Лучший результат по каждой подзадаче", value: "best_per_subtask", color: "violet"},
 ];
 
 const TIE_BREAK_OPTIONS = [
@@ -182,6 +200,11 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
     enable_upsolving: boolean;
     allow_virtual: boolean;
     pretests: boolean;
+    penalty: Scoring["penalty"];
+    try_limit: number;
+    ignore_ce: boolean;
+    show_last_accepted: boolean;
+    score_policy: corev1.ContestScorePolicy;
     ranking: corev1.ContestRanking;
     tie_break: corev1.ContestTieBreak;
     hide_statements: boolean;
@@ -198,6 +221,11 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
       enable_upsolving: contest.enable_upsolving,
       allow_virtual: contest.allow_virtual,
       pretests: contest.pretests,
+      penalty: contest.penalty,
+      try_limit: contest.try_limit,
+      ignore_ce: contest.ignore_ce,
+      show_last_accepted: contest.show_last_accepted,
+      score_policy: contest.score_policy,
       ranking: contest.ranking,
       tie_break: contest.tie_break,
       hide_statements: contest.hide_statements,
@@ -258,6 +286,8 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
     const newLogin = values.login.trim();
     const payload: corev1.UpdateContestRequestModel = {
       ...values,
+      penalty: values.penalty === "" ? null : Number(values.penalty),
+      try_limit: Number(values.try_limit),
       login: newLogin !== contest.login ? newLogin : undefined,
       start_time: values.start_time ? new Date(values.start_time).toISOString() : null,
       end_time: values.end_time ? new Date(values.end_time).toISOString() : null,
@@ -450,12 +480,40 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
           </Group>
 
           <CustomSelect
-            label="Ранжирование"
-            description="Баллы за pass-fail задачу задаются в разделе задач"
-            value={form.values.ranking}
-            onChange={(value) => form.setFieldValue("ranking", value as corev1.ContestRanking)}
-            options={RANKING_OPTIONS}
+            label="Система оценивания"
+            description="Выбор системы задаёт способ зачёта и начальный штраф. Их можно изменить ниже."
+            value={activePreset(form.values)}
+            onChange={(value) => {
+              const preset = PRESETS.find((item) => item.value === value);
+              if (preset) {
+                const {ranking, score_policy, penalty} = preset;
+                form.setValues({ranking, score_policy, penalty});
+              }
+            }}
+            options={PRESETS}
           />
+          {form.values.ranking === "points" && (
+            <CustomSelect label="Зачёт по задаче" options={POLICY_OPTIONS}
+              value={form.values.score_policy}
+              description={form.values.score_policy === "best_per_subtask"
+                ? "Суммируются лучшие баллы групп верхнего уровня. Для несуммируемых групп берётся лучшая посылка."
+                : "Стоимость и бонус за полное решение задаются в разделе задач."}
+              onChange={(value) => form.setFieldValue("score_policy", value as corev1.ContestScorePolicy)} />
+          )}
+          <Group grow align="start">
+            <NumberInput
+              min={0} max={2147483647} allowDecimal={false} placeholder="По умолчанию"
+              label={form.values.ranking === "icpc" ? "Штраф за ошибку, минут" : "Штраф за предыдущую попытку, баллов"}
+              {...form.getInputProps("penalty")}
+            />
+            <NumberInput min={0} max={2147483647} allowDecimal={false}
+              label="Лимит попыток на задачу" description="0 — без ограничений"
+              {...form.getInputProps("try_limit")} />
+          </Group>
+          <Switch label="Не учитывать ошибки компиляции в штрафе и лимите"
+            {...form.getInputProps("ignore_ce", {type: "checkbox"})} />
+          <Switch label="Показывать последний AC в мониторе"
+            {...form.getInputProps("show_last_accepted", {type: "checkbox"})} />
 
           {form.values.ranking === "points" && (
             <CustomSelect

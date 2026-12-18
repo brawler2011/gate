@@ -13,8 +13,8 @@ import type {ScoreboardProblemResultModel, ScoreboardResponseModel} from "@/cont
 
 const scoreboard = (results: ScoreboardProblemResultModel[]): ScoreboardResponseModel => ({
   contest_id: "contest", contest_login: "round", organization_login: "org", is_frozen: true,
-  penalty_per_attempt: 20, ranking: "icpc", tie_break: "shared",
-  problems: [{problem_id: "p", title: "A+B", ordinal: 1, short_name: "A", max_score: 100}],
+  show_last_accepted: false, penalty_per_attempt: 20, ranking: "icpc", tie_break: "shared",
+  problems: [{problem_id: "p", title: "A+B", ordinal: 1, short_name: "A", bonus: 0, max_score: 100}],
   items: results.map((result, index) => ({
     user_id: `u${index}`, username: `User ${index}`, problems_solved: Number(result.solved),
     total_penalty: 40, rank: 0, problem_results: [result],
@@ -53,6 +53,55 @@ describe("Production scoreboard freeze presentation", () => {
     const cell = within(view.getAllByRole("row")[1]).getAllByRole("cell")[4];
     expect(cell.textContent).toBe(label as string);
     expect(view.getByRole("link", {name: "A"}).getAttribute("href")).toBe("/org/round/A");
+  });
+
+  it("updates credited points and the last AC column when scoring settings change live", async () => {
+    const snapshot = scoreboard([result(true, 1, 0)]);
+    snapshot.ranking = "points";
+    snapshot.is_frozen = false;
+    const accepted = "2026-01-01T10:00:00Z";
+    snapshot.items[0].last_accepted_at = accepted;
+    snapshot.items[0].score = 100;
+    snapshot.items[0].problem_results[0].score = 100;
+    let current = snapshot;
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
+      async () => Response.json(current), {preconnect: () => {}},
+    ));
+    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
+      initialScoreboard={snapshot} />);
+    const cells = () => within(view.getAllByRole("row")[1]).getAllByRole("cell").map(cell => cell.textContent);
+    try {
+      expect(cells()).toEqual(["1", "User 0", "100", "100"]);
+
+      const updated = structuredClone(snapshot);
+      updated.show_last_accepted = true;
+      updated.problems[0].bonus = 10;
+      updated.items[0].score = 105;
+      updated.items[0].problem_results = [{...result(true, 1, 0), score: 105, bonus: 10, penalty: 5}];
+      const listener = add.mock.calls.at(-1)![0] as Parameters<typeof submissionsConnection.connectSubmissions>[0];
+      const signal = async (board: ScoreboardResponseModel) => {
+        current = board;
+        await act(async () => {
+          listener.onMessage({data: JSON.stringify({
+            event_type: "scoreboard.updated", payload: {contest_id: "contest"},
+          })} as MessageEvent);
+        });
+      };
+      await signal(updated);
+      await waitFor(() => expect(cells().slice(0, 4)).toEqual([
+        "1", "User 0", "105", new Date(accepted).toLocaleTimeString("ru-RU"),
+      ]));
+      const problem = within(view.getAllByRole("row")[1]).getAllByRole("cell")[4];
+      expect(within(problem).getByText("105")).toBeTruthy();
+      expect(within(problem).getByText("Бонус +10")).toBeTruthy();
+      expect(within(problem).getByText("Штраф −5")).toBeTruthy();
+      expect(within(view.getByRole("link")).getByText("100 + 10")).toBeTruthy();
+      await signal(snapshot);
+      await waitFor(() => expect(cells()).toEqual(["1", "User 0", "100", "100"]));
+    } finally {
+      view.unmount();
+      fetch.mockRestore();
+    }
   });
 
   it("counts frozen attempts without inflating solved totals", () => {
@@ -123,9 +172,9 @@ describe("Production scoreboard freeze presentation", () => {
       const requestsBeforeRefresh = fetch.mock.calls.length;
       await act(async () => {
         if (trigger === "completion") {
-          listener().onMessage({data: JSON.stringify({event_type: "scoreboard.updated", payload: {
-            user_id: "u0", unfrozen: true, replace: false, scoreboard: {...recovered, items: [recovered.items[0]]},
-          }})} as MessageEvent);
+          listener().onMessage({data: JSON.stringify({
+            event_type: "scoreboard.updated", payload: {contest_id: "contest"},
+          })} as MessageEvent);
         } else {
           listener().onStatusChange({phase: "connected"});
         }
@@ -134,7 +183,7 @@ describe("Production scoreboard freeze presentation", () => {
         ["1", "User 0", "1", "20", "+"],
         ["2", "User 1", "1", "40", "+1"],
       ]));
-      expect(fetch.mock.calls.length).toBe(requestsBeforeRefresh + Number(trigger === "reconnect"));
+      expect(fetch.mock.calls.length).toBe(requestsBeforeRefresh + 1);
       expectRequest(true);
 
       response = frozen;

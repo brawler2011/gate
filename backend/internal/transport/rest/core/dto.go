@@ -153,6 +153,7 @@ func GetContestProblemResponseDTO(contestProblem contestsmodel.ContestProblem, p
 			Title:        title,
 			TimeLimit:    safeInt32(*problem.TimeLimitMs),
 			MemoryLimit:  safeInt32(problem.MemoryLimitMb),
+			Disabled:     contestProblem.Disabled,
 			InputFile:    contestProblem.InputFile,
 			OutputFile:   contestProblem.OutputFile,
 			Files:        contestProblem.Files,
@@ -225,6 +226,11 @@ func ContestDTO(c contestsmodel.Contest) corev1.ContestModel {
 		AllowVirtual:          s.AllowVirtual,
 		Pretests:              s.Pretests,
 		Ranking:               corev1.ContestRanking(s.Ranking),
+		ScorePolicy:           corev1.ContestScorePolicy(s.ScorePolicy),
+		Penalty:               s.Penalty,
+		TryLimit:              s.TryLimit,
+		IgnoreCe:              s.IgnoreCE,
+		ShowLastAccepted:      s.ShowLastAccepted,
 		TieBreak:              corev1.ContestTieBreak(s.TieBreak),
 		JoinPolicy:            corev1.ContestModelJoinPolicy(s.JoinPolicy),
 		HideStatements:        s.HideStatements,
@@ -239,7 +245,7 @@ func ContestDTO(c contestsmodel.Contest) corev1.ContestModel {
 }
 
 func ContestProblemsListItemDTO(t contestsmodel.ContestProblem) corev1.ContestProblemListItemModel {
-	return corev1.ContestProblemListItemModel{Type: corev1.ProblemType(t.Type), Grading: corev1.ProblemGrading(t.Grading), MaxScore: t.MaxScore.Float64(), Languages: append([]string{}, t.Languages...), ProblemID: t.ProblemID, Position: safeInt32(t.Ordinal), Title: strings.TrimSpace(t.Title), MemoryLimit: safeInt32(t.MemoryLimitMb), TimeLimit: safeInt32(t.TimeLimitMs), CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
+	return corev1.ContestProblemListItemModel{Type: corev1.ProblemType(t.Type), Grading: corev1.ProblemGrading(t.Grading), MaxScore: t.MaxScore.Float64(), Bonus: t.Bonus.Float64(), Disabled: t.Disabled, Languages: append([]string{}, t.Languages...), ProblemID: t.ProblemID, Position: safeInt32(t.Ordinal), Title: strings.TrimSpace(t.Title), MemoryLimit: safeInt32(t.MemoryLimitMb), TimeLimit: safeInt32(t.TimeLimitMs), CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
 }
 func SamplesDTO(samples []problemsmodel.Sample) []corev1.ProblemSampleModel {
 	result := make([]corev1.ProblemSampleModel, len(samples))
@@ -590,6 +596,7 @@ func GetScoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *corev1.Scor
 			Title:     p.Title,
 			ShortName: p.ShortName,
 			Ordinal:   p.Ordinal,
+			Bonus:     p.Bonus.Float64(),
 			MaxScore:  p.MaxScore.Float64(),
 		}
 	}
@@ -598,7 +605,7 @@ func GetScoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *corev1.Scor
 	for i, item := range sb.Items {
 		pResults := make([]corev1.ScoreboardProblemResultModel, len(item.ProblemResults))
 		for j, r := range item.ProblemResults {
-			penaltyOpt := corev1.NewOptInt32(int32(r.Penalty))
+			penaltyOpt := corev1.NewOptInt64(r.Penalty)
 
 			var timeMinOpt corev1.OptInt32
 			if r.TimeMinutes != nil {
@@ -616,6 +623,7 @@ func GetScoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *corev1.Scor
 				ScoredAt:        timePtrToOptDateTime(r.ScoredAt),
 			}
 			if r.Score != nil {
+				pResults[j].Bonus = corev1.NewOptFloat64(r.Bonus.Float64())
 				pResults[j].Score = corev1.NewOptFloat64(r.Score.Float64())
 			}
 		}
@@ -642,6 +650,7 @@ func GetScoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *corev1.Scor
 		ContestID:         sb.ContestID,
 		ContestLogin:      sb.ContestLogin,
 		OrganizationLogin: sb.OrganizationLogin,
+		ShowLastAccepted:  sb.ShowLastAccepted,
 		PenaltyPerAttempt: sb.PenaltyPerAttempt,
 		Ranking:           corev1.ContestRanking(sb.Ranking),
 		TieBreak:          corev1.ContestTieBreak(sb.TieBreak),

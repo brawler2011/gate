@@ -16,7 +16,3 @@ type SessionValidator interface {
 type ContestReader interface {
 	GetContest(ctx context.Context, id uuid.UUID) (contestsmodel.Contest, error)
 }
-
-type Scoreboard interface {
-	LoadScoreboard(context.Context, contestsmodel.Contest, *uuid.UUID) (contestsmodel.ScoreboardProjection, error)
-}

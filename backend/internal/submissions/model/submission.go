@@ -73,6 +73,8 @@ type FailedTestDetail struct {
 }
 
 type SubmissionTestDetails struct {
+	// Additive components in package order, used only for the scoreboard.
+	Subtasks                []points.Value            `json:"subtasks,omitempty"`
 	TimeStat                *int32                    `json:"time_stat,omitempty"`
 	MemoryStat              *int32                    `json:"memory_stat,omitempty"`
 	FailedTest              *int32                    `json:"failed_test,omitempty"`

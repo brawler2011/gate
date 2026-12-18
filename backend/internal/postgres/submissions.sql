@@ -74,14 +74,14 @@ WITH previous AS (
   SELECT id, state FROM submissions WHERE id = @id::uuid FOR UPDATE
 )
 UPDATE submissions s
-SET state = @state, score = @score, test_details = @test_details, pretests = @pretests,
+SET state = @state, score = @score, test_details = @test_details, subtask_scores = @subtask_scores, pretests = @pretests,
     updated_at = NOW(), revision = s.revision + 1
 FROM previous WHERE s.id = previous.id
 RETURNING s.id, previous.state AS previous_state, s.revision;
 
 -- name: BlockSubmission :exec
 UPDATE submissions
-SET state = 300, score = 0, ban_reason = @ban_reason,
+SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
     updated_at = NOW(), revision = revision + 1
 WHERE id = @id::uuid;
 
@@ -92,7 +92,7 @@ WITH previous AS (
   ORDER BY id FOR UPDATE
 )
 UPDATE submissions s
-SET state = 300, score = 0, ban_reason = @ban_reason,
+SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
     updated_at = NOW(), revision = s.revision + 1
 FROM previous WHERE s.id = previous.id
 RETURNING s.id, previous.state AS previous_state, s.revision;
@@ -200,7 +200,7 @@ WITH candidates AS (
   ORDER BY s.id FOR UPDATE OF s
 )
 UPDATE submissions s
-SET state = 1, score = 0, test_details = NULL,
+SET state = 1, score = 0, test_details = NULL, subtask_scores = NULL,
     ban_reason = NULL, updated_at = NOW(), revision = s.revision + 1
 FROM candidates WHERE s.id = candidates.id
 RETURNING s.id, candidates.state AS previous_state, s.revision;
@@ -218,7 +218,7 @@ WITH previous AS (
   ORDER BY id FOR UPDATE
 )
 UPDATE submissions s
-SET state = 1, score = 0, test_details = NULL,
+SET state = 1, score = 0, test_details = NULL, subtask_scores = NULL,
     ban_reason = NULL, updated_at = NOW(), revision = s.revision + 1
 FROM previous WHERE s.id = previous.id
 RETURNING s.id, previous.state AS previous_state, s.revision;

@@ -161,7 +161,7 @@ func (s *subscription) run(g *grant) {
 			s.close("access invalidated", err)
 			return
 		}
-		for _, payload := range [...][]byte{event.payload, event.public, event.live} {
+		for _, payload := range [...][]byte{event.payload, event.scoreboard} {
 			if len(payload) == 0 {
 				continue
 			}

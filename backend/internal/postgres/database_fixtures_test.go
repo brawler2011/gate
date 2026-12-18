@@ -15,6 +15,8 @@ import (
 	"time"
 	"uuid"
 
+	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
+	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -162,7 +164,7 @@ func contestScoreboardQueries(ctx context.Context, repo *ContestsRepo, f submiss
 	if err != nil {
 		return err
 	}
-	subs, err := repo.GetContestScoreboardSubmissions(ctx, f.contest)
+	subs, err := repo.GetScoreboardSubmissions(ctx, contestsmodel.ScoreboardFilter{ContestID: f.contest, Kind: submissionsmodel.KindContest})
 	if err != nil {
 		return err
 	}
@@ -173,7 +175,7 @@ func contestScoreboardQueries(ctx context.Context, repo *ContestsRepo, f submiss
 }
 
 func userScoreboardQueries(ctx context.Context, repo *ContestsRepo, f submissionBenchFixture) error {
-	subs, err := repo.GetUserScoreboardSubmissions(ctx, f.contest, f.user)
+	subs, err := repo.GetScoreboardSubmissions(ctx, contestsmodel.ScoreboardFilter{ContestID: f.contest, Kind: submissionsmodel.KindContest, UserID: &f.user})
 	if err != nil {
 		return err
 	}

@@ -335,6 +335,7 @@ func TestContestsRepo_Integration(t *testing.T) {
 		Feedback:     contestsmodel.Phased[contestsmodel.FeedbackLevel]{During: contestsmodel.FeedbackVerdict, After: contestsmodel.FeedbackFull},
 		FreezeStatus: contestsmodel.FreezeStatusAuto, AllowClarifications: true, EnableDrafts: true, EnableUpsolving: true, Languages: []string{},
 		Ranking: contestsmodel.RankingICPC, TieBreak: contestsmodel.TieBreakShared,
+		ScorePolicy: contestsmodel.ScoreBest, Penalty: 20, IgnoreCE: true,
 	}, c.Settings)
 
 	// Duplicate contest logins map to ErrConflict.
@@ -382,6 +383,21 @@ func TestContestsRepo_Integration(t *testing.T) {
 	require.Equal(t, updatedTitle, updatedC.Title)
 	require.NotNil(t, updatedC.StartTime)
 	require.NotNil(t, updatedC.EndTime)
+
+	// Zero explicitly disables ICPC penalties. Clearing the override restores the default.
+	for _, tc := range []struct {
+		patch contestsmodel.ContestSettingsPatch
+		want  int32
+	}{
+		{contestsmodel.ContestSettingsPatch{Penalty: new(int32(0))}, 0},
+		{contestsmodel.ContestSettingsPatch{TryLimit: new(int32(2))}, 0},
+		{contestsmodel.ContestSettingsPatch{PenaltySet: true}, 20},
+	} {
+		require.NoError(t, repo.UpdateContest(ctx, contestsmodel.ContestUpdateInput{ID: contestID, Settings: tc.patch}))
+		stored, err := repo.GetContest(ctx, contestID)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, stored.Settings.Penalty)
+	}
 
 	// Settings patches preserve false values and fields they omit.
 	for _, allowed := range []bool{true, false} {

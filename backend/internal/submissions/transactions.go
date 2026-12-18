@@ -21,6 +21,7 @@ type SubmissionTxStore interface {
 	access.Loader
 	ContestProblemReader
 	GetContestUserProblemBlock(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*contestsmodel.ContestUserProblemBlock, error)
+	CountAttempts(context.Context, *submissionsmodel.SubmissionCreation, bool) (int64, error)
 	LockSubmissionTuple(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)
 	CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
