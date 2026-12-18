@@ -1,4 +1,4 @@
-import {Anchor, Badge, Button, Container, Divider, Group, Paper, PasswordInput, Select, Stack, Switch, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
+import {Anchor, Badge, Button, Container, Divider, Group, PasswordInput, Select, Stack, Switch, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
 import {IconAlertCircle, IconArrowLeft, IconCheck, IconFileCode, IconKey, IconMail, IconShield, IconUser} from "@tabler/icons-react";
@@ -299,248 +299,237 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
           </Text>
         </div>
 
-        <Paper withBorder radius="md" p="xl">
-          <Stack gap="md">
-            <Group justify="space-between" align="center">
-              <Group gap="sm">
-                <ThemeIcon size={40} radius="md" color={APP_COLORS.users} variant="light">
-                  <IconUser size={24} />
-                </ThemeIcon>
-                <div>
-                  <Title order={3} fz={18}>
-                    Данные пользователя
-                  </Title>
-                  <Text c="dimmed" fz={13}>
-                    Системная информация
-                  </Text>
-                </div>
-              </Group>
-              <Badge
-                color={user.role === "admin" ? APP_COLORS.admin : "blue"}
-                variant="light"
-                size="md"
-              >
-                {user.role === "admin" ? "Администратор" : "Пользователь"}
-              </Badge>
+        <Stack gap="md">
+          <Group justify="space-between" align="center">
+            <Group gap="sm">
+              <ThemeIcon size={40} radius="md" color={APP_COLORS.users} variant="light">
+                <IconUser size={24} />
+              </ThemeIcon>
+              <div>
+                <Title order={3} fz={18}>
+                  Данные пользователя
+                </Title>
+                <Text c="dimmed" fz={13}>
+                  Системная информация
+                </Text>
+              </div>
+            </Group>
+            <Badge
+              color={user.role === "admin" ? APP_COLORS.admin : "blue"}
+              variant="light"
+              size="md"
+            >
+              {user.role === "admin" ? "Администратор" : "Пользователь"}
+            </Badge>
+          </Group>
+
+          <Stack gap="xs">
+            <Group justify="space-between">
+              <Text fw={500} fz={14}>ID пользователя:</Text>
+              <TruncatedWithCopy value={user.id} />
             </Group>
 
-            <Divider />
-
-            <Stack gap="xs">
-              <Group justify="space-between">
-                <Text fw={500} fz={14}>ID пользователя:</Text>
-                <TruncatedWithCopy value={user.id} />
+            <Group justify="space-between">
+              <Text fw={500} fz={14}>Email:</Text>
+              <Group gap="xs">
+                <Text fz={14}>{user.email || "Не указан"}</Text>
+                {user.email && (
+                  user.is_email_verified ? (
+                    <Badge color="green" variant="light" size="sm">
+                      Подтверждён
+                    </Badge>
+                  ) : (
+                    <Badge color="orange" variant="light" size="sm">
+                      Не подтверждён
+                    </Badge>
+                  )
+                )}
               </Group>
+            </Group>
 
-              <Group justify="space-between">
-                <Text fw={500} fz={14}>Email:</Text>
-                <Group gap="xs">
-                  <Text fz={14}>{user.email || "Не указан"}</Text>
-                  {user.email && (
-                    user.is_email_verified ? (
-                      <Badge color="green" variant="light" size="sm">
-                        Подтверждён
-                      </Badge>
-                    ) : (
-                      <Badge color="orange" variant="light" size="sm">
-                        Не подтверждён
-                      </Badge>
-                    )
-                  )}
-                </Group>
-              </Group>
+            <Group justify="space-between">
+              <Text fw={500} fz={14}>Дата регистрации:</Text>
+              <Text fz={14} c="dimmed">
+                {new Date(user.created_at).toLocaleDateString("ru-RU", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </Text>
+            </Group>
+          </Stack>
+        </Stack>
 
-              <Group justify="space-between">
-                <Text fw={500} fz={14}>Дата регистрации:</Text>
-                <Text fz={14} c="dimmed">
-                  {new Date(user.created_at).toLocaleDateString("ru-RU", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </Text>
+        <Divider />
+
+        <Stack gap="md">
+          <Group gap="sm">
+            <ThemeIcon size={40} radius="md" color={APP_COLORS.admin} variant="light">
+              <IconShield size={24} />
+            </ThemeIcon>
+            <div>
+              <Title order={3} fz={18}>
+                Роль пользователя
+              </Title>
+              <Text c="dimmed" fz={13}>
+                Назначение прав администратора или обычного пользователя
+              </Text>
+            </div>
+          </Group>
+
+          <Group align="flex-end">
+            <Select
+              label="Роль"
+              value={role}
+              onChange={(val) => val && setRole(val)}
+              data={[
+                {value: "user", label: "Пользователь"},
+                {value: "admin", label: "Администратор"},
+              ]}
+              style={{flex: 1, maxWidth: 300}}
+            />
+            <Button
+              onClick={handleUpdateRole}
+              loading={roleLoading}
+              disabled={role === user.role}
+            >
+              Сохранить роль
+            </Button>
+          </Group>
+        </Stack>
+
+        <Divider />
+
+        <Stack gap="md">
+          <Group gap="sm">
+            <ThemeIcon size={40} radius="md" color="teal" variant="light">
+              <IconMail size={24} />
+            </ThemeIcon>
+            <div>
+              <Title order={3} fz={18}>
+                Смена адреса электронной почты
+              </Title>
+              <Text c="dimmed" fz={13}>
+                Администратор может изменить email с подтверждением или напрямую
+              </Text>
+            </div>
+          </Group>
+
+          <form onSubmit={emailForm.onSubmit(handleChangeEmail)}>
+            <Stack gap="md">
+              <TextInput
+                label="Новый Email"
+                placeholder="user@example.com"
+                type="email"
+                required
+                {...emailForm.getInputProps("email")}
+              />
+
+              <Switch
+                label="С подтверждением по почте (рекомендуется)"
+                description="При включении пользователю отправляется ссылка подтверждения на новый ящик, а на старый — предупреждение. При выключении email меняется в БД мгновенно."
+                checked={emailForm.values.withConfirmation}
+                onChange={(e) => emailForm.setFieldValue("withConfirmation", e.currentTarget.checked)}
+              />
+
+              <Group justify="flex-end">
+                <Button type="submit" loading={emailLoading} color="teal">
+                  {emailForm.values.withConfirmation ? "Отправить подтверждение" : "Изменить email напрямую"}
+                </Button>
               </Group>
             </Stack>
-          </Stack>
-        </Paper>
+          </form>
+        </Stack>
 
-        <Paper withBorder radius="md" p="xl">
+        <Divider />
+
+        <Stack gap="md">
+          <Group gap="sm">
+            <ThemeIcon size={40} radius="md" color="indigo" variant="light">
+              <IconKey size={24} />
+            </ThemeIcon>
+            <div>
+              <Title order={3} fz={18}>
+                Управление паролем
+              </Title>
+              <Text c="dimmed" fz={13}>
+                Сброс пароля через email или прямая установка нового пароля
+              </Text>
+            </div>
+          </Group>
+
           <Stack gap="md">
-            <Group gap="sm">
-              <ThemeIcon size={40} radius="md" color={APP_COLORS.admin} variant="light">
-                <IconShield size={24} />
-              </ThemeIcon>
+            <Group justify="space-between" align="center">
               <div>
-                <Title order={3} fz={18}>
-                  Роль пользователя
-                </Title>
+                <Text fw={500} fz={14}>Сброс пароля через email</Text>
                 <Text c="dimmed" fz={13}>
-                  Назначение прав администратора или обычного пользователя
+                  Отправляет пользователю стандартное письмо со ссылкой на сброс пароля
                 </Text>
               </div>
-            </Group>
-
-            <Divider />
-
-            <Group align="flex-end">
-              <Select
-                label="Роль"
-                value={role}
-                onChange={(val) => val && setRole(val)}
-                data={[
-                  {value: "user", label: "Пользователь"},
-                  {value: "admin", label: "Администратор"},
-                ]}
-                style={{flex: 1, maxWidth: 300}}
-              />
               <Button
-                onClick={handleUpdateRole}
-                loading={roleLoading}
-                disabled={role === user.role}
+                variant="outline"
+                color="indigo"
+                loading={resetEmailLoading}
+                onClick={handleSendPasswordReset}
+                disabled={!user.email}
               >
-                Сохранить роль
+                Отправить ссылку на сброс
               </Button>
             </Group>
-          </Stack>
-        </Paper>
 
-        <Paper withBorder radius="md" p="xl">
-          <Stack gap="md">
-            <Group gap="sm">
-              <ThemeIcon size={40} radius="md" color="teal" variant="light">
-                <IconMail size={24} />
-              </ThemeIcon>
-              <div>
-                <Title order={3} fz={18}>
-                  Смена адреса электронной почты
-                </Title>
-                <Text c="dimmed" fz={13}>
-                  Администратор может изменить email с подтверждением или напрямую
-                </Text>
-              </div>
-            </Group>
+            <Divider label="или установить пароль вручную" labelPosition="center" />
 
-            <Divider />
-
-            <form onSubmit={emailForm.onSubmit(handleChangeEmail)}>
+            <form onSubmit={passwordForm.onSubmit(handleSetPassword)}>
               <Stack gap="md">
-                <TextInput
-                  label="Новый Email"
-                  placeholder="user@example.com"
-                  type="email"
+                <PasswordInput
+                  label="Новый пароль для пользователя"
+                  placeholder="Введите новый пароль (не менее 8 символов)"
                   required
-                  {...emailForm.getInputProps("email")}
+                  {...passwordForm.getInputProps("password")}
                 />
 
-                <Switch
-                  label="С подтверждением по почте (рекомендуется)"
-                  description="При включении пользователю отправляется ссылка подтверждения на новый ящик, а на старый — предупреждение. При выключении email меняется в БД мгновенно."
-                  checked={emailForm.values.withConfirmation}
-                  onChange={(e) => emailForm.setFieldValue("withConfirmation", e.currentTarget.checked)}
-                />
+                <Text c="dimmed" fz={12}>
+                  Установка пароля администратором мгновенно завершит все активные сессии пользователя в системе.
+                </Text>
 
                 <Group justify="flex-end">
-                  <Button type="submit" loading={emailLoading} color="teal">
-                    {emailForm.values.withConfirmation ? "Отправить подтверждение" : "Изменить email напрямую"}
+                  <Button type="submit" color="indigo" loading={setPasswordLoading}>
+                    Установить пароль напрямую
                   </Button>
                 </Group>
               </Stack>
             </form>
           </Stack>
-        </Paper>
-
-        <Paper withBorder radius="md" p="xl">
-          <Stack gap="md">
-            <Group gap="sm">
-              <ThemeIcon size={40} radius="md" color="indigo" variant="light">
-                <IconKey size={24} />
-              </ThemeIcon>
-              <div>
-                <Title order={3} fz={18}>
-                  Управление паролем
-                </Title>
-                <Text c="dimmed" fz={13}>
-                  Сброс пароля через email или прямая установка нового пароля
-                </Text>
-              </div>
-            </Group>
-
-            <Divider />
-
-            <Stack gap="md">
-              <Group justify="space-between" align="center">
-                <div>
-                  <Text fw={500} fz={14}>Сброс пароля через email</Text>
-                  <Text c="dimmed" fz={13}>
-                    Отправляет пользователю стандартное письмо со ссылкой на сброс пароля
-                  </Text>
-                </div>
-                <Button
-                  variant="outline"
-                  color="indigo"
-                  loading={resetEmailLoading}
-                  onClick={handleSendPasswordReset}
-                  disabled={!user.email}
-                >
-                  Отправить ссылку на сброс
-                </Button>
-              </Group>
-
-              <Divider label="или установить пароль вручную" labelPosition="center" />
-
-              <form onSubmit={passwordForm.onSubmit(handleSetPassword)}>
-                <Stack gap="md">
-                  <PasswordInput
-                    label="Новый пароль для пользователя"
-                    placeholder="Введите новый пароль (не менее 8 символов)"
-                    required
-                    {...passwordForm.getInputProps("password")}
-                  />
-
-                  <Text c="dimmed" fz={12}>
-                    Установка пароля администратором мгновенно завершит все активные сессии пользователя в системе.
-                  </Text>
-
-                  <Group justify="flex-end">
-                    <Button type="submit" color="indigo" loading={setPasswordLoading}>
-                      Установить пароль напрямую
-                    </Button>
-                  </Group>
-                </Stack>
-              </form>
-            </Stack>
-          </Stack>
-        </Paper>
+        </Stack>
 
         {!user.is_email_verified && user.email && (
-          <Paper withBorder radius="md" p="xl" style={{borderColor: "var(--mantine-color-orange-5)"}}>
-            <Stack gap="md">
-              <Group justify="space-between" align="center">
-                <div>
-                  <Group gap="xs">
-                    <ThemeIcon size={28} radius="xl" color="orange" variant="light">
-                      <IconAlertCircle size={18} />
-                    </ThemeIcon>
-                    <Text fw={600} fz={16}>Почта не подтверждена</Text>
-                  </Group>
-                  <Text c="dimmed" fz={13} mt={4}>
-                    Пользователь еще не активировал свою учетную запись по ссылке из письма
-                  </Text>
-                </div>
+          <>
+            <Divider />
+            <Group justify="space-between" align="center">
+              <div>
+                <Group gap="xs">
+                  <ThemeIcon size={28} radius="xl" color="orange" variant="light">
+                    <IconAlertCircle size={18} />
+                  </ThemeIcon>
+                  <Text fw={600} fz={16}>Почта не подтверждена</Text>
+                </Group>
+                <Text c="dimmed" fz={13} mt={4}>
+                  Пользователь еще не активировал свою учетную запись по ссылке из письма
+                </Text>
+              </div>
 
-                <Button
-                  color="orange"
-                  variant="light"
-                  loading={resendVerificationLoading}
-                  onClick={handleResendVerification}
-                >
-                  Отправить ссылку подтверждения повторно
-                </Button>
-              </Group>
-            </Stack>
-          </Paper>
+              <Button
+                color="orange"
+                variant="light"
+                loading={resendVerificationLoading}
+                onClick={handleResendVerification}
+              >
+                Отправить ссылку подтверждения повторно
+              </Button>
+            </Group>
+          </>
         )}
       </Stack>
     </Container>

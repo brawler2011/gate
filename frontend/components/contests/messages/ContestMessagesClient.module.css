@@ -12,14 +12,6 @@
   gap: var(--mantine-spacing-sm);
 }
 
-.card {
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.card:hover {
-  border-color: var(--mantine-color-blue-4);
-}
-
 .cardHeader {
   display: flex;
   justify-content: space-between;

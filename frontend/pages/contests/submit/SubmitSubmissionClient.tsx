@@ -1,4 +1,4 @@
-import {Box, Paper, Select, Stack} from "@mantine/core";
+import {Box, Select, Stack} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -83,7 +83,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
   const problemSelect = (
     <Select
       placeholder="Выберите задачу"
-      variant="subtle"
+      variant="default"
       data={problemOptions}
       value={selectedProblemId}
       onChange={setSelectedProblemId}
@@ -91,7 +91,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
       disabled={isSubmitted}
       classNames={{input: classes.problemSelectInput}}
       style={{
-        width: `${(problemOptions.find((o) => o.value === selectedProblemId)?.label.length || 10) + 3}ch`,
+        width: `${(problemOptions.find((o) => o.value === selectedProblemId)?.label.length || 10) + 5}ch`,
         maxWidth: "100%",
       }}
       comboboxProps={{position: "bottom-start"}}
@@ -111,38 +111,28 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
 
   return (
     <Box style={{maxWidth: "100%", margin: "0 auto"}}>
-      <Paper
-        p="lg"
-        withBorder
-        style={{
-          borderRadius: "var(--gate-radius-md)",
-          backgroundColor: "transparent",
-          borderColor: "var(--gate-border-subtle)",
-        }}
-      >
-        {selectedProblem?.type === "output-only" ? (
-          <Stack gap="sm">
-            {problemSelect}
-            <OutputsSubmissionForm
-              contestId={contest.id}
-              problemId={selectedProblem.problem_id}
-              disabled={disabled}
-              onSubmitted={() => {
-                setIsSubmitted(true);
-                navigate(mySubmissions);
-              }}
-            />
-          </Stack>
-        ) : (
-          <CreateSubmissionForm
-            languages={languages}
-            onSubmit={handleSubmit}
-            large
+      {selectedProblem?.type === "output-only" ? (
+        <Stack gap="sm">
+          {problemSelect}
+          <OutputsSubmissionForm
+            contestId={contest.id}
+            problemId={selectedProblem.problem_id}
             disabled={disabled}
-            problemSelect={problemSelect}
+            onSubmitted={() => {
+              setIsSubmitted(true);
+              navigate(mySubmissions);
+            }}
           />
-        )}
-      </Paper>
+        </Stack>
+      ) : (
+        <CreateSubmissionForm
+          languages={languages}
+          onSubmit={handleSubmit}
+          large
+          disabled={disabled}
+          problemSelect={problemSelect}
+        />
+      )}
     </Box>
   );
 };

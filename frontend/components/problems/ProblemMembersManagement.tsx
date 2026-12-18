@@ -1,6 +1,6 @@
 "use client";
 
-import {Pagination, Autocomplete, Badge, Button, Card, Group, Loader, Stack, Text} from "@mantine/core";
+import {Pagination, Autocomplete, Badge, Button, Group, Loader, Stack, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconPlus, IconUser} from "@tabler/icons-react";
 import {useCallback, useState, type ReactNode} from "react";
@@ -200,38 +200,36 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
   return (
     <>
       <Stack gap="md">
-        <Card withBorder padding="md">
-          <Stack gap="sm">
-            <Text size="sm" fw={500}>
-              Добавить участника
-            </Text>
-            <Group gap="sm">
-              <Autocomplete
-                placeholder="Поиск пользователя по username..."
-                value={searchQuery}
-                onChange={setSearchQuery}
-                onOptionSubmit={(value) => {
-                  setSelectedUserId(value);
-                  const selected = rawResults.find((u) => u.id === value);
-                  if (selected) {
-                    setSearchQuery(selected.username);
-                  }
-                }}
-                data={searchResults}
-                rightSection={searching && <Loader size="xs" />}
-                style={{flex: 1}}
-              />
-              <Button
-                onClick={handleAddMember}
-                disabled={!selectedUserId || adding}
-                loading={adding}
-                leftSection={<IconPlus size={16} />}
-              >
-                Добавить
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
+        <Stack gap="xs">
+          <Text size="sm" fw={500}>
+            Добавить участника
+          </Text>
+          <Group gap="sm">
+            <Autocomplete
+              placeholder="Поиск пользователя по username..."
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onOptionSubmit={(value) => {
+                setSelectedUserId(value);
+                const selected = rawResults.find((u) => u.id === value);
+                if (selected) {
+                  setSearchQuery(selected.username);
+                }
+              }}
+              data={searchResults}
+              rightSection={searching && <Loader size="xs" />}
+              style={{flex: 1}}
+            />
+            <Button
+              onClick={handleAddMember}
+              disabled={!selectedUserId || adding}
+              loading={adding}
+              leftSection={<IconPlus size={16} />}
+            >
+              Добавить
+            </Button>
+          </Group>
+        </Stack>
 
         <EntityManagementTable<corev1.ProblemMemberModel>
           items={members}

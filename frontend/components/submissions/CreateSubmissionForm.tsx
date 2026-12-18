@@ -62,7 +62,7 @@ const CreateSubmissionForm = ({
   });
   const options = languages.map((language) => ({value: language.id, label: language.name}));
   const grammar = useGrammar(selected?.syntax);
-  const selectWidth = `${(selected?.name.length ?? 6) + 6}ch`;
+  const selectWidth = `${(selected?.name.length ?? 6) + 5}ch`;
   const accept = [...new Set(languages.flatMap((language) => language.extensions)), "txt"].map((extension) => "." + extension);
 
   React.useEffect(() => {
@@ -200,13 +200,13 @@ const CreateSubmissionForm = ({
       data={options}
       aria-label="Язык программирования"
       allowDeselect={false}
-      variant="subtle"
+      variant="default"
       classNames={{input: classes.languageSelectInput}}
       comboboxProps={{position: "bottom-start"}}
       styles={{dropdown: {minWidth: "max-content"}}}
       value={selected?.id ?? null}
       onChange={selectLanguage}
-      style={{width: selectWidth, maxWidth: "100%"}}
+      style={problemSelect ? {width: selectWidth, maxWidth: "100%"} : {width: "100%"}}
       disabled={disabled}
     />
   );
@@ -220,12 +220,12 @@ const CreateSubmissionForm = ({
         onDragLeave={handleDragLeave}
         data-dragging={isDragging}
       >
-        <Group justify={problemSelect ? "flex-start" : "space-between"} gap="sm" wrap="wrap">
-          <div style={problemSelect ? {flex: "1 1 260px", maxWidth: 380, minWidth: 0} : {flex: 1, minWidth: 0}}>
+        <Group justify={problemSelect ? "flex-start" : "space-between"} gap="sm" wrap={problemSelect ? "wrap" : "nowrap"}>
+          <div style={problemSelect ? {flex: "0 1 auto", maxWidth: "100%", minWidth: 0} : {flex: 1, minWidth: 0}}>
             {problemSelect || languageSelect}
           </div>
           {problemSelect && (
-            <div style={{flex: "0 1 240px", minWidth: 180}}>
+            <div style={{flex: "0 1 auto", maxWidth: "100%", minWidth: 0}}>
               {languageSelect}
             </div>
           )}

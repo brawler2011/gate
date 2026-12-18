@@ -11,11 +11,9 @@
 }
 
 .contentPanel {
-  border: 1px solid var(--gate-border-subtle);
   background-color: transparent;
-  border-radius: var(--gate-radius-md);
   overflow: clip;
-  padding: 20px 24px;
+  padding: 0;
 }
 
 @media (max-width: $mantine-breakpoint-sm) {

@@ -101,7 +101,7 @@
 .pinFileSection {
 }
 
-.pinFileRoot {
+.pinFileRoot[data-variant="default"] {
   background-color: var(--gate-bg-input);
   border-color: var(--gate-border);
   color: var(--gate-text-primary);
@@ -109,7 +109,7 @@
   height: 36px;
 }
 
-.pinFileRoot:hover:not(:disabled) {
+.pinFileRoot[data-variant="default"]:hover:not(:disabled) {
   background-color: var(--gate-bg-hover);
 }
 

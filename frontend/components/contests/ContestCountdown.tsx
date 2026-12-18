@@ -63,47 +63,38 @@ export const ContestCountdown = ({startTime, title}: ContestCountdownProps): Rea
   });
 
   return (
-    <Paper
-      radius="md"
-      p="xl"
-      withBorder
-      style={{
-        background: "var(--gate-bg-page)",
-        border: "1px solid var(--gate-border)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: "300px",
-      }}
+    <Stack
+      gap="lg"
+      align="center"
+      justify="center"
+      py="xl"
+      style={{minHeight: "300px", width: "100%"}}
     >
-      <Stack gap="lg" align="center" style={{width: "100%"}}>
-        <Title order={2} c="dimmed" size="h3" fw={600} ta="center">
-          {title}
-        </Title>
-        <Text size="lg" fw={500} ta="center" c={APP_COLORS.contests || "blue"}>
-          До начала соревнования осталось:
-        </Text>
+      <Title order={2} c="dimmed" size="h3" fw={600} ta="center">
+        {title}
+      </Title>
+      <Text size="lg" fw={500} ta="center" c={APP_COLORS.contests || "blue"}>
+        До начала соревнования осталось:
+      </Text>
 
-        <Group gap="xs" justify="center" wrap="nowrap">
-          {timeLeft.days > 0 && (
-            <>
-              <TimeBlock value={pad(timeLeft.days)} label="дн." />
-              <Colon />
-            </>
-          )}
-          <TimeBlock value={pad(timeLeft.hours)} label="час." />
-          <Colon />
-          <TimeBlock value={pad(timeLeft.minutes)} label="мин." />
-          <Colon />
-          <TimeBlock value={pad(timeLeft.seconds)} label="сек." />
-        </Group>
+      <Group gap="xs" justify="center" wrap="nowrap">
+        {timeLeft.days > 0 && (
+          <>
+            <TimeBlock value={pad(timeLeft.days)} label="дн." />
+            <Colon />
+          </>
+        )}
+        <TimeBlock value={pad(timeLeft.hours)} label="час." />
+        <Colon />
+        <TimeBlock value={pad(timeLeft.minutes)} label="мин." />
+        <Colon />
+        <TimeBlock value={pad(timeLeft.seconds)} label="сек." />
+      </Group>
 
-        <Text size="sm" c="dimmed" ta="center">
-          Начало: {formattedStart} (по местному времени)
-        </Text>
-      </Stack>
-    </Paper>
+      <Text size="sm" c="dimmed" ta="center">
+        Начало: {formattedStart} (по местному времени)
+      </Text>
+    </Stack>
   );
 };
 

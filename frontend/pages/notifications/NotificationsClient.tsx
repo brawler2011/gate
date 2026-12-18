@@ -385,7 +385,6 @@ export const NotificationsClient = (): ReactNode => {
                         style={{
                           borderRadius: "50%",
                           backgroundColor: "var(--gate-bg-surface-subtle)",
-                          border: "1px solid var(--gate-border-subtle)",
                           flexShrink: 0,
                         }}
                       >

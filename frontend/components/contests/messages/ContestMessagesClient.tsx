@@ -1,6 +1,6 @@
 "use client";
 
-import {ActionIcon, Badge, Button, Card, Center, Group, Paper, Select, Stack, Tabs, Text, Title, Tooltip} from "@mantine/core";
+import {ActionIcon, Badge, Button, Center, Group, Paper, Select, Stack, Tabs, Text, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconClock, IconHelpCircle, IconMessagePlus, IconPlus, IconSpeakerphone, IconTrash} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
@@ -154,9 +154,9 @@ export const ContestMessagesClient = ({
       );
     }
     return (
-      <Stack gap="md">
+      <Stack gap="lg">
         {announcements.map((ann: ContestAnnouncementModel) => (
-          <Card key={ann.id} withBorder radius="md" p="md" className={classes.card}>
+          <Stack key={ann.id} gap="xs">
             <div className={classes.cardHeader}>
               <Stack gap={4}>
                 <Group gap="xs" align="center">
@@ -195,14 +195,14 @@ export const ContestMessagesClient = ({
               )}
             </div>
 
-            <Paper withBorder mt="sm" p="sm" radius="sm">
+            <Paper withBorder p="md" radius="md">
               <div className={classes.markdownBody}>
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                   {ann.body}
                 </ReactMarkdown>
               </div>
             </Paper>
-          </Card>
+          </Stack>
         ))}
       </Stack>
     );
@@ -245,18 +245,12 @@ export const ContestMessagesClient = ({
       );
     }
     return (
-      <Stack gap="md">
+      <Stack gap="lg">
         {clarifications.map((clar: ContestClarificationModel) => {
           const isPending = clar.status === "pending";
 
           return (
-            <Card
-              key={clar.id}
-              withBorder
-              radius="md"
-              p="md"
-              className={classes.card}
-            >
+            <Stack key={clar.id} gap="xs">
               <div className={classes.cardHeader}>
                 <Group gap="xs" align="center">
                   {isPending ? (
@@ -316,7 +310,7 @@ export const ContestMessagesClient = ({
               </div>
 
               {clar.answer && (
-                <div className={classes.answerBox} style={{marginTop: 8}}>
+                <div className={classes.answerBox}>
                   <Group justify="space-between" mb={2}>
                     <Text size="xs" fw={700} c="teal">
                       ОТВЕТ ЖЮРИ:
@@ -335,7 +329,7 @@ export const ContestMessagesClient = ({
                   </Text>
                 </div>
               )}
-            </Card>
+            </Stack>
           );
         })}
       </Stack>

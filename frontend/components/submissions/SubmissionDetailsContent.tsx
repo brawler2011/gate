@@ -1,4 +1,4 @@
-import {ActionIcon, Alert, Badge, Box, Button, Card, Divider, Group, Paper, ScrollArea, SimpleGrid, Stack, Table, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Title, Tooltip} from "@mantine/core";
+import {ActionIcon, Alert, Badge, Box, Button, Card, Divider, Group, ScrollArea, SimpleGrid, Stack, Table, TableTbody, TableTd, TableTh, TableThead, TableTr, Text, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconAlertCircle, IconAlertTriangle, IconBan, IconCheck, IconCopy, IconDownload, IconFileCode, IconInfoCircle, IconLockOpen, IconRefresh} from "@tabler/icons-react";
 import React, {useState, type ReactNode} from "react";
@@ -67,8 +67,8 @@ const TestDataBlock = ({title, data, filename, badgeLabel, badgeColor}: TestData
   const displayData = trimmed.length === 0 ? "—" : data;
 
   return (
-    <Paper withBorder p="xs" radius="sm" bg="var(--mantine-color-body)">
-      <Group justify="space-between" mb="xs" wrap="nowrap">
+    <Stack gap={6}>
+      <Group justify="space-between" wrap="nowrap">
         <Group gap="xs">
           <Text fw={600} size="sm">
             {title}
@@ -117,14 +117,14 @@ const TestDataBlock = ({title, data, filename, badgeLabel, badgeColor}: TestData
             whiteSpace: "pre-wrap",
             wordBreak: "break-all",
             backgroundColor: "var(--gate-bg-editor)",
-            border: "1px solid var(--gate-border-subtle)",
+            border: "1px solid var(--gate-border)",
             borderRadius: "var(--gate-radius-sm)",
           }}
         >
           {displayData}
         </Box>
       </ScrollArea.Autosize>
-    </Paper>
+    </Stack>
   );
 };
 
@@ -329,8 +329,8 @@ export const SubmissionDetailsContent = ({
       )}
 
       {compilerOutput && (
-        <Card withBorder radius="md" p="md" style={{borderColor: "var(--mantine-color-red-6)"}}>
-          <Group justify="space-between" mb="xs">
+        <Stack gap="xs">
+          <Group justify="space-between">
             <Group gap="xs">
               <IconAlertCircle size={20} color="var(--mantine-color-red-6)" />
               <Title order={4} c="red.6">
@@ -357,21 +357,22 @@ export const SubmissionDetailsContent = ({
               whiteSpace: "pre-wrap",
               wordBreak: "break-all",
               backgroundColor: "var(--gate-bg-editor)",
+              border: "1px solid var(--gate-border)",
               color: "#ff8787",
-              borderRadius: "var(--mantine-radius-sm)",
+              borderRadius: "var(--gate-radius-sm)",
             }}
           >
             {compilerOutput}
           </Box>
           {testDetails?.compiler_output_truncated && (
-            <Text size="xs" c="dimmed" mt="xs">Показано только начало вывода компилятора.</Text>
+            <Text size="xs" c="dimmed">Показано только начало вывода компилятора.</Text>
           )}
-        </Card>
+        </Stack>
       )}
 
       {failedDetails && (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Group justify="space-between" mb="sm">
+        <Stack gap="sm">
+          <Group justify="space-between">
             <Group gap="xs">
               <IconAlertTriangle size={20} color="var(--mantine-color-orange-6)" />
               <Title order={4}>
@@ -386,7 +387,6 @@ export const SubmissionDetailsContent = ({
               title="Данные теста обрезаны"
               color="orange"
               variant="light"
-              mb="md"
             >
               Входные/выходные данные превысили лимит 128 КБ и были частично обрезаны для оптимизации отображения.
             </Alert>
@@ -430,12 +430,12 @@ export const SubmissionDetailsContent = ({
               />
             )}
           </Stack>
-        </Card>
+        </Stack>
       )}
 
       {scoredGroups.length > 0 && (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Title order={4} mb="sm">
+        <Stack gap="xs">
+          <Title order={4}>
             Группы
           </Title>
           <div className={tableClasses.tableContainer}>
@@ -458,12 +458,12 @@ export const SubmissionDetailsContent = ({
               </TableTbody>
             </Table>
           </div>
-        </Card>
+        </Stack>
       )}
 
       {tests && tests.length > 0 && (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Group justify="space-between" mb="sm">
+        <Stack gap="xs">
+          <Group justify="space-between">
             <Title order={4}>Протокол тестирования ({tests.length} тестов)</Title>
           </Group>
           <div className={tableClasses.tableContainer}>
@@ -507,7 +507,7 @@ export const SubmissionDetailsContent = ({
               </Table>
             </ScrollArea.Autosize>
           </div>
-        </Card>
+        </Stack>
       )}
 
       {!testDetails && (
@@ -538,8 +538,8 @@ export const SubmissionDetailsContent = ({
           </Group>
         </Card>
       ) : (
-        <Card withBorder radius="md" p="md" bg="var(--mantine-color-body)">
-          <Group justify="space-between" align="center" mb="sm">
+        <Stack gap="xs">
+          <Group justify="space-between" align="center">
             <Group gap="xs">
               <IconFileCode size={20} />
               <Title order={4}>Исходный код решения</Title>
@@ -564,7 +564,7 @@ export const SubmissionDetailsContent = ({
               syntax={languages.find((language) => language.id === submission.language)?.syntax ?? ""}
             />
           )}
-        </Card>
+        </Stack>
       )}
 
       <SubmissionSanctionsModal

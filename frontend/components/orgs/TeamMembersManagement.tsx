@@ -1,6 +1,6 @@
 "use client";
 
-import {Pagination, ActionIcon, Autocomplete, Badge, Button, Card, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
+import {Pagination, ActionIcon, Autocomplete, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconEdit, IconPlus, IconTrash, IconUsers} from "@tabler/icons-react";
@@ -156,42 +156,40 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
   return (
     <>
       <Stack gap="md">
-        <Card withBorder padding="md">
-          <Group gap="sm">
-            <Autocomplete
-              placeholder="Поиск пользователя..."
-              value={searchQuery}
-              onChange={(v) => {
-                setSearchQuery(v);
-                setSelectedUserId(null);
-              }}
-              onOptionSubmit={(v) => {
-                setSelectedUserId(v);
-                setSearchQuery(searchResults.find((r) => r.value === v)?.label ?? v);
-              }}
-              data={searchResults}
-              rightSection={searching ? <Loader size="xs" /> : null}
-              style={{flex: 1}}
-            />
-            <Select
-              value={selectedRole}
-              onChange={(v) => setSelectedRole(v || "member")}
-              data={[
-                {label: "Участник", value: "member"},
-                {label: "Организатор", value: "maintainer"},
-              ]}
-              style={{width: 150}}
-            />
-            <Button
-              onClick={handleAdd}
-              loading={adding}
-              disabled={!selectedUserId}
-              leftSection={<IconPlus size={16} />}
-            >
-              Добавить
-            </Button>
-          </Group>
-        </Card>
+        <Group gap="sm">
+          <Autocomplete
+            placeholder="Поиск пользователя..."
+            value={searchQuery}
+            onChange={(v) => {
+              setSearchQuery(v);
+              setSelectedUserId(null);
+            }}
+            onOptionSubmit={(v) => {
+              setSelectedUserId(v);
+              setSearchQuery(searchResults.find((r) => r.value === v)?.label ?? v);
+            }}
+            data={searchResults}
+            rightSection={searching ? <Loader size="xs" /> : null}
+            style={{flex: 1}}
+          />
+          <Select
+            value={selectedRole}
+            onChange={(v) => setSelectedRole(v || "member")}
+            data={[
+              {label: "Участник", value: "member"},
+              {label: "Организатор", value: "maintainer"},
+            ]}
+            style={{width: 150}}
+          />
+          <Button
+            onClick={handleAdd}
+            loading={adding}
+            disabled={!selectedUserId}
+            leftSection={<IconPlus size={16} />}
+          >
+            Добавить
+          </Button>
+        </Group>
 
         {loading && (
           <Stack role="status" aria-label="Загрузка участников">

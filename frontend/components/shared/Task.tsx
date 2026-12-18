@@ -154,12 +154,7 @@ const Task = ({
             style={{width: CONTEST_SIDEBAR_RIGHT_WIDTH}}
           >
             <Stack gap="md">
-              <Paper
-                radius="md"
-                p="md"
-                withBorder
-                style={{width: "100%"}}
-              >
+              <Box style={{width: "100%"}}>
                 {task.type === "output-only" ? (
                   <OutputsSubmissionForm
                     contestId={contest.id}
@@ -169,11 +164,11 @@ const Task = ({
                 ) : (
                   <CreateSubmissionForm languages={languages} onSubmit={onSubmit} disabled={!task.permissions.submit} />
                 )}
-                {task.disabled && <Text size="sm" c="dimmed">Приём посылок по этой задаче временно отключён</Text>}
+                {task.disabled && <Text size="sm" c="dimmed" mt="xs">Приём посылок по этой задаче временно отключён</Text>}
                 {!task.disabled && !task.permissions.submit && !contest.enable_upsolving && ended && (
                   <Text size="sm" c="dimmed" mt="xs">Контест завершён, дорешивание отключено</Text>
                 )}
-              </Paper>
+              </Box>
 
               <RecentSubmissionsTable
                 submissions={submissions}
