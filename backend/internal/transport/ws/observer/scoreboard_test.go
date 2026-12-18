@@ -2,6 +2,7 @@ package observer
 
 import (
 	"testing"
+	"time"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -10,29 +11,53 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestScoreboardSignalOnContestCompletion(t *testing.T) {
+func TestScoreboardSignalRespectsFreezeVisibility(t *testing.T) {
 	f := newWSFixture(t)
 	f.publicSubmissions(contestsmodel.FreezeStatusFrozen)
 	spectator := f.connect(t, f.path("submissions"))
 	f.stub.change(func() { f.stub.role = accessmodel.ContestModerator })
 	manager := f.connect(t, f.path("submissions"))
 
-	event := &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: f.meta(uuid.New())}
-	f.publish(t, submissionsmodel.SubmissionEventCompleted, event)
+	// Post-freeze completion must notify managers (live view) without leaking to spectators.
+	postFreeze := &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: f.meta(uuid.New())}
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, postFreeze)
 
 	hidden := readPayload(t, spectator)
 	require.Equal(t, true, hidden["result_hidden"])
 	require.NotContains(t, hidden, "state")
 	require.InDelta(t, submissionsmodel.Accepted, readPayload(t, manager)["state"], 0)
+	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, manager)["contest_id"])
 
-	signal := readPayload(t, spectator)
-	require.Equal(t, f.stub.contest.ID.String(), signal["contest_id"])
-	require.Equal(t, signal, readPayload(t, manager))
+	// Next submission event reaches spectator directly with no intervening scoreboard signal.
+	next := &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: f.meta(uuid.New())}
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, next)
+	require.Equal(t, next.Id.String(), readPayload(t, spectator)["id"])
+	require.Equal(t, next.Id.String(), readPayload(t, manager)["id"])
+	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, manager)["contest_id"])
 
-	// Both audiences continue receiving subsequent events cleanly.
-	event.Id = uuid.New()
-	f.publish(t, submissionsmodel.SubmissionEventCompleted, event)
-	require.Equal(t, event.Id.String(), readPayload(t, spectator)["id"])
+	// Post-freeze creation notifies spectators when attempts are visible, and stays silent when hidden.
+	created := &submissionsmodel.SubmissionCreatedEvent{Id: uuid.New(), SubmissionEventMeta: f.meta(uuid.New())}
+	f.publish(t, submissionsmodel.SubmissionEventCreated, created)
+	require.Equal(t, created.Id.String(), readPayload(t, spectator)["id"])
+	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, spectator)["contest_id"])
+	require.Equal(t, created.Id.String(), readPayload(t, manager)["id"])
+	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, manager)["contest_id"])
+
+	f.stub.change(func() { f.stub.contest.Settings.FreezeHidesAttempts = true })
+	hiddenCreated := &submissionsmodel.SubmissionCreatedEvent{Id: uuid.New(), SubmissionEventMeta: f.meta(uuid.New())}
+	f.publish(t, submissionsmodel.SubmissionEventCreated, hiddenCreated)
+	require.Equal(t, hiddenCreated.Id.String(), readPayload(t, spectator)["id"])
+	require.Equal(t, hiddenCreated.Id.String(), readPayload(t, manager)["id"])
+
+	// Pre-freeze completion judged during freeze still notifies spectators.
+	freezeAt := time.Now().Add(-time.Minute)
+	f.stub.change(func() { f.stub.contest.Settings.FreezeStartedAt = &freezeAt })
+	preMeta := f.meta(uuid.New())
+	preMeta.CreatedAt = freezeAt.Add(-time.Minute)
+	preFreeze := &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: preMeta}
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, preFreeze)
+	require.Equal(t, preFreeze.Id.String(), readPayload(t, spectator)["id"])
+	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, spectator)["contest_id"])
 }
 
 func TestScoreboardSignalSkipsVirtualAndUnfrozenCreated(t *testing.T) {
@@ -59,17 +84,16 @@ func TestScoreboardSignalSkipsVirtualAndUnfrozenCreated(t *testing.T) {
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, upsolvingDone)
 	require.Equal(t, upsolvingDone.Id.String(), readPayload(t, manager)["id"])
 
-	// Frozen created event emits a scoreboard signal when attempts are visible.
-	f.stub.change(func() { f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusFrozen })
-	frozenCreated := &submissionsmodel.SubmissionCreatedEvent{Id: uuid.New(), SubmissionEventMeta: f.meta(uuid.New())}
-	f.publish(t, submissionsmodel.SubmissionEventCreated, frozenCreated)
-	require.Equal(t, frozenCreated.Id.String(), readPayload(t, manager)["id"])
+	// Contest completion emits a scoreboard signal.
+	done := &submissionsmodel.SubmissionCompletedEvent{Id: uuid.New(), State: submissionsmodel.Accepted, SubmissionEventMeta: f.meta(uuid.New())}
+	f.publish(t, submissionsmodel.SubmissionEventCompleted, done)
+	require.Equal(t, done.Id.String(), readPayload(t, manager)["id"])
 	require.Equal(t, f.stub.contest.ID.String(), readPayload(t, manager)["contest_id"])
 }
 
 func TestMonitorAudienceDoesNotPublishModeratorOnlySubmissions(t *testing.T) {
 	f := newWSFixture(t)
-	f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusFrozen
+	f.stub.contest.Settings.FreezeStatus = contestsmodel.FreezeStatusUnfrozen
 	conn := f.connect(t, f.path("submissions"))
 
 	f.publish(t, submissionsmodel.SubmissionEventCompleted, &submissionsmodel.SubmissionCompletedEvent{

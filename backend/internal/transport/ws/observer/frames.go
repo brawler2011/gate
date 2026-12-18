@@ -5,6 +5,7 @@ import (
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
+	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/internal/submissions"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -32,11 +33,19 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 		return err
 	}
 	now := m.ReadTime(ctx)
+	frozen := c.IsFrozenAt(now)
+	freezeTime := c.GetFreezeTime()
+	postFreeze := frozen && ((freezeTime != nil && !meta.CreatedAt.Before(*freezeTime)) ||
+		(freezeTime == nil && c.Settings.FreezeStatus == contestsmodel.FreezeStatusFrozen))
+
+	publicSignal := meta.Kind == submissionsmodel.KindContest &&
+		((e.EventType == submissionsmodel.SubmissionEventCompleted && !postFreeze) ||
+			(e.EventType == submissionsmodel.SubmissionEventCreated && postFreeze && !c.Settings.FreezeHidesAttempts))
+	liveSignal := meta.Kind == submissionsmodel.KindContest &&
+		e.EventType == submissionsmodel.SubmissionEventCompleted
+
 	var scoreboardFrame []byte
-	affectsScoreboard := meta.Kind == submissionsmodel.KindContest &&
-		(e.EventType == submissionsmodel.SubmissionEventCompleted ||
-			(e.EventType == submissionsmodel.SubmissionEventCreated && c.IsFrozenAt(now) && !c.Settings.FreezeHidesAttempts))
-	if affectsScoreboard {
+	if publicSignal || liveSignal {
 		scoreboardFrame, err = scoreboardInvalidatedFrame(*meta.ContestId)
 		if err != nil {
 			return err
@@ -47,7 +56,7 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 		projection := &frames{}
 		if permissions.Submissions {
 			view := submissions.VisibilityFromGrant(permissions.Grant)
-			if audience != access.AudienceOwn && !permissions.Unfrozen && c.IsFrozenAt(now) {
+			if audience != access.AudienceOwn && !permissions.Unfrozen && frozen {
 				view.Hide()
 			}
 			payload, err := projectSubmission(e.EventType, event, view)
@@ -57,7 +66,9 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 			projection.payload = payload
 		}
 		if permissions.Scoreboard && len(scoreboardFrame) > 0 {
-			projection.scoreboard = scoreboardFrame
+			if publicSignal || (permissions.Unfrozen && liveSignal) {
+				projection.scoreboard = scoreboardFrame
+			}
 		}
 		e.projections[audience] = projection
 	}

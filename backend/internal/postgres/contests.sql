@@ -173,7 +173,7 @@ SET points = COALESCE(sqlc.narg('points')::numeric, points),
     bonus = COALESCE(sqlc.narg('bonus')::numeric, bonus),
     disabled = COALESCE(sqlc.narg('disabled')::boolean, disabled)
 WHERE contest_id = $1 AND problem_id = $2
-RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
+RETURNING pg_notify('gate_access', CASE WHEN sqlc.narg('disabled')::boolean IS NOT NULL THEN 'contest:' ELSE 'scoreboard:' END || contest_id);
 
 -- name: RemoveContestProblem :exec
 DELETE FROM contest_problems

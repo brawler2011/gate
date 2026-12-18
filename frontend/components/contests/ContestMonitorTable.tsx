@@ -1,7 +1,7 @@
 import {Badge, Box, Group, Switch, Table, Text, TextInput, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconSearch} from "@tabler/icons-react";
-import {keepPreviousData} from "@tanstack/react-query";
+import {keepPreviousData, useQueryClient} from "@tanstack/react-query";
 import React, {useEffect, useState, useMemo} from "react";
 import {Link} from "react-router-dom";
 
@@ -20,6 +20,7 @@ interface ContestMonitorTableProps {
   contestId: string;
   isManager?: boolean;
   allowVirtual?: boolean;
+  phaseTimes?: (string | null | undefined)[];
 }
 
 const formatTimeMinutes = (timeMinutes?: number | null): string => {
@@ -62,12 +63,14 @@ export const ContestMonitorTable = ({
   contestId,
   isManager = false,
   allowVirtual = false,
+  phaseTimes,
 }: ContestMonitorTableProps): React.ReactNode => {
+  const client = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [showRealMonitor, setShowRealMonitor] = useState(false);
   const [showVirtual, setShowVirtual] = useState(false);
   const {replaying, pending} = useVirtualRun(orgLogin, contestLogin);
-  // Active virtual replays advance along their own elapsed clock even without new contest submissions.
+  // Virtual views advance along per-run clocks and do not receive official WS signals.
   const scoreboard = api.useQuery('get', '/contests/{contest_id}/scoreboard', {
     params: {
       path: {contest_id: contestId},
@@ -76,8 +79,24 @@ export const ContestMonitorTable = ({
   }, {
     enabled: !pending,
     placeholderData: keepPreviousData,
-    refetchInterval: replaying ? 30_000 : false,
+    refetchInterval: replaying || showVirtual ? 30_000 : false,
   });
+  const freezeTime = scoreboard.data?.freeze_time;
+  const phaseKey = [...(phaseTimes ?? []), freezeTime].filter((v): v is string => !!v).join("|");
+  useEffect(() => {
+    const next = phaseKey.split("|").filter(Boolean)
+      .map(value => Date.parse(value)).filter(value => value > Date.now()).sort((a, b) => a - b)[0];
+    if (!next) {
+      return;
+    }
+    const scoreboardKey = api.queryOptions('get', '/contests/{contest_id}/scoreboard', {
+      params: {path: {contest_id: contestId}},
+    }).queryKey;
+    const timer = setTimeout(() => {
+      void client.invalidateQueries({queryKey: scoreboardKey});
+    }, Math.min(next - Date.now() + 1, 2147483647));
+    return () => clearTimeout(timer);
+  }, [client, contestId, phaseKey, scoreboard.dataUpdatedAt]);
   useEffect(() => {
     if (scoreboard.error) {
       notifications.show({title: "Ошибка", message: "Не удалось загрузить таблицу", color: "red"});

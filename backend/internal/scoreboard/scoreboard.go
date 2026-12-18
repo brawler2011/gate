@@ -46,20 +46,29 @@ func NewService(store Store) *Service {
 	return &Service{store: store}
 }
 
+const singleflightTimeout = 15 * time.Second
+
 // Build computes the full scoreboard for req.
 func (s *Service) Build(ctx context.Context, req Request) (*contestsmodel.ScoreboardResponse, error) {
 	if req.Replay != nil {
 		return s.build(ctx, req)
 	}
 	// Deduplicate concurrent identical reads across viewers on the same instance.
-	key := fmt.Sprintf("%s:%t:%t", req.Contest.ID, req.Unfrozen, req.Virtual)
-	v, err, _ := s.flights.Do(key, func() (any, error) {
-		return s.build(context.WithoutCancel(ctx), req)
+	key := fmt.Sprintf("%s:%d:%t:%t:%t", req.Contest.ID, req.Contest.UpdatedAt.UnixNano(), req.Contest.IsFrozenAt(req.Now), req.Unfrozen, req.Virtual)
+	ch := s.flights.DoChan(key, func() (any, error) {
+		buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), singleflightTimeout)
+		defer cancel()
+		return s.build(buildCtx, req)
 	})
-	if err != nil {
-		return nil, fmt.Errorf("build scoreboard: %w", err)
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("build scoreboard: %w", ctx.Err())
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, fmt.Errorf("build scoreboard: %w", res.Err)
+		}
+		return res.Val.(*contestsmodel.ScoreboardResponse), nil
 	}
-	return v.(*contestsmodel.ScoreboardResponse), nil
 }
 
 // Run defines the time window and freeze rules for one scoreboard row.
@@ -78,6 +87,7 @@ type Run struct {
 type rankedRow struct {
 	item    contestsmodel.ScoreboardItem
 	elapsed *time.Duration
+	tieTime *time.Time
 }
 
 func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.ScoreboardResponse, error) {
@@ -297,7 +307,7 @@ func scoreRun(
 	} else {
 		tieTime = item.LastAcceptedAt
 	}
-	return rankedRow{item: item, elapsed: relativeElapsed(run.StartTime, tieTime)}
+	return rankedRow{item: item, elapsed: relativeElapsed(run.StartTime, tieTime), tieTime: tieTime}
 }
 
 func isChronological(subs []contestsmodel.ScoreboardSubmission) bool {
@@ -310,26 +320,27 @@ func isChronological(subs []contestsmodel.ScoreboardSubmission) bool {
 }
 
 func relativeElapsed(start, at *time.Time) *time.Duration {
-	if at == nil {
+	if start == nil || at == nil {
 		return nil
 	}
-	var d time.Duration
-	if start != nil {
-		d = at.Sub(*start)
-	} else {
-		d = at.Sub(time.Time{})
-	}
+	d := at.Sub(*start)
 	return &d
 }
 
 // rankRows sorts rows and assigns shared ranks for ties on all ranking keys.
 func rankRows(rows []rankedRow, s contestsmodel.ContestSettings) []contestsmodel.ScoreboardItem {
+	compareTie := func(a, b *rankedRow) int {
+		if a.elapsed != nil || b.elapsed != nil {
+			return compareDurations(a.elapsed, b.elapsed)
+		}
+		return compareTimes(a.tieTime, b.tieTime)
+	}
 	compare := func(a, b *rankedRow) int {
 		if s.Ranking == contestsmodel.RankingPoints {
 			if c := cmp.Compare(*b.item.Score, *a.item.Score); c != 0 || s.TieBreak != contestsmodel.TieBreakTime {
 				return c
 			}
-			return compareDurations(a.elapsed, b.elapsed)
+			return compareTie(a, b)
 		}
 		if c := cmp.Compare(b.item.ProblemsSolved, a.item.ProblemsSolved); c != 0 {
 			return c
@@ -337,7 +348,7 @@ func rankRows(rows []rankedRow, s contestsmodel.ContestSettings) []contestsmodel
 		if c := cmp.Compare(a.item.TotalPenalty, b.item.TotalPenalty); c != 0 {
 			return c
 		}
-		return compareDurations(a.elapsed, b.elapsed)
+		return compareTie(a, b)
 	}
 
 	sort.Slice(rows, func(i, j int) bool {
@@ -366,6 +377,18 @@ func compareDurations(a, b *time.Duration) int {
 	switch {
 	case a != nil && b != nil:
 		return cmp.Compare(*a, *b)
+	case a != nil:
+		return -1
+	case b != nil:
+		return 1
+	}
+	return 0
+}
+
+func compareTimes(a, b *time.Time) int {
+	switch {
+	case a != nil && b != nil:
+		return a.Compare(*b)
 	case a != nil:
 		return -1
 	case b != nil:

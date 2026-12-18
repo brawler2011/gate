@@ -206,4 +206,65 @@ describe("Production scoreboard freeze presentation", () => {
       fetch.mockRestore();
     }
   });
+
+  it("refreshes the scoreboard at an upcoming phase boundary without WS events", async () => {
+    const initial = scoreboard([result(false, 0, 1)]);
+    const thawed = {...initial, is_frozen: false, items: [
+      {...initial.items[0], problems_solved: 1, problem_results: [result(true, 0, 0)]},
+    ]};
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
+      async () => Response.json(thawed), {preconnect: () => {}},
+    ));
+    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
+      initialScoreboard={initial} phaseTimes={[new Date(Date.now() + 30).toISOString()]} />);
+    try {
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      expect(within(view.getAllByRole("row")[1]).getAllByRole("cell")[4].textContent).toBe("+");
+    } finally {
+      view.unmount();
+      fetch.mockRestore();
+    }
+  });
+
+  it("refetches again when a scoreboard signal arrives during an in-flight GET", async () => {
+    const initial = scoreboard([result(false, 0, 1)]);
+    const second = {...initial, is_frozen: false, items: [
+      {...initial.items[0], problems_solved: 1, problem_results: [result(true, 0, 0)]},
+    ]};
+    let resolveFirst!: (res: Response) => void;
+    let calls = 0;
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
+      () => {
+        calls++;
+        if (calls === 1) {
+          return new Promise<Response>(resolve => {
+            resolveFirst = resolve;
+          });
+        }
+        return Promise.resolve(Response.json(second));
+      },
+      {preconnect: () => {}},
+    ));
+    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
+      initialScoreboard={initial} />);
+    const listener = add.mock.calls.at(-1)![0] as Parameters<typeof submissionsConnection.connectSubmissions>[0];
+    try {
+      await act(async () => {
+        listener.onMessage({data: JSON.stringify({event_type: "scoreboard.updated", payload: {contest_id: "contest"}})} as MessageEvent);
+      });
+      await waitFor(() => expect(calls).toBe(1));
+      // Second signal arrives while first GET is still in flight.
+      await act(async () => {
+        listener.onMessage({data: JSON.stringify({event_type: "scoreboard.updated", payload: {contest_id: "contest"}})} as MessageEvent);
+      });
+      await act(async () => {
+        resolveFirst(Response.json(initial));
+      });
+      await waitFor(() => expect(calls).toBe(2));
+      await waitFor(() => expect(within(view.getAllByRole("row")[1]).getAllByRole("cell")[4].textContent).toBe("+"));
+    } finally {
+      view.unmount();
+      fetch.mockRestore();
+    }
+  });
 });

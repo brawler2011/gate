@@ -80,9 +80,12 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
       try {
         if (isReconnect) {
           await Promise.all([client.cancelQueries(submissions), client.cancelQueries(scoreboard)]);
-        } else if (refreshSubmissions) {
+        } else {
           // An in-flight fetch may predate the event, so wait for it before fetching again.
-          await Promise.allSettled(client.getQueryCache().findAll(submissions).map(query => query.promise));
+          await Promise.allSettled([
+            ...(refreshSubmissions ? client.getQueryCache().findAll(submissions) : []),
+            ...(refreshScoreboard ? client.getQueryCache().findAll(scoreboard) : []),
+          ].map(query => query.promise));
         }
         if (disposed) {
           return;

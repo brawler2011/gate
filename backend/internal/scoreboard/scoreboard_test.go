@@ -9,6 +9,7 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	"github.com/brawler2011/gate/backend/internal/scoreboard"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
+	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/stretchr/testify/require"
 )
 
@@ -107,4 +108,35 @@ func TestReplayFiltersVirtualQueriesToCallerAndRanksByElapsedTime(t *testing.T) 
 	require.Equal(t, "caller", resp.Items[1].Username)
 	require.True(t, resp.Items[1].Virtual)
 	require.EqualValues(t, 30, resp.Items[1].TotalPenalty)
+}
+
+func TestOpenEndedContestTieBreakWithoutStartTime(t *testing.T) {
+	problemID := uuid.New()
+	aliceID, bobID := uuid.New(), uuid.New()
+	t1 := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
+	t2 := t1.Add(5 * time.Minute)
+
+	store := &stubStore{
+		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", ShortName: "A", Ordinal: 1, MaxScore: 100 * points.Unit}},
+		participants: map[uuid.UUID]string{aliceID: "alice", bobID: "bob"},
+		submissions: []contestsmodel.ScoreboardSubmission{
+			{UserID: bobID, ProblemID: problemID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, Score: 100 * points.Unit, CreatedAt: t1}},
+			{UserID: aliceID, ProblemID: problemID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, Score: 100 * points.Unit, CreatedAt: t2}},
+		},
+	}
+
+	contest := contestsmodel.Contest{
+		ID: uuid.New(),
+		Settings: contestsmodel.ContestSettings{
+			Ranking:  contestsmodel.RankingPoints,
+			TieBreak: contestsmodel.TieBreakTime,
+		},
+	}
+	resp, err := scoreboard.NewService(store).Build(context.Background(), scoreboard.Request{Contest: contest, Now: t2.Add(time.Minute)})
+	require.NoError(t, err)
+	require.Len(t, resp.Items, 2)
+	require.Equal(t, "bob", resp.Items[0].Username)
+	require.EqualValues(t, 1, resp.Items[0].Rank)
+	require.Equal(t, "alice", resp.Items[1].Username)
+	require.EqualValues(t, 2, resp.Items[1].Rank)
 }

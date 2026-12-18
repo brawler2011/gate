@@ -26,6 +26,7 @@ const Page = (): ReactNode => {
         contestId={contest.id}
         isManager={contest.permissions.manage}
         allowVirtual={contest.allow_virtual}
+        phaseTimes={[contest.start_time, contest.end_time, contest.unfreeze_time]}
       />
     </Container>
   );
