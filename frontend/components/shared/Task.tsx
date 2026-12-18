@@ -1,4 +1,4 @@
-import {Box, Container, NavLink, Paper, Stack, Text, Title} from "@mantine/core";
+import {Box, Container, NavLink, Stack, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import React, {type ReactNode} from "react";
 import {Link} from "react-router-dom";
@@ -79,10 +79,7 @@ const Task = ({
         }}
       >
         <Box style={{width: CONTEST_SIDEBAR_LEFT_WIDTH}} visibleFrom="sm">
-          <Paper
-            radius="md"
-            p="sm"
-            withBorder
+          <Box
             style={{
               maxHeight: "calc(100vh - 32px)",
               overflowY: "auto",
@@ -90,41 +87,36 @@ const Task = ({
               top: "16px",
             }}
           >
-            <Stack gap="xs">
-              <Title order={5} c="dimmed" px={10} pt={2}>
-                Задачи
-              </Title>
-              <Stack gap={2}>
-                {tasks.map((t, index) => {
-                  const letter = numberToLetters(t.position);
-                  const isCurrent = t.problem_id === problemId;
-                  const isActive = isCurrent;
+            <Stack gap={2}>
+              {tasks.map((t, index) => {
+                const letter = numberToLetters(t.position);
+                const isCurrent = t.problem_id === problemId;
+                const isActive = isCurrent;
 
-                  return (
-                    <NavLink
-                      key={t.problem_id || index}
-                      component={Link}
-                      to={`/${contest.organization_login}/${contest.login}/${letter}`}
-                      label={`${letter}. ${t.title}`}
-                      active={isActive}
-                      styles={{
-                        root: {
-                          borderRadius: "var(--gate-radius-sm)",
-                          fontWeight: 500,
-                          backgroundColor: isActive ? "var(--gate-bg-active)" : "transparent",
-                          color: isActive ? "var(--gate-text-primary)" : "var(--gate-text-secondary)",
-                          "&:hover": {
-                            backgroundColor: isActive ? "var(--gate-bg-active)" : "var(--gate-bg-hover)",
-                            color: "var(--gate-text-primary)",
-                          },
+                return (
+                  <NavLink
+                    key={t.problem_id || index}
+                    component={Link}
+                    to={`/${contest.organization_login}/${contest.login}/${letter}`}
+                    label={`${letter}. ${t.title}`}
+                    active={isActive}
+                    styles={{
+                      root: {
+                        borderRadius: "var(--gate-radius-sm)",
+                        fontWeight: 500,
+                        backgroundColor: isActive ? "var(--gate-bg-active)" : "transparent",
+                        color: isActive ? "var(--gate-text-primary)" : "var(--gate-text-secondary)",
+                        "&:hover": {
+                          backgroundColor: isActive ? "var(--gate-bg-active)" : "var(--gate-bg-hover)",
+                          color: "var(--gate-text-primary)",
                         },
-                      }}
-                    />
-                  );
-                })}
-              </Stack>
+                      },
+                    }}
+                  />
+                );
+              })}
             </Stack>
-          </Paper>
+          </Box>
         </Box>
 
         <Box style={{flex: 1}}>
