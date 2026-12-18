@@ -115,9 +115,29 @@
 
 /* stylelint-enable block-no-empty */
 
+.autoSizeSelect {
+  display: inline-grid;
+  align-items: center;
+  max-width: 100%;
+}
+
+.autoSizeMirror {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+  padding: 0 46px 0 14px;
+  font-size: 14px;
+  font-family: inherit;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .languageSelectInput {
   transition: background-color 140ms ease;
   text-overflow: ellipsis;
+  min-width: 0;
+  width: 100%;
 }
 
 .languageSelectInput:hover:not(:disabled) {

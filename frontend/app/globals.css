@@ -226,12 +226,53 @@ body {
   transition: background-color 100ms ease;
 }
 
+/* Badges: colored 6px dot + calm text, no box or border */
 .mantine-Badge-root {
   font-variant-numeric: tabular-nums;
+  text-transform: none;
 }
 
 .mantine-Badge-root:not([data-circle]) {
   border-radius: var(--gate-radius-sm);
+}
+
+.mantine-Badge-root[data-variant="light"]:not([data-circle]),
+.mantine-Badge-root[data-variant="outline"]:not([data-circle]) {
+  display: inline-flex;
+  align-items: center;
+  background: transparent !important;
+  border: none !important;
+  padding-inline: 0;
+  color: var(--gate-text-primary);
+  gap: 6px;
+  height: auto;
+  line-height: 1.4;
+}
+
+.mantine-Badge-root[data-variant="light"]:not([data-circle], :has(.mantine-Badge-section[data-position="left"]))::before,
+.mantine-Badge-root[data-variant="outline"]:not([data-circle], :has(.mantine-Badge-section[data-position="left"]))::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--badge-color, var(--gate-text-muted));
+  flex-shrink: 0;
+}
+
+.mantine-Badge-root[data-variant="light"]:not([data-circle]) .mantine-Badge-section[data-position="left"],
+.mantine-Badge-root[data-variant="outline"]:not([data-circle]) .mantine-Badge-section[data-position="left"] {
+  color: var(--badge-color, var(--gate-text-muted));
+  margin-inline-end: 2px;
+}
+
+.mantine-Badge-root[data-variant="light"][data-circle] {
+  background-color: var(--gate-bg-active);
+  border: none;
+  color: var(--gate-text-secondary);
+}
+
+.mantine-ThemeIcon-root[data-variant="light"] {
+  border: none;
 }
 
 /* Alerts: calm page surface with crisp border, no heavy slab fill */

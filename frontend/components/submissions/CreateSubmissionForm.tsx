@@ -62,7 +62,6 @@ const CreateSubmissionForm = ({
   });
   const options = languages.map((language) => ({value: language.id, label: language.name}));
   const grammar = useGrammar(selected?.syntax);
-  const selectWidth = `${(selected?.name.length ?? 6) + 5}ch`;
   const accept = [...new Set(languages.flatMap((language) => language.extensions)), "txt"].map((extension) => "." + extension);
 
   React.useEffect(() => {
@@ -195,7 +194,7 @@ const CreateSubmissionForm = ({
     }
   };
 
-  const languageSelect = (
+  const languageSelectEl = (
     <Select
       data={options}
       aria-label="Язык программирования"
@@ -206,10 +205,19 @@ const CreateSubmissionForm = ({
       styles={{dropdown: {minWidth: "max-content"}}}
       value={selected?.id ?? null}
       onChange={selectLanguage}
-      style={problemSelect ? {width: selectWidth, maxWidth: "100%"} : {width: "100%"}}
+      style={problemSelect ? {gridArea: "1 / 1", width: 0, minWidth: "100%"} : {width: "100%"}}
       disabled={disabled}
     />
   );
+
+  const languageSelect = problemSelect ? (
+    <div className={classes.autoSizeSelect}>
+      <span className={classes.autoSizeMirror} aria-hidden="true">
+        {selected?.name ?? "Язык"}
+      </span>
+      {languageSelectEl}
+    </div>
+  ) : languageSelectEl;
 
   return (
     <form onSubmit={onSubmitHandler}>
@@ -294,7 +302,7 @@ const CreateSubmissionForm = ({
                     highlightCode(code, grammar)
                   }
                   padding={10}
-                  placeholder="Введите ваше решение здесь, перетащите файл или текст..."
+                  placeholder="Введите ваше решение здесь"
                   className={classes.codeEditor}
                   disabled={disabled}
                   textareaId="code-editor-textarea"

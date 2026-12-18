@@ -18,7 +18,7 @@ import {
 import type {VariantColorsResolver} from "@mantine/core";
 
 const SANS_FONT =
-  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  "'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const MONO_FONT =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
@@ -158,6 +158,7 @@ export const theme = createTheme({
         root: {
           fontWeight: 500,
           letterSpacing: "0",
+          textTransform: "none",
         },
       },
     }),

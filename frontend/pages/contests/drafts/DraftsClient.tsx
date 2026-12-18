@@ -225,9 +225,9 @@ export const DraftsClient = ({
               <Group gap="xs">
                 <IconFileCode size="1.2rem" />
                 <Text fw={600}>История черновиков</Text>
-                <Badge variant="light" size="sm">
+                <Text size="sm" c="dimmed" fw={500}>
                   {drafts.length}
-                </Badge>
+                </Text>
               </Group>
             </Group>
 

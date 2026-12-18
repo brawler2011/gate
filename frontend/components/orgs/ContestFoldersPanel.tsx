@@ -333,9 +333,9 @@ export const ContestFoldersPanel = ({
                   <Text size="sm" c="dimmed">
                     Архив
                   </Text>
-                  <Badge size="xs" variant="light" color="gray">
+                  <Text size="xs" c="dimmed" fw={500}>
                     {archivedTree.roots.length}
-                  </Badge>
+                  </Text>
                 </Group>
               }
               leftSection={<IconArchive size={15} />}

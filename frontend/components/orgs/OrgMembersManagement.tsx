@@ -250,9 +250,9 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
                 leftSection={<IconUsers size={16} />}
                 rightSection={
                   members.length > 0 ? (
-                    <Badge size="xs" variant="light">
+                    <Text size="xs" c="dimmed" fw={500}>
                       {members.length}
-                    </Badge>
+                    </Text>
                   ) : null
                 }
               >

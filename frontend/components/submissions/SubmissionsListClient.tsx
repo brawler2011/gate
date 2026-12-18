@@ -13,6 +13,7 @@ import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {SubmissionsList} from "./SubmissionsList";
+import styles from "./SubmissionsList.module.css";
 
 import type {SubmissionsSelection} from "@/lib/submissions";
 
@@ -113,38 +114,10 @@ export const SubmissionsListClient = ({
     modalDescription = "Вы действительно хотите отправить ВСЕ решения этой задачи в контесте на повторную проверку?";
   }
 
+  const showRejudgeBar = Boolean(canRejudge && filter.orgLogin && filter.contestLogin);
+
   return (
     <>
-      {canRejudge && filter.orgLogin && filter.contestLogin && (
-        <Group justify="flex-end" mb="xs" gap="xs">
-          {filter.problemId && (
-            <Button
-              size="sm"
-              variant="default"
-              leftSection={<IconRefresh size={15} color="var(--mantine-color-orange-5)" />}
-              onClick={() =>
-                setModalState({type: "problem", problemId: filter.problemId!})
-              }
-            >
-              Перетестировать задачу
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="default"
-            leftSection={<IconRefresh size={15} color="var(--mantine-color-red-5)" />}
-            onClick={() => setModalState({type: "all"})}
-            styles={{
-              root: {
-                transition: "border-color 120ms ease, background-color 120ms ease",
-              },
-            }}
-          >
-            Перетестировать все решения
-          </Button>
-        </Group>
-      )}
-
       <SubmissionsList
         submissions={submissions}
         highlightedIds={highlightedIds}
@@ -156,13 +129,47 @@ export const SubmissionsListClient = ({
         showUser={showUser}
       />
 
-      <Group justify="center">
-        <RoutePagination pagination={data.pagination} baseUrl={location.pathname} queryParams={{
-          page: selection.page, pageSize: selection.pageSize, userId: selection.userId,
-          problemId: selection.problemId, state: selection.state,
-          language: selection.language, order: selection.sortOrder,
-        }} />
-      </Group>
+      <div className={styles.footerBar}>
+        <div className={styles.footerSpacer} />
+        <div className={styles.footerCenter}>
+          <RoutePagination pagination={data.pagination} baseUrl={location.pathname} queryParams={{
+            page: selection.page, pageSize: selection.pageSize, userId: selection.userId,
+            problemId: selection.problemId, state: selection.state,
+            language: selection.language, order: selection.sortOrder,
+          }} />
+        </div>
+        <div className={styles.footerRight}>
+          {showRejudgeBar && (
+            <Group justify="flex-end" gap="xs">
+              {filter.problemId && (
+                <Button
+                  size="sm"
+                  variant="default"
+                  leftSection={<IconRefresh size={15} color="var(--mantine-color-orange-5)" />}
+                  onClick={() =>
+                    setModalState({type: "problem", problemId: filter.problemId!})
+                  }
+                >
+                  Перетестировать задачу
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="default"
+                leftSection={<IconRefresh size={15} color="var(--mantine-color-red-5)" />}
+                onClick={() => setModalState({type: "all"})}
+                styles={{
+                  root: {
+                    transition: "border-color 120ms ease, background-color 120ms ease",
+                  },
+                }}
+              >
+                Перетестировать все решения
+              </Button>
+            </Group>
+          )}
+        </div>
+      </div>
 
       <Modal
         opened={modalState !== null}

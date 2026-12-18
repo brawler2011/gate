@@ -80,23 +80,27 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
   };
 
   const disabled = isSubmitted || !contest.permissions.submit || !selectedProblem?.permissions.submit;
+  const selectedProblemLabel =
+    problemOptions.find((o) => o.value === selectedProblemId)?.label ?? "Выберите задачу";
   const problemSelect = (
-    <Select
-      placeholder="Выберите задачу"
-      variant="default"
-      data={problemOptions}
-      value={selectedProblemId}
-      onChange={setSelectedProblemId}
-      allowDeselect={false}
-      disabled={isSubmitted}
-      classNames={{input: classes.problemSelectInput}}
-      style={{
-        width: `${(problemOptions.find((o) => o.value === selectedProblemId)?.label.length || 10) + 5}ch`,
-        maxWidth: "100%",
-      }}
-      comboboxProps={{position: "bottom-start"}}
-      styles={{dropdown: {minWidth: "max-content"}}}
-    />
+    <div className={classes.autoSizeSelect}>
+      <span className={classes.autoSizeMirror} aria-hidden="true">
+        {selectedProblemLabel}
+      </span>
+      <Select
+        placeholder="Выберите задачу"
+        variant="default"
+        data={problemOptions}
+        value={selectedProblemId}
+        onChange={setSelectedProblemId}
+        allowDeselect={false}
+        disabled={isSubmitted}
+        classNames={{input: classes.problemSelectInput}}
+        style={{gridArea: "1 / 1", width: 0, minWidth: "100%"}}
+        comboboxProps={{position: "bottom-start"}}
+        styles={{dropdown: {minWidth: "max-content"}}}
+      />
+    </div>
   );
 
   if (problems.length === 0) {

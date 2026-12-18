@@ -1,6 +1,26 @@
+.autoSizeSelect {
+  display: inline-grid;
+  align-items: center;
+  max-width: 100%;
+}
+
+.autoSizeMirror {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+  padding: 0 46px 0 14px;
+  font-size: 14px;
+  font-family: inherit;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .problemSelectInput {
   transition: background-color 0.15s ease;
   text-overflow: ellipsis;
+  min-width: 0;
+  width: 100%;
 }
 
 .problemSelectInput:hover:not(:disabled) {

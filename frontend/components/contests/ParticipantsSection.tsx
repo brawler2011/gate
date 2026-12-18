@@ -353,9 +353,9 @@ export const ParticipantsSection = ({
             leftSection={<IconUser size={16} />}
             rightSection={
               participants.length > 0 ? (
-                <Badge size="xs" variant="light">
+                <Text size="xs" c="dimmed" fw={500}>
                   {participants.length}
-                </Badge>
+                </Text>
               ) : null
             }
           >
@@ -366,9 +366,9 @@ export const ParticipantsSection = ({
             leftSection={<IconMail size={16} />}
             rightSection={
               pendingInvitations.length > 0 ? (
-                <Badge size="xs" variant="light">
+                <Text size="xs" c="dimmed" fw={500}>
                   {pendingInvitations.length}
-                </Badge>
+                </Text>
               ) : null
             }
           >
