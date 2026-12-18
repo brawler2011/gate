@@ -3,12 +3,13 @@ import {
   Badge,
   Button,
   Checkbox,
+  Collapse,
+  Divider,
   Group,
   Menu,
   Modal,
   NavLink,
   Paper,
-  SegmentedControl,
   Select,
   Stack,
   Table,
@@ -19,6 +20,8 @@ import {notifications} from "@mantine/notifications";
 import {
   IconArchive,
   IconArchiveOff,
+  IconChevronDown,
+  IconChevronRight,
   IconDotsVertical,
   IconFolder,
   IconFolderPlus,
@@ -46,7 +49,7 @@ export const ContestFoldersPanel = ({
   onSelectFolder,
 }: Props): ReactNode => {
   const queryClient = useQueryClient();
-  const [viewMode, setViewMode] = useState<"active" | "archived">("active");
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newParentId, setNewParentId] = useState<string | null>(null);
@@ -77,20 +80,24 @@ export const ContestFoldersPanel = ({
     ? allFolders.find((f) => f.id === teamsModalFolder.id) ?? teamsModalFolder
     : null;
 
-  const visibleFolders = allFolders.filter((f) =>
-    viewMode === "archived" ? f.archived : !f.archived,
-  );
-  const rootFolders = visibleFolders.filter((f) => !f.parent_id);
-  const childrenByParent = new Map<string, ContestFolderModel[]>();
-  for (const f of visibleFolders) {
-    if (f.parent_id) {
-      const list = childrenByParent.get(f.parent_id) ?? [];
-      list.push(f);
-      childrenByParent.set(f.parent_id, list);
+  const buildTree = (list: ContestFolderModel[]) => {
+    const roots = list.filter((f) => !f.parent_id);
+    const children = new Map<string, ContestFolderModel[]>();
+    for (const f of list) {
+      if (f.parent_id) {
+        const arr = children.get(f.parent_id) ?? [];
+        arr.push(f);
+        children.set(f.parent_id, arr);
+      }
     }
-  }
+    return {roots, children};
+  };
 
-  const activeRootsForCreate = allFolders.filter((f) => !f.parent_id && !f.archived);
+  const activeTree = buildTree(allFolders.filter((f) => !f.archived));
+  const archivedTree = buildTree(allFolders.filter((f) => f.archived));
+  const selectedIsArchived =
+    selectedFolderId !== null && allFolders.some((f) => f.id === selectedFolderId && f.archived);
+  const isArchiveExpanded = archiveOpen || selectedIsArchived;
 
   const handleCreate = async () => {
     const title = newTitle.trim();
@@ -224,12 +231,12 @@ export const ContestFoldersPanel = ({
             title="Действия с папкой"
             onClick={(e) => e.stopPropagation()}
           >
-            <IconDotsVertical size={15} />
+            <IconDotsVertical size={14} />
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
           <Menu.Item leftSection={<IconUsers size={14} />} onClick={() => setTeamsModalFolder(folder)}>
-            Команды папки
+            Команды папки ({folder.teams.length})
           </Menu.Item>
           <Menu.Item
             leftSection={folder.archived ? <IconArchiveOff size={14} /> : <IconArchive size={14} />}
@@ -246,100 +253,100 @@ export const ContestFoldersPanel = ({
     );
   };
 
+  const renderTree = (
+    tree: {roots: ContestFolderModel[]; children: Map<string, ContestFolderModel[]>},
+    dimmed = false,
+  ) =>
+    tree.roots.map((root) => {
+      const children = tree.children.get(root.id) ?? [];
+      return (
+        <Stack key={root.id} gap={2}>
+          <NavLink
+            label={
+              <Text size="sm" c={dimmed ? "dimmed" : undefined} truncate>
+                {root.title}
+              </Text>
+            }
+            leftSection={<IconFolder size={15} />}
+            rightSection={renderFolderActions(root)}
+            active={selectedFolderId === root.id}
+            onClick={() => onSelectFolder(root.id)}
+            style={{borderRadius: "var(--mantine-radius-sm)"}}
+          />
+          {children.map((child) => (
+            <NavLink
+              key={child.id}
+              pl="lg"
+              label={
+                <Text size="sm" c={dimmed ? "dimmed" : undefined} truncate>
+                  {child.title}
+                </Text>
+              }
+              leftSection={<IconFolder size={14} />}
+              rightSection={renderFolderActions(child)}
+              active={selectedFolderId === child.id}
+              onClick={() => onSelectFolder(child.id)}
+              style={{borderRadius: "var(--mantine-radius-sm)"}}
+            />
+          ))}
+        </Stack>
+      );
+    });
+
   return (
-    <Paper withBorder radius="md" p="sm">
-      <Stack gap="xs">
-        <Group justify="space-between" align="center">
-          <Text size="sm" fw={600}>
-            Папки контестов
+    <Paper withBorder radius="md" p="xs">
+      <Stack gap={4}>
+        <Group justify="space-between" align="center" px={6} py={2}>
+          <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+            Папки
           </Text>
           {org.permissions.create && (
             <ActionIcon
               size="sm"
-              variant="light"
+              variant="subtle"
               title="Создать папку"
               onClick={() => setCreateOpen(true)}
             >
-              <IconFolderPlus size={16} />
+              <IconFolderPlus size={15} />
             </ActionIcon>
           )}
         </Group>
 
-        <SegmentedControl
-          size="xs"
-          fullWidth
-          value={viewMode}
-          onChange={(v) => setViewMode(v as "active" | "archived")}
-          data={[
-            {label: "Активные", value: "active"},
-            {label: "Архив", value: "archived"},
-          ]}
+        <NavLink
+          label="Все контесты"
+          active={selectedFolderId === null}
+          onClick={() => onSelectFolder(null)}
+          style={{borderRadius: "var(--mantine-radius-sm)"}}
         />
 
-        <Stack gap={2}>
-          <NavLink
-            label="Все контесты"
-            active={selectedFolderId === null}
-            onClick={() => onSelectFolder(null)}
-            style={{borderRadius: "var(--mantine-radius-sm)"}}
-          />
+        {renderTree(activeTree)}
 
-          {rootFolders.map((root) => {
-            const children = childrenByParent.get(root.id) ?? [];
-            return (
-              <Stack key={root.id} gap={2}>
-                <NavLink
-                  label={
-                    <Group gap={6} wrap="nowrap">
-                      <Text size="sm" truncate>
-                        {root.title}
-                      </Text>
-                      {root.teams.length > 0 && (
-                        <Badge size="xs" variant="light">
-                          {root.teams.length}
-                        </Badge>
-                      )}
-                    </Group>
-                  }
-                  leftSection={<IconFolder size={15} />}
-                  rightSection={renderFolderActions(root)}
-                  active={selectedFolderId === root.id}
-                  onClick={() => onSelectFolder(root.id)}
-                  style={{borderRadius: "var(--mantine-radius-sm)"}}
-                />
-                {children.map((child) => (
-                  <NavLink
-                    key={child.id}
-                    pl="lg"
-                    label={
-                      <Group gap={6} wrap="nowrap">
-                        <Text size="sm" truncate>
-                          {child.title}
-                        </Text>
-                        {child.teams.length > 0 && (
-                          <Badge size="xs" variant="light">
-                            {child.teams.length}
-                          </Badge>
-                        )}
-                      </Group>
-                    }
-                    leftSection={<IconFolder size={14} />}
-                    rightSection={renderFolderActions(child)}
-                    active={selectedFolderId === child.id}
-                    onClick={() => onSelectFolder(child.id)}
-                    style={{borderRadius: "var(--mantine-radius-sm)"}}
-                  />
-                ))}
+        {archivedTree.roots.length > 0 && (
+          <>
+            <Divider my={4} />
+            <NavLink
+              label={
+                <Group justify="space-between" wrap="nowrap">
+                  <Text size="sm" c="dimmed">
+                    Архив
+                  </Text>
+                  <Badge size="xs" variant="light" color="gray">
+                    {archivedTree.roots.length}
+                  </Badge>
+                </Group>
+              }
+              leftSection={<IconArchive size={15} />}
+              rightSection={isArchiveExpanded ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
+              onClick={() => setArchiveOpen((prev) => !prev)}
+              style={{borderRadius: "var(--mantine-radius-sm)"}}
+            />
+            <Collapse in={isArchiveExpanded}>
+              <Stack gap={2} pt={2}>
+                {renderTree(archivedTree, true)}
               </Stack>
-            );
-          })}
-
-          {rootFolders.length === 0 && (
-            <Text size="xs" c="dimmed" px="xs" py="xs">
-              {viewMode === "archived" ? "Нет архивных папок" : "Папок пока нет"}
-            </Text>
-          )}
-        </Stack>
+            </Collapse>
+          </>
+        )}
       </Stack>
 
       <Modal
@@ -361,7 +368,7 @@ export const ContestFoldersPanel = ({
             label="Родительская папка (необязательно)"
             placeholder="Корневая папка (смена / год)"
             clearable
-            data={activeRootsForCreate.map((f) => ({value: f.id, label: f.title}))}
+            data={activeTree.roots.map((f) => ({value: f.id, label: f.title}))}
             value={newParentId}
             onChange={setNewParentId}
           />
