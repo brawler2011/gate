@@ -34,25 +34,18 @@ func TestAPIReadyHandler(t *testing.T) {
 		assert.True(t, body["ready"])
 	})
 
-	t.Run("paused local worker falls back to DB and caches result", func(t *testing.T) {
-		var dbCalls atomic.Int32
+	t.Run("paused local worker falls back to DB", func(t *testing.T) {
 		h := apiReadyHandler(
 			func() (bool, []string) { return false, []string{"thermal throttling"} },
-			func(context.Context) (bool, error) {
-				dbCalls.Add(1)
-				return false, nil
-			},
+			func(context.Context) (bool, error) { return false, nil },
 		)
 
-		for range 2 {
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ready", nil))
-			assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
-			var body map[string]bool
-			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-			assert.False(t, body["ready"])
-		}
-		assert.Equal(t, int32(1), dbCalls.Load())
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ready", nil))
+		assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+		var body map[string]bool
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		assert.False(t, body["ready"])
 	})
 
 	t.Run("api-only mode reports DB error as 503", func(t *testing.T) {

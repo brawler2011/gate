@@ -11,7 +11,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"uuid"
@@ -361,35 +360,14 @@ func workerHandler(ready func() (bool, []string)) http.Handler {
 }
 
 func apiReadyHandler(localReady func() (bool, []string), checkDB func(context.Context) (bool, error)) http.HandlerFunc {
-	const cacheTTL = time.Second
-	var (
-		mu        sync.Mutex
-		cachedAt  time.Time
-		cachedOK  bool
-		hasCached bool
-	)
 	return func(w http.ResponseWriter, r *http.Request) {
 		ok := false
 		if localReady != nil {
 			ok, _ = localReady()
 		}
 		if !ok {
-			mu.Lock()
-			fresh := hasCached && time.Since(cachedAt) < cacheTTL
-			if fresh {
-				ok = cachedOK
-			}
-			mu.Unlock()
-			if !fresh {
-				dbOK, err := checkDB(r.Context())
-				if err == nil {
-					ok = dbOK
-					mu.Lock()
-					cachedOK = dbOK
-					cachedAt = time.Now()
-					hasCached = true
-					mu.Unlock()
-				}
+			if dbOK, err := checkDB(r.Context()); err == nil {
+				ok = dbOK
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
