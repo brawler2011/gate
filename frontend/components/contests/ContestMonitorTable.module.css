@@ -89,7 +89,7 @@
 }
 
 .rankCell {
-  color: var(--gate-text-muted);
+  color: var(--gate-text-primary);
   font-weight: 500;
 }
 

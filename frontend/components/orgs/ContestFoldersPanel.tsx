@@ -34,6 +34,8 @@ import {useState} from "react";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
+import classes from "./ContestFoldersPanel.module.css";
+
 import type {ContestFolderModel, OrganizationModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
@@ -224,17 +226,15 @@ export const ContestFoldersPanel = ({
     return (
       <Menu position="bottom-end" withinPortal>
         <Menu.Target>
-          <ActionIcon
-            size={30}
-            radius="xs"
-            variant="subtle"
-            color="gray"
+          <button
+            type="button"
+            className={classes.folderMenuBtn}
             title="Действия с папкой"
-            style={{marginRight: -6, marginTop: -4, marginBottom: -4}}
+            aria-label="Действия с папкой"
             onClick={(e) => e.stopPropagation()}
           >
             <IconDotsVertical size={15} />
-          </ActionIcon>
+          </button>
         </Menu.Target>
         <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
           <Menu.Item leftSection={<IconUsers size={14} />} onClick={() => setTeamsModalFolder(folder)}>
@@ -255,6 +255,30 @@ export const ContestFoldersPanel = ({
     );
   };
 
+  const renderFolderRow = (folder: ContestFolderModel, isChild: boolean, dimmed: boolean) => {
+    const isActive = selectedFolderId === folder.id;
+    return (
+      <div
+        key={folder.id}
+        className={`${classes.folderRow} ${isActive ? classes.folderRowActive : ""}`}
+      >
+        <button
+          type="button"
+          className={`${classes.folderMain} ${isChild ? classes.folderMainChild : ""}`}
+          onClick={() => onSelectFolder(folder.id)}
+        >
+          <span className={classes.folderIcon}>
+            <IconFolder size={isChild ? 14 : 15} />
+          </span>
+          <span className={`${classes.folderTitle} ${dimmed ? classes.folderTitleDimmed : ""}`}>
+            {folder.title}
+          </span>
+        </button>
+        {renderFolderActions(folder)}
+      </div>
+    );
+  };
+
   const renderTree = (
     tree: {roots: ContestFolderModel[]; children: Map<string, ContestFolderModel[]>},
     dimmed = false,
@@ -263,34 +287,8 @@ export const ContestFoldersPanel = ({
       const children = tree.children.get(root.id) ?? [];
       return (
         <Stack key={root.id} gap={2}>
-          <NavLink
-            label={
-              <Text size="sm" c={dimmed ? "dimmed" : undefined} truncate>
-                {root.title}
-              </Text>
-            }
-            leftSection={<IconFolder size={15} />}
-            rightSection={renderFolderActions(root)}
-            active={selectedFolderId === root.id}
-            onClick={() => onSelectFolder(root.id)}
-            style={{borderRadius: "var(--mantine-radius-sm)"}}
-          />
-          {children.map((child) => (
-            <NavLink
-              key={child.id}
-              pl="lg"
-              label={
-                <Text size="sm" c={dimmed ? "dimmed" : undefined} truncate>
-                  {child.title}
-                </Text>
-              }
-              leftSection={<IconFolder size={14} />}
-              rightSection={renderFolderActions(child)}
-              active={selectedFolderId === child.id}
-              onClick={() => onSelectFolder(child.id)}
-              style={{borderRadius: "var(--mantine-radius-sm)"}}
-            />
-          ))}
+          {renderFolderRow(root, false, dimmed)}
+          {children.map((child) => renderFolderRow(child, true, dimmed))}
         </Stack>
       );
     });

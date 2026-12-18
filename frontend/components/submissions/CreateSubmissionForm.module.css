@@ -102,6 +102,15 @@
 }
 
 .pinFileRoot {
+  background-color: var(--gate-bg-input);
+  border-color: var(--gate-border);
+  color: var(--gate-text-primary);
+  font-weight: 400;
+  height: 36px;
+}
+
+.pinFileRoot:hover:not(:disabled) {
+  background-color: var(--gate-bg-hover);
 }
 
 /* stylelint-enable block-no-empty */

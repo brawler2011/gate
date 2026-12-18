@@ -1,0 +1,82 @@
+.folderRow {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--gate-radius-sm);
+  overflow: hidden;
+  color: var(--gate-text-secondary);
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.folderRow:hover {
+  background-color: var(--gate-bg-hover);
+  color: var(--gate-text-primary);
+}
+
+.folderRowActive {
+  background-color: var(--gate-bg-active);
+  color: var(--gate-text-primary);
+}
+
+.folderRowActive:hover {
+  background-color: var(--gate-bg-active);
+}
+
+.folderMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folderMainChild {
+  padding-left: 26px;
+}
+
+.folderIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+}
+
+.folderTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folderTitleDimmed {
+  color: var(--gate-text-muted);
+}
+
+.folderMenuBtn {
+  flex-shrink: 0;
+  width: 34px;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gate-text-muted);
+  cursor: pointer;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.folderMenuBtn:hover,
+.folderMenuBtn[data-expanded="true"] {
+  background-color: var(--gate-bg-control-hover);
+  color: var(--gate-text-primary);
+}

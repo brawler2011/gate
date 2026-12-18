@@ -56,7 +56,9 @@ export const StatusMessage = ({
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 1000,
-        backgroundColor: "var(--mantine-color-dark-6)",
+        backgroundColor: "var(--gate-bg-surface)",
+        border: "1px solid var(--gate-border)",
+        borderRadius: "var(--gate-radius-md)",
       }}
     >
       <Group gap="sm" justify="center" wrap="nowrap">

@@ -354,7 +354,7 @@ export const SubmissionDetailsContent = ({
               fontSize: "12px",
               whiteSpace: "pre-wrap",
               wordBreak: "break-all",
-              backgroundColor: "var(--mantine-color-dark-8, #1a1b1e)",
+              backgroundColor: "var(--gate-bg-editor)",
               color: "#ff8787",
               borderRadius: "var(--mantine-radius-sm)",
             }}

@@ -112,7 +112,7 @@ export const AnswerClarificationModal = ({
       size="lg"
     >
       <Stack gap="md">
-        <Paper withBorder p="sm" bg="var(--mantine-color-default-hover)" radius="sm">
+        <Paper withBorder p="sm" radius="sm">
           <Group justify="space-between" mb="xs">
             <Group gap="xs">
               <Text size="sm" fw={600}>

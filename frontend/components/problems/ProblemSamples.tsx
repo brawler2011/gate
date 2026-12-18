@@ -31,7 +31,6 @@ export const ProblemSamples = ({
             withBorder
             p="md"
             radius="md"
-            bg="light-dark(var(--mantine-color-white), var(--mantine-color-dark-7))"
           >
             <Stack gap="xs">
               <Text fw={700} size="sm" c="dimmed">

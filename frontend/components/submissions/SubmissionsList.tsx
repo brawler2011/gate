@@ -253,7 +253,7 @@ const SubmissionsList = ({
   return (
     <>
       <div className={styles.tableWrapper}>
-        <TableScrollContainer minWidth={720}>
+        <TableScrollContainer minWidth={720} type="native">
           <Table className={styles.table} highlightOnHover>
             <TableThead>
               <TableTr>

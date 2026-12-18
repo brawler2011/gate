@@ -72,14 +72,12 @@ export const RecentSubmissionsTable = ({
   return (
     <>
       <Paper
-        shadow="sm"
         radius="md"
-        p="md"
+        p={0}
         withBorder
-        bg="var(--mantine-color-gray-light)"
-        style={{width: "100%"}}
+        style={{width: "100%", overflow: "hidden"}}
       >
-        <Table verticalSpacing={4} horizontalSpacing="xs" fz="sm" highlightOnHover className={styles.table}>
+        <Table verticalSpacing={6} horizontalSpacing="sm" fz="sm" striped highlightOnHover className={styles.table}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th ta="center">Дата отправки</Table.Th>

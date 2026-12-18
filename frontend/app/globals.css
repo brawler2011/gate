@@ -11,6 +11,7 @@
 }
 
 [data-mantine-color-scheme="light"] {
+  --mantine-color-body: #f8fafc;
   --gate-bg-page: #f8fafc;
   --gate-bg-header: #fff;
   --gate-bg-surface: #fff;
@@ -19,6 +20,7 @@
   --gate-bg-editor: #fff;
   --gate-bg-input: #fff;
   --gate-bg-hover: #f1f5f9;
+  --gate-bg-control-hover: #dce3ec;
   --gate-bg-active: #e9eef5;
   --gate-bg-zebra: #fafbfd;
   --gate-border: #dce3ec;
@@ -33,6 +35,7 @@
 }
 
 [data-mantine-color-scheme="dark"] {
+  --mantine-color-body: #111317;
   --gate-bg-page: #111317;
   --gate-bg-header: #16191f;
   --gate-bg-surface: #16191f;
@@ -41,6 +44,7 @@
   --gate-bg-editor: #0d0f13;
   --gate-bg-input: #14171d;
   --gate-bg-hover: #212734;
+  --gate-bg-control-hover: #2e3647;
   --gate-bg-active: #252c3a;
   --gate-bg-zebra: #151921;
   --gate-border: #2b3240;
@@ -96,10 +100,15 @@ body {
 }
 
 /* Surfaces, cards, inputs, modals */
+.mantine-Paper-root,
+.mantine-Card-root {
+  background-color: var(--gate-bg-page);
+}
+
 .mantine-Paper-root[data-with-border="true"],
 .mantine-Card-root[data-with-border="true"] {
   background-color: var(--gate-bg-page);
-  border-color: var(--gate-border-subtle);
+  border-color: var(--gate-border);
   border-radius: var(--gate-radius-md);
 }
 

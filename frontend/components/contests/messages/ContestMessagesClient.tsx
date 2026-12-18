@@ -195,7 +195,7 @@ export const ContestMessagesClient = ({
               )}
             </div>
 
-            <Paper withBorder mt="sm" p="sm" bg="var(--mantine-color-default-hover)" radius="sm">
+            <Paper withBorder mt="sm" p="sm" radius="sm">
               <div className={classes.markdownBody}>
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                   {ann.body}
