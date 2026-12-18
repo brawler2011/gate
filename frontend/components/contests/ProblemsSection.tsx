@@ -1,15 +1,16 @@
-import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, Modal, NumberInput, Select, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
-import {useDebouncedValue} from "@mantine/hooks";
+import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
-import {useInfiniteQuery, useQueryClient} from "@tanstack/react-query";
+import {useQueryClient} from "@tanstack/react-query";
 import {useEffect, useState} from "react";
 import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
+import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/components/contests/ReplaceProblemPackageModal";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
-import {api, unwrap} from "@/lib/api";
+import {useEntitySearch} from "@/hooks/useEntitySearch";
+import {api} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -116,17 +117,31 @@ export const ProblemsSection = ({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
-  const [searchResults, setSearchResults] = useState<corev1.ProblemsListItemModel[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
+  const {
+    searchQuery,
+    setSearchQuery,
+    results: autocompleteData,
+    rawResults: searchResults,
+    searching,
+    selectedId: selectedProblemId,
+    selectOption: setSelectedProblemId,
+    reset: resetProblemSearch,
+  } = useEntitySearch<corev1.ProblemsListItemModel>({
+    searchFn: async (query) => {
+      const {data: response, error} = await api.GET("/problems", {
+        params: {query: {page: 1, pageSize: 10, search: query}},
+      });
+      if (error) {
+        return [];
+      }
+      return response?.problems ?? [];
+    },
+    mapToItem: (p) => ({value: p.id, label: p.title}),
+  });
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const [replaceTarget, setReplaceTarget] = useState<{ problemId: string; title: string } | null>(null);
-  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
-  const [replacing, setReplacing] = useState(false);
+  const [replaceTarget, setReplaceTarget] = useState<ReplacePackageTarget | null>(null);
 
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
@@ -138,36 +153,6 @@ export const ProblemsSection = ({
     setSavedProblems(initialProblems);
     setHasUnsavedChanges(false);
   }, [initialProblems]);
-
-  useEffect(() => {
-    const searchProblemsAsync = async () => {
-      if (!debouncedQuery || debouncedQuery.length < 2) {
-        setSearchResults([]);
-        return;
-      }
-
-      setSearching(true);
-      const {data: response, error} = await api.GET("/problems", {
-        params: {
-          query: {
-            page: 1,
-            pageSize: 10,
-            search: debouncedQuery,
-          },
-        },
-      });
-      setSearching(false);
-
-      if (error) {
-        console.error("Failed to search problems:", error);
-        return;
-      }
-
-      setSearchResults(response?.problems || []);
-    };
-
-    searchProblemsAsync();
-  }, [debouncedQuery]);
 
   const handleAddProblem = async () => {
     if (!selectedProblemId) {
@@ -205,8 +190,7 @@ export const ProblemsSection = ({
       message: "Задача добавлена в контест",
     });
 
-    setSearchQuery("");
-    setSelectedProblemId(null);
+    resetProblemSearch();
     void queryClient.invalidateQueries({queryKey: contestQueryKey});
     void queryClient.invalidateQueries({queryKey: bookletsKey});
     void revalidator.revalidate();
@@ -353,73 +337,6 @@ export const ProblemsSection = ({
     setProblems(savedProblems);
     setHasUnsavedChanges(false);
   };
-
-  const packageHistory = useInfiniteQuery({
-    queryKey: ["contest-package-history", replaceTarget?.problemId],
-    enabled: !!replaceTarget,
-    initialPageParam: 1,
-    queryFn: ({pageParam}) => unwrap(api.GET("/problems/{id}/packages", {
-      params: {path: {id: replaceTarget!.problemId}, query: {page: pageParam, pageSize: 50}},
-    })),
-    getNextPageParam: (last) => last.pagination.page < last.pagination.total_pages
-      ? last.pagination.page + 1 : undefined,
-  });
-  const loadingPackages = !!replaceTarget && packageHistory.isPending;
-  const availablePackages = [...new Map((packageHistory.data?.pages.flatMap((p) => p.packages) ?? [])
-    .map((p) => [p.id, {value: p.id, label: `Ревизия ${p.revision} · ${p.package_hash.slice(0, 8)} (${new Date(p.created_at).toLocaleString("ru-RU")})`}])).values()];
-
-  const effectivePackageId = selectedPackageId ?? availablePackages[0]?.value ?? null;
-
-  const openReplacePackageModal = (problemId: string, title: string) => {
-    setReplaceTarget({problemId, title});
-    setSelectedPackageId(null);
-  };
-
-  const handleConfirmReplacePackage = async () => {
-    if (!replaceTarget || !effectivePackageId) {
-      return;
-    }
-
-    setReplacing(true);
-    const {error} = await api.POST(
-      "/contests/{contest_id}/problems",
-      {
-        params: {
-          path: {contest_id: contestId},
-          query: {
-            problem_id: replaceTarget.problemId,
-            package_id: effectivePackageId,
-          },
-        },
-      },
-    );
-    setReplacing(false);
-
-    if (error) {
-      notifications.show({
-        title: "Ошибка",
-        message: problemMessage(error, "Не удалось обновить пакет задачи"),
-        color: "red",
-      });
-      return;
-    }
-
-    notifications.show({
-      title: "Успешно",
-      message: "Пакет задачи обновлён на контесте",
-      color: "green",
-    });
-
-    setReplaceTarget(null);
-    void queryClient.invalidateQueries({queryKey: contestQueryKey});
-    void queryClient.invalidateQueries({queryKey: bookletsKey});
-    void revalidator.revalidate();
-  };
-
-  const autocompleteData = searchResults.map((p) => ({
-    value: p.id,
-    label: p.title,
-  }));
 
   return (
     <>
@@ -595,10 +512,10 @@ export const ProblemsSection = ({
                             color="blue"
                             variant="subtle"
                             onClick={() =>
-                              openReplacePackageModal(
-                                problem.problem_id,
-                                problem.title,
-                              )
+                              setReplaceTarget({
+                                problemId: problem.problem_id,
+                                title: problem.title,
+                              })
                             }
                           >
                             <IconRefresh size={16} />
@@ -625,51 +542,16 @@ export const ProblemsSection = ({
         )}
       </Stack>
 
-      <Modal
-        opened={!!replaceTarget}
+      <ReplaceProblemPackageModal
+        contestId={contestId}
+        target={replaceTarget}
         onClose={() => setReplaceTarget(null)}
-        title={`Заменить пакет — ${replaceTarget?.title ?? ""}`}
-        centered
-        size="sm"
-      >
-        <Stack gap="md">
-          {loadingPackages && (
-            <Center py="md">
-              <Loader size="sm" />
-            </Center>
-          )}
-          {packageHistory.error && <Text c="red">Не удалось загрузить пакеты задачи: {packageHistory.error.message}</Text>}
-          {!loadingPackages && !packageHistory.error && availablePackages.length === 0 && (
-            <Text size="sm" c="dimmed">
-              Среди загруженных версий нет готовых пакетов.
-            </Text>
-          )}
-          {!loadingPackages && availablePackages.length > 0 && (
-            <>
-              <Select
-                label="Выберите версию пакета"
-                data={availablePackages}
-                value={effectivePackageId}
-                onChange={setSelectedPackageId}
-              />
-              <Button
-                loading={replacing}
-                onClick={handleConfirmReplacePackage}
-                disabled={!effectivePackageId}
-              >
-                Обновить пакет на контесте
-              </Button>
-            </>
-          )}
-          {(packageHistory.hasNextPage || packageHistory.error) && (
-            <Button variant="light" loading={packageHistory.isFetchingNextPage || packageHistory.isFetching}
-              onClick={() => packageHistory.error && !packageHistory.data
-                ? void packageHistory.refetch() : void packageHistory.fetchNextPage()}>
-              {packageHistory.error ? "Повторить загрузку" : "Ещё"}
-            </Button>
-          )}
-        </Stack>
-      </Modal>
+        onReplaced={() => {
+          void queryClient.invalidateQueries({queryKey: contestQueryKey});
+          void queryClient.invalidateQueries({queryKey: bookletsKey});
+          void revalidator.revalidate();
+        }}
+      />
 
       <StatusMessage
         type={statusMessage?.type || "success"}

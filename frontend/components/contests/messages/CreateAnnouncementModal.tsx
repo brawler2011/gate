@@ -1,5 +1,3 @@
-"use client";
-
 import {Button, Group, Modal, Select, SegmentedControl, Stack, TextInput, Textarea, Paper, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useState, type ReactNode} from "react";

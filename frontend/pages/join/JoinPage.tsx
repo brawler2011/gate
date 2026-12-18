@@ -7,6 +7,7 @@ import {DefaultLayout} from "@/components/shared";
 import {useSession} from "@/contexts/SessionContext";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
+import {loginPath, registrationPath} from "@/lib/routes";
 
 import type {JoinLinkTargetModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -41,7 +42,6 @@ const JoinPage = (): ReactNode => {
     onError: (error: Error) => notifications.show({title: "Не удалось присоединиться", message: error.message, color: "red"}),
   });
 
-  const returnTo = encodeURIComponent(location.pathname);
   let content: ReactNode;
   if (isLoading || target.isLoading) {
     content = <Center py="xl"><Loader /></Center>;
@@ -50,8 +50,8 @@ const JoinPage = (): ReactNode => {
       <Stack>
         <Text>Войдите или зарегистрируйтесь, чтобы присоединиться по этой ссылке.</Text>
         <Group>
-          <Button component={Link} to={`/auth/login?return_to=${returnTo}`}>Войти</Button>
-          <Button variant="light" component={Link} to={`/auth/registration?return_to=${returnTo}`}>Зарегистрироваться</Button>
+          <Button component={Link} to={loginPath(location.pathname)}>Войти</Button>
+          <Button variant="light" component={Link} to={registrationPath(location.pathname)}>Зарегистрироваться</Button>
         </Group>
       </Stack>
     );

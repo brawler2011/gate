@@ -1,12 +1,12 @@
-"use client";
-
 import {ActionIcon, Button, Center, Group, Select, Stack, Text} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {useLocalStorage} from "@mantine/hooks";
 import {IconPaperclip, IconTrash} from "@tabler/icons-react";
+import clsx from "clsx";
 import React, {useRef, useState, useTransition, type ReactNode} from "react";
 import Editor from "react-simple-code-editor";
 
+import syntaxClasses from "@/components/shared/syntax.module.css";
 import {highlightCode, useGrammar} from "@/lib/highlightCode";
 import {languageForExtension, type SupportedLanguage} from "@/lib/languages";
 import {APP_COLORS} from "@/lib/theme/colors";
@@ -14,8 +14,6 @@ import {APP_COLORS} from "@/lib/theme/colors";
 import classes from "./CreateSubmissionForm.module.css";
 
 import type CodeEditor from "react-simple-code-editor";
-
-import "./vsc-dark-plus.css";
 
 type CodeEditorProps = React.ComponentProps<typeof CodeEditor>;
 
@@ -45,19 +43,14 @@ const CreateSubmissionForm = ({
   const selected = languages.find((language) => language.id === savedLanguage) ?? languages[0];
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const form = useForm({
     initialValues: {
       code: "",
     },
     validate: {
-      code: (value) => (!value && !file ? "Code or file is required" : null),
+      code: (value) => (!value && !file ? "Введите код или прикрепите файл" : null),
     },
   });
   const options = languages.map((language) => ({value: language.id, label: language.name}));
@@ -294,21 +287,19 @@ const CreateSubmissionForm = ({
           )}
           {!isDragging && !file && (
             <div className={classes.editorContainer}>
-              {mounted && (
-                <TypedEditor
-                  value={form.values.code}
-                  onValueChange={setCode}
-                  highlight={(code: string) =>
-                    highlightCode(code, grammar)
-                  }
-                  padding={10}
-                  placeholder="Введите ваше решение здесь"
-                  className={classes.codeEditor}
-                  disabled={disabled}
-                  textareaId="code-editor-textarea"
-                  onKeyDown={handleKeyDown}
-                />
-              )}
+              <TypedEditor
+                value={form.values.code}
+                onValueChange={setCode}
+                highlight={(code: string) =>
+                  highlightCode(code, grammar)
+                }
+                padding={10}
+                placeholder="Введите ваше решение здесь"
+                className={clsx(classes.codeEditor, syntaxClasses.syntax)}
+                disabled={disabled}
+                textareaId="code-editor-textarea"
+                onKeyDown={handleKeyDown}
+              />
             </div>
           )}
         </div>

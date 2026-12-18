@@ -1,15 +1,15 @@
-"use client";
-
 import {ActionIcon, Autocomplete, Badge, Button, Card, Center, Group, Loader, Pagination, Stack, Table, Tabs, Text} from "@mantine/core";
-import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconEdit, IconMail, IconSend, IconTrash, IconUser, IconUserCheck, IconUsersGroup, IconX} from "@tabler/icons-react";
 import {useQuery} from "@tanstack/react-query";
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useState} from "react";
 
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
 import {StatusMessage} from '@/components/shared/StatusMessage';
+import {useEntityCollection} from "@/hooks/useEntityManagement";
+import {useEntitySearch} from "@/hooks/useEntitySearch";
+import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -44,20 +44,7 @@ export const ParticipantsSection = ({
   orgId,
 }: ParticipantsSectionProps): ReactNode => {
   const [activeTab, setActiveTab] = useState<string | null>("users");
-  const [participants, setParticipants] = useState<corev1.ContestMemberModel[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
-
-  const [requests, setRequests] = useState<corev1.ContestJoinRequestModel[]>([]);
-  const [loadingRequests, setLoadingRequests] = useState(false);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
-  const [searchResults, setSearchResults] = useState<corev1.UserModel[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -74,28 +61,25 @@ export const ParticipantsSection = ({
   } | null>(null);
 
   const pageSize = 10;
-
-  const loadParticipants = useCallback(async () => {
-    setLoading(true);
-    const {data: response, error} = await api.GET(
-      "/contests/{contest_id}/members",
-      {
+  const {
+    data: participantsData,
+    isPending: loading,
+    refetch: loadParticipants,
+    page,
+    setPage,
+  } = usePagedQuery(
+    ["contest-members", contestId],
+    (currentPage, limit) =>
+      unwrap(api.GET("/contests/{contest_id}/members", {
         params: {
           path: {contest_id: contestId},
-          query: {page, pageSize},
+          query: {page: currentPage, pageSize: limit},
         },
-      },
-    );
-    setLoading(false);
-
-    if (error || !response) {
-      console.error("Failed to load participants:", error);
-      return;
-    }
-
-    setParticipants(response.members);
-    setTotalPages(response.pagination.total_pages);
-  }, [contestId, page]);
+      })),
+    pageSize,
+  );
+  const participants = participantsData?.members ?? [];
+  const totalPages = participantsData?.pagination.total_pages ?? 1;
 
   const contestPath = {contest_id: contestId};
   const invitations = useQuery({
@@ -104,50 +88,33 @@ export const ParticipantsSection = ({
   });
   const pendingInvitations = invitations.data?.invitations ?? [];
 
-  const loadRequests = useCallback(async () => {
-    setLoadingRequests(true);
-    const {data} = await api.GET(
-      "/contests/{contest_id}/requests",
-      {
-        params: {path: {contest_id: contestId}},
-      },
-    );
-    setLoadingRequests(false);
-    if (data) {
-      setRequests(data.requests);
-    }
+  const fetchRequests = useCallback(async () => {
+    const {data} = await api.GET("/contests/{contest_id}/requests", {
+      params: {path: {contest_id: contestId}},
+    });
+    return data?.requests;
   }, [contestId]);
+  const {items: requests, loading: loadingRequests, reload: loadRequests} = useEntityCollection(fetchRequests);
 
-  useEffect(() => {
-    loadParticipants();
-    loadRequests();
-  }, [loadParticipants, loadRequests]);
-
-  useEffect(() => {
-    const searchUsersAsync = async () => {
-      if (!debouncedQuery || debouncedQuery.length < 2) {
-        setSearchResults([]);
-        return;
-      }
-
-      setSearching(true);
+  const {
+    searchQuery,
+    setSearchQuery,
+    rawResults: searchResults,
+    searching,
+    selectedId: selectedUserId,
+    selectOption: setSelectedUserId,
+    reset: resetUserSearch,
+  } = useEntitySearch<corev1.UserModel>({
+    searchFn: async (query) => {
       const {data: response, error} = await api.GET("/users", {
-        params: {
-          query: {page: 1, pageSize: 10, search: debouncedQuery},
-        },
+        params: {query: {page: 1, pageSize: 10, search: query}},
       });
-      setSearching(false);
-
       if (error || !response) {
-        console.error("Failed to search users:", error);
-        return;
+        return [];
       }
-
-      setSearchResults(response.users);
-    };
-
-    searchUsersAsync();
-  }, [debouncedQuery]);
+      return response.users;
+    },
+  });
 
   const handleInvite = async () => {
     if (!selectedUserId) {
@@ -175,8 +142,7 @@ export const ParticipantsSection = ({
       message: "Приглашение отправлено: пользователь станет участником, когда примет его",
     });
 
-    setSearchQuery("");
-    setSelectedUserId(null);
+    resetUserSearch();
     await invitations.refetch();
   };
 

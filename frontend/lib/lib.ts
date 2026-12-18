@@ -33,126 +33,89 @@ export const lettersToNumber = (str?: string | null): number => {
   return result;
 };
 
+export const SubmissionState = {
+  TESTING: 1,
+  COMPILATION_ERROR: 101,
+  TIME_LIMIT: 102,
+  MEMORY_LIMIT: 103,
+  RUNTIME_ERROR: 104,
+  PRESENTATION_ERROR: 105,
+  WRONG_ANSWER: 106,
+  INTERNAL_ERROR: 107,
+  PARTIAL: 108,
+  OUTPUT_LIMIT: 109,
+  IDLENESS_LIMIT: 110,
+  ACCEPTED: 200,
+  DISQUALIFIED: 300,
+} as const;
+
+type VerdictMeta = {
+  color: string;
+  label: string;
+  short: string;
+  withTestNumber?: boolean;
+};
+
+const VERDICT_META: Record<number, VerdictMeta> = {
+  [SubmissionState.TESTING]: {color: "blue", label: "Тестируется", short: "Тестируется"},
+  [SubmissionState.COMPILATION_ERROR]: {color: "orange", label: "Ошибка компиляции", short: "CE"},
+  [SubmissionState.TIME_LIMIT]: {color: "red", label: "Превышено время исполнения", short: "TLE", withTestNumber: true},
+  [SubmissionState.MEMORY_LIMIT]: {color: "red", label: "Превышено ограничение памяти", short: "MLE", withTestNumber: true},
+  [SubmissionState.RUNTIME_ERROR]: {color: "red", label: "Ошибка исполнения", short: "RE", withTestNumber: true},
+  [SubmissionState.PRESENTATION_ERROR]: {color: "red", label: "Ошибка форматирования", short: "PE", withTestNumber: true},
+  [SubmissionState.WRONG_ANSWER]: {color: "red", label: "Неправильный ответ", short: "WA", withTestNumber: true},
+  [SubmissionState.INTERNAL_ERROR]: {color: "purple", label: "Ошибка тестирующей системы", short: "IE"},
+  [SubmissionState.PARTIAL]: {color: "yellow", label: "Частичное решение", short: "PT"},
+  [SubmissionState.OUTPUT_LIMIT]: {color: "red", label: "Превышен лимит вывода", short: "OLE", withTestNumber: true},
+  [SubmissionState.IDLENESS_LIMIT]: {color: "red", label: "Превышено время ожидания", short: "ILE", withTestNumber: true},
+  [SubmissionState.ACCEPTED]: {color: "green", label: "Принято", short: "AC"},
+  [SubmissionState.DISQUALIFIED]: {color: "red", label: "Дисквалифицировано", short: "DQ"},
+};
+
+const parseStateNum = (state?: number | string): number | undefined =>
+  typeof state === "string" ? parseInt(state, 10) : state;
+
 export const StateColor = (state?: number | string): string => {
-  const stateNum = typeof state === "string" ? parseInt(state) : state;
-  
-  switch (stateNum) {
-    case 1:
-      return "blue";
-    case 101:
-      return "orange";
-    case 102:
-      return "red";
-    case 103:
-      return "red";
-    case 104:
-      return "red";
-    case 105:
-      return "red";
-    case 106:
-      return "red";
-    case 107:
-      return "purple";
-    case 108:
-      return "yellow";
-    case 109:
-      return "red";
-    case 110:
-      return "red";
-    case 200:
-      return "green";
-    case 300:
-      return "red";
-    default:
-      return "gray";
-  }
+  const stateNum = parseStateNum(state);
+  return stateNum !== undefined ? (VERDICT_META[stateNum]?.color ?? "gray") : "gray";
 };
 
 // Pretests mark verdicts that system testing will replace after the contest.
 export const StateString = (state?: number | string, failedTest?: number | null, pretests?: boolean): string => {
-  const stateNum = typeof state === "string" ? parseInt(state) : state;
-  
-  let baseString: string;
-  switch (stateNum) {
-    case 1:
-      return "Тестируется";
-    case 101:
-      return "Ошибка компиляции";
-    case 102:
-      baseString = "Превышено время исполнения";
-      break;
-    case 103:
-      baseString = "Превышено ограничение памяти";
-      break;
-    case 104:
-      baseString = "Ошибка исполнения";
-      break;
-    case 105:
-      baseString = "Ошибка форматирования";
-      break;
-    case 106:
-      baseString = "Неправильный ответ";
-      break;
-    case 107:
-      baseString = "Ошибка тестирующей системы";
-      break;
-    case 108:
-      return "Частичное решение";
-    case 109:
-      baseString = "Превышен лимит вывода";
-      break;
-    case 110:
-      baseString = "Превышено время ожидания";
-      break;
-    case 200:
-      return pretests ? "Претесты пройдены" : "Принято";
-    case 300:
-      return "Дисквалифицировано";
-    default:
-      return "Неизвестно";
+  const stateNum = parseStateNum(state);
+  if (stateNum === undefined) {
+    return "Неизвестно";
   }
-  
-  if (failedTest !== null && failedTest !== undefined && failedTest > 0) {
-    return `${baseString} на ${pretests ? "претесте" : "тесте"} ${failedTest}`;
+  if (stateNum === SubmissionState.ACCEPTED) {
+    return pretests ? "Претесты пройдены" : "Принято";
   }
-  
-  return baseString;
+  const meta = VERDICT_META[stateNum];
+  if (!meta) {
+    return "Неизвестно";
+  }
+  const showTest = meta.withTestNumber || stateNum === SubmissionState.INTERNAL_ERROR;
+  if (showTest && failedTest !== null && failedTest !== undefined && failedTest > 0) {
+    return `${meta.label} на ${pretests ? "претесте" : "тесте"} ${failedTest}`;
+  }
+  return meta.label;
 };
 
 export const ShortVerdictString = (state?: number | string, failedTest?: number | null, pretests?: boolean): string => {
-  const stateNum = typeof state === "string" ? parseInt(state) : state;
-  const testSuffix = failedTest !== null && failedTest !== undefined && failedTest > 0 ? `${failedTest}` : "";
-
-  switch (stateNum) {
-    case 1:
-      return "Тестируется";
-    case 101:
-      return "CE";
-    case 102:
-      return `TLE${testSuffix}`;
-    case 103:
-      return `MLE${testSuffix}`;
-    case 104:
-      return `RE${testSuffix}`;
-    case 105:
-      return `PE${testSuffix}`;
-    case 106:
-      return `WA${testSuffix}`;
-    case 107:
-      return "IE";
-    case 108:
-      return "PT";
-    case 109:
-      return `OLE${testSuffix}`;
-    case 110:
-      return `ILE${testSuffix}`;
-    case 200:
-      return pretests ? "PP" : "AC";
-    case 300:
-      return "DQ";
-    default:
-      return "—";
+  const stateNum = parseStateNum(state);
+  if (stateNum === undefined) {
+    return "—";
   }
+  if (stateNum === SubmissionState.ACCEPTED) {
+    return pretests ? "PP" : "AC";
+  }
+  const meta = VERDICT_META[stateNum];
+  if (!meta) {
+    return "—";
+  }
+  const testSuffix = meta.withTestNumber && failedTest !== null && failedTest !== undefined && failedTest > 0
+    ? `${failedTest}`
+    : "";
+  return `${meta.short}${testSuffix}`;
 };
 
 export const TimeBeautify = (timestamp?: string): string => {

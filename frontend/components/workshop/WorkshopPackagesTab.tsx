@@ -1,5 +1,3 @@
-"use client";
-
 import {Alert, Anchor, Badge, Box, Button, Code, Group, List, Loader, Pagination, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconDownload} from "@tabler/icons-react";

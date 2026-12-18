@@ -1,5 +1,3 @@
-"use client";
-
 import {Button, Group, Modal, Stack, Text} from "@mantine/core";
 import {useState} from "react";
 

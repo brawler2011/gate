@@ -1,5 +1,3 @@
-"use client";
-
 import {Box, Button, Divider, Grid, Group, NumberInput, Select, Stack, Switch, Text, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useQuery, useQueryClient} from "@tanstack/react-query";

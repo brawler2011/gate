@@ -1,5 +1,3 @@
-"use client";
-
 import {ActionIcon, Alert, Anchor, Box, Button, FileInput, Grid, Group, Loader, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Tooltip} from "@mantine/core";
 import {useClipboard, useDebouncedValue} from "@mantine/hooks";
 import {IconCopy, IconDownload, IconPencil, IconTrash, IconUpload} from "@tabler/icons-react";

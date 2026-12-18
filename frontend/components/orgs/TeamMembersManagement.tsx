@@ -1,5 +1,3 @@
-"use client";
-
 import {Pagination, ActionIcon, Autocomplete, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";

@@ -1,22 +1,22 @@
-import {ActionIcon, Anchor, Avatar, Badge, Burger, Button, Center, Divider, Drawer, Group, Image, Indicator, Loader, Menu, ScrollArea, Skeleton, Stack, Title, useComputedColorScheme, useMantineColorScheme} from "@mantine/core";
+import {ActionIcon, Burger, Button, Group, Image, Title, useComputedColorScheme, useMantineColorScheme} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {IconBell, IconBuilding, IconLogout, IconMoon, IconSettings, IconSun, IconUser} from "@tabler/icons-react";
+import {IconMoon, IconSun} from "@tabler/icons-react";
 import cx from "clsx";
-import {useState, type ReactNode} from "react";
-import {useLocation, useNavigate, Link} from "react-router-dom";
+import {Link} from "react-router-dom";
 
 import logoUrl from "@/assets/gate_logo.svg?no-inline";
 import {AdaptiveTabs, type AdaptiveTabItem} from "@/components/shared/AdaptiveTabs";
 import NextImage from "@/components/shared/Image";
 import {useSession} from "@/contexts/SessionContext";
 import {useUnreadNotificationsCount} from "@/hooks/useUnreadNotificationsCount";
-import {api} from "@/lib/api";
-import {APP_COLORS} from "@/lib/theme/colors";
+import {contestPath, orgPath, problemPath} from "@/lib/routes";
 
 import classes from "./Header.module.css";
-import {LogoutLink} from "./LogoutLink";
+import {HeaderDrawer} from "./HeaderDrawer";
+import {HeaderUserMenu} from "./HeaderUserMenu";
 
 import type {UserModel} from "@/contracts/core/v1/schema";
+import type {ReactNode} from "react";
 
 export type HeaderOrganization = {
   id: string;
@@ -33,167 +33,6 @@ export type HeaderContest = {
 export type HeaderProblem = {
   id: string;
   title: string;
-};
-
-const Profile = ({user: propUser}: { user?: UserModel | null }) => {
-  const {pathname} = useLocation();
-  const navigate = useNavigate();
-  const {user: sessionUser, setUser, isLoading} = useSession();
-  const user = propUser !== undefined ? propUser : sessionUser;
-  const {unreadCount} = useUnreadNotificationsCount(Boolean(user));
-  const [logoutLoading, setLogoutLoading] = useState(false);
-
-  const getReturnUrl = () => {
-    if (!pathname || pathname === "/" || pathname.startsWith("/auth")) {
-      return null;
-    }
-    return pathname;
-  };
-  const returnUrl = getReturnUrl();
-  const returnTo = returnUrl
-    ? `?return_to=${encodeURIComponent(returnUrl)}`
-    : "";
-
-  const handleLogout = async () => {
-    setLogoutLoading(true);
-    try {
-      await api.POST("/auth/logout");
-      setUser(null);
-      navigate("/auth/login");
-    } catch {
-      setUser(null);
-      navigate("/auth/login");
-    } finally {
-      setLogoutLoading(false);
-    }
-  };
-
-  if (logoutLoading) {
-    return (
-      <Group justify="flex-end">
-        <Center w={36} h={36}>
-          <Loader size="xs" />
-        </Center>
-      </Group>
-    );
-  }
-
-  if (isLoading && propUser === undefined && sessionUser === null) {
-    return (
-      <Group justify="flex-end">
-        <Skeleton circle height={36} />
-      </Group>
-    );
-  }
-
-  if (user) {
-    return (
-      <Group justify="flex-end" wrap="nowrap" gap="xs">
-        <Indicator
-          disabled={unreadCount === 0}
-          label={unreadCount > 99 ? "99+" : unreadCount}
-          size={16}
-          offset={4}
-          color="red"
-          withBorder
-        >
-          <ActionIcon
-            component={Link}
-            to="/notifications"
-            variant="subtle"
-            color="gray"
-            size={36}
-            radius="xl"
-            aria-label="Уведомления"
-          >
-            <IconBell size={20} />
-          </ActionIcon>
-        </Indicator>
-
-        <Menu
-          shadow="md"
-          width={220}
-          position="bottom-end"
-          transitionProps={{transition: "pop-top-right"}}
-        >
-          <Menu.Target>
-            <Avatar
-              color={APP_COLORS.users}
-              size={36}
-              style={{cursor: "pointer"}}
-            >
-              <IconUser size={20} />
-            </Avatar>
-          </Menu.Target>
-
-          <Menu.Dropdown>
-            <Menu.Item
-              component={Link}
-              to={`/@${user.username}`}
-              leftSection={<IconUser size={16} />}
-            >
-              Профиль
-            </Menu.Item>
-
-            <Menu.Item
-              component={Link}
-              to="/notifications"
-              leftSection={<IconBell size={16} />}
-              rightSection={
-                unreadCount > 0 ? (
-                  <Badge size="xs" color="red" circle>
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </Badge>
-                ) : null
-              }
-            >
-              Уведомления
-            </Menu.Item>
-
-            <Menu.Item
-              component={Link}
-              to="/orgs"
-              leftSection={<IconBuilding size={16} />}
-            >
-              Организации
-            </Menu.Item>
-
-            <Menu.Item
-              component={Link}
-              to="/settings"
-              leftSection={<IconSettings size={16} />}
-            >
-              Настройки
-            </Menu.Item>
-
-            <Menu.Divider />
-
-            <Menu.Item
-              color="red"
-              onClick={handleLogout}
-              leftSection={<IconLogout size={16} />}
-            >
-              Выйти
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-      </Group>
-    );
-  }
-
-  return (
-    <Group justify="flex-end">
-      <Button
-        component={Link}
-        to={`/auth/login${returnTo}`}
-        variant="filled"
-        color={APP_COLORS.actions.primary}
-        size="sm"
-      >
-        Войти
-      </Button>
-    </Group>
-  );
 };
 
 export type HeaderProps = {
@@ -213,31 +52,31 @@ export const Header = ({
   contest,
   problem,
 }: HeaderProps): ReactNode => {
-  const [drawerOpened, {toggle: toggleDrawer, close: closeDrawer}] =
-    useDisclosure(false);
-  const {pathname} = useLocation();
+  const [drawerOpened, {toggle: toggleDrawer, close: closeDrawer}] = useDisclosure(false);
   const {user: sessionUser} = useSession();
   const user = propUser !== undefined ? propUser : sessionUser;
 
-  const getReturnUrlDrawer = () => {
-    if (!pathname || pathname === "/" || pathname.startsWith("/auth")) {
-      return null;
-    }
-    return pathname;
-  };
-  const returnUrl = getReturnUrlDrawer();
-  const returnTo = returnUrl
-    ? `?return_to=${encodeURIComponent(returnUrl)}`
-    : "";
-
   const {setColorScheme} = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", {
-    getInitialValueInEffect: true,
+    getInitialValueInEffect: false,
   });
-  const {unreadCount} = useUnreadNotificationsCount(Boolean(user));
+  const toggleColorScheme = () => {
+    setColorScheme(computedColorScheme === "light" ? "dark" : "light");
+  };
 
+  const {unreadCount} = useUnreadNotificationsCount(Boolean(user));
   const hasSecondaryNav = Boolean(secondaryNav || (secondaryNavItems && secondaryNavItems.length > 0));
   const hasChildCrumb = Boolean(organization && (contest || problem));
+  let secondaryNavNode: ReactNode = null;
+  if (secondaryNav) {
+    secondaryNavNode = <div className={classes.secondaryNavSection}>{secondaryNav}</div>;
+  } else if (secondaryNavItems && secondaryNavItems.length > 0) {
+    secondaryNavNode = (
+      <div className={classes.secondaryNavSection}>
+        <AdaptiveTabs items={secondaryNavItems} />
+      </div>
+    );
+  }
 
   return (
     <>
@@ -284,7 +123,7 @@ export const Header = ({
                 {organization ? (
                   <>
                     <Link
-                      to={`/${organization.login || organization.id}`}
+                      to={orgPath(organization)}
                       className={cx(
                         classes.brandTitleLink,
                         hasChildCrumb && classes.hideOnMobileCrumb,
@@ -298,16 +137,11 @@ export const Header = ({
 
                     {contest && (
                       <div className={classes.organizationCrumb}>
-                        <span
-                          className={cx(
-                            classes.organizationSlash,
-                            classes.hideOnMobileCrumb,
-                          )}
-                        >
+                        <span className={cx(classes.organizationSlash, classes.hideOnMobileCrumb)}>
                           /
                         </span>
                         <Link
-                          to={`/${organization.login || organization.id}/${contest.login || contest.id}`}
+                          to={contestPath(organization, contest)}
                           className={classes.organizationLink}
                           title={contest.title}
                         >
@@ -317,16 +151,11 @@ export const Header = ({
                     )}
                     {!contest && problem && (
                       <div className={classes.organizationCrumb}>
-                        <span
-                          className={cx(
-                            classes.organizationSlash,
-                            classes.hideOnMobileCrumb,
-                          )}
-                        >
+                        <span className={cx(classes.organizationSlash, classes.hideOnMobileCrumb)}>
                           /
                         </span>
                         <Link
-                          to={`/${organization.login || organization.id}/problems/${problem.id}`}
+                          to={problemPath(organization, problem.id)}
                           className={classes.organizationLink}
                           title={problem.title}
                         >
@@ -364,11 +193,7 @@ export const Header = ({
                 </Button>
               )}
               <ActionIcon
-                onClick={() =>
-                  setColorScheme(
-                    computedColorScheme === "light" ? "dark" : "light",
-                  )
-                }
+                onClick={toggleColorScheme}
                 variant="subtle"
                 color="gray"
                 size={36}
@@ -385,160 +210,22 @@ export const Header = ({
                   size={20}
                 />
               </ActionIcon>
-              <Profile user={user} />
+              <HeaderUserMenu user={user} />
             </Group>
           </Group>
         </div>
 
-        {(() => {
-          if (secondaryNav) {
-            return (
-              <div className={classes.secondaryNavSection}>{secondaryNav}</div>
-            );
-          }
-          if (secondaryNavItems && secondaryNavItems.length > 0) {
-            return (
-              <div className={classes.secondaryNavSection}>
-                <AdaptiveTabs items={secondaryNavItems} />
-              </div>
-            );
-          }
-          return null;
-        })()}
+        {secondaryNavNode}
       </div>
 
-      <Drawer
+      <HeaderDrawer
         opened={drawerOpened}
         onClose={closeDrawer}
-        size="100%"
-        hiddenFrom="sm"
-        zIndex={1000000}
-      >
-        <ScrollArea h="calc(100vh - 80px)" mx="-md">
-          <Stack gap="xs" p="md">
-            {organization && (
-              <Anchor
-                component={Link}
-                to={`/${organization.login || organization.id}`}
-                className={classes.link}
-                underline="never"
-                onClick={closeDrawer}
-              >
-                {organization.name}
-              </Anchor>
-            )}
-            {user?.role === "admin" && (
-              <Anchor
-                component={Link}
-                to="/admin"
-                className={classes.link}
-                underline="never"
-                onClick={closeDrawer}
-              >
-                Администрирование
-              </Anchor>
-            )}
-
-            <Divider my="sm" />
-
-            <Group justify="space-between" align="center">
-              <span style={{fontWeight: 600}}>Тема оформления</span>
-              <ActionIcon
-                onClick={() =>
-                  setColorScheme(
-                    computedColorScheme === "light" ? "dark" : "light",
-                  )
-                }
-                variant="default"
-                size="lg"
-                aria-label="Toggle color scheme"
-              >
-                <IconSun
-                  className={cx(classes.icon, classes.light)}
-                  stroke={1.5}
-                />
-                <IconMoon
-                  className={cx(classes.icon, classes.dark)}
-                  stroke={1.5}
-                />
-              </ActionIcon>
-            </Group>
-
-            <Divider my="sm" />
-
-            {user ? (
-              <Stack gap="sm">
-                <Button
-                  component={Link}
-                  to={`/@${user.username}`}
-                  variant="light"
-                  color={APP_COLORS.users}
-                  leftSection={<IconUser size={20} />}
-                  fullWidth
-                  onClick={closeDrawer}
-                >
-                  Профиль
-                </Button>
-                <Button
-                  component={Link}
-                  to="/notifications"
-                  variant="light"
-                  color="blue"
-                  leftSection={<IconBell size={20} />}
-                  rightSection={
-                    unreadCount > 0 ? (
-                      <Badge size="sm" color="red" circle>
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                      </Badge>
-                    ) : null
-                  }
-                  fullWidth
-                  onClick={closeDrawer}
-                >
-                  Уведомления
-                </Button>
-                <Button
-                  component={Link}
-                  to="/orgs"
-                  variant="light"
-                  color={APP_COLORS.orgs}
-                  leftSection={<IconBuilding size={20} />}
-                  fullWidth
-                  onClick={closeDrawer}
-                >
-                  Организации
-                </Button>
-                <Button
-                  component={Link}
-                  to="/settings"
-                  variant="light"
-                  color="gray"
-                  leftSection={<IconSettings size={20} />}
-                  fullWidth
-                  onClick={closeDrawer}
-                >
-                  Настройки
-                </Button>
-                <LogoutLink variant="outline" fullWidth>
-
-                  Выйти
-                </LogoutLink>
-              </Stack>
-            ) : (
-              <Button
-                component={Link}
-                to={`/auth/login${returnTo}`}
-                variant="filled"
-                color={APP_COLORS.actions.primary}
-                fullWidth
-                onClick={closeDrawer}
-              >
-                Войти
-              </Button>
-            )}
-          </Stack>
-        </ScrollArea>
-      </Drawer>
+        user={user}
+        organization={organization}
+        unreadCount={unreadCount}
+        onToggleColorScheme={toggleColorScheme}
+      />
     </>
   );
 };

@@ -1,5 +1,3 @@
-"use client";
-
 import {Button, FileInput, Group, Modal, Stack, Textarea, TextInput} from "@mantine/core";
 import {IconPhoto, IconUpload} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
@@ -124,7 +122,7 @@ export const BlogPostForm = ({
           autosize
           styles={{
             input: {
-              fontFamily: "monospace",
+              fontFamily: "var(--mantine-font-family-monospace)",
             },
           }}
         />

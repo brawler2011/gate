@@ -1,5 +1,3 @@
-"use client";
-
 import {Group, Stack, Text} from "@mantine/core";
 
 import type {ReactNode} from "react";

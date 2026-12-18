@@ -1,5 +1,3 @@
-"use client";
-
 import {Card, Group, Text} from "@mantine/core";
 import {IconCheck, IconX} from "@tabler/icons-react";
 import {useEffect, useState} from "react";

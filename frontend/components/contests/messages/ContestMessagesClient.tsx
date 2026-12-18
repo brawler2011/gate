@@ -1,5 +1,3 @@
-"use client";
-
 import {ActionIcon, Badge, Button, Center, Group, Paper, Select, Stack, Tabs, Text, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconClock, IconHelpCircle, IconMessagePlus, IconPlus, IconSpeakerphone, IconTrash} from "@tabler/icons-react";

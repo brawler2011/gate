@@ -1,5 +1,3 @@
-"use client";
-
 import {Pagination, Autocomplete, Badge, Button, Group, Loader, Stack, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconPlus, IconUser} from "@tabler/icons-react";
