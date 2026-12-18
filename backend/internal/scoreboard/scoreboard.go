@@ -4,7 +4,6 @@ package scoreboard
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"sort"
 	"time"
@@ -13,7 +12,6 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg/points"
-	"golang.org/x/sync/singleflight"
 )
 
 // Store provides the read-only contest data needed to build a scoreboard.
@@ -36,39 +34,18 @@ type Request struct {
 	CallerID uuid.UUID
 }
 
-// Service builds contest scoreboards and deduplicates concurrent identical reads.
+// Service builds contest scoreboards.
 type Service struct {
-	store   Store
-	flights singleflight.Group
+	store Store
 }
 
 func NewService(store Store) *Service {
 	return &Service{store: store}
 }
 
-const singleflightTimeout = 15 * time.Second
-
 // Build computes the full scoreboard for req.
 func (s *Service) Build(ctx context.Context, req Request) (*contestsmodel.ScoreboardResponse, error) {
-	if req.Replay != nil {
-		return s.build(ctx, req)
-	}
-	// Deduplicate concurrent identical reads across viewers on the same instance.
-	key := fmt.Sprintf("%s:%d:%t:%t:%t", req.Contest.ID, req.Contest.UpdatedAt.UnixNano(), req.Contest.IsFrozenAt(req.Now), req.Unfrozen, req.Virtual)
-	ch := s.flights.DoChan(key, func() (any, error) {
-		buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), singleflightTimeout)
-		defer cancel()
-		return s.build(buildCtx, req)
-	})
-	select {
-	case <-ctx.Done():
-		return nil, fmt.Errorf("build scoreboard: %w", ctx.Err())
-	case res := <-ch:
-		if res.Err != nil {
-			return nil, fmt.Errorf("build scoreboard: %w", res.Err)
-		}
-		return res.Val.(*contestsmodel.ScoreboardResponse), nil
-	}
+	return s.build(ctx, req)
 }
 
 // Run defines the time window and freeze rules for one scoreboard row.
@@ -94,11 +71,11 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 	contest := req.Contest
 	problems, err := s.store.GetContestProblems(ctx, contest.ID)
 	if err != nil {
-		return nil, fmt.Errorf("build scoreboard: %w", err)
+		return nil, err
 	}
 	participants, err := s.store.ListContestParticipants(ctx, contest.ID)
 	if err != nil {
-		return nil, fmt.Errorf("build scoreboard: %w", err)
+		return nil, err
 	}
 
 	replaying := req.Replay != nil && contest.StartTime != nil && contest.EndTime != nil

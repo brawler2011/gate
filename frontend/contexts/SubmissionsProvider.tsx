@@ -128,6 +128,14 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
         setStatus(next);
         if (next.phase === 'connected' || next.phase === 'reconnecting') {
           void client.invalidateQueries({queryKey: contestQueryKey(orgLogin, contestLogin)});
+          void client.invalidateQueries({
+            predicate: query => {
+              const args = query.queryKey[2] as {params?: {path?: {contest_id?: string}}} | undefined;
+              return query.queryKey[0] === 'get'
+                && query.queryKey[1] === '/contests/{contest_id}/problems/{problem_id}'
+                && args?.params?.path?.contest_id === contestId;
+            },
+          });
         }
         if (next.phase === 'connected') {
           reconnect = true;

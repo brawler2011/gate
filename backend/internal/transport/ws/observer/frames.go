@@ -38,8 +38,13 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 	postFreeze := frozen && ((freezeTime != nil && !meta.CreatedAt.Before(*freezeTime)) ||
 		(freezeTime == nil && c.Settings.FreezeStatus == contestsmodel.FreezeStatusFrozen))
 
+	disqualified := false
+	if completed, ok := event.(*submissionsmodel.SubmissionCompletedEvent); ok {
+		disqualified = completed.State == submissionsmodel.Disqualified
+	}
+
 	publicSignal := meta.Kind == submissionsmodel.KindContest &&
-		((e.EventType == submissionsmodel.SubmissionEventCompleted && !postFreeze) ||
+		((e.EventType == submissionsmodel.SubmissionEventCompleted && (!postFreeze || (disqualified && !c.Settings.FreezeHidesAttempts))) ||
 			(e.EventType == submissionsmodel.SubmissionEventCreated && postFreeze && !c.Settings.FreezeHidesAttempts))
 	liveSignal := meta.Kind == submissionsmodel.KindContest &&
 		e.EventType == submissionsmodel.SubmissionEventCompleted

@@ -110,9 +110,11 @@ func TestScoreboardInvalidationEmitsSignal(t *testing.T) {
 	f.publicSubmissions(contestsmodel.FreezeStatusUnfrozen)
 	conn := f.connect(t, f.path("submissions"))
 
-	for _, target := range []string{"scoreboard:", "phase:"} {
-		f.observer.Invalidate(target + f.stub.contest.ID.String())
-		p := readPayload(t, conn)
-		require.Equal(t, f.stub.contest.ID.String(), p["contest_id"])
-	}
+	f.observer.Invalidate("scoreboard:" + f.stub.contest.ID.String())
+	p := readPayload(t, conn)
+	require.Equal(t, f.stub.contest.ID.String(), p["contest_id"])
+
+	// Contest phase changes reconnect subscribers so clients refetch contest times and standings.
+	f.observer.Invalidate("phase:" + f.stub.contest.ID.String())
+	requireClose(t, conn, 1013)
 }

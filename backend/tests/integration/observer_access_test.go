@@ -15,7 +15,6 @@ import (
 
 	access "github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-	contests "github.com/brawler2011/gate/backend/internal/contests"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	identity "github.com/brawler2011/gate/backend/internal/identity"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
@@ -40,8 +39,7 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	tx := pgstore.NewIdentityTransactions(s.dbPool)
 	auth := identity.NewAuthUseCase(s.usersRepo, authRepo, tx, nil, nil)
 	loader := pgstore.NewAccess(s.dbPool)
-	contests := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
-	hub := observer.NewHub(s.contestsRepo, contests)
+	hub := observer.NewHub(s.contestsRepo)
 	contestHub := observer.NewContestsHub()
 	ws := observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, nil)
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -145,16 +143,24 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 			}
 			s.Require().NoError(dialErr)
 			defer conn.Close()
-			event := submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: submissionsmodel.SubmissionEventMeta{ContestId: &contestID, UserId: &owner.Id, CreatedAt: time.Now()}, Id: uuid.New(), State: 200, Score: 100}
-			s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
+			meta := submissionsmodel.SubmissionEventMeta{ContestId: &contestID, UserId: &owner.Id, Kind: submissionsmodel.KindContest, CreatedAt: time.Now()}
+			completedEvent := submissionsmodel.SubmissionCompletedEvent{SubmissionEventMeta: meta, Id: uuid.New(), State: 200, Score: 100}
+			createdEvent := submissionsmodel.SubmissionCreatedEvent{SubmissionEventMeta: meta, Id: completedEvent.Id, State: 1}
+			if source == "participant" {
+				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCreated, &createdEvent))
+			} else {
+				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &completedEvent))
+			}
 			s.Require().NoError(conn.SetReadDeadline(time.Now().Add(3 * time.Second)))
 			var msg struct {
-				Payload map[string]any `json:"payload"`
+				EventType string         `json:"event_type"`
+				Payload   map[string]any `json:"payload"`
 			}
 			s.Require().NoError(conn.ReadJSON(&msg))
 			if source == "participant" {
 				// Monitor access alone cannot reveal moderator-only submission events.
-				s.Require().Contains(msg.Payload, "scoreboard")
+				s.Require().Equal("scoreboard.updated", msg.EventType)
+				s.Require().Equal(contestID.String(), msg.Payload["contest_id"])
 				s.Require().NotContains(msg.Payload, "id")
 				s.Require().NotContains(msg.Payload, "state")
 			} else {
@@ -164,11 +170,8 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 			s.Require().NoError(accessErr)
 			if granted.Can(accessmodel.ContestViewScoreboard) && source != "participant" {
 				s.Require().NoError(conn.ReadJSON(&msg))
-				s.Require().Equal(false, msg.Payload["unfrozen"])
-				if granted.Can(accessmodel.ContestManage) {
-					s.Require().NoError(conn.ReadJSON(&msg))
-					s.Require().Equal(true, msg.Payload["unfrozen"])
-				}
+				s.Require().Equal("scoreboard.updated", msg.EventType)
+				s.Require().Equal(contestID.String(), msg.Payload["contest_id"])
 			}
 			if source == "direct moderator" {
 				s.Require().NoError(s.contestsRepo.UpdateContestMember(s.ctx, contestID, user.Id, accessmodel.ContestParticipant))
@@ -179,32 +182,25 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 				s.Require().NoError(dialErr)
 				s.Require().NoError(response.Body.Close())
 				defer conn.Close()
-				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCompleted, &event))
+				s.Require().NoError(hub.Handle(s.ctx, submissionsmodel.SubmissionEventCreated, &createdEvent))
 				s.Require().NoError(conn.SetReadDeadline(time.Now().Add(3 * time.Second)))
 				// Decoding into a fresh struct prevents absent fields from surviving a previous frame.
 				var downgraded struct {
-					Payload map[string]any `json:"payload"`
+					EventType string         `json:"event_type"`
+					Payload   map[string]any `json:"payload"`
 				}
 				s.Require().NoError(conn.ReadJSON(&downgraded))
-				s.Contains(downgraded.Payload, "scoreboard")
+				s.Equal("scoreboard.updated", downgraded.EventType)
+				s.Equal(contestID.String(), downgraded.Payload["contest_id"])
 				s.NotContains(downgraded.Payload, "id")
 				s.NotContains(downgraded.Payload, "state")
-				s.Equal(false, downgraded.Payload["unfrozen"])
 			}
 			if source == "participant" {
 				thaw := contestsmodel.FreezeStatusUnfrozen
 				s.Require().NoError(s.contestsRepo.UpdateContest(s.ctx, contestsmodel.ContestUpdateInput{ID: contestID, Settings: contestsmodel.ContestSettingsPatch{FreezeStatus: &thaw}}))
-				var update struct {
-					Payload struct {
-						Replace    bool
-						Scoreboard struct {
-							Frozen bool `json:"is_frozen"`
-						}
-					}
-				}
-				s.Require().NoError(conn.ReadJSON(&update))
-				s.True(update.Payload.Replace)
-				s.False(update.Payload.Scoreboard.Frozen)
+				_, _, closed := conn.ReadMessage()
+				s.Require().True(websocket.IsCloseError(closed, websocket.CloseTryAgainLater), "%v", closed)
+				return
 			}
 			expected := websocket.ClosePolicyViolation
 			if source == "team moderator" {
