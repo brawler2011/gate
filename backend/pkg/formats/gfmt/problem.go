@@ -9,36 +9,44 @@ import (
 )
 
 type Problem struct {
+	FormatVersion string `yaml:"format_version" json:"format_version"`
+	Title         string `yaml:"title" json:"title"`
+	Type          string `yaml:"type" json:"type"`       // one of spec.ProblemTypes
+	Grading       string `yaml:"grading" json:"grading"` // one of spec.Gradings
 	// Gate writes the max score of points problems for the judge; imports recompute it.
-	MaxScore      *points.Value     `yaml:"max_score,omitempty" json:"max_score,omitempty"`
-	Sources       map[string]Source `yaml:"sources,omitempty" json:"sources,omitempty"`
-	FormatVersion string            `yaml:"format_version" json:"format_version"`
-	Title         string            `yaml:"title" json:"title"`
-	// Titles by statement language override Title for that statement.
-	Titles map[string]string `yaml:"titles,omitempty" json:"titles,omitempty"`
-	// StatementPDFs by language name an asset holding the whole statement as a PDF.
-	StatementPDFs map[string]string `yaml:"statement_pdfs,omitempty" json:"statement_pdfs,omitempty"`
-	Type    string            `yaml:"type" json:"type"`       // one of spec.ProblemTypes
-	Grading string            `yaml:"grading" json:"grading"` // one of spec.Gradings
-	Limits  Limits            `yaml:"limits" json:"limits"`
-	// Testset is the root group; only it is unnamed.
-	Testset Group `yaml:"testset" json:"testset"`
+	MaxScore *points.Value `yaml:"max_score,omitempty" json:"max_score,omitempty"`
+	Limits   Limits        `yaml:"limits" json:"limits"`
 	// Empty names keep standard input and output.
 	InputFile  string `yaml:"input_file,omitempty" json:"input_file,omitempty"`
 	OutputFile string `yaml:"output_file,omitempty" json:"output_file,omitempty"`
-	// EitherStreams also lets solutions use the standard stream of a named file.
-	EitherStreams bool `yaml:"either_streams,omitempty" json:"either_streams,omitempty"`
+	// AllowStdio also lets solutions use standard input/output alongside named files.
+	AllowStdio bool `yaml:"allow_stdio,omitempty" json:"allow_stdio,omitempty"`
 	// Processes is the number of solution copies a communication problem runs at once.
 	Processes int `yaml:"processes,omitempty" json:"processes,omitempty"`
 	// Passes is the most runs of a multi-pass problem's solution on a test; the jury asks for each next one with nextpass.in.
 	Passes int `yaml:"passes,omitempty" json:"passes,omitempty"`
 	// SolutionName is the module or class name under which graders import the solution.
 	SolutionName string `yaml:"solution_name,omitempty" json:"solution_name,omitempty"`
+	// Checker names a built-in system checker (e.g. wcmp); author packages need no file under checkers/.
+	Checker string `yaml:"checker,omitempty" json:"checker,omitempty"`
 	// MainSolution names the solutions/ file whose output answers tests without an answer.
-	MainSolution string                 `yaml:"main_solution,omitempty" json:"main_solution,omitempty"`
-	Solutions    map[string]Expectation `yaml:"solutions,omitempty" json:"solutions,omitempty"`
+	MainSolution string `yaml:"main_solution,omitempty" json:"main_solution,omitempty"`
 	// System library files have no package copy; Gate provides them under lib/ names.
 	SystemLibrary []string `yaml:"system_library,omitempty" json:"system_library,omitempty"`
+	// Statements holds per-language statement metadata (title overrides and PDF assets).
+	Statements map[string]Statement `yaml:"statements,omitempty" json:"statements,omitempty"`
+	// Testset is the root group; only it is unnamed.
+	Testset   Group                  `yaml:"testset" json:"testset"`
+	Solutions map[string]Expectation `yaml:"solutions,omitempty" json:"solutions,omitempty"`
+	Sources   map[string]Source      `yaml:"sources,omitempty" json:"sources,omitempty"`
+}
+
+// Statement holds per-language statement metadata; section files live under statements/<language>/*.tex.
+type Statement struct {
+	// Title overrides Problem.Title for this statement language.
+	Title string `yaml:"title,omitempty" json:"title,omitempty"`
+	// PDF names an asset holding the whole statement as a PDF.
+	PDF string `yaml:"pdf,omitempty" json:"pdf,omitempty"`
 }
 
 // Limits omit TimeMs when TimeRule derives it; a built package always has it.
@@ -67,17 +75,17 @@ type Group struct {
 
 // A built package holds every input and answer as a file; Generate and Solution stay the source on import.
 type Test struct {
-	Points  points.Value `yaml:"points" json:"points"`
+	Points  points.Value `yaml:"points,omitempty" json:"points,omitempty"`
 	Ordinal int          `yaml:"ordinal,omitempty" json:"ordinal,omitempty"`
 	// Input names a file under tests/.
 	Input string `yaml:"input,omitempty" json:"input,omitempty"`
 	// Generate is a generator command; | connects generators.
 	Generate string `yaml:"generate,omitempty" json:"generate,omitempty"`
-	// File names the file the generator run writes as the input, instead of its standard output.
-	File   string `yaml:"file,omitempty" json:"file,omitempty"`
-	Answer string `yaml:"answer,omitempty" json:"answer,omitempty"`
-	// Solution names the solutions/ file whose output is the answer.
-	Solution string `yaml:"solution,omitempty" json:"solution,omitempty"`
+	// GenerateFile names the file the generator run writes as the input, instead of its standard output.
+	GenerateFile string `yaml:"generate_file,omitempty" json:"generate_file,omitempty"`
+	Answer       string `yaml:"answer,omitempty" json:"answer,omitempty"`
+	// AnswerSolution names the solutions/ file whose output is the answer.
+	AnswerSolution string `yaml:"answer_solution,omitempty" json:"answer_solution,omitempty"`
 	Sample   bool   `yaml:"sample,omitempty" json:"sample,omitempty"`
 	// Pretest tests judge contest submissions until the contest ends.
 	Pretest bool `yaml:"pretest,omitempty" json:"pretest,omitempty"`
@@ -145,10 +153,7 @@ func (g *Group) walk(yield func(*Group) bool) bool {
 
 // An absent language uses the file extension to suggest a configuration.
 type Source struct {
-	Language      string            `yaml:"language,omitempty" json:"language,omitempty"`
-	DependencyMap map[string]string `yaml:"dependency_map,omitempty" json:"dependency_map,omitempty"`
-	// Standard names a system checker that replaces this checker file on import.
-	Standard string `yaml:"standard,omitempty" json:"standard,omitempty"`
+	Language string `yaml:"language,omitempty" json:"language,omitempty"`
 	// AutoUpdate on a system library file: true replaces its text with the current system file.
 	AutoUpdate *bool `yaml:"auto_update,omitempty" json:"auto_update,omitempty"`
 	// Adapter names the system adapter, under AdapterFolder, that runs this checker, interactor or validator.

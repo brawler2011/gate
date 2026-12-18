@@ -66,7 +66,7 @@ func ProgramPath(languages *sandbox.Config, role, name, language string) string 
 // Layout writes every test from objects, or, when built is set, from the files the build produced.
 func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltTest) (*Package, error) {
 	p := &Package{Manifest: &gfmt.Problem{FormatVersion: gfmt.FormatVersion, Title: d.Title, Type: d.Type, Grading: d.Grading, MaxScore: d.MaxScore,
-		Limits: gfmt.Limits{MemoryMb: d.MemoryLimitMb, TimeRule: d.TimeRule}, InputFile: d.InputFile, OutputFile: d.OutputFile, EitherStreams: d.EitherStreams, Processes: d.Processes, Passes: d.Passes, SolutionName: d.SolutionName,
+		Limits: gfmt.Limits{MemoryMb: d.MemoryLimitMb, TimeRule: d.TimeRule}, InputFile: d.InputFile, OutputFile: d.OutputFile, AllowStdio: d.EitherStreams, Processes: d.Processes, Passes: d.Passes, SolutionName: d.SolutionName,
 		Sources: map[string]gfmt.Source{}, Solutions: map[string]gfmt.Expectation{}}}
 	p.names = map[string]string{}
 	m := p.Manifest
@@ -95,7 +95,8 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 		return strings.TrimPrefix(path, gfmt.RoleFolder(role)+"/")
 	}
 	if c := d.Checker; c != nil {
-		source := gfmt.Source{Standard: c.Standard, Adapter: c.Adapter, Args: c.Args}
+		m.Checker = c.Standard
+		source := gfmt.Source{Adapter: c.Adapter, Args: c.Args}
 		for i, t := range c.Tests {
 			name := fmt.Sprintf("checker/%02d", i+1)
 			test := gfmt.ProgramTest{Input: p.object(name, t.Input), Output: p.object(name+".o", t.Output), Answer: p.object(name+".a", t.Answer), Verdict: t.Verdict, Points: t.Points}
@@ -153,25 +154,17 @@ func Layout(d model.Draft, languages *sandbox.Config, built map[uuid.UUID]BuiltT
 	files(gfmt.LibraryFolder, d.Library)
 	for folder, files := range map[string][]model.DraftFile{gfmt.GraderFolder: d.Graders, gfmt.AttachmentFolder: d.Attachments} {
 		for _, f := range files {
-			path := folder + "/" + f.Name
-			if built != nil && folder == gfmt.GraderFolder {
-				m.Sources[path] = gfmt.Source{}
-			}
-			p.files = append(p.files, file{name: path, text: f.Content})
+			p.files = append(p.files, file{name: folder + "/" + f.Name, text: f.Content})
 		}
 	}
 	for _, s := range d.Statements {
-		if s.Title != "" {
-			if m.Titles == nil {
-				m.Titles = map[string]string{}
+		if s.Title != "" || s.PDF != "" {
+			if m.Statements == nil {
+				m.Statements = map[string]gfmt.Statement{}
 			}
-			m.Titles[s.Language] = s.Title
+			m.Statements[s.Language] = gfmt.Statement{Title: s.Title, PDF: s.PDF}
 		}
 		if s.PDF != "" {
-			if m.StatementPDFs == nil {
-				m.StatementPDFs = map[string]string{}
-			}
-			m.StatementPDFs[s.Language] = s.PDF
 			if s.Tutorial != "" {
 				p.files = append(p.files, file{name: gfmt.StatementPath(s.Language, "tutorial"), text: s.Tutorial})
 			}
@@ -249,7 +242,7 @@ func (p *Package) tests(d model.Draft, solutions map[string]string, built map[uu
 			for i, step := range t.Input.Steps {
 				steps[i] = append([]string{step.Generator}, step.Args...)
 			}
-			test.Generate, test.File = spec.FormatCommand(steps), t.Input.File
+			test.Generate, test.GenerateFile = spec.FormatCommand(steps), t.Input.File
 		}
 		switch {
 		case isBuilt:
@@ -258,7 +251,7 @@ func (p *Package) tests(d model.Draft, solutions map[string]string, built map[uu
 			test.Input = p.object(name, *t.Input.ObjectID)
 		}
 		if t.Answer.Mode == "generated" && t.Answer.Solution != nil {
-			test.Solution = solutions[*t.Answer.Solution]
+			test.AnswerSolution = solutions[*t.Answer.Solution]
 		}
 		switch {
 		case isBuilt:

@@ -1,7 +1,10 @@
 package gfmt
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"path"
@@ -19,14 +22,19 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		return nil, err
 	}
 	var manifest *Problem
-	if err := yaml.Unmarshal(data, &manifest); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&manifest); err != nil && !errors.Is(err, io.EOF) {
 		return nil, spec.Syntax("problem.yaml", err)
 	}
 	if manifest == nil {
 		return nil, spec.Fail(pkg.ErrPackageSyntax, "problem.yaml", "", "problem.yaml must contain a mapping")
 	}
+	if manifest.FormatVersion != FormatVersion {
+		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", manifest.FormatVersion, "unsupported gfmt format_version %q (expected %q)", manifest.FormatVersion, FormatVersion)
+	}
 	p := &spec.Problem{Title: manifest.Title, Type: manifest.Type, Grading: manifest.Grading, TimeLimitMs: manifest.Limits.TimeMs, MemoryLimitMb: manifest.Limits.MemoryMb, TimeRule: manifest.Limits.TimeRule,
-		InputFile: manifest.InputFile, OutputFile: manifest.OutputFile, EitherStreams: manifest.EitherStreams, Processes: manifest.Processes, Passes: manifest.Passes, SolutionName: manifest.SolutionName}
+		InputFile: manifest.InputFile, OutputFile: manifest.OutputFile, EitherStreams: manifest.AllowStdio, Processes: manifest.Processes, Passes: manifest.Passes, SolutionName: manifest.SolutionName}
 	programs := map[string][]spec.Program{}
 	// owned holds files under a role folder's subfolders by the folder.
 	owned := map[string][]spec.File{}
@@ -42,12 +50,8 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		// Imports take adapters from the system, as they do standard checkers.
 		case rel == "problem.yaml" || folder == TestFolder || folder == AdapterFolder:
 		case folderRole(folder) != "" && name != "" && !strings.Contains(name, "/"):
-			deps, err := dependencies(rel, manifest.Sources[rel])
-			if err != nil {
-				return err
-			}
 			source := manifest.Sources[rel]
-			programs[folder] = append(programs[folder], spec.Program{File: spec.File{Name: name, Path: rel}, Language: source.Language, Dependencies: deps, Standard: source.Standard, Adapter: source.Adapter, Args: source.Args, Groups: source.Groups})
+			programs[folder] = append(programs[folder], spec.Program{File: spec.File{Name: name, Path: rel}, Language: source.Language, Adapter: source.Adapter, Args: source.Args, Groups: source.Groups})
 		case folderRole(folder) != "" && strings.Count(name, "/") == 1:
 			auto := manifest.Sources[rel].AutoUpdate
 			owned[path.Dir(rel)] = append(owned[path.Dir(rel)], spec.File{Name: path.Base(rel), Path: rel, System: auto != nil && *auto, Pinned: auto != nil && !*auto, Kept: true})
@@ -76,13 +80,13 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read package: %w", err)
 	}
-	for _, list := range programs {
+	for folder, list := range programs {
 		for i := range list {
-			folder := ProgramFiles(list[i].Path)
-			if list[i].Standard == "" {
-				list[i].Files = owned[folder]
+			dir := ProgramFiles(list[i].Path)
+			if folder != RoleFolder("checker") || manifest.Checker == "" {
+				list[i].Files = owned[dir]
 			}
-			delete(owned, folder)
+			delete(owned, dir)
 		}
 	}
 	for _, folder := range slices.Sorted(maps.Keys(owned)) {
@@ -95,19 +99,21 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		}
 		p.Library = append(p.Library, spec.File{Name: name, Path: rel, System: true})
 	}
-	for language, pdf := range manifest.StatementPDFs {
-		s := statements[language]
-		if s == nil {
-			s = &spec.Statement{Language: language}
-			statements[language] = s
+	for language, meta := range manifest.Statements {
+		if meta.PDF != "" {
+			s := statements[language]
+			if s == nil {
+				s = &spec.Statement{Language: language}
+				statements[language] = s
+			}
+			s.PDF = meta.PDF
 		}
-		s.PDF = pdf
-	}
-	for language, title := range manifest.Titles {
-		if statements[language] == nil {
-			return nil, spec.Fail(pkg.ErrUnknown, "problem.yaml", language, "title in %s has no statement", language)
+		if meta.Title != "" {
+			if statements[language] == nil {
+				return nil, spec.Fail(pkg.ErrUnknown, "problem.yaml", language, "title in %s has no statement", language)
+			}
+			statements[language].Title = meta.Title
 		}
-		statements[language].Title = title
 	}
 	for _, language := range slices.Sorted(maps.Keys(statements)) {
 		p.Statements = append(p.Statements, *statements[language])
@@ -124,6 +130,23 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	}
 	if p.Checker, err = singleton(RoleFolder("checker"), "checker"); err != nil {
 		return nil, err
+	}
+	if manifest.Checker != "" {
+		if p.Checker == nil {
+			rel := RoleFolder("checker") + "/" + manifest.Checker + ".cpp"
+			source := manifest.Sources[rel]
+			p.Checker = &spec.Program{
+				File:     spec.File{Name: manifest.Checker + ".cpp", Path: rel},
+				Language: source.Language,
+				Standard: manifest.Checker,
+				Args:     source.Args,
+			}
+			if err := programTests(p.Checker, RoleFolder("checker"), source.Tests); err != nil {
+				return nil, err
+			}
+		} else {
+			p.Checker.Standard = manifest.Checker
+		}
 	}
 	if p.Interactor, err = singleton(RoleFolder("interactor"), "interactor"); err != nil {
 		return nil, err
@@ -173,19 +196,6 @@ func programTests(program *spec.Program, folder string, tests []ProgramTest) err
 	return nil
 }
 
-// Programs without explicit dependencies include the whole library.
-func dependencies(rel string, s Source) (map[string]string, error) {
-	if len(s.DependencyMap) == 0 {
-		return nil, nil
-	}
-	for _, source := range s.DependencyMap {
-		if !strings.HasPrefix(source, LibraryFolder+"/") {
-			return nil, spec.Fail(pkg.ErrPackageLayout, rel, source, "dependency %s is outside lib/", source)
-		}
-	}
-	return s.DependencyMap, nil
-}
-
 // Use main_solution, falling back to the first solution expected to pass.
 func mainSolution(main string, solutions []spec.Program) string {
 	if main != "" {
@@ -230,7 +240,7 @@ func convertTest(t Test, generators map[string]string, files map[string]bool) (s
 		if err != nil {
 			return test, err
 		}
-		test.Steps, test.File = steps, t.File
+		test.Steps, test.File = steps, t.GenerateFile
 	}
 	if t.StatementInput != "" {
 		test.StatementInput = TestFolder + "/" + t.StatementInput
@@ -239,8 +249,8 @@ func convertTest(t Test, generators map[string]string, files map[string]bool) (s
 		test.StatementOutput = TestFolder + "/" + t.StatementOutput
 	}
 	switch {
-	case t.Solution != "":
-		test.AnswerSolution = RoleFolder("solution") + "/" + t.Solution
+	case t.AnswerSolution != "":
+		test.AnswerSolution = RoleFolder("solution") + "/" + t.AnswerSolution
 	case t.Answer != "":
 		test.Answer = TestFolder + "/" + t.Answer
 	case t.Generate == "":
