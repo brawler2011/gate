@@ -68,7 +68,7 @@ export const CreateTeamModal = ({orgId}: Props): ReactNode => {
     <>
       <Button
         size="md"
-        radius="md"
+        radius="sm"
         leftSection={<IconPlus size={18} />}
         onClick={open}
       >

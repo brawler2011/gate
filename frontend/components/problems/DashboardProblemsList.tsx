@@ -34,19 +34,17 @@ export const DashboardProblemsList = ({problems}: DashboardProblemsListProps): R
           p="md"
           style={{
             cursor: "pointer",
-            transition: "transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease",
+            transition: "background-color 0.15s ease, border-color 0.15s ease",
           }}
           onClick={() => navigate(`/${problem.organization_login}/problems/${problem.id}`)}
           onMouseEnter={(e) => {
             const el = e.currentTarget;
-            el.style.transform = "translateY(-2px)";
-            el.style.boxShadow = "var(--mantine-shadow-md)";
-            el.style.borderColor = "var(--mantine-color-blue-light-color)";
+            el.style.backgroundColor = "var(--gate-bg-hover)";
+            el.style.borderColor = "var(--gate-border-table-header)";
           }}
           onMouseLeave={(e) => {
             const el = e.currentTarget;
-            el.style.transform = "none";
-            el.style.boxShadow = "none";
+            el.style.backgroundColor = "";
             el.style.borderColor = "";
           }}
         >

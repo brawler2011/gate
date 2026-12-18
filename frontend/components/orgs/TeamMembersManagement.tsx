@@ -8,6 +8,7 @@ import {useEffect, useState} from "react";
 
 import {ChangeRoleModal} from "@/components/contests/ChangeRoleModal";
 import {LinkAnchor} from "@/components/shared";
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
@@ -211,63 +212,65 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
           </Center>
         )}
         {!loading && !error && members.length > 0 && (
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Пользователь</Table.Th>
-                <Table.Th style={{textAlign: "center"}}>Роль</Table.Th>
-                <Table.Th>Добавлен</Table.Th>
-                <Table.Th style={{width: 80}}>Действия</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {members.map((m) => (
-                <Table.Tr key={m.user_id}>
-                  <Table.Td>
-                    <LinkAnchor href={`/@${m.username}`} size="sm" fw={500}>
-                      @{m.username}
-                    </LinkAnchor>
-                  </Table.Td>
-                  <Table.Td style={{textAlign: "center"}}>
-                    <Badge
-                      variant="filled"
-                      color={getRoleDisplay(m.role).color}
-                      tt="none"
-                      size="md"
-                    >
-                      {getRoleDisplay(m.role).label}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm" c="dimmed">
-                      {new Date(m.created_at).toLocaleDateString("ru-RU")}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap="xs" wrap="nowrap">
-                      <ActionIcon
-                        disabled={!m.permissions.change_role}
-                        color="blue"
-                        variant="subtle"
-                        onClick={() => handleEditRole(m)}
-                      >
-                        <IconEdit size={16} />
-                      </ActionIcon>
-                      <ActionIcon
-                        disabled={!m.permissions.remove}
-                        color="red"
-                        variant="subtle"
-                        onClick={() => handleRemove(m.user_id)}
-                        loading={deletingId === m.user_id}
-                      >
-                        <IconTrash size={16} />
-                      </ActionIcon>
-                    </Group>
-                  </Table.Td>
+          <div className={tableClasses.tableContainer}>
+            <Table className={tableClasses.table}>
+              <Table.Thead className={tableClasses.thead}>
+                <Table.Tr>
+                  <Table.Th>Пользователь</Table.Th>
+                  <Table.Th style={{textAlign: "center"}}>Роль</Table.Th>
+                  <Table.Th>Добавлен</Table.Th>
+                  <Table.Th style={{width: 80}}>Действия</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody className={tableClasses.tbody}>
+                {members.map((m) => (
+                  <Table.Tr key={m.user_id}>
+                    <Table.Td>
+                      <LinkAnchor href={`/@${m.username}`} size="sm" fw={500}>
+                        @{m.username}
+                      </LinkAnchor>
+                    </Table.Td>
+                    <Table.Td style={{textAlign: "center"}}>
+                      <Badge
+                        variant="filled"
+                        color={getRoleDisplay(m.role).color}
+                        tt="none"
+                        size="md"
+                      >
+                        {getRoleDisplay(m.role).label}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {new Date(m.created_at).toLocaleDateString("ru-RU")}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap="xs" wrap="nowrap">
+                        <ActionIcon
+                          disabled={!m.permissions.change_role}
+                          color="blue"
+                          variant="subtle"
+                          onClick={() => handleEditRole(m)}
+                        >
+                          <IconEdit size={16} />
+                        </ActionIcon>
+                        <ActionIcon
+                          disabled={!m.permissions.remove}
+                          color="red"
+                          variant="subtle"
+                          onClick={() => handleRemove(m.user_id)}
+                          loading={deletingId === m.user_id}
+                        >
+                          <IconTrash size={16} />
+                        </ActionIcon>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </div>
         )}
         {data && data.pagination.total_pages > 1 && (
           <Pagination value={page} onChange={setPage} total={data.pagination.total_pages} />

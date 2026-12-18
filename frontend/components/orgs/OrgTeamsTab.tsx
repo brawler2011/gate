@@ -1,9 +1,10 @@
-import {ActionIcon, Anchor, Badge, Center, Group, Input, SegmentedControl, Stack, Table, Text} from "@mantine/core";
+import {ActionIcon, Anchor, Badge, Box, Center, Group, Input, SegmentedControl, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconArchive, IconArchiveOff, IconSearch} from "@tabler/icons-react";
 import {useState} from "react";
 import {Link, useRevalidator} from "react-router-dom";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -62,17 +63,18 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="center" wrap="wrap">
+      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
         <Input
           placeholder="Поиск команд..."
           leftSection={<IconSearch size={16} />}
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.currentTarget.value)}
-          radius="md"
+          radius="sm"
           size="md"
           style={{flex: 1, minWidth: 200}}
         />
         <SegmentedControl
+          size="md"
           value={archiveFilter}
           onChange={(v) => setArchiveFilter(v as ArchiveFilter)}
           data={[
@@ -91,57 +93,59 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
           </Text>
         </Center>
       ) : (
-        <Table verticalSpacing="sm" highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Название</Table.Th>
-              <Table.Th>Описание</Table.Th>
-              <Table.Th>Создана</Table.Th>
-              {canManage && <Table.Th w={48} />}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {filteredTeams.map((t) => (
-              <Table.Tr key={t.id}>
-                <Table.Td>
-                  <Group gap="xs">
-                    <Anchor component={Link} to={`/${orgLogin}/teams/${t.id}`} size="sm" fw={500}>
-                      {t.name}
-                    </Anchor>
-                    {t.archived && (
-                      <Badge size="xs" variant="light" color="gray">
-                        Архив
-                      </Badge>
-                    )}
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm" c="dimmed">
-                    {t.description ?? "—"}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm" c="dimmed">
-                    {new Date(t.created_at).toLocaleDateString("ru-RU")}
-                  </Text>
-                </Table.Td>
-                {canManage && (
-                  <Table.Td>
-                    <ActionIcon
-                      variant="subtle"
-                      color={t.archived ? "blue" : "gray"}
-                      loading={updatingId === t.id}
-                      title={t.archived ? "Восстановить из архива" : "В архив"}
-                      onClick={() => void toggleArchive(t)}
-                    >
-                      {t.archived ? <IconArchiveOff size={16} /> : <IconArchive size={16} />}
-                    </ActionIcon>
-                  </Table.Td>
-                )}
+        <Box className={tableClasses.tableContainer}>
+          <Table className={tableClasses.table}>
+            <Table.Thead className={tableClasses.thead}>
+              <Table.Tr>
+                <Table.Th>Название</Table.Th>
+                <Table.Th>Описание</Table.Th>
+                <Table.Th>Создана</Table.Th>
+                {canManage && <Table.Th w={56} />}
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody className={tableClasses.tbody}>
+              {filteredTeams.map((t) => (
+                <Table.Tr key={t.id}>
+                  <Table.Td>
+                    <Group gap="xs">
+                      <Anchor component={Link} to={`/${orgLogin}/teams/${t.id}`} size="sm" fw={500}>
+                        {t.name}
+                      </Anchor>
+                      {t.archived && (
+                        <Badge size="xs" variant="light" color="gray">
+                          Архив
+                        </Badge>
+                      )}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text className={tableClasses.metaCell} style={{whiteSpace: "normal"}}>
+                      {t.description ?? "—"}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text className={tableClasses.dateCell}>
+                      {new Date(t.created_at).toLocaleDateString("ru-RU")}
+                    </Text>
+                  </Table.Td>
+                  {canManage && (
+                    <Table.Td>
+                      <ActionIcon
+                        variant="subtle"
+                        color={t.archived ? "blue" : "gray"}
+                        loading={updatingId === t.id}
+                        title={t.archived ? "Восстановить из архива" : "В архив"}
+                        onClick={() => void toggleArchive(t)}
+                      >
+                        {t.archived ? <IconArchiveOff size={16} /> : <IconArchive size={16} />}
+                      </ActionIcon>
+                    </Table.Td>
+                  )}
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Box>
       )}
     </Stack>
   );

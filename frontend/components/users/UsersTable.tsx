@@ -5,6 +5,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 import {useRevalidator, useNavigate} from "react-router-dom";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {api} from "@/lib/api";
@@ -87,16 +88,9 @@ export const UsersTable = ({users, pagination, page, search, role, onRefresh}: P
 
   return (
     <>
-      <Box
-        style={{
-          border: "1px solid var(--gate-border)",
-          borderRadius: "var(--gate-radius-md)",
-          backgroundColor: "var(--gate-bg-page)",
-          overflow: "hidden",
-        }}
-      >
-        <Table striped highlightOnHover style={{tableLayout: "fixed"}}>
-          <Table.Thead>
+      <Box className={tableClasses.tableContainer}>
+        <Table className={tableClasses.table} style={{tableLayout: "fixed"}}>
+          <Table.Thead className={tableClasses.thead}>
             <Table.Tr>
               <Table.Th style={{width: "25%"}}>Имя пользователя</Table.Th>
               <Table.Th style={{width: "25%"}}>ID</Table.Th>
@@ -105,7 +99,7 @@ export const UsersTable = ({users, pagination, page, search, role, onRefresh}: P
               <Table.Th style={{width: "15%"}}>Действия</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody className={`${tableClasses.tbody} ${tableClasses.tbodyClickable}`}>
             {users.map((user: UserModel) => (
               <Table.Tr
                 key={user.id}

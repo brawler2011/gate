@@ -1,7 +1,8 @@
-import {Pagination, Badge, Card, Center, Skeleton, Stack, Table, Text} from "@mantine/core";
+import {Pagination, Badge, Center, Skeleton, Stack, Table, Text} from "@mantine/core";
 import {IconTrophy} from "@tabler/icons-react";
 import {Link} from "react-router-dom";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
@@ -61,45 +62,47 @@ export const TeamContestsTab = ({teamId}: TeamContestsTabProps): ReactNode => {
   }
 
   return (
-    <Card withBorder padding="md">
-      <Table highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Название контеста</Table.Th>
-            <Table.Th>Статус</Table.Th>
-            <Table.Th style={{textAlign: "center"}}>Видимость</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {contests.map((c) => (
-            <Table.Tr key={c.id}>
-              <Table.Td>
-                <Text
-                  component={Link}
-                  to={`/${c.organization_login}/${c.login || c.id}`}
-                  size="sm"
-                  fw={500}
-                  c="blue"
-                  style={{textDecoration: "none"}}
-                >
-                  {c.title}
-                </Text>
-              </Table.Td>
-              <Table.Td>
-                {getContestStatus(c, dataUpdatedAt)}
-              </Table.Td>
-              <Table.Td style={{textAlign: "center"}}>
-                <Badge variant="light" color={c.visibility === "public" ? "green" : "gray"}>
-                  {c.visibility === "public" ? "Публичный" : "Приватный"}
-                </Badge>
-              </Table.Td>
+    <Stack gap="md">
+      <div className={tableClasses.tableContainer}>
+        <Table className={tableClasses.table}>
+          <Table.Thead className={tableClasses.thead}>
+            <Table.Tr>
+              <Table.Th>Название контеста</Table.Th>
+              <Table.Th>Статус</Table.Th>
+              <Table.Th style={{textAlign: "center"}}>Видимость</Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody className={tableClasses.tbody}>
+            {contests.map((c) => (
+              <Table.Tr key={c.id}>
+                <Table.Td>
+                  <Text
+                    component={Link}
+                    to={`/${c.organization_login}/${c.login || c.id}`}
+                    size="sm"
+                    fw={500}
+                    c="blue"
+                    style={{textDecoration: "none"}}
+                  >
+                    {c.title}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  {getContestStatus(c, dataUpdatedAt)}
+                </Table.Td>
+                <Table.Td style={{textAlign: "center"}}>
+                  <Badge variant="light" color={c.visibility === "public" ? "green" : "gray"}>
+                    {c.visibility === "public" ? "Публичный" : "Приватный"}
+                  </Badge>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </div>
       {data.pagination.total_pages > 1 && (
         <Pagination value={page} onChange={setPage} total={data.pagination.total_pages} />
       )}
-    </Card>
+    </Stack>
   );
 };

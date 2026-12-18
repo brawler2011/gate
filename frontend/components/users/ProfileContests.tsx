@@ -2,6 +2,7 @@ import {Anchor, Badge, Center, Stack, Table, Tabs, Text} from "@mantine/core";
 import {IconTrophy} from "@tabler/icons-react";
 import {Link} from "react-router-dom";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from "@/components/shared/Pagination";
 import {TimeBeautify} from "@/lib/lib";
 
@@ -32,40 +33,42 @@ export const ProfileContests = ({
       <Tabs.Panel value="contests" pt="md">
         {contests.length > 0 ? (
           <>
-            <Table striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Название</Table.Th>
-                  <Table.Th>Видимость</Table.Th>
-                  <Table.Th>Дата создания</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {contests.map((contest) => (
-                  <Table.Tr key={contest.id}>
-                    <Table.Td>
-                      <Anchor component={Link} to={`/${contest.organization_login}/${contest.login || contest.id}`} size="sm">
-                        {contest.title}
-                      </Anchor>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        color={contest.visibility === "public" ? "green" : "gray"}
-                        variant="light"
-                        size="sm"
-                      >
-                        {contest.visibility}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {TimeBeautify(contest.created_at)}
-                      </Text>
-                    </Table.Td>
+            <div className={tableClasses.tableContainer}>
+              <Table className={tableClasses.table}>
+                <Table.Thead className={tableClasses.thead}>
+                  <Table.Tr>
+                    <Table.Th>Название</Table.Th>
+                    <Table.Th>Видимость</Table.Th>
+                    <Table.Th>Дата создания</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+                </Table.Thead>
+                <Table.Tbody className={tableClasses.tbody}>
+                  {contests.map((contest) => (
+                    <Table.Tr key={contest.id}>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/${contest.organization_login}/${contest.login || contest.id}`} size="sm">
+                          {contest.title}
+                        </Anchor>
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          color={contest.visibility === "public" ? "green" : "gray"}
+                          variant="light"
+                          size="sm"
+                        >
+                          {contest.visibility}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {TimeBeautify(contest.created_at)}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </div>
             {contestsPagination && contestsPagination.total_pages > 1 && (
               <Stack align="center" mt="md">
                 <RoutePagination

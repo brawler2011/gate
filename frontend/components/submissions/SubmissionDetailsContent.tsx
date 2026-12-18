@@ -5,6 +5,7 @@ import React, {useState, type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
 import {CodeBlock} from "@/components/shared/CodeBlock";
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {languageName, OUTPUTS_LANGUAGE, useLanguages} from "@/lib/languages";
 import {numberToLetters, ProblemTitle, ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
 
@@ -115,8 +116,9 @@ const TestDataBlock = ({title, data, filename, badgeLabel, badgeColor}: TestData
             fontSize: "12px",
             whiteSpace: "pre-wrap",
             wordBreak: "break-all",
-            backgroundColor: "var(--mantine-color-default-hover)",
-            borderRadius: "var(--mantine-radius-xs)",
+            backgroundColor: "var(--gate-bg-editor)",
+            border: "1px solid var(--gate-border-subtle)",
+            borderRadius: "var(--gate-radius-sm)",
           }}
         >
           {displayData}
@@ -436,24 +438,26 @@ export const SubmissionDetailsContent = ({
           <Title order={4} mb="sm">
             Группы
           </Title>
-          <Table striped withTableBorder verticalSpacing="xs">
-            <TableThead>
-              <TableTr>
-                <TableTh>Группа</TableTh>
-                <TableTh ta="center">Баллы</TableTh>
-              </TableTr>
-            </TableThead>
-            <TableTbody>
-              {scoredGroups.map((g) => (
-                <TableTr key={g.name}>
-                  <TableTd>{g.name}</TableTd>
-                  <TableTd ta="center">
-                    {g.score} / {g.points}
-                  </TableTd>
+          <div className={tableClasses.tableContainer}>
+            <Table className={tableClasses.table}>
+              <TableThead className={tableClasses.thead}>
+                <TableTr>
+                  <TableTh>Группа</TableTh>
+                  <TableTh ta="center">Баллы</TableTh>
                 </TableTr>
-              ))}
-            </TableTbody>
-          </Table>
+              </TableThead>
+              <TableTbody className={tableClasses.tbody}>
+                {scoredGroups.map((g) => (
+                  <TableTr key={g.name}>
+                    <TableTd>{g.name}</TableTd>
+                    <TableTd ta="center">
+                      {g.score} / {g.points}
+                    </TableTd>
+                  </TableTr>
+                ))}
+              </TableTbody>
+            </Table>
+          </div>
         </Card>
       )}
 
@@ -462,49 +466,47 @@ export const SubmissionDetailsContent = ({
           <Group justify="space-between" mb="sm">
             <Title order={4}>Протокол тестирования ({tests.length} тестов)</Title>
           </Group>
-          <ScrollArea.Autosize mah={300} type="auto">
-            <Table striped highlightOnHover withTableBorder verticalSpacing="xs">
-              <TableThead>
-                <TableTr>
-                  <TableTh ta="center" style={{width: 60}}>#</TableTh>
-                  <TableTh ta="center">Вердикт</TableTh>
-                  {scoredTests && <TableTh ta="center">Баллы</TableTh>}
-                  <TableTh ta="center">Время</TableTh>
-                  <TableTh ta="center">Память</TableTh>
-                </TableTr>
-              </TableThead>
-              <TableTbody>
-                {tests.map((t) => {
-                  const isOk = t.verdict === "OK" || t.verdict === "AC" || t.verdict === "Accepted";
-                  const isFailed = failedDetails?.test_index === t.test_index;
-                  return (
-                    <TableTr
-                      key={t.test_index}
-                      style={
-                        isFailed
-                          ? {backgroundColor: "rgba(255, 0, 0, 0.08)", fontWeight: 600}
-                          : undefined
-                      }
-                    >
-                      <TableTd ta="center">{t.test_index}{t.sample ? " (пример)" : ""}</TableTd>
-                      <TableTd ta="center">
-                        <Badge
-                          size="sm"
-                          color={isOk ? "green" : "red"}
-                          variant={isOk ? "light" : "filled"}
-                        >
-                          {t.verdict}
-                        </Badge>
-                      </TableTd>
-                      {scoredTests && <TableTd ta="center">{t.points ?? "—"}</TableTd>}
-                      <TableTd ta="center">{t.time_ms} ms</TableTd>
-                      <TableTd ta="center">{t.memory_kb} КБ</TableTd>
-                    </TableTr>
-                  );
-                })}
-              </TableTbody>
-            </Table>
-          </ScrollArea.Autosize>
+          <div className={tableClasses.tableContainer}>
+            <ScrollArea.Autosize mah={300} type="auto">
+              <Table className={tableClasses.table}>
+                <TableThead className={tableClasses.thead}>
+                  <TableTr>
+                    <TableTh ta="center" style={{width: 60}}>#</TableTh>
+                    <TableTh ta="center">Вердикт</TableTh>
+                    {scoredTests && <TableTh ta="center">Баллы</TableTh>}
+                    <TableTh ta="center">Время</TableTh>
+                    <TableTh ta="center">Память</TableTh>
+                  </TableTr>
+                </TableThead>
+                <TableTbody className={tableClasses.tbody}>
+                  {tests.map((t) => {
+                    const isOk = t.verdict === "OK" || t.verdict === "AC" || t.verdict === "Accepted";
+                    const isFailed = failedDetails?.test_index === t.test_index;
+                    return (
+                      <TableTr
+                        key={t.test_index}
+                        style={isFailed ? {fontWeight: 600} : undefined}
+                      >
+                        <TableTd ta="center">{t.test_index}{t.sample ? " (пример)" : ""}</TableTd>
+                        <TableTd ta="center">
+                          <Badge
+                            size="sm"
+                            color={isOk ? "green" : "red"}
+                            variant={isOk ? "light" : "filled"}
+                          >
+                            {t.verdict}
+                          </Badge>
+                        </TableTd>
+                        {scoredTests && <TableTd ta="center">{t.points ?? "—"}</TableTd>}
+                        <TableTd ta="center">{t.time_ms} ms</TableTd>
+                        <TableTd ta="center">{t.memory_kb} КБ</TableTd>
+                      </TableTr>
+                    );
+                  })}
+                </TableTbody>
+              </Table>
+            </ScrollArea.Autosize>
+          </div>
         </Card>
       )}
 

@@ -5,13 +5,13 @@ import {useQuery} from "@tanstack/react-query";
 import {useEffect, useRef, useState} from "react";
 import {useNavigate, useSearchParams} from "react-router-dom";
 
+import classes from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {api, unwrap} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
-import classes from "./AdminPage.module.css";
 import {DeleteProblemModal} from "./DeleteProblemModal";
 
 import type {ProblemsListItemModel} from "@/contracts/core/v1/schema";

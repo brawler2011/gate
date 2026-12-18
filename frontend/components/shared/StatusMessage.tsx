@@ -63,7 +63,7 @@ export const StatusMessage = ({
     >
       <Group gap="sm" justify="center" wrap="nowrap">
         <Icon size={18} color={iconColor} />
-        <Text size="sm" c="white" fw={500}>
+        <Text size="sm" fw={500}>
           {message}
         </Text>
       </Group>

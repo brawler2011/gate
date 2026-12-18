@@ -1,8 +1,9 @@
 "use client";
 
-import {Loader, Paper, Table, Text, Tooltip} from "@mantine/core";
+import {Loader, Table, Text, Tooltip} from "@mantine/core";
 import {useContext, useState} from "react";
 
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {SubmissionsHighlights} from "@/contexts/SubmissionsProvider";
 import {ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
 
@@ -71,21 +72,16 @@ export const RecentSubmissionsTable = ({
 
   return (
     <>
-      <Paper
-        radius="md"
-        p={0}
-        withBorder
-        style={{width: "100%", overflow: "hidden"}}
-      >
-        <Table verticalSpacing={6} horizontalSpacing="sm" fz="sm" striped highlightOnHover className={styles.table}>
-          <Table.Thead>
+      <div className={tableClasses.tableContainer} style={{width: "100%"}}>
+        <Table className={tableClasses.table}>
+          <Table.Thead className={tableClasses.thead}>
             <Table.Tr>
               <Table.Th ta="center">Дата отправки</Table.Th>
               <Table.Th ta="center">Статус</Table.Th>
               {showScore && <Table.Th ta="center">Баллы</Table.Th>}
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody className={tableClasses.tbody}>
             {submissions.map((submission) => (
               <Table.Tr
                 key={submission.id}
@@ -107,7 +103,7 @@ export const RecentSubmissionsTable = ({
             ))}
           </Table.Tbody>
         </Table>
-      </Paper>
+      </div>
 
       <SubmissionDetailsModal
         submissionId={selectedSubmissionId}

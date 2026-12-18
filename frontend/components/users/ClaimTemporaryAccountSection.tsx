@@ -72,7 +72,7 @@ export const ClaimTemporaryAccountSection = (): ReactNode => {
   };
 
   return (
-    <Paper shadow="sm" p="lg" radius="md">
+    <Paper withBorder p="lg" radius="md">
       <Stack gap="md">
         <Group justify="space-between" align="center">
           <div>

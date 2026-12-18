@@ -48,11 +48,11 @@ const GRAPHITE_DARK = [
   "#111317",
 ] as const;
 
-// Eliminate dimmed transparent colored fills (Mantine default `light` variant)
-// in favor of crisp neutral surfaces with 1px hairline borders and clean text.
+// Eliminate dimmed transparent colored fills (Mantine `light`) and loud colored
+// outlines (`outline`) in favor of crisp neutral surfaces with 1px borders.
 const variantColorResolver: VariantColorsResolver = (input) => {
   const defaultResolved = defaultVariantColorsResolver(input);
-  if (input.variant === "light") {
+  if (input.variant === "light" || input.variant === "outline") {
     const parsed = parseThemeColor({
       color: input.color || input.theme.primaryColor,
       theme: input.theme,

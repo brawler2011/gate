@@ -296,18 +296,21 @@ export const ContestFoldersPanel = ({
   return (
     <Paper withBorder radius="md" p="xs">
       <Stack gap={2}>
-        <Group justify="space-between" align="center" px={8} py={4}>
+        <Group justify="space-between" align="center" pl={10} pr={0} py={0} style={{minHeight: 32}}>
           <Text size="xs" fw={600} c="dimmed">
             Папки
           </Text>
           {org.permissions.create && (
             <ActionIcon
-              size="sm"
+              w={34}
+              h={32}
+              radius="sm"
               variant="subtle"
+              color="gray"
               title="Создать папку"
               onClick={() => setCreateOpen(true)}
             >
-              <IconFolderPlus size={15} />
+              <IconFolderPlus size={16} />
             </ActionIcon>
           )}
         </Group>

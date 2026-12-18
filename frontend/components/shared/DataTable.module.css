@@ -35,8 +35,11 @@
 }
 
 .tbody tr {
-  cursor: pointer;
   transition: background-color 110ms ease;
+}
+
+.tbodyClickable tr {
+  cursor: pointer;
 }
 
 .tbody tr:nth-child(even) {
@@ -57,4 +60,23 @@
   color: var(--gate-text-secondary);
   font-size: 13.5px;
   white-space: nowrap;
+}
+
+.dateCell {
+  color: var(--gate-text-secondary);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.authorBadge {
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.authorBadge:hover {
+  opacity: 0.8;
+}
+
+.actionsCell {
+  width: 80px;
 }

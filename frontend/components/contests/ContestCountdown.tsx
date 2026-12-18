@@ -64,14 +64,12 @@ export const ContestCountdown = ({startTime, title}: ContestCountdownProps): Rea
 
   return (
     <Paper
-      shadow="md"
-      radius="lg"
+      radius="md"
       p="xl"
       withBorder
       style={{
-        background: "rgba(255, 255, 255, 0.02)",
-        backdropFilter: "blur(8px)",
-        border: "1px solid var(--mantine-color-default-border)",
+        background: "var(--gate-bg-page)",
+        border: "1px solid var(--gate-border)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -118,7 +116,6 @@ const TimeBlock = ({value, label}: TimeBlockProps) => {
   return (
     <Stack gap={4} align="center" style={{minWidth: "60px"}}>
       <Paper
-        shadow="xs"
         radius="md"
         p="xs"
         withBorder
@@ -127,7 +124,7 @@ const TimeBlock = ({value, label}: TimeBlockProps) => {
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          background: "var(--mantine-color-body)",
+          background: "var(--gate-bg-surface)",
         }}
       >
         <Text size="2rem" fw={700} style={{fontFamily: "monospace", lineHeight: 1}}>

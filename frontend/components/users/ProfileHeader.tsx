@@ -29,7 +29,7 @@ export const ProfileHeader = (props: ProfileHeaderProps): ReactNode => {
   const isExpired = props.expiresAt ? new Date(props.expiresAt) < new Date() : false;
 
   return (
-    <Paper shadow="sm" p="lg" radius="md">
+    <Paper withBorder p="lg" radius="md">
       <Group align="flex-start" gap="xl">
         <Avatar size={72} radius="xl" color={APP_COLORS.users}>
           {initials}

@@ -370,10 +370,10 @@ export const NotificationsClient = (): ReactNode => {
                   style={{
                     backgroundColor: notif.is_read
                       ? undefined
-                      : "var(--mantine-color-blue-light)",
-                    borderColor: notif.is_read
+                      : "var(--gate-bg-surface)",
+                    borderLeft: notif.is_read
                       ? undefined
-                      : "var(--mantine-color-blue-light-color)",
+                      : "3px solid var(--gate-accent)",
                     transition: "all 0.15s ease",
                   }}
                 >
@@ -384,7 +384,8 @@ export const NotificationsClient = (): ReactNode => {
                         h={36}
                         style={{
                           borderRadius: "50%",
-                          backgroundColor: "var(--mantine-color-default)",
+                          backgroundColor: "var(--gate-bg-surface-subtle)",
+                          border: "1px solid var(--gate-border-subtle)",
                           flexShrink: 0,
                         }}
                       >
