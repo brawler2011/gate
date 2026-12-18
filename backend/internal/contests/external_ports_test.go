@@ -9,16 +9,13 @@ import (
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
-	"github.com/brawler2011/gate/backend/pkg/points"
 )
 
 type ContestsRepo interface {
-	GetContestScoreboardSubmissions(context.Context, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error)
-	GetVirtualScoreboardSubmissions(context.Context, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error)
-	ListVirtualRuns(context.Context, uuid.UUID) ([]contestsmodel.VirtualRun, error)
+	GetScoreboardSubmissions(context.Context, contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error)
+	ListVirtualRuns(context.Context, uuid.UUID, *uuid.UUID) ([]contestsmodel.VirtualRun, error)
 	CreateVirtualRun(context.Context, uuid.UUID, contestsmodel.VirtualRun) error
 	FinishVirtualRun(context.Context, uuid.UUID, uuid.UUID, time.Time) error
-	GetUserScoreboardSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error)
 	CreateContest(ctx context.Context, params *contestsmodel.CreateContestParams) error
 	GetContest(ctx context.Context, id uuid.UUID) (contestsmodel.Contest, error)
 	GetContestByLogin(ctx context.Context, orgID uuid.UUID, login string) (contestsmodel.Contest, error)
@@ -34,7 +31,7 @@ type ContestsRepo interface {
 	CreateContestProblem(ctx context.Context, c contestsmodel.ContestProblemCreation) error
 	GetContestProblem(ctx context.Context, c contestsmodel.ContestProblemGet) (contestsmodel.ContestProblem, error)
 	UpdateContestProblemPackage(ctx context.Context, contestId, problemId, packageId uuid.UUID) error
-	UpdateContestProblemPoints(ctx context.Context, contestID, problemID uuid.UUID, value points.Value) error
+	UpdateContestProblemSettings(ctx context.Context, contestID, problemID uuid.UUID, patch contestsmodel.ContestProblemPatch) error
 	DeleteContestProblem(ctx context.Context, c contestsmodel.ContestProblemDeletion) error
 	ReorderContestProblems(ctx context.Context, contestId uuid.UUID, problems []contestsmodel.ContestProblemReorderItem) error
 

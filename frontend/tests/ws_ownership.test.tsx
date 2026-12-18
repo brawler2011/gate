@@ -75,7 +75,7 @@ it("uses one contest socket and one notification while refreshing only the affec
 
 it("loads one scoreboard snapshot per socket connection", async () => {
   renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
-    initialScoreboard={{contest_id: "contest", contest_login: "round", organization_login: "org", penalty_per_attempt: 20,
+    initialScoreboard={{contest_id: "contest", contest_login: "round", organization_login: "org", show_last_accepted: false, penalty_per_attempt: 20,
       ranking: "icpc", tie_break: "shared", items: [], problems: [], is_frozen: false}} />);
   await act(flushMicrotasks);
   expect(fetch).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ it("keeps the monitor socket while loading each selected snapshot once", async (
   fetch.mockImplementation(Object.assign(async () => Response.json({items: [], problems: [], is_frozen: true}),
     {preconnect: () => {}}));
   const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest" isManager
-    initialScoreboard={{contest_id: "contest", contest_login: "round", organization_login: "org", penalty_per_attempt: 20,
+    initialScoreboard={{contest_id: "contest", contest_login: "round", organization_login: "org", show_last_accepted: false, penalty_per_attempt: 20,
       ranking: "icpc", tie_break: "shared", items: [], problems: [], is_frozen: true}} />);
   await act(flushMicrotasks);
   const socket = TestWebSocket.instances[0];
@@ -148,13 +148,9 @@ it("updates a cached monitor while its table is unmounted without HTTP", async (
     fireEvent.click(view.getByRole('button', {name: 'Toggle monitor'}));
     username = "New participant";
     await act(async () => TestWebSocket.instances[0].message({event_type: "scoreboard.updated",
-      payload: {user_id: "user", unfrozen: false, replace: false, scoreboard: {contest_id: "contest",
-        is_frozen: false, problems: [], items: [{user_id: "user", username, problems_solved: 0,
-          total_penalty: 0, problem_results: []}]}}}));
-    expect(fetch).toHaveBeenCalledTimes(2);
+      payload: {contest_id: "contest"}}));
     fireEvent.click(view.getByRole('button', {name: 'Toggle monitor'}));
     await waitFor(() => expect(view.getByText(username)).toBeTruthy());
-    expect(fetch).toHaveBeenCalledTimes(2);
     expect(TestWebSocket.instances).toHaveLength(1);
   } finally {
     view.unmount(); client.clear();

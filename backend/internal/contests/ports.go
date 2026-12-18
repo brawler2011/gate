@@ -11,8 +11,7 @@ import (
 
 type ContestsRepo interface {
 	// History rows group by user and problem, chronologically within each group.
-	GetContestScoreboardSubmissions(context.Context, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error)
-	GetUserScoreboardSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error)
+	GetScoreboardSubmissions(context.Context, contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error)
 	GetContest(ctx context.Context, id uuid.UUID) (contestsmodel.Contest, error)
 	GetContestByOrgLoginAndContestLogin(ctx context.Context, orgLogin, contestLogin string) (contestsmodel.Contest, error)
 	GetContestMember(ctx context.Context, c *contestsmodel.ContestPermissionGet) (contestsmodel.ContestMember, error)
@@ -26,9 +25,7 @@ type ContestsRepo interface {
 	GetContestTeams(context.Context, uuid.UUID) ([]contestsmodel.ContestTeam, error)
 	ListContests(context.Context, contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error)
 	ListContestMembers(context.Context, contestsmodel.ParticipantsFilter) (*contestsmodel.ContestMembersList, error)
-	ListVirtualRuns(context.Context, uuid.UUID) ([]contestsmodel.VirtualRun, error)
-	// Rows group by user and problem, chronologically within each group.
-	GetVirtualScoreboardSubmissions(context.Context, uuid.UUID) ([]contestsmodel.ScoreboardSubmission, error)
+	ListVirtualRuns(context.Context, uuid.UUID, *uuid.UUID) ([]contestsmodel.VirtualRun, error)
 }
 
 type NotificationsUC interface {

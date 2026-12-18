@@ -79,12 +79,21 @@ func (r *SubmissionsRepo) UpdateSubmission(ctx context.Context, id uuid.UUID, up
 		return submissionsmodel.SubmissionChange{}, dbError("marshal test details", err)
 	}
 
+	var subtaskScores []int64
+	if len(testDetails.Subtasks) > 0 {
+		subtaskScores = make([]int64, len(testDetails.Subtasks))
+		for i, score := range testDetails.Subtasks {
+			subtaskScores[i] = int64(score)
+		}
+	}
+
 	params := sqlc.UpdateSubmissionParams{
-		State:       update.State,
-		Score:       update.Score,
-		TestDetails: detailsBytes,
-		Pretests:    update.Pretests,
-		ID:          id,
+		State:         update.State,
+		Score:         update.Score,
+		TestDetails:   detailsBytes,
+		SubtaskScores: subtaskScores,
+		Pretests:      update.Pretests,
+		ID:            id,
 	}
 	change, err := r.queries.UpdateSubmission(ctx, params)
 	if err != nil {

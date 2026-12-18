@@ -61,7 +61,6 @@ type ContestFilter struct {
 type SubmissionsFilter struct {
 	audience  access.ContestAudience
 	owner     *uuid.UUID
-	board     scoreboardConfig
 	ContestId *uuid.UUID
 	UserId    *uuid.UUID
 	ProblemId *uuid.UUID
@@ -85,9 +84,6 @@ func metaMatches(meta *submissionsmodel.SubmissionEventMeta, filter *Submissions
 }
 
 func (f *SubmissionsFilter) Matches(event *WrappedEvent) bool {
-	if event.boardOnly {
-		return f.ContestId != nil && *f.ContestId == *event.submissionMeta.ContestId
-	}
 	return event.submissionMeta != nil && metaMatches(event.submissionMeta, f)
 }
 
@@ -157,8 +153,6 @@ func (s *Observer) HandleSubmissions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub := s.hub.subscribe(filter)
-	s.hub.trackScoreboard(filter)
-	defer s.hub.releaseScoreboard(filter.ContestId)
 	s.serve(w, r, sub.subscription, grant)
 }
 

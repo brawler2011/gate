@@ -8,18 +8,13 @@ import (
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
-	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
 
 type WrappedEvent struct {
-	submissionMeta     *submissionsmodel.SubmissionEventMeta
-	projectionContest  *contestsmodel.Contest
-	projections        map[access.ContestAudience]*frames
-	boardOnly          bool
-	EventType          string
-	scoreboardPublic   []byte
-	scoreboardUnfrozen []byte
+	submissionMeta *submissionsmodel.SubmissionEventMeta
+	projections    map[access.ContestAudience]*frames
+	EventType      string
 }
 
 type Subscriber struct {
@@ -28,17 +23,14 @@ type Subscriber struct {
 }
 
 type Hub struct {
-	contests     ContestReader
-	scoreboard   Scoreboard
-	scoreboardMu sync.Mutex
-	boards       map[uuid.UUID]*trackedBoard
-	subscribers  map[uuid.UUID]*Subscriber
-	mu           sync.RWMutex
+	contests    ContestReader
+	subscribers map[uuid.UUID]*Subscriber
+	mu          sync.RWMutex
 }
 
-func NewHub(contests ContestReader, scoreboard Scoreboard) *Hub {
+func NewHub(contests ContestReader) *Hub {
 	return &Hub{
-		contests: contests, scoreboard: scoreboard, boards: make(map[uuid.UUID]*trackedBoard),
+		contests:    contests,
 		subscribers: make(map[uuid.UUID]*Subscriber),
 	}
 }
@@ -53,9 +45,6 @@ func (h *Hub) Handle(ctx context.Context, eventType string, event submissionEven
 	recipients := h.recipients(wrapped)
 	if len(recipients) == 0 {
 		return nil
-	}
-	if err := h.projectScoreboard(ctx, wrapped); err != nil {
-		return err
 	}
 	if err := h.projectFrames(ctx, wrapped, event); err != nil {
 		return err
@@ -129,7 +118,7 @@ func (event *WrappedEvent) broadcast(recipients []*Subscriber) {
 			own.payload = event.projections[access.AudienceOwn].payload
 			out = &own
 		}
-		if len(out.payload) == 0 && len(out.public) == 0 && len(out.live) == 0 {
+		if len(out.payload) == 0 && len(out.scoreboard) == 0 {
 			continue
 		}
 		if !sub.enqueue(out) {

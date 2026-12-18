@@ -1,4 +1,5 @@
 import {Box, Container, NavLink, Paper, Stack, Text, Title} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import React, {type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
@@ -10,6 +11,7 @@ import {api} from "@/lib/api";
 import {CONTEST_SIDEBAR_LEFT_WIDTH, CONTEST_SIDEBAR_RIGHT_WIDTH} from "@/lib/constants";
 import {useContestLanguages} from "@/lib/languages";
 import {numberToLetters} from "@/lib/lib";
+import {problemMessage} from "@/lib/problemText";
 
 import type {ContestModel, ContestProblemListItemModel, ContestProblemModel, SubmissionsListItemModel, UserModel} from "@/contracts/core/v1/schema";
 
@@ -60,7 +62,7 @@ const Task = ({
     });
 
     if (error) {
-      console.error("Failed to create submission:", error);
+      notifications.show({title: "Решение не отправлено", message: problemMessage(error, "Не удалось отправить решение"), color: "red"});
       return null;
     }
 
@@ -176,7 +178,8 @@ const Task = ({
                 ) : (
                   <CreateSubmissionForm languages={languages} onSubmit={onSubmit} disabled={!task.permissions.submit} />
                 )}
-                {!task.permissions.submit && !contest.enable_upsolving && ended && (
+                {task.disabled && <Text size="sm" c="dimmed">Приём посылок по этой задаче временно отключён</Text>}
+                {!task.disabled && !task.permissions.submit && !contest.enable_upsolving && ended && (
                   <Text size="sm" c="dimmed" mt="xs">Контест завершён, дорешивание отключено</Text>
                 )}
               </Paper>

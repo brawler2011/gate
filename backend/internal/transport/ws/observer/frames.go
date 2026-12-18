@@ -12,7 +12,7 @@ import (
 )
 
 // A queue entry contains only the frames authorized for its recipient.
-type frames struct{ payload, public, live []byte }
+type frames struct{ payload, scoreboard []byte }
 
 func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissionEvent) error {
 	meta := e.submissionMeta
@@ -28,23 +28,40 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 	if h.contests == nil {
 		return pkg.ErrInternal
 	}
-	var c contestsmodel.Contest
-	if e.projectionContest != nil {
-		c = *e.projectionContest
-	} else {
-		var err error
-		c, err = h.contests.GetContest(ctx, *meta.ContestId)
+	c, err := h.contests.GetContest(ctx, *meta.ContestId)
+	if err != nil {
+		return err
+	}
+	now := m.ReadTime(ctx)
+	frozen := c.IsFrozenAt(now)
+	freezeTime := c.GetFreezeTime()
+	postFreeze := frozen && ((freezeTime != nil && !meta.CreatedAt.Before(*freezeTime)) ||
+		(freezeTime == nil && c.Settings.FreezeStatus == contestsmodel.FreezeStatusFrozen))
+
+	disqualified := false
+	if completed, ok := event.(*submissionsmodel.SubmissionCompletedEvent); ok {
+		disqualified = completed.State == submissionsmodel.Disqualified
+	}
+
+	publicSignal := meta.Kind == submissionsmodel.KindContest &&
+		((e.EventType == submissionsmodel.SubmissionEventCompleted && (!postFreeze || (disqualified && !c.Settings.FreezeHidesAttempts))) ||
+			(e.EventType == submissionsmodel.SubmissionEventCreated && postFreeze && !c.Settings.FreezeHidesAttempts))
+	liveSignal := meta.Kind == submissionsmodel.KindContest &&
+		e.EventType == submissionsmodel.SubmissionEventCompleted
+
+	var scoreboardFrame []byte
+	if publicSignal || liveSignal {
+		scoreboardFrame, err = scoreboardInvalidatedFrame(*meta.ContestId)
 		if err != nil {
 			return err
 		}
 	}
-	now := m.ReadTime(ctx)
 	for audience := range e.projections {
 		permissions := audience.EventPermissions(access.ContestFacts{Contest: c, Now: now}, meta.Kind == submissionsmodel.KindVirtual)
 		projection := &frames{}
-		if !e.boardOnly && permissions.Submissions {
+		if permissions.Submissions {
 			view := submissions.VisibilityFromGrant(permissions.Grant)
-			if audience != access.AudienceOwn && !permissions.Unfrozen && c.IsFrozenAt(now) {
+			if audience != access.AudienceOwn && !permissions.Unfrozen && frozen {
 				view.Hide()
 			}
 			payload, err := projectSubmission(e.EventType, event, view)
@@ -53,10 +70,9 @@ func (h *Hub) projectFrames(ctx context.Context, e *WrappedEvent, event submissi
 			}
 			projection.payload = payload
 		}
-		if permissions.Scoreboard {
-			projection.public = e.scoreboardPublic
-			if permissions.Unfrozen {
-				projection.live = e.scoreboardUnfrozen
+		if permissions.Scoreboard && len(scoreboardFrame) > 0 {
+			if publicSignal || (permissions.Unfrozen && liveSignal) {
+				projection.scoreboard = scoreboardFrame
 			}
 		}
 		e.projections[audience] = projection

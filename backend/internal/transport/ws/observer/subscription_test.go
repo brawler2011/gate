@@ -104,7 +104,7 @@ func newQueueHarness(kind string) *queueHarness {
 	filter := &SubmissionsFilter{ContestId: &id, audience: access.AudiencePublic}
 	q := &queueHarness{}
 	if kind == "submissions" {
-		h := NewHub(nil, nil)
+		h := NewHub(nil)
 		q.subscribe = func(conn websocketConnection) *subscription {
 			sub := h.subscribe(filter)
 			sub.attach(conn)

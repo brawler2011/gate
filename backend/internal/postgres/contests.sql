@@ -58,6 +58,14 @@ SET login = COALESCE(sqlc.narg('login'), login),
     enable_upsolving = COALESCE(sqlc.narg('enable_upsolving'), enable_upsolving),
     allow_virtual = COALESCE(sqlc.narg('allow_virtual'), allow_virtual),
     pretests = COALESCE(sqlc.narg('pretests'), pretests),
+    score_policy = COALESCE(sqlc.narg('score_policy'), score_policy),
+    try_limit = COALESCE(sqlc.narg('try_limit'), try_limit),
+    ignore_ce = COALESCE(sqlc.narg('ignore_ce'), ignore_ce),
+    show_last_accepted = COALESCE(sqlc.narg('show_last_accepted'), show_last_accepted),
+    penalty = CASE
+      WHEN sqlc.arg('penalty_set')::boolean THEN sqlc.narg('penalty')::integer
+      WHEN sqlc.narg('ranking')::text <> ranking THEN NULL
+      ELSE penalty END,
     ranking = COALESCE(sqlc.narg('ranking'), ranking),
     tie_break = COALESCE(sqlc.narg('tie_break'), tie_break),
     languages = COALESCE(sqlc.narg('languages')::text[], languages),
@@ -159,11 +167,13 @@ SET package_id = $3
 WHERE contest_id = $1 AND problem_id = $2
 RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
--- name: UpdateContestProblemPoints :execrows
+-- name: UpdateContestProblemSettings :execrows
 UPDATE contest_problems
-SET points = $3
+SET points = COALESCE(sqlc.narg('points')::numeric, points),
+    bonus = COALESCE(sqlc.narg('bonus')::numeric, bonus),
+    disabled = COALESCE(sqlc.narg('disabled')::boolean, disabled)
 WHERE contest_id = $1 AND problem_id = $2
-RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
+RETURNING pg_notify('gate_access', CASE WHEN sqlc.narg('disabled')::boolean IS NOT NULL THEN 'contest:' ELSE 'scoreboard:' END || contest_id);
 
 -- name: RemoveContestProblem :exec
 DELETE FROM contest_problems
@@ -179,21 +189,14 @@ FROM contest_members cm
 JOIN users u ON cm.user_id = u.id
 WHERE cm.contest_id = $1 AND cm.role = 'participant';
 
--- name: GetContestScoreboardSubmissions :many
-SELECT s.owner_id, s.problem_id,
- s.state, s.score,
- s.created_at
+-- name: GetScoreboardSubmissions :many
+SELECT s.owner_id, s.problem_id, s.package_id, s.pretests, s.state, s.score, s.created_at,
+       CASE WHEN sqlc.arg('include_subtasks')::boolean THEN s.subtask_scores END::bigint[] AS subtask_scores
 FROM submissions s
-WHERE s.contest_id = sqlc.arg('contest_id')::uuid AND s.kind = 'contest' AND s.owner_id IS NOT NULL AND s.problem_id IS NOT NULL
-ORDER BY s.owner_id, s.problem_id, s.created_at ASC;
-
--- name: GetUserScoreboardSubmissions :many
-SELECT s.owner_id, s.problem_id,
- s.state, s.score,
- s.created_at
-FROM submissions s
-WHERE s.contest_id = sqlc.arg('contest_id')::uuid AND s.owner_id = sqlc.arg('owner_id')::uuid AND s.kind = 'contest' AND s.problem_id IS NOT NULL
-ORDER BY s.problem_id, s.created_at ASC;
+WHERE s.contest_id = sqlc.arg('contest_id')::uuid AND s.kind = sqlc.arg('kind')
+  AND s.owner_id IS NOT NULL AND s.problem_id IS NOT NULL
+  AND (sqlc.narg('owner_id')::uuid IS NULL OR s.owner_id = sqlc.narg('owner_id')::uuid)
+ORDER BY s.owner_id, s.problem_id, s.created_at, s.id;
 
 -- name: CreateContestUserProblemBlock :exec
 INSERT INTO contest_user_problem_blocks (contest_id, user_id, problem_id, reason, created_by)
@@ -230,10 +233,11 @@ RETURNING pg_notify('gate_access', 'user:' || user_id);
 -- name: ListVirtualRuns :many
 SELECT r.user_id, u.username, r.started_at, r.ends_at, r.finished_at
 FROM contest_virtual_runs r JOIN users u ON u.id = r.user_id
-WHERE r.contest_id = $1;
+WHERE r.contest_id = $1
+  AND (sqlc.narg('user_id')::uuid IS NULL OR r.user_id = sqlc.narg('user_id')::uuid);
 
--- name: GetVirtualScoreboardSubmissions :many
-SELECT s.owner_id, s.problem_id, s.state, s.score, s.created_at
-FROM submissions s
-WHERE s.contest_id = sqlc.arg('contest_id')::uuid AND s.kind = 'virtual' AND s.owner_id IS NOT NULL AND s.problem_id IS NOT NULL
-ORDER BY s.owner_id, s.problem_id, s.created_at ASC;
+-- name: CountAttempts :one
+SELECT count(*) FROM submissions
+WHERE contest_id = $1 AND owner_id = $2 AND problem_id = $3 AND kind = $4
+  AND state <> sqlc.arg('internal_error')::integer
+  AND (NOT sqlc.arg('ignore_ce')::boolean OR state <> sqlc.arg('ce')::integer);

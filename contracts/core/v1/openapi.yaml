@@ -5060,6 +5060,7 @@ components:
           output: '3'
       type: object
       required:
+        - disabled
         - permissions
         - problem_id
         - title
@@ -5084,6 +5085,8 @@ components:
         - samples
         - assets
       properties:
+        disabled:
+          type: boolean
         permissions:
           $ref: "#/components/schemas/ContestProblemPermissionsModel"
         problem_id:
@@ -5266,6 +5269,11 @@ components:
         updated_at: '2026-01-01T12:00:00Z'
       type: object
       required:
+        - score_policy
+        - penalty
+        - try_limit
+        - ignore_ce
+        - show_last_accepted
         - permissions
         - id
         - login
@@ -5303,6 +5311,22 @@ components:
         - created_at
         - updated_at
       properties:
+        score_policy:
+          $ref: "#/components/schemas/ContestScorePolicy"
+        penalty:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Minutes in ICPC or points deducted per previous attempt.
+        try_limit:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Per problem and participation kind, zero for unlimited.
+        ignore_ce:
+          type: boolean
+        show_last_accepted:
+          type: boolean
         permissions:
           $ref: "#/components/schemas/ContestPermissionsModel"
         id:
@@ -5469,6 +5493,8 @@ components:
         updated_at: '2026-01-01T12:00:00Z'
       type: object
       required:
+        - bonus
+        - disabled
         - permissions
         - problem_id
         - position
@@ -5482,6 +5508,12 @@ components:
         - created_at
         - updated_at
       properties:
+        bonus:
+          type: number
+          format: double
+          minimum: 0
+        disabled:
+          type: boolean
         permissions:
           $ref: "#/components/schemas/ContestProblemPermissionsModel"
         problem_id:
@@ -5520,9 +5552,14 @@ components:
         updated_at:
           type: string
           format: date-time
+    ContestScorePolicy:
+      title: ContestScorePolicy
+      description: Which scores count towards a problem under points ranking.
+      type: string
+      enum: [best, last, best_per_subtask]
     ContestRanking:
       title: ContestRanking
-      description: "icpc ranks by solved problems and penalty; points by the sum of each problem's best score."
+      description: "icpc ranks by solved problems and penalty; points by the sum of the credited problem scores."
       type: string
       enum: [icpc, points]
     ContestTieBreak:
@@ -5535,9 +5572,13 @@ components:
       example:
         points: 100
       type: object
-      required:
-        - points
       properties:
+        bonus:
+          type: number
+          format: double
+          minimum: 0
+        disabled:
+          type: boolean
         points:
           description: What solving a pass-fail problem scores under points ranking.
           type: number
@@ -5672,6 +5713,23 @@ components:
         hide_statements: false
       type: object
       properties:
+        score_policy:
+          $ref: "#/components/schemas/ContestScorePolicy"
+        penalty:
+          nullable: true
+          type: integer
+          format: int32
+          minimum: 0
+          description: Set null to restore the default for the selected ranking.
+        try_limit:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Per problem and participation kind, zero for unlimited.
+        ignore_ce:
+          type: boolean
+        show_last_accepted:
+          type: boolean
         login:
           type: string
           example: contest-1
@@ -6524,6 +6582,10 @@ components:
         - failed_attempts
         - pending_attempts
       properties:
+        bonus:
+          type: number
+          format: double
+          minimum: 0
         problem_id:
           type: string
           format: uuid
@@ -6544,13 +6606,13 @@ components:
           format: int32
         penalty:
           type: integer
-          format: int32
+          format: int64
         score:
-          description: Best score; set under points ranking.
+          description: Credited score including bonus and penalty under points ranking.
           type: number
           format: double
         scored_at:
-          description: When the best score was first reached.
+          description: When the credited score was reached.
           type: string
           format: date-time
     ScoreboardItemModel:
@@ -6586,12 +6648,12 @@ components:
           format: int32
         total_penalty:
           type: integer
-          format: int32
+          format: int64
         last_accepted_at:
           type: string
           format: date-time
         score:
-          description: Total of the best problem scores; set under points ranking.
+          description: Total of the credited problem scores; set under points ranking.
           type: number
           format: double
         scored_at:
@@ -6620,12 +6682,17 @@ components:
       title: ScoreboardProblemHeaderModel
       type: object
       required:
+        - bonus
         - problem_id
         - title
         - short_name
         - ordinal
         - max_score
       properties:
+        bonus:
+          type: number
+          format: double
+          minimum: 0
         problem_id:
           type: string
           format: uuid
@@ -6669,6 +6736,7 @@ components:
       title: ScoreboardResponseModel
       type: object
       required:
+        - show_last_accepted
         - contest_id
         - contest_login
         - organization_login
@@ -6679,6 +6747,8 @@ components:
         - problems
         - items
       properties:
+        show_last_accepted:
+          type: boolean
         contest_id:
           type: string
           format: uuid

@@ -74,14 +74,14 @@ WITH previous AS (
   SELECT id, state FROM submissions WHERE id = @id::uuid FOR UPDATE
 )
 UPDATE submissions s
-SET state = @state, score = @score, test_details = @test_details, pretests = @pretests,
+SET state = @state, score = @score, test_details = @test_details, subtask_scores = @subtask_scores, pretests = @pretests,
     updated_at = NOW(), revision = s.revision + 1
 FROM previous WHERE s.id = previous.id
 RETURNING s.id, previous.state AS previous_state, s.revision;
 
 -- name: BlockSubmission :exec
 UPDATE submissions
-SET state = 300, score = 0, ban_reason = @ban_reason,
+SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
     updated_at = NOW(), revision = revision + 1
 WHERE id = @id::uuid;
 
@@ -92,7 +92,7 @@ WITH previous AS (
   ORDER BY id FOR UPDATE
 )
 UPDATE submissions s
-SET state = 300, score = 0, ban_reason = @ban_reason,
+SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
     updated_at = NOW(), revision = s.revision + 1
 FROM previous WHERE s.id = previous.id
 RETURNING s.id, previous.state AS previous_state, s.revision;
@@ -198,12 +198,19 @@ WITH candidates AS (
   SELECT s.id, s.state FROM submissions s JOIN contests c ON c.id = s.contest_id
   WHERE s.pretests AND s.state <> 300 AND c.end_time <= now()
   ORDER BY s.id FOR UPDATE OF s
+),
+updated AS (
+  UPDATE submissions s
+  SET state = 1, score = 0, test_details = NULL, subtask_scores = NULL,
+      ban_reason = NULL, updated_at = NOW(), revision = s.revision + 1
+  FROM candidates WHERE s.id = candidates.id
+  RETURNING s.id, s.contest_id, candidates.state AS previous_state, s.revision
+),
+notify AS (
+  SELECT count(pg_notify('gate_access', 'scoreboard:' || contest_id))
+  FROM (SELECT DISTINCT contest_id FROM updated WHERE contest_id IS NOT NULL) c
 )
-UPDATE submissions s
-SET state = 1, score = 0, test_details = NULL,
-    ban_reason = NULL, updated_at = NOW(), revision = s.revision + 1
-FROM candidates WHERE s.id = candidates.id
-RETURNING s.id, candidates.state AS previous_state, s.revision;
+SELECT u.id, u.previous_state, u.revision FROM updated u CROSS JOIN notify;
 
 -- name: LockSubmission :one
 SELECT id, revision, state FROM submissions WHERE id = @id::uuid FOR UPDATE;
@@ -216,9 +223,16 @@ WITH previous AS (
     AND (sqlc.narg('submission_id')::uuid IS NULL OR id = sqlc.narg('submission_id')::uuid)
     AND (sqlc.narg('owner_id')::uuid IS NULL OR owner_id = sqlc.narg('owner_id')::uuid)
   ORDER BY id FOR UPDATE
+),
+updated AS (
+  UPDATE submissions s
+  SET state = 1, score = 0, test_details = NULL, subtask_scores = NULL,
+      ban_reason = NULL, updated_at = NOW(), revision = s.revision + 1
+  FROM previous WHERE s.id = previous.id
+  RETURNING s.id, s.contest_id, previous.state AS previous_state, s.revision
+),
+notify AS (
+  SELECT count(pg_notify('gate_access', 'scoreboard:' || contest_id))
+  FROM (SELECT DISTINCT contest_id FROM updated WHERE contest_id IS NOT NULL) c
 )
-UPDATE submissions s
-SET state = 1, score = 0, test_details = NULL,
-    ban_reason = NULL, updated_at = NOW(), revision = s.revision + 1
-FROM previous WHERE s.id = previous.id
-RETURNING s.id, previous.state AS previous_state, s.revision;
+SELECT u.id, u.previous_state, u.revision FROM updated u CROSS JOIN notify;

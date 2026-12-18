@@ -53,9 +53,9 @@ describe("Observer visibility in production components", () => {
     });
     const wsUrl = spyOn(env, "getWebSocketUrl").mockReturnValue("ws://localhost/ws");
     const snapshot: ScoreboardResponseModel = {
-      contest_id: "contest", contest_login: "contest", organization_login: "org", is_frozen: true, penalty_per_attempt: 20,
+      contest_id: "contest", contest_login: "contest", organization_login: "org", is_frozen: true, show_last_accepted: false, penalty_per_attempt: 20,
       ranking: "icpc", tie_break: "shared",
-      problems: [{problem_id: "problem", title: "A+B", short_name: "A", ordinal: 1, max_score: 100}],
+      problems: [{problem_id: "problem", title: "A+B", short_name: "A", ordinal: 1, bonus: 0, max_score: 100}],
       items: [{user_id: "user", username: "alice", problems_solved: 0, total_penalty: 0, rank: 1,
         problem_results: [{problem_id: "problem", solved: false, failed_attempts: 0, pending_attempts: 1}]}],
     };
@@ -64,15 +64,13 @@ describe("Observer visibility in production components", () => {
     try {
       expect(listener!.url()).toContain("contestId=contest");
       const event = {data: JSON.stringify({event_type: "scoreboard.updated", payload: {
-        user_id: "user", unfrozen: false, replace: false, scoreboard: snapshot,
+        contest_id: "contest",
       }})} as MessageEvent;
       await act(async () => {
         listener!.onMessage(event);
-      });
-      await act(async () => {
         listener!.onMessage(event);
       });
-      expect(fetch).not.toHaveBeenCalled();
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
       expect(view.container.textContent).toContain("?1");
       expect(view.container.textContent).not.toContain("?2");
       const recovered = {...snapshot, is_frozen: false, items: [{...snapshot.items[0], problems_solved: 1,

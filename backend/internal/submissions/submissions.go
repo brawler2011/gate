@@ -144,6 +144,9 @@ func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, 
 	if err != nil {
 		return pkg.OnNotFound(err, pkg.ErrNotFound, "problem does not belong to contest")
 	}
+	if problem.Disabled {
+		return pkg.Wrap(pkg.ErrForbidden, nil, "problem is disabled")
+	}
 	if outputOnly := problem.Type == "output-only"; outputOnly != (creation.Outputs != nil) {
 		if outputOnly {
 			return pkg.Invalid(pkg.ErrInconsistent, "an output-only problem takes outputs, not a program", nil)
@@ -172,8 +175,16 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 		}
 		input := *creation
 		input.Kind = kind
-		if input.Penalty == 0 {
-			input.Penalty = contestsmodel.PenaltyPerAttempt
+		settings := a.Facts.Contest.Settings
+		input.Penalty = settings.Penalty
+		if settings.TryLimit > 0 {
+			n, err := tx.CountAttempts(ctx, &input, settings.IgnoreCE)
+			if err != nil {
+				return err
+			}
+			if n >= int64(settings.TryLimit) {
+				return pkg.Invalid(pkg.ErrLimitReached, "attempt limit reached", map[string]any{"limit": settings.TryLimit, "resource": "attempts"})
+			}
 		}
 		block, err := tx.GetContestUserProblemBlock(ctx, input.ContestId, input.UserId, input.ProblemId)
 		if err != nil && !errors.Is(err, pkg.ErrNotFound) {

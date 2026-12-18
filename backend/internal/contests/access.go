@@ -7,6 +7,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
+	"github.com/brawler2011/gate/backend/internal/scoreboard"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
@@ -41,8 +42,18 @@ func (uc *ContestsUseCase) GetContestScoreboard(ctx context.Context, contestID u
 	if unfrozen && !a.Can(accessmodel.ContestManage) {
 		return nil, pkg.ErrForbidden
 	}
-	if virtual || a.Replaying() {
-		return uc.virtualScoreboard(ctx, a, unfrozen, virtual)
+	now := accessmodel.ReadTime(ctx)
+	var replay *contestsmodel.VirtualRun
+	if a.Replaying() {
+		replay = a.Facts.Run
+		now = a.Facts.Now
 	}
-	return uc.ProjectScoreboard(ctx, a.Facts.Contest, unfrozen)
+	return uc.scoreboard.Build(ctx, scoreboard.Request{
+		Contest:  a.Facts.Contest,
+		Now:      now,
+		Unfrozen: unfrozen,
+		Virtual:  virtual,
+		Replay:   replay,
+		CallerID: a.Actor.Id,
+	})
 }

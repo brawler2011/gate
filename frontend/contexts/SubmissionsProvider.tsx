@@ -6,11 +6,11 @@ import {useWebSocketNotifications} from '@/hooks/useWebSocketNotifications';
 import {api} from '@/lib/api';
 import {env} from '@/lib/env';
 import {connectSubmissions, type SubmissionsConnectionStatus} from '@/lib/submissionsConnection';
-import {applySubmissionEvent, applyScoreboardEvent, isSubmissionProgress} from '@/lib/submissionsUpdates';
+import {applySubmissionEvent, isSubmissionProgress} from '@/lib/submissionsUpdates';
 
 import type SubmissionsMessage from '@/contracts/observer/v1/SubmissionsMessage';
 import type {SubmissionsSelection} from '@/lib/submissions';
-import type {LiveSubmissions, LiveScoreboard, SubmissionProgressEvent} from '@/lib/submissionsUpdates';
+import type {LiveSubmissions, SubmissionProgressEvent} from '@/lib/submissionsUpdates';
 import type {ReactNode} from 'react';
 
 export const SubmissionsHighlights = createContext<ReadonlyMap<string, boolean>>(new Map());
@@ -40,7 +40,8 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
     const highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshing = false;
-    let dirty = false;
+    let submissionsDirty = false;
+    let scoreboardDirty = false;
     let reconnect = false;
     const applyProgress = (query: Query) => {
       if (disposed) {
@@ -66,38 +67,49 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
     });
     const refresh = async () => {
       refreshTimer = undefined;
-      if (disposed || refreshing || !dirty) {
+      if (disposed || refreshing || (!submissionsDirty && !scoreboardDirty)) {
         return;
       }
       refreshing = true;
-      dirty = false;
-      const refreshScoreboard = reconnect;
+      const refreshSubmissions = submissionsDirty;
+      const refreshScoreboard = scoreboardDirty;
+      const isReconnect = reconnect;
+      submissionsDirty = false;
+      scoreboardDirty = false;
       reconnect = false;
       try {
-        if (refreshScoreboard) {
+        if (isReconnect) {
           await Promise.all([client.cancelQueries(submissions), client.cancelQueries(scoreboard)]);
         } else {
           // An in-flight fetch may predate the event, so wait for it before fetching again.
-          await Promise.allSettled(client.getQueryCache().findAll(submissions).map(query => query.promise));
+          await Promise.allSettled([
+            ...(refreshSubmissions ? client.getQueryCache().findAll(submissions) : []),
+            ...(refreshScoreboard ? client.getQueryCache().findAll(scoreboard) : []),
+          ].map(query => query.promise));
         }
         if (disposed) {
           return;
         }
         await Promise.all([
-          client.invalidateQueries(submissions, {cancelRefetch: false}),
+          ...(refreshSubmissions ? [client.invalidateQueries(submissions, {cancelRefetch: false})] : []),
           ...(refreshScoreboard ? [client.invalidateQueries(scoreboard, {cancelRefetch: false})] : []),
         ]);
       } finally {
         refreshing = false;
-        if (!disposed && dirty) {
+        if (!disposed && (submissionsDirty || scoreboardDirty)) {
           refreshTimer = setTimeout(() => {
-            void refresh(); 
+            void refresh();
           }, 100);
         }
       }
     };
-    const requestRefresh = (immediate = false) => {
-      dirty = true;
+    const requestRefresh = (targets: {submissions?: boolean; scoreboard?: boolean}, immediate = false) => {
+      if (targets.submissions) {
+        submissionsDirty = true;
+      }
+      if (targets.scoreboard) {
+        scoreboardDirty = true;
+      }
       if (refreshing || refreshTimer !== undefined) {
         return;
       }
@@ -106,7 +118,7 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
       } else {
         // Fixed windows keep continuous traffic from postponing refreshes.
         refreshTimer = setTimeout(() => {
-          void refresh(); 
+          void refresh();
         }, 100);
       }
     };
@@ -116,10 +128,18 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
         setStatus(next);
         if (next.phase === 'connected' || next.phase === 'reconnecting') {
           void client.invalidateQueries({queryKey: contestQueryKey(orgLogin, contestLogin)});
+          void client.invalidateQueries({
+            predicate: query => {
+              const args = query.queryKey[2] as {params?: {path?: {contest_id?: string}}} | undefined;
+              return query.queryKey[0] === 'get'
+                && query.queryKey[1] === '/contests/{contest_id}/problems/{problem_id}'
+                && args?.params?.path?.contest_id === contestId;
+            },
+          });
         }
         if (next.phase === 'connected') {
           reconnect = true;
-          requestRefresh(true);
+          requestRefresh({submissions: true, scoreboard: true}, true);
         }
       },
       onMessage: event => {
@@ -133,21 +153,8 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
           return;
         }
         if (message.event_type === 'scoreboard.updated') {
-          if (message.payload.scoreboard?.contest_id !== contestId) {
-            return;
-          }
-          for (const query of client.getQueryCache().findAll(scoreboard)) {
-            const apply = () => {
-              if (disposed || query.meta?.polled || Boolean(query.meta?.unfrozen) !== message.payload.unfrozen) {
-                return;
-              }
-              client.setQueryData<LiveScoreboard>(query.queryKey,
-                data => applyScoreboardEvent(data, message.payload));
-            };
-            apply();
-            if (query.promise) {
-              void query.promise.then(apply, () => {});
-            }
+          if (message.payload.contest_id === contestId) {
+            requestRefresh({scoreboard: true});
           }
           return;
         }
@@ -166,7 +173,7 @@ export const SubmissionsProvider = ({contestId, orgLogin, contestLogin, userId, 
               progress.delete(id);
             }
           }
-          requestRefresh();
+          requestRefresh({submissions: true});
         } else if (isSubmissionProgress(message)) {
           if (current) {
             revisions.set(id, revision);

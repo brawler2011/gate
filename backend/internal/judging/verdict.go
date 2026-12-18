@@ -39,7 +39,7 @@ type TestResult struct {
 	Group      string
 	Verdict    sandbox.Status
 	// Score is the share of the test's points a checker or interactor gave with POINTS; Award turns it into Points.
-	Score  *float64
+	Score         *float64
 	Points        points.Value
 	Time          int64 // nanoseconds
 	Memory        int64 // bytes
@@ -209,6 +209,9 @@ func (vc *VerdictCalculator) Calculate(results []TestResult) *FinalVerdict {
 	max, _ := vc.problem.Grade(gfmt.Full)
 	if verdict.TestDetails != nil {
 		verdict.TestDetails.Groups = groupResults(groups, scored)
+		if scored {
+			verdict.TestDetails.Subtasks = subtaskScores(&vc.problem.Testset, groups, byTest)
+		}
 	}
 	switch {
 	case failed == nil || scored && max > 0 && score == max:
@@ -237,4 +240,29 @@ func groupResults(groups []gfmt.GroupResult, scored bool) []submissionsmodel.Gro
 		results = append(results, result)
 	}
 	return results
+}
+
+// Only additive top-level groups are independent. Tests outside groups form one component.
+func subtaskScores(root *gfmt.Group, groups []gfmt.GroupResult, tests map[int]TestResult) []points.Value {
+	if len(root.Groups) == 0 || root.StopOnFailure || (root.Aggregate != "" && root.Aggregate != "sum") {
+		return nil
+	}
+	scores := make([]points.Value, len(root.Groups))
+	index := make(map[*gfmt.Group]int, len(root.Groups))
+	for i := range root.Groups {
+		index[&root.Groups[i]] = i
+	}
+	for _, g := range groups {
+		if i, ok := index[g.Group]; ok {
+			scores[i] = g.Score
+		}
+	}
+	if len(root.Tests) > 0 {
+		var direct points.Value
+		for _, t := range root.Tests {
+			direct += tests[t.Ordinal].Points
+		}
+		scores = append(scores, direct)
+	}
+	return scores
 }

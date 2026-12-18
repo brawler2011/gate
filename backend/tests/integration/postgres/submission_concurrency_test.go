@@ -407,3 +407,26 @@ func TestCompletionChecksDeadlineAfterLockWait(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, submissionsmodel.Saved, sub.State)
 }
+
+func TestSubmissionAttemptLimit(t *testing.T) {
+	f := newConcurrencyFixture(t)
+	repo := postgres.NewContestsRepo(f.pool)
+	tx := postgres.NewSubmissionTransactions(f.pool)
+	require.NoError(t, repo.UpdateContest(f.ctx, contestsmodel.ContestUpdateInput{ID: f.contest, Settings: contestsmodel.ContestSettingsPatch{TryLimit: new(int32(1))}}))
+	job := f.job(t, 1, 1)
+	require.NoError(t, f.complete(job, submissionsmodel.GotCE))
+	create := func() error { _, err := f.create(tx, 1); return err }
+	a, b := asyncConcurrent(create), asyncConcurrent(create)
+	first, second := <-a, <-b
+	if first != nil {
+		first, second = second, first
+	}
+	require.NoError(t, first)
+	require.ErrorIs(t, second, pkg.ErrLimitReached)
+	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Disabled: new(true)}))
+	_, err := f.create(tx, 2)
+	require.ErrorIs(t, err, pkg.ErrForbidden)
+	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Disabled: new(false)}))
+	_, err = f.create(tx, 2)
+	require.NoError(t, err)
+}
