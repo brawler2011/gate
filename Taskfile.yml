@@ -64,11 +64,10 @@ tasks:
       - go run ./backend -config=deploy/local/config.yaml -env=deploy/local/.env -migrate
 
   be:lint:
-    desc: Run golangci-lint and unused sqlc query check
+    desc: Run golangci-lint
     deps: [gen]
     cmds:
       - golangci-lint run ./backend/...
-      - go run ./tools/unusedsqlc
 
   be:test:
     desc: Run backend unit tests

@@ -166,7 +166,7 @@ func newValkey(t *testing.T) valkey.Client {
 			Image:        "valkey/valkey:8-alpine",
 			ExposedPorts: []string{"6379/tcp"},
 			Cmd:          []string{"valkey-server", "--requirepass", password},
-			WaitingFor:   wait.ForListeningPort("6379/tcp"),
+			WaitingFor:   wait.ForAll(wait.ForLog("Ready to accept connections"), wait.ForListeningPort("6379/tcp")),
 		})
 		require.NoError(t, err)
 		shared.valkeyAddr, err = c.PortEndpoint(ctx, "6379/tcp", "")
