@@ -18,6 +18,9 @@ export const registrationPath = (returnTo?: string | null): string =>
 
 export const userProfilePath = (username: string): string => `/@${username}`;
 
+export const userAvatarUrl = (username: string, imgId?: string | null): string | undefined =>
+  imgId ? `/api/users/${encodeURIComponent(username)}/avatar?v=${encodeURIComponent(imgId)}` : undefined;
+
 export const orgPath = (org: SlugEntity): string => `/${entitySlug(org)}`;
 
 export const contestPath = (org: SlugEntity, contest: SlugEntity): string =>

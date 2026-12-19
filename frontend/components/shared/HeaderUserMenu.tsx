@@ -6,7 +6,7 @@ import {Link, useLocation, useNavigate} from "react-router-dom";
 import {useSession} from "@/contexts/SessionContext";
 import {useUnreadNotificationsCount} from "@/hooks/useUnreadNotificationsCount";
 import {api} from "@/lib/api";
-import {loginPath, userProfilePath} from "@/lib/routes";
+import {loginPath, userAvatarUrl, userProfilePath} from "@/lib/routes";
 import {APP_COLORS} from "@/lib/theme/colors";
 
 import type {UserModel} from "@/contracts/core/v1/schema";
@@ -83,6 +83,7 @@ export const HeaderUserMenu = ({user: propUser}: {user?: UserModel | null}): Rea
         >
           <Menu.Target>
             <Avatar
+              src={userAvatarUrl(user.username, user.img_id)}
               color={APP_COLORS.users}
               size={36}
               style={{cursor: "pointer"}}

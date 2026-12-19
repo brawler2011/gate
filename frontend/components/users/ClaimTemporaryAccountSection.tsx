@@ -1,4 +1,4 @@
-import {Badge, Button, Group, PasswordInput, Stack, Table, Text, TextInput, Title} from "@mantine/core";
+import {Button, Group, PasswordInput, Stack, Table, Text, TextInput, Title} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconLink} from "@tabler/icons-react";
@@ -128,14 +128,9 @@ export const ClaimTemporaryAccountSection = (): ReactNode => {
                 {claimedAccounts.map((account) => (
                   <Table.Tr key={account.id}>
                     <Table.Td>
-                      <Group gap="xs">
-                        <Text fw={500} size="sm">
-                          @{account.username}
-                        </Text>
-                        <Badge size="xs" color="teal" variant="light">
-                          Привязан
-                        </Badge>
-                      </Group>
+                      <Text fw={500} size="sm">
+                        @{account.username}
+                      </Text>
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs" c="dimmed">
