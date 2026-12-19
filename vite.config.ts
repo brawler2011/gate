@@ -38,6 +38,7 @@ export default defineConfig(() => {
       host: "0.0.0.0",
       port: 3000,
       proxy: {
+        "^/mcp$": {target: backend, changeOrigin: true},
         "^/api(?:/|$)": {target: backend, changeOrigin: true},
         "^/ws(?:/|$)": {target: backend, ws: true},
       },
