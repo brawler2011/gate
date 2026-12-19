@@ -67,13 +67,13 @@ tasks:
     desc: Run golangci-lint
     deps: [gen]
     cmds:
-      - golangci-lint run ./backend/...
+      - golangci-lint run ./backend/... ./cmd/...
 
   be:test:
     desc: Run backend unit tests
     deps: [gen]
     cmds:
-      - go test ./backend/...
+      - go test ./backend/... ./cmd/...
 
   be:test:integration:
     desc: Run backend integration tests
