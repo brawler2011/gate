@@ -41,7 +41,7 @@ func (s *IntegrationTestSuite) TestObserverRoleSourcesAndRevocation() {
 	loader := pgstore.NewAccess(s.dbPool)
 	hub := observer.NewHub(s.contestsRepo)
 	contestHub := observer.NewContestsHub()
-	ws := observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, middleware.ResponseErrorHandler(slog.Default())), auth, loader, nil)
+	ws := observer.NewObserver(hub, contestHub, observer.NewImportsHub(), middleware.AuthMiddleware(auth, nil, middleware.ResponseErrorHandler(slog.Default())), auth, loader, nil)
 	ctx, cancel := context.WithCancel(s.ctx)
 	var workers sync.WaitGroup
 	defer workers.Wait()
