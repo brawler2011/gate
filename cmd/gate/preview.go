@@ -115,9 +115,10 @@ func (o *options) preview(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("create preview: %w", err)
 	}
-	_, err = io.Copy(f, data)
+	n, err := io.Copy(f, data)
 	if err = errors.Join(err, f.Close()); err != nil {
 		return fmt.Errorf("write preview: %w", err)
 	}
+	fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s (%d bytes)\n", o.output, n)
 	return nil
 }
