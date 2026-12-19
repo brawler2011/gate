@@ -318,7 +318,6 @@ CREATE TABLE problem_drafts (
     revision bigint DEFAULT 1 NOT NULL,
     updated_at timestamptz DEFAULT clock_timestamp() NOT NULL,
     title text NOT NULL,
-    short_name text NOT NULL,
     type text NOT NULL,
     grading text NOT NULL,
     -- NULL while builds derive it by the draft's time rule.
@@ -335,11 +334,9 @@ CREATE TABLE problem_drafts (
     CONSTRAINT problem_drafts_max_score_check CHECK ((max_score >= (0)::numeric)),
     CONSTRAINT problem_drafts_memory_limit_mb_check CHECK ((memory_limit_mb > 0)),
     CONSTRAINT problem_drafts_revision_check CHECK ((revision > 0)),
-    CONSTRAINT problem_drafts_short_name_check CHECK (((octet_length(short_name) >= 1) AND (octet_length(short_name) <= 128))),
     CONSTRAINT problem_drafts_time_limit_ms_check CHECK ((time_limit_ms > 0)),
     CONSTRAINT problem_drafts_title_check CHECK ((octet_length(title) <= 1024)),
     CONSTRAINT problem_drafts_type_check CHECK ((type = ANY (ARRAY['standard'::text, 'interactive'::text, 'communication'::text, 'output-only'::text]))),
-    CONSTRAINT problem_drafts_organization_id_short_name_key UNIQUE (organization_id, short_name),
     CONSTRAINT problem_drafts_pkey PRIMARY KEY (problem_id),
     CONSTRAINT problem_drafts_problem_id_fkey FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE,
     CONSTRAINT problem_drafts_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
@@ -355,7 +352,6 @@ CREATE VIEW problem_catalog AS
     p.created_at,
     d.updated_at,
     d.title,
-    d.short_name,
     d.time_limit_ms,
     d.memory_limit_mb
    FROM (problems p
@@ -408,7 +404,6 @@ CREATE TABLE problem_packages (
     created_at timestamptz DEFAULT now() NOT NULL,
     -- The index below is written once at publication so reads need not open the archive.
     title text NOT NULL,
-    short_name text NOT NULL,
     type text NOT NULL,
     grading text NOT NULL,
     time_limit_ms integer NOT NULL,

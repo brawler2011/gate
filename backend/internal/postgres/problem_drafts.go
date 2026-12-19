@@ -34,7 +34,7 @@ func readProblemDraft(ctx context.Context, q *sqlc.Queries, id uuid.UUID) (model
 	if err != nil {
 		return model.Draft{}, dbError("read problem draft", err)
 	}
-	d := model.Draft{ProblemID: row.ProblemID, Revision: row.Revision, Title: row.Title, ShortName: row.ShortName, Type: row.Type, Grading: row.Grading,
+	d := model.Draft{ProblemID: row.ProblemID, Revision: row.Revision, Title: row.Title, Type: row.Type, Grading: row.Grading,
 		TimeLimitMs: widen(row.TimeLimitMs), MemoryLimitMb: int(row.MemoryLimitMb), MaxScore: row.MaxScore}
 	if err := json.Unmarshal(row.Content, &d.DraftContent); err != nil {
 		return d, dbError("decode draft content", err)
@@ -60,6 +60,35 @@ func (r *ProblemDraftsRepo) SaveDraft(ctx context.Context, draft model.Draft) (m
 	return saved, err
 }
 
+func (r *ProblemDraftsRepo) ReplaceDraft(ctx context.Context, draft model.Draft, objects []model.StoredObject) (model.Draft, error) {
+	if err := draft.ComputeScores(); err != nil {
+		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid weights")
+	}
+	var saved model.Draft
+	err := r.inSerializable(ctx, func(q *sqlc.Queries) error {
+		revision, err := q.LockProblemDraft(ctx, draft.ProblemID)
+		if err != nil {
+			return dbError("replace draft", err)
+		}
+		if revision != draft.Revision {
+			return pkg.ErrStaleRevision
+		}
+		if err := draft.Validate(r.quotas); err != nil {
+			return pkg.Wrap(pkg.ErrInvalid, err, "invalid draft")
+		}
+		if err := insertObjects(ctx, q, objects); err != nil {
+			return err
+		}
+		draft.Revision++
+		if err := writeDraft(ctx, q, draft, objectIDs(objects)); err != nil {
+			return err
+		}
+		saved = draft
+		return nil
+	})
+	return saved, err
+}
+
 func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, q *sqlc.Queries, draft model.Draft) (model.Draft, error) {
 	revision, err := q.LockProblemDraft(ctx, draft.ProblemID)
 	if err != nil {
@@ -68,12 +97,12 @@ func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, q *sqlc.Queries, draf
 	if revision != draft.Revision {
 		return model.Draft{}, pkg.ErrStaleRevision
 	}
-	if err := draft.Validate(r.quotas); err != nil {
-		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid draft")
-	}
 	current, err := readProblemDraft(ctx, q, draft.ProblemID)
 	if err != nil {
 		return model.Draft{}, err
+	}
+	if err := draft.Validate(r.quotas); err != nil {
+		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid draft")
 	}
 	digests, err := libraryDigests(ctx, q, draft)
 	if err != nil {
@@ -133,7 +162,7 @@ func writeDraft(ctx context.Context, q *sqlc.Queries, d model.Draft, known []uui
 		return dbError("encode draft content", err)
 	}
 	if err := q.UpdateProblemDraftRow(ctx, sqlc.UpdateProblemDraftRowParams{
-		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title, ShortName: d.ShortName, Type: d.Type, Grading: d.Grading,
+		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title, Type: d.Type, Grading: d.Grading,
 		TimeLimitMs: narrow(d.TimeLimitMs), MemoryLimitMb: int32(d.MemoryLimitMb), MaxScore: d.MaxScore, //nolint:gosec // validated against quotas
 		Content: content, ObjectIds: objects,
 	}); err != nil {

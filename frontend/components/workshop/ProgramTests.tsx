@@ -64,20 +64,10 @@ const SLOT_LABELS: Record<UploadSlot, string> = {
 const NIL = "00000000-0000-0000-0000-000000000000";
 
 // Results of the newest build that ran the checker and validator tests.
-const useProgramTestResults = (
-  problemId: string,
-): {
-  revision: number;
-  results: Map<string, ProblemBuildProgramTest>;
-} | null => {
+const useProgramTestResults = (problemId: string): Map<string, ProblemBuildProgramTest> | null => {
   const summary = useProblemBuilds(problemId).data?.find((item) => item.has_program_tests);
   const build = useBuildReport(problemId, summary?.id).data;
-  return build?.program_tests
-    ? {
-      revision: build.revision,
-      results: new Map(build.program_tests.map((r) => [r.id, r])),
-    }
-    : null;
+  return build?.program_tests ? new Map(build.program_tests.map((r) => [r.id, r])) : null;
 };
 
 const ResultCell = ({
@@ -195,7 +185,6 @@ export const CheckerTests = ({draft, problemId}: Props): ReactNode => {
       <Stack gap="sm">
         <Text size="xs" c="dimmed">
           {HINT}
-          {last && ` Результаты — сборка ревизии ${last.revision}.`}
         </Text>
         {tests.length > 0 && (
           <Table withTableBorder>
@@ -273,7 +262,7 @@ export const CheckerTests = ({draft, problemId}: Props): ReactNode => {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <ResultCell result={last?.results.get(test.id)} />
+                    <ResultCell result={last?.get(test.id)} />
                   </Table.Td>
                   <Table.Td>
                     <ActionIcon
@@ -348,7 +337,6 @@ export const ValidatorTests = ({
       <Stack gap="sm">
         <Text size="xs" c="dimmed">
           {HINT} Группа передаётся валидатору как --group.
-          {last && ` Результаты — сборка ревизии ${last.revision}.`}
         </Text>
         {tests.length > 0 && (
           <Table withTableBorder>
@@ -408,7 +396,7 @@ export const ValidatorTests = ({
                     />
                   </Table.Td>
                   <Table.Td>
-                    <ResultCell result={last?.results.get(test.id)} />
+                    <ResultCell result={last?.get(test.id)} />
                   </Table.Td>
                   <Table.Td>
                     <ActionIcon

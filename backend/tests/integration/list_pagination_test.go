@@ -23,7 +23,7 @@ func (s *IntegrationTestSuite) TestListPaginationAndPackageHistory() {
 	teamID, problemID := uuid.New(), uuid.New()
 	_, err := s.dbPool.Exec(s.ctx, `INSERT INTO teams(id, organization_id, name, slug) VALUES ($1,$2,'Pagination','pagination')`, teamID, org.ID)
 	s.Require().NoError(err)
-	err = dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: org.ID, Owner: owner.Id, Title: "Pagination", ShortName: "pagination"})
+	err = dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: org.ID, Owner: owner.Id, Title: "Pagination"})
 	s.Require().NoError(err)
 	for i := range 3 {
 		user := owner
@@ -116,7 +116,7 @@ func (s *IntegrationTestSuite) TestListPaginationAndPackageHistory() {
 	}
 	s.Run("empty history", func() {
 		emptyProblem := uuid.New()
-		err := dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: emptyProblem, OrganizationID: org.ID, Owner: owner.Id, Title: "Empty", ShortName: "empty-history"})
+		err := dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: emptyProblem, OrganizationID: org.ID, Owner: owner.Id, Title: "Empty"})
 		s.Require().NoError(err)
 		result, err := s.client.ListProblemPackages(ctx, corev1.ListProblemPackagesParams{ID: emptyProblem})
 		s.Require().NoError(err)

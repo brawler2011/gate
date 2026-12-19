@@ -1,4 +1,4 @@
-import {Container} from "@mantine/core";
+import {Box} from "@mantine/core";
 
 import {ProblemMembersManagement} from "@/components/problems/ProblemMembersManagement";
 
@@ -9,7 +9,7 @@ type Props = {
 };
 
 export const WorkshopAccessTab = ({problemId}: Props): ReactNode => (
-  <Container size="lg" pb="lg">
+  <Box maw={960} mx="auto" w="100%">
     <ProblemMembersManagement problemId={problemId} />
-  </Container>
+  </Box>
 );

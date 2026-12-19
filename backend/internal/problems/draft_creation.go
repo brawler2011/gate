@@ -110,7 +110,6 @@ func (uc *DraftUseCase) CreateProblem(ctx context.Context, input *model.CreatePr
 		}
 	}
 	plan.draft.Title = input.Title
-	plan.draft.ShortName = "problem-" + id.String()[:8]
 	objects, err := uc.uploadImport(ctx, org, plan, nil)
 	if err != nil {
 		return uuid.Nil(), err
@@ -157,7 +156,6 @@ func (uc *DraftUseCase) ForkProblem(ctx context.Context, input *model.ForkProble
 	if title := strings.TrimSpace(input.Title); title != "" {
 		plan.draft.Title = title
 	}
-	plan.draft.ShortName = "problem-" + id.String()[:8]
 	objects, err := uc.uploadImport(ctx, org, plan, nil)
 	if err != nil {
 		return uuid.Nil(), err

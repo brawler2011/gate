@@ -68,7 +68,6 @@ var (
 	ErrOrganizationLoginTaken = NewCode("organization_login_taken", CodeConflict)
 	ErrContestLoginTaken      = NewCode("contest_login_taken", CodeConflict)
 	ErrTeamSlugTaken          = NewCode("team_slug_taken", CodeConflict)
-	ErrProblemShortNameTaken  = NewCode("problem_short_name_taken", CodeConflict)
 	ErrProblemInContest       = NewCode("problem_in_contest", CodeConflict)
 	ErrEmailNotVerified       = NewCode("email_not_verified", CodeForbidden)
 	ErrWrongPassword          = NewCode("wrong_password", CodeInvalid)

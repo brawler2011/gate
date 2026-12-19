@@ -354,7 +354,7 @@ func clonePointer[T any](p *T) *T {
 // normalized replaces identifiers with ordinals and object IDs with content hashes.
 func normalized(i *draftImport) model.Draft {
 	d := i.draft
-	d.ProblemID, d.Revision, d.ShortName = uuid.Nil(), 0, ""
+	d.ProblemID, d.Revision = uuid.Nil(), 0
 	stableID := func(key string) uuid.UUID {
 		sum := sha256.Sum256([]byte(key))
 		return uuid.UUID(sum[:16])

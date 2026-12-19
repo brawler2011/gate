@@ -29,7 +29,6 @@ type Draft struct {
 	ProblemID uuid.UUID `json:"problem_id"`
 	Revision  int64     `json:"revision"`
 	Title     string    `json:"title"`
-	ShortName string    `json:"short_name"`
 	Type      string    `json:"type"`
 	Grading   string    `json:"grading"`
 	// TimeLimitMs is nil when the build derives it by TimeRule.
@@ -757,12 +756,6 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 		v.fail("/revision", pkg.ErrRange, positive(), "revision must be positive")
 	}
 	v.title("/title", d.Title)
-	if d.ShortName == "" {
-		v.fail("/short_name", pkg.ErrRequired, nil, "short name is required")
-	}
-	if len(d.ShortName) > 128 {
-		v.fail("/short_name", pkg.ErrLength, maximum(128), "short name exceeds 128 bytes")
-	}
 	if !slices.Contains(spec.ProblemTypes, d.Type) {
 		v.fail("/type", pkg.ErrUnknown, value(d.Type), "invalid problem type %q", d.Type)
 	}

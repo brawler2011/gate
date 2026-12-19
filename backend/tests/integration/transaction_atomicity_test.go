@@ -25,7 +25,7 @@ func (s *IntegrationTestSuite) TestTransactionsWithinRollback() {
 			id := uuid.New()
 			ctx, cancel := context.WithCancel(s.ctx)
 			defer cancel()
-			s.Require().NoError(dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: id, OrganizationID: org.ID, Owner: owner.Id, Title: "Rollback", ShortName: mode}))
+			s.Require().NoError(dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: id, OrganizationID: org.ID, Owner: owner.Id, Title: "Rollback"}))
 			callback := func(tx problems.ProblemTxStore) error {
 				if err := tx.DeleteProblem(ctx, id); err != nil {
 					return err

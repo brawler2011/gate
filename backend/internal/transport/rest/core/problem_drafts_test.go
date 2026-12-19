@@ -55,8 +55,10 @@ func TestDraftSurvivesContractRoundTrip(t *testing.T) {
 	n := 0
 	fill(reflect.ValueOf(&d).Elem(), &n)
 	d.Type, d.Grading = "standard", "points"
+	// Input.Key is a server-managed internal not exposed in the draft API contract.
 	d.Testset.Aggregate = "min"
 	d.Tests[0].Input.Mode = "generator"
+	d.Tests[0].Input.Key = ""
 	d.Tests[0].Answer.Mode = "generated"
 
 	contract := draftToContract(d)

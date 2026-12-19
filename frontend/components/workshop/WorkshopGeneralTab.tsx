@@ -1,8 +1,7 @@
-import {Box, Button, Divider, Grid, Group, NumberInput, Select, Stack, Switch, Text, TextInput} from "@mantine/core";
+import {Divider, Grid, NumberInput, Select, Stack, Switch, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState, useTransition} from "react";
-import {useNavigate} from "react-router-dom";
 
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
@@ -12,6 +11,7 @@ import {problemMessage} from "@/lib/problemText";
 import {DraftGate} from "./draft/DraftGate";
 import {formatPoints, isInteractive} from "./draft/draftOps";
 import {useSaveDraft} from "./draft/useDraft";
+import {useWorkshopDirty} from "./WorkshopContext";
 
 import type {ProblemDraft} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -37,7 +37,6 @@ type DraftFormProps = {draft: ProblemDraft; problemId: string; onReset: () => vo
 const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   const {save, isSaving} = useSaveDraft(problemId);
   const [title, setTitle] = useState(draft.title);
-  const [shortName, setShortName] = useState(draft.short_name);
   const [type, setType] = useState<ProblemDraft["type"]>(draft.type);
   const [grading, setGrading] = useState<ProblemDraft["grading"]>(draft.grading);
   const [timeLimit, setTimeLimit] = useState<number | null>(draft.time_limit_ms);
@@ -56,7 +55,6 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
 
   const changed =
     title !== draft.title ||
-    shortName !== draft.short_name ||
     type !== draft.type ||
     grading !== draft.grading ||
     timeLimit !== draft.time_limit_ms ||
@@ -68,11 +66,12 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
     (type === "communication" && processes !== draft.processes) ||
     (multiPassType ? passes : 0) !== draft.passes;
 
+  useWorkshopDirty("general", changed);
+
   const handleSave = async () => {
     const ok = await save((current) => ({
       ...current,
       title: title.trim(),
-      short_name: shortName.trim(),
       type,
       grading,
       time_limit_ms: timeLimit,
@@ -96,11 +95,8 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
     >
       <Stack gap="md">
         <Grid gutter="md">
-          <Grid.Col span={{base: 12, sm: 8}}>
+          <Grid.Col span={12}>
             <TextInput label="Название" value={title} onChange={(e) => setTitle(e.currentTarget.value)} required />
-          </Grid.Col>
-          <Grid.Col span={{base: 12, sm: 4}}>
-            <TextInput label="Короткое имя" value={shortName} onChange={(e) => setShortName(e.currentTarget.value)} required />
           </Grid.Col>
           <Grid.Col span={{base: 12, sm: 6}}>
             <Select
@@ -114,7 +110,6 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
           <Grid.Col span={{base: 12, sm: 6}}>
             <Select
               label="Оценивание"
-              description="Частичные баллы чекера, интерактора или менеджера считаются только с баллами за тесты"
               data={GRADING_OPTIONS}
               value={grading}
               allowDeselect={false}
@@ -125,21 +120,29 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
             <Grid.Col span={{base: 12, sm: 6}}>
               <TextInput
                 label="Максимальный балл"
-                description="Сумма весов всех тестов"
                 value={draft.max_score === null ? "—" : formatPoints(draft.max_score)}
                 readOnly
               />
             </Grid.Col>
           )}
           <Grid.Col span={{base: 12, sm: 6}}>
+            <Select
+              label="Главное решение"
+              placeholder="Не выбрано"
+              clearable
+              data={draft.solutions.map((s) => ({value: s.name, label: s.name}))}
+              value={mainSolution}
+              onChange={setMainSolution}
+            />
+          </Grid.Col>
+        </Grid>
+
+        <Divider label="Лимиты и ввод-вывод" labelPosition="left" />
+        <Grid gutter="md">
+          <Grid.Col span={{base: 12, sm: 6}}>
             <Stack gap="xs">
               <NumberInput
                 label="Ограничение по времени (мс)"
-                description={
-                  timeLimit === null && rule
-                    ? `Сборка берёт самое медленное принятое решение × ${rule.accepted_factor} с шагом ${rule.resolution_ms} мс; итог виден в списке пакетов`
-                    : undefined
-                }
                 value={timeLimit ?? ""}
                 disabled={timeLimit === null}
                 onChange={(value) => {
@@ -154,7 +157,8 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
               />
               {rule && (
                 <Switch
-                  label="Вычислять по времени решений"
+                  size="xs"
+                  label={`Вычислять по решениям (×${rule.accepted_factor}, шаг ${rule.resolution_ms} мс)`}
                   checked={timeLimit === null}
                   onChange={(e) => setTimeLimit(e.currentTarget.checked ? null : lastTimeLimit)}
                 />
@@ -171,11 +175,40 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
               step={16}
             />
           </Grid.Col>
+          {!isInteractive(type) && (
+            <>
+              <Grid.Col span={{base: 12, sm: 6}}>
+                <TextInput
+                  label="Входной файл"
+                  placeholder="stdin"
+                  value={inputFile}
+                  onChange={(e) => setInputFile(e.currentTarget.value)}
+                />
+              </Grid.Col>
+              <Grid.Col span={{base: 12, sm: 6}}>
+                <TextInput
+                  label="Выходной файл"
+                  placeholder="stdout"
+                  value={outputFile}
+                  onChange={(e) => setOutputFile(e.currentTarget.value)}
+                />
+              </Grid.Col>
+              {namesFile && (
+                <Grid.Col span={12}>
+                  <Switch
+                    size="xs"
+                    label="Разрешить также stdin/stdout"
+                    checked={eitherStreams}
+                    onChange={(e) => setEitherStreams(e.currentTarget.checked)}
+                  />
+                </Grid.Col>
+              )}
+            </>
+          )}
           {type === "communication" && (
             <Grid.Col span={{base: 12, sm: 6}}>
               <NumberInput
                 label="Число процессов"
-                description="Копия i решения получает i аргументом и общается с менеджером-интерактором"
                 value={processes}
                 onChange={(value) => setProcesses(typeof value === "number" ? value : processes)}
                 min={1}
@@ -193,8 +226,7 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
                 />
                 {passes > 0 && (
                   <NumberInput
-                    label="Наибольшее число проходов"
-                    description="Чекер или интерактор просит следующий проход, принимая ответ и записывая nextpass.in"
+                    label="Максимум проходов"
                     value={passes}
                     onChange={(value) => {
                       if (typeof value === "number") {
@@ -209,64 +241,16 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
               </Stack>
             </Grid.Col>
           )}
-          {!isInteractive(type) && (
-            <>
-              <Grid.Col span={{base: 12, sm: 6}}>
-                <TextInput
-                  label="Входной файл"
-                  placeholder="стандартный ввод"
-                  value={inputFile}
-                  onChange={(e) => setInputFile(e.currentTarget.value)}
-                />
-              </Grid.Col>
-              <Grid.Col span={{base: 12, sm: 6}}>
-                <TextInput
-                  label="Выходной файл"
-                  placeholder="стандартный вывод"
-                  value={outputFile}
-                  onChange={(e) => setOutputFile(e.currentTarget.value)}
-                />
-              </Grid.Col>
-              {namesFile && (
-                <Grid.Col span={12}>
-                  <Switch
-                    label="Разрешить и стандартные потоки"
-                    description="Решение может читать стандартный ввод и писать в стандартный вывод вместо файлов; записанный выходной файл важнее вывода"
-                    checked={eitherStreams}
-                    onChange={(e) => setEitherStreams(e.currentTarget.checked)}
-                  />
-                </Grid.Col>
-              )}
-            </>
-          )}
         </Grid>
-
-        <Divider label="Компоненты сборки" labelPosition="left" />
-        <Grid gutter="md">
-          <Grid.Col span={{base: 12, sm: 6}}>
-            <Select
-              label="Главное решение"
-              placeholder="Не выбрано"
-              clearable
-              data={draft.solutions.map((s) => ({value: s.name, label: s.name}))}
-              value={mainSolution}
-              onChange={setMainSolution}
-            />
-          </Grid.Col>
-        </Grid>
-        <Text size="xs" c="dimmed">
-          Главное решение формирует ответы для тестов в режиме «генерируется». Чекер и интерактор у
-          задачи единственные и задаются на своих вкладках.
-        </Text>
       </Stack>
     </SectionPaper>
   );
 };
 
 const PROBLEM_VISIBILITY_OPTIONS = [
-  {value: "private", label: "Приватная (только эта организация и явные участники)"},
-  {value: "shared", label: "Дружественные организации (преподаватели организаций с доступом к банку)"},
-  {value: "public", label: "Публичная (видна всем)"},
+  {value: "private", label: "Приватная"},
+  {value: "shared", label: "Дружественные организации"},
+  {value: "public", label: "Публичная"},
 ];
 
 const CatalogSettings = ({problemId}: Props): ReactNode => {
@@ -276,11 +260,26 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
     queryKey: ["problem", problemId],
     queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
   });
-  const isTemplate = data?.problem.is_template ?? false;
-  const visibility = data?.problem.visibility ?? "private";
+  const storedTemplate = data?.problem.is_template ?? false;
+  const storedVisibility = data?.problem.visibility ?? "private";
   const canEdit = data?.problem.permissions.edit ?? false;
 
-  const updateMeta = (body: {is_template?: boolean; visibility?: string}, errFallback: string) => {
+  const [draftVisibility, setDraftVisibility] = useState<string | null>(null);
+  const [draftTemplate, setDraftTemplate] = useState<boolean | null>(null);
+
+  const visibility = draftVisibility ?? storedVisibility;
+  const isTemplate = draftTemplate ?? storedTemplate;
+  const dirty = Boolean(data) && (visibility !== storedVisibility || isTemplate !== storedTemplate);
+  useWorkshopDirty("catalog", dirty);
+
+  const handleSave = () => {
+    const body: {is_template?: boolean; visibility?: string} = {};
+    if (visibility !== storedVisibility) {
+      body.visibility = visibility;
+    }
+    if (isTemplate !== storedTemplate) {
+      body.is_template = isTemplate;
+    }
     startTransition(async () => {
       const {error} = await api.PATCH("/problems/{id}", {
         params: {path: {id: problemId}},
@@ -289,114 +288,55 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
       if (error) {
         notifications.show({
           title: "Ошибка",
-          message: problemMessage(error, errFallback),
+          message: problemMessage(error, "Не удалось обновить настройки каталога"),
           color: "red",
         });
         return;
       }
+      setDraftVisibility(null);
+      setDraftTemplate(null);
       await queryClient.invalidateQueries({queryKey: ["problem", problemId]});
+      notifications.show({title: "Сохранено", message: "Настройки каталога обновлены", color: "green"});
     });
   };
 
   return (
-    <SectionPaper title="Каталог">
-      <Stack gap="md">
-        <Select
-          label="Видимость задачи"
-          description="Приватные задачи (например, свежие олимпиады) скрыты от дружественных организаций"
-          data={PROBLEM_VISIBILITY_OPTIONS}
-          value={visibility}
-          allowDeselect={false}
-          disabled={!data || !canEdit || isPending}
-          onChange={(value) => {
-            if (value && value !== visibility) {
-              updateMeta({visibility: value}, "Не удалось обновить видимость");
-            }
+    <SectionPaper
+      title="Каталог"
+      actions={
+        <SaveActions
+          dirty={dirty}
+          saving={isPending}
+          disabled={!data || !canEdit}
+          onSave={handleSave}
+          onReset={() => {
+            setDraftVisibility(null);
+            setDraftTemplate(null);
           }}
         />
-        <Switch
-          label="Шаблонная задача (доступна при создании других задач)"
-          description="Для шаблона требуется хотя бы один успешно собранный пакет"
-          checked={isTemplate}
-          disabled={!data || !canEdit || isPending}
-          onChange={(event) => updateMeta({is_template: event.currentTarget.checked}, "Не удалось обновить настройки шаблона")}
-        />
-      </Stack>
-    </SectionPaper>
-  );
-};
-
-const ForkSection = ({problemId}: Props): ReactNode => {
-  const navigate = useNavigate();
-  const [title, setTitle] = useState("");
-  const [targetOrgId, setTargetOrgId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const {data} = useQuery({
-    queryKey: ["problem", problemId],
-    queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
-  });
-  const {data: orgsData} = useQuery({
-    queryKey: ["organizations-for-fork"],
-    queryFn: () => unwrap(api.GET("/organizations", {params: {query: {page: 1, pageSize: 100}}})),
-  });
-
-  const writableOrgs = (orgsData?.organizations ?? []).filter((o) => o.permissions.create);
-  const resolvedOrgId =
-    targetOrgId ??
-    (writableOrgs.some((o) => o.id === data?.problem.organization_id)
-      ? data?.problem.organization_id ?? null
-      : writableOrgs[0]?.id ?? null);
-
-  const fork = async (): Promise<void> => {
-    if (!data || !resolvedOrgId) {
-      return;
-    }
-    const targetOrg = writableOrgs.find((o) => o.id === resolvedOrgId);
-    setLoading(true);
-    const {data: created, error} = await api.POST("/problems/{id}/fork", {
-      params: {path: {id: problemId}},
-      body: {
-        organization_id: resolvedOrgId,
-        title: title.trim() || undefined,
-      },
-    });
-    setLoading(false);
-    if (error || !created) {
-      notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось форкнуть задачу"), color: "red"});
-      return;
-    }
-    navigate(`/${targetOrg?.login ?? data.problem.organization_login}/problems/${created.id}`);
-  };
-
-  return (
-    <SectionPaper title="Форк / копия">
-      <Stack gap="sm">
-        <Text size="sm" c="dimmed">
-          Создаёт независимую приватную копию задачи в выбранной организации. Вы станете её владельцем,
-          оригинал не изменится.
-        </Text>
-        <Group align="flex-end">
+      }
+    >
+      <Grid gutter="md" align="flex-end">
+        <Grid.Col span={{base: 12, sm: 6}}>
           <Select
-            label="Целевая организация"
-            placeholder="Выберите организацию"
-            data={writableOrgs.map((o) => ({value: o.id, label: `${o.name} (${o.login})`}))}
-            value={resolvedOrgId}
-            onChange={setTargetOrgId}
-            disabled={writableOrgs.length === 0}
-            style={{minWidth: 240}}
+            label="Видимость"
+            data={PROBLEM_VISIBILITY_OPTIONS}
+            value={visibility}
+            allowDeselect={false}
+            disabled={!data || !canEdit || isPending}
+            onChange={(value) => value && setDraftVisibility(value)}
           />
-          <TextInput
-            label="Название копии"
-            placeholder={data?.problem.title}
-            value={title}
-            onChange={(e) => setTitle(e.currentTarget.value)}
-            style={{flex: 1}}
+        </Grid.Col>
+        <Grid.Col span={{base: 12, sm: 6}}>
+          <Switch
+            label="Шаблонная задача"
+            checked={isTemplate}
+            disabled={!data || !canEdit || isPending}
+            mb={6}
+            onChange={(event) => setDraftTemplate(event.currentTarget.checked)}
           />
-          <Button variant="default" loading={loading} disabled={!data || !resolvedOrgId} onClick={() => void fork()}>
-            Форкнуть
-          </Button>
-        </Group>
-      </Stack>
+        </Grid.Col>
+      </Grid>
     </SectionPaper>
   );
 };
@@ -404,21 +344,18 @@ const ForkSection = ({problemId}: Props): ReactNode => {
 export const WorkshopGeneralTab = ({problemId}: Props): ReactNode => {
   const [resets, setResets] = useState(0);
   return (
-    <Box p="lg">
-      <Stack gap="lg" maw={900} mx="auto">
-        <DraftGate problemId={problemId}>
-          {(draft) => (
-            <DraftForm
-              key={`${draft.revision}-${resets}`}
-              draft={draft}
-              problemId={problemId}
-              onReset={() => setResets((n) => n + 1)}
-            />
-          )}
-        </DraftGate>
-        <CatalogSettings problemId={problemId} />
-        <ForkSection problemId={problemId} />
-      </Stack>
-    </Box>
+    <Stack gap="lg" maw={960} mx="auto" w="100%">
+      <DraftGate problemId={problemId}>
+        {(draft) => (
+          <DraftForm
+            key={`${draft.revision}-${resets}`}
+            draft={draft}
+            problemId={problemId}
+            onReset={() => setResets((n) => n + 1)}
+          />
+        )}
+      </DraftGate>
+      <CatalogSettings problemId={problemId} />
+    </Stack>
   );
 };

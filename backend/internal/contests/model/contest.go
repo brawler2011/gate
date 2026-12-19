@@ -275,7 +275,6 @@ type ContestProblem struct {
 	PackageID uuid.UUID
 	Ordinal   int
 	Title     string
-	ShortName string
 	CreatedAt time.Time
 }
 
@@ -493,7 +492,6 @@ type ScoreboardProblemHeader struct {
 	Bonus     points.Value `json:"bonus"`
 	ProblemID uuid.UUID    `json:"problem_id"`
 	Title     string       `json:"title"`
-	ShortName string       `json:"short_name"`
 	Ordinal   int32        `json:"ordinal"`
 	MaxScore  points.Value `json:"max_score"`
 }

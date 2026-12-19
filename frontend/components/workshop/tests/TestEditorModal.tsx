@@ -92,8 +92,8 @@ export const TestEditorModal = ({draft, test, isNew, saving, onClose, onSubmit}:
       points: toHundredths(points) / 100,
       input:
         inputMode === "manual"
-          ? {mode: "manual", object_id: test.input.object_id, key: "", steps: [], file: ""}
-          : {mode: "generator", object_id: test.input.mode === "generator" ? test.input.object_id : null, key: test.input.key, steps: steps.map((step) => ({generator: step.generator, args: parseArgs(step.args)})), file: generatedFile.trim()},
+          ? {mode: "manual", object_id: test.input.object_id, steps: [], file: ""}
+          : {mode: "generator", object_id: test.input.mode === "generator" ? test.input.object_id : null, steps: steps.map((step) => ({generator: step.generator, args: parseArgs(step.args)})), file: generatedFile.trim()},
       answer: buildAnswer(),
     };
     onSubmit(next, {
@@ -113,17 +113,18 @@ export const TestEditorModal = ({draft, test, isNew, saving, onClose, onSubmit}:
             allowDeselect={false}
             onChange={(value) => value && setGroupId(value)}
           />
-          <NumberInput
-            label="Вес (баллы)"
-            description="С точностью до 0.01"
-            value={points}
-            onChange={(value) => setPoints(typeof value === "number" ? value : 0)}
-            min={0}
-            decimalScale={2}
-            step={1}
-          />
+          {draft.grading === "points" && (
+            <NumberInput
+              label="Вес (баллы)"
+              value={points}
+              onChange={(value) => setPoints(typeof value === "number" ? value : 0)}
+              min={0}
+              decimalScale={2}
+              step={1}
+            />
+          )}
         </Group>
-        <Checkbox label="Пример (показывается в условии)" checked={sample} onChange={(e) => setSample(e.currentTarget.checked)} />
+        <Checkbox label="Пример" checked={sample} onChange={(e) => setSample(e.currentTarget.checked)} />
         {sample && (
           <Stack gap="xs">
             {interactive && statementInput === null && (
@@ -139,7 +140,7 @@ export const TestEditorModal = ({draft, test, isNew, saving, onClose, onSubmit}:
           </Stack>
         )}
         <Checkbox
-          label="Претест (на контестах с претестами до конца проверяется только на претестах)"
+          label="Претест"
           checked={pretest}
           onChange={(e) => setPretest(e.currentTarget.checked)}
         />
@@ -177,7 +178,6 @@ export const TestEditorModal = ({draft, test, isNew, saving, onClose, onSubmit}:
                   />
                   <TextInput
                     label="Аргументы"
-                    description={index === 0 ? "Передаются как argv, разделитель — пробел" : undefined}
                     value={step.args}
                     onChange={(e) => setStep(index, {args: e.currentTarget.value})}
                     style={{flex: 1}}
@@ -195,8 +195,8 @@ export const TestEditorModal = ({draft, test, isNew, saving, onClose, onSubmit}:
                 </Button>
               </Group>
               <TextInput
-                label="Файл"
-                description="Пусто — вход это вывод последнего шага. Иначе — файл, который запуск пишет в рабочий каталог; тесты с одинаковыми шагами строятся одним запуском."
+                label="Файл вывода"
+                placeholder="stdout"
                 value={generatedFile}
                 onChange={(e) => setGeneratedFile(e.currentTarget.value)}
               />

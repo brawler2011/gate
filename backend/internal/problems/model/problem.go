@@ -96,7 +96,6 @@ type Problem struct {
 	OrganizationLogin string
 	Visibility        string
 	Title             string
-	ShortName         string
 	// TimeLimitMs is the draft's, nil while builds derive it.
 	TimeLimitMs   *int
 	MemoryLimitMb int
@@ -162,7 +161,6 @@ type CreateProblemParams struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID
 	Title          string
-	ShortName      string
 	Visibility     string
 	ForkedFromID   *uuid.UUID
 }

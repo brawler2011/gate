@@ -22,7 +22,7 @@ const checkerTest = (id: string, verdict: "OK" | "WA") =>
 const checkerTests = [checkerTest("t1", "OK"), checkerTest("t2", "WA")];
 
 const draft: ProblemDraft = {
-  problem_id: "problem", revision: 3, title: "A", short_name: "a", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
+  problem_id: "problem", revision: 3, title: "A", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
   memory_limit_mb: 256, input_file: "", output_file: "", either_streams: false, processes: 0, passes: 0, max_score: null, checker: {language: "cpp20", source: "", files: {}, adapter: "", args: [], standard: "wcmp", tests: checkerTests},
   interactor: null,
   validators: [], generators: [], solutions: [], main_solution: null, statements: [], assets: [], testset: {id: "root", name: "", aggregate: "sum", stop_on_failure: false, requires: [], feedback: "complete", checker_args: [], validator_args: [], groups: []},
@@ -79,9 +79,8 @@ describe("workshop checker", () => {
 
   it("shows each checker test with the result of the newest build that ran it", async () => {
     // The newest build failed before running checker tests, so the one before it holds the results.
-    const build = (revision: number, programTests: ProblemBuild["program_tests"]): ProblemBuild => ({
-      id: `build-${revision}`, problem_id: "problem", organization_id: "org", revision, state: "failed", attempt: 1,
-      max_attempts: 3, deadline: "2026-11-20T00:00:00Z", created_at: "2026-11-20T00:00:00Z",
+    const build = (n: number, programTests: ProblemBuild["program_tests"]): ProblemBuild => ({
+      id: `build-${n}`, problem_id: "problem", state: "failed", created_at: "2026-11-20T00:00:00Z",
       finished_at: "2026-11-20T00:00:00Z", diagnostic: null, solutions: null, program_tests: programTests, warnings: [],
     });
     mockApi(draft, [
@@ -92,7 +91,7 @@ describe("workshop checker", () => {
       ]),
     ]);
     const view = renderWithProviders(<WorkshopComponentsTab problemId="problem" role="checker" />);
-    await waitFor(() => expect(view.getByText(/Результаты — сборка ревизии 2/)).toBeTruthy());
+    await waitFor(() => expect(view.container.querySelector(".mantine-Badge-label")?.textContent).toBe("OK"));
     const rows = Array.from(view.container.querySelectorAll("tbody tr"));
     expect(rows.map((row) => row.querySelector(".mantine-Badge-label")?.textContent)).toEqual(["OK", "PE"]);
     expect(rows.map((row) => row.querySelector("input")?.value)).toEqual(["OK — принято", "WA — неправильный ответ"]);

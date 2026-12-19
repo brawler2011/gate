@@ -46,7 +46,7 @@ func TestOwnerRemovalRaceKeepsAnOwner(t *testing.T) {
 					require.NoError(t, err)
 				}
 				problem := uuid.New()
-				require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owners[0], Title: "Owners", ShortName: problem.String()}))
+				require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owners[0], Title: "Owners"}))
 				_, err := pool.Exec(ctx, `INSERT INTO problem_members(problem_id,user_id,role) VALUES ($1,$2,'owner')`, problem, owners[1])
 				require.NoError(t, err)
 
@@ -87,7 +87,7 @@ func TestCommandWaitsForAccountExpiry(t *testing.T) {
 	pool := getTestPool(t)
 	org := helperCreateOrg(t, ctx, pool, "expiry-"+uuid.New().String(), "Expiry")
 	owner, problem := helperOrgOwner(t, ctx, pool, org), uuid.New()
-	require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Expiry", ShortName: problem.String()}))
+	require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Expiry"}))
 	uc := problems.NewProblemsUseCase(postgres.NewProblemsRepo(pool), postgres.NewProblemTransactions(pool), postgres.NewOrganizationsRepo(pool), postgres.NewAccess(pool), postgres.NewPackagesRepo(pool))
 
 	expiry, err := pool.Begin(ctx)

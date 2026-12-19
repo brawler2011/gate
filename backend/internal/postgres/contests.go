@@ -538,7 +538,6 @@ func mapGetContestProblemRow(c sqlc.GetContestProblemRow) contestsmodel.ContestP
 		PackageID: c.PackageID,
 		Ordinal:   int(c.Ordinal),
 		Title:     c.Title,
-		ShortName: c.ShortName,
 		CreatedAt: c.CreatedAt,
 	}
 }
@@ -551,7 +550,6 @@ func mapListContestProblemsRow(c sqlc.ListContestProblemsRow) contestsmodel.Cont
 		PackageID: c.PackageID,
 		Ordinal:   int(c.Ordinal),
 		Title:     c.Title,
-		ShortName: c.ShortName,
 		CreatedAt: c.CreatedAt,
 	}
 }

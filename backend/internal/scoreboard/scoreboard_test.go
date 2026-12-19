@@ -72,7 +72,7 @@ func TestReplayFiltersVirtualQueriesToCallerAndRanksByElapsedTime(t *testing.T) 
 	otherRun := contestsmodel.VirtualRun{UserID: otherVirtualID, Username: "other", StartedAt: replayStart.Add(-time.Hour), EndsAt: replayStart.Add(time.Hour)}
 
 	store := &stubStore{
-		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", ShortName: "A", Ordinal: 1}},
+		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1}},
 		participants: map[uuid.UUID]string{officialID: "official"},
 		virtualRuns:  []contestsmodel.VirtualRun{callerRun, otherRun},
 		submissions: []contestsmodel.ScoreboardSubmission{
@@ -117,7 +117,7 @@ func TestOpenEndedContestTieBreakWithoutStartTime(t *testing.T) {
 	t2 := t1.Add(5 * time.Minute)
 
 	store := &stubStore{
-		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", ShortName: "A", Ordinal: 1, MaxScore: 100 * points.Unit}},
+		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1, MaxScore: 100 * points.Unit}},
 		participants: map[uuid.UUID]string{aliceID: "alice", bobID: "bob"},
 		submissions: []contestsmodel.ScoreboardSubmission{
 			{UserID: bobID, ProblemID: problemID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, Score: 100 * points.Unit, CreatedAt: t1}},

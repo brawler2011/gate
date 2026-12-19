@@ -108,7 +108,7 @@ func newScoreboardFixture(names ...string) *scoreboardFixture {
 		users:   map[uuid.UUID]string{}, roles: map[uuid.UUID]accessmodel.ContestRole{}, submissions: map[uuid.UUID]submissionsmodel.Submission{},
 	}
 	for i, name := range []string{"A", "B"} {
-		r.problems = append(r.problems, contestsmodel.ContestProblem{ContestID: r.contest.ID, ProblemID: uuid.New(), Title: name, ShortName: name, Ordinal: i + 1})
+		r.problems = append(r.problems, contestsmodel.ContestProblem{ContestID: r.contest.ID, ProblemID: uuid.New(), Title: name, Ordinal: i + 1})
 	}
 	f := &scoreboardFixture{repo: r, uc: contests.NewContestsUseCase(r, nil, nil, nil), users: map[string]uuid.UUID{}}
 	for _, name := range names {

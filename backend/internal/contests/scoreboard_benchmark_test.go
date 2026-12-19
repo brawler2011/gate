@@ -45,7 +45,7 @@ func BenchmarkScoreboardProjection(b *testing.B) {
 						users:   map[uuid.UUID]string{}, roles: map[uuid.UUID]accessmodel.ContestRole{},
 					}}
 					for p := 0; p < 10; p++ {
-						r.problems = append(r.problems, contestsmodel.ContestProblem{ContestID: r.contest.ID, ProblemID: uuid.New(), Ordinal: p + 1, Title: fmt.Sprintf("Problem %d", p), ShortName: fmt.Sprintf("p%d", p)})
+						r.problems = append(r.problems, contestsmodel.ContestProblem{ContestID: r.contest.ID, ProblemID: uuid.New(), Ordinal: p + 1, Title: fmt.Sprintf("Problem %d", p)})
 					}
 					for u := 0; u < size.users; u++ {
 						user := uuid.New()

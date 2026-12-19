@@ -54,7 +54,7 @@ func (s *IntegrationTestSuite) newJobSubmission() (uuid.UUID, uuid.UUID, uuid.UU
 	user := s.createUser("job_"+suffix, accessmodel.UserRoleUser)
 	org := s.createOrganization("job-"+suffix, "Jobs", user.Id)
 	problem, contest := uuid.New(), uuid.New()
-	s.Require().NoError(dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org.ID, Owner: user.Id, Title: "Job", ShortName: "job"}))
+	s.Require().NoError(dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org.ID, Owner: user.Id, Title: "Job"}))
 	s.Require().NoError(s.createContest(contestsmodel.CreateContestParams{ID: contest, OrganizationID: org.ID, Title: "Jobs", Login: "jobs", Visibility: contestsmodel.ContestVisibilityPublic}, s.createUser("job_owner_"+suffix, accessmodel.UserRoleUser).Id))
 	pack, err := dbfixtures.InsertPackage(s.ctx, s.dbPool, problem, org.ID, time.Time{})
 	s.Require().NoError(err)

@@ -33,7 +33,7 @@ func (r *ProblemsRepo) CreateProblem(ctx context.Context, params *problemsmodel.
 	if err != nil {
 		return dbError("create problem", err)
 	}
-	return dbError("insert problem draft", r.queries.InsertProblemDraft(ctx, sqlc.InsertProblemDraftParams{ProblemID: params.ID, Title: params.Title, ShortName: params.ShortName}))
+	return dbError("insert problem draft", r.queries.InsertProblemDraft(ctx, sqlc.InsertProblemDraftParams{ProblemID: params.ID, Title: params.Title}))
 }
 
 func (r *ProblemsRepo) GetProblemById(ctx context.Context, id uuid.UUID) (problemsmodel.Problem, error) {
@@ -175,7 +175,6 @@ func mapProblem(p sqlc.ProblemCatalog, orgLogin string) problemsmodel.Problem {
 		OrganizationLogin: orgLogin,
 		Visibility:        string(p.Visibility),
 		Title:             p.Title,
-		ShortName:         p.ShortName,
 		TimeLimitMs:       widen(p.TimeLimitMs),
 		MemoryLimitMb:     int(p.MemoryLimitMb),
 		IsTemplate:        p.IsTemplate,

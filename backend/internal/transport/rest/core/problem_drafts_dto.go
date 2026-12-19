@@ -165,7 +165,7 @@ func draftGroupFromContract(g corev1.ProblemDraftGroup) model.DraftGroup {
 
 func draftToContract(d model.Draft) *corev1.ProblemDraft {
 	out := &corev1.ProblemDraft{
-		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title, ShortName: d.ShortName,
+		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title,
 		Type: corev1.ProblemType(d.Type), Grading: corev1.ProblemGrading(d.Grading),
 		TimeLimitMs: nilIntToContract(d.TimeLimitMs), MemoryLimitMB: int64(d.MemoryLimitMb), MaxScore: nilPointsToContract(d.MaxScore),
 		TimeRule: corev1.NilProblemTimeRule{Null: true}, Checker: corev1.NilProblemDraftChecker{Null: true}, Interactor: corev1.NilProblemDraftInteractor{Null: true},
@@ -199,7 +199,7 @@ func draftToContract(d model.Draft) *corev1.ProblemDraft {
 			return corev1.ProblemDraftTest{
 				Points: t.Points.Float64(), ID: t.ID, Ordinal: int64(t.Ordinal), GroupID: t.GroupID, Sample: t.Sample, Pretest: t.Pretest,
 				Input: corev1.ProblemDraftInput{
-					Mode: corev1.ProblemDraftInputMode(t.Input.Mode), ObjectID: nilUUIDToContract(t.Input.ObjectID), Key: t.Input.Key, File: t.Input.File,
+					Mode: corev1.ProblemDraftInputMode(t.Input.Mode), ObjectID: nilUUIDToContract(t.Input.ObjectID), File: t.Input.File,
 					Steps: mapSlice(t.Input.Steps, func(st model.DraftStep) corev1.ProblemDraftStep {
 						return corev1.ProblemDraftStep{Generator: st.Generator, Args: slices.Clone(st.Args)}
 					}),
@@ -262,7 +262,7 @@ func draftFromContract(src *corev1.ProblemDraft) (*model.Draft, error) {
 		return model.DraftTest{
 			Points: pts, ID: t.ID, Ordinal: int(t.Ordinal), GroupID: t.GroupID, Sample: t.Sample, Pretest: t.Pretest,
 			Input: model.DraftInput{
-				Mode: string(t.Input.Mode), ObjectID: nilUUIDFromContract(t.Input.ObjectID), Key: t.Input.Key, File: t.Input.File,
+				Mode: string(t.Input.Mode), ObjectID: nilUUIDFromContract(t.Input.ObjectID), File: t.Input.File,
 				Steps: mapSlice(t.Input.Steps, func(st corev1.ProblemDraftStep) model.DraftStep {
 					return model.DraftStep{Generator: st.Generator, Args: slices.Clone(st.Args)}
 				}),
@@ -276,7 +276,7 @@ func draftFromContract(src *corev1.ProblemDraft) (*model.Draft, error) {
 		return nil, fmt.Errorf("tests%w", err)
 	}
 	out := &model.Draft{
-		ProblemID: src.ProblemID, Revision: src.Revision, Title: src.Title, ShortName: src.ShortName,
+		ProblemID: src.ProblemID, Revision: src.Revision, Title: src.Title,
 		Type: string(src.Type), Grading: string(src.Grading),
 		TimeLimitMs: nilIntFromContract(src.TimeLimitMs), MemoryLimitMb: int(src.MemoryLimitMB), MaxScore: maxScore,
 		DraftContent: model.DraftContent{
@@ -336,14 +336,31 @@ func draftFromContract(src *corev1.ProblemDraft) (*model.Draft, error) {
 
 func problemBuildToContract(b model.ProblemBuildReport) (*corev1.ProblemBuild, error) {
 	out := &corev1.ProblemBuild{
-		ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
-		State: corev1.ProblemBuildState(b.State), Attempt: int64(b.Attempt), MaxAttempts: int64(b.MaxAttempts),
-		Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: corev1.NilDateTime{Null: b.FinishedAt == nil},
+		ID: b.ID, ProblemID: b.ProblemID,
+		State: corev1.ProblemBuildState(b.State),
+		CreatedAt: b.CreatedAt, FinishedAt: corev1.NilDateTime{Null: b.FinishedAt == nil},
 		Diagnostic: corev1.NilProblemBuildDiagnostic{Null: true}, Warnings: slices.Clone(b.Warnings),
 		Solutions: mapSlice(b.Solutions, func(s model.SolutionResult) corev1.ProblemBuildSolution {
 			return corev1.ProblemBuildSolution{
 				Name: s.Name, Verdict: corev1.ProblemSolutionVerdict(s.Verdict), Test: nilIntToContract(s.Test),
 				TimeMs: s.TimeMs, Points: nilPointsToContract(s.Points), Mismatch: s.Mismatch,
+				Tests: mapSlice(s.Tests, func(t model.SolutionTestResult) corev1.ProblemBuildSolutionTest {
+					out := corev1.ProblemBuildSolutionTest{
+						Test:    int64(t.Test),
+						Verdict: corev1.ProblemSolutionVerdict(t.Verdict),
+						TimeMs:  t.TimeMs,
+					}
+					if t.Points != nil {
+						out.Points.SetTo(t.Points.Float64())
+					}
+					if t.MemoryKb > 0 {
+						out.MemoryKB.SetTo(t.MemoryKb)
+					}
+					if t.Message != "" {
+						out.Message.SetTo(t.Message)
+					}
+					return out
+				}),
 			}
 		}),
 		ProgramTests: mapSlice(b.ProgramTests, func(t model.ProgramTestResult) corev1.ProblemBuildProgramTest {

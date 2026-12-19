@@ -162,7 +162,7 @@ func (uc *DraftUseCase) importObject(path, purpose string, id uuid.UUID) (import
 
 func (uc *DraftUseCase) convertImport(ctx context.Context, result *draftImport, root string, p *spec.Problem, id uuid.UUID, revision int64, progress *importProgress) error {
 	c := &importConverter{uc: uc, result: result, root: root, textTests: p.TextTests, objects: map[string]uuid.UUID{}, progress: progress}
-	c.draft = model.Draft{ProblemID: id, Revision: revision, Title: p.Title, ShortName: "problem-" + id.String()[:8], Type: p.Type, Grading: p.Grading, MemoryLimitMb: p.MemoryLimitMb,
+	c.draft = model.Draft{ProblemID: id, Revision: revision, Title: p.Title, Type: p.Type, Grading: p.Grading, MemoryLimitMb: p.MemoryLimitMb,
 		DraftContent: model.DraftContent{TimeRule: p.TimeRule, InputFile: p.InputFile, OutputFile: p.OutputFile, EitherStreams: p.EitherStreams, Processes: p.Processes, Passes: p.Passes, SolutionName: p.SolutionName, Validators: []model.DraftValidator{}, Generators: []model.DraftNamedProgram{}, Solutions: []model.DraftSolution{},
 			Library: model.DraftFiles{}, Graders: []model.DraftFile{}, Attachments: []model.DraftFile{}, Statements: []model.DraftStatement{}, Assets: []model.DraftAsset{}, Tests: []model.DraftTest{}}}
 	if p.TimeLimitMs > 0 {

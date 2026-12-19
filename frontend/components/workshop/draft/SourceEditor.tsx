@@ -1,49 +1,70 @@
-import {Button, Group, Modal, Stack, Text, Textarea} from "@mantine/core";
-import {useState} from "react";
+import {Button, Group, Modal, Stack, Text} from "@mantine/core";
+import {useState, type ReactNode} from "react";
 
 import {SaveActions} from "@/components/shared/SaveActions";
+import {useWorkshopDirty} from "@/components/workshop/WorkshopContext";
 
-import type {ReactNode} from "react";
+import {CodeEditor} from "./CodeEditor";
 
 type Props = {
   label: string;
   content: string;
+  language?: string;
   disabled?: boolean;
   saving?: boolean;
   onSave: (content: string) => void;
   onDelete: () => void;
 };
 
-export const SourceEditor = ({label, content, disabled, saving, onSave, onDelete}: Props): ReactNode => {
-  const [text, setText] = useState(content);
+const normalizeEol = (s: string): string => s.replace(/\r\n?/g, "\n");
+
+export const SourceEditor = ({label, content, language, disabled, saving, onSave, onDelete}: Props): ReactNode => {
+  const normalizedContent = normalizeEol(content);
+  const [text, setText] = useState(normalizedContent);
   const [confirming, setConfirming] = useState(false);
+  const dirty = text !== normalizedContent;
+  useWorkshopDirty(`source:${label}`, dirty);
+
+  const handleSave = () => {
+    if (!disabled && !saving && dirty) {
+      onSave(text);
+    }
+  };
+
   return (
-    <Stack gap="sm">
+    <Stack gap="xs">
       <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Text ff="monospace" size="sm" fw={600}>
-          {label}
-        </Text>
+        <Group gap={6} wrap="nowrap">
+          <Text ff="monospace" size="sm" fw={600}>
+            {label}
+          </Text>
+          {dirty && (
+            <Text size="xs" c="orange" fw={500}>
+              •
+            </Text>
+          )}
+        </Group>
         <Group gap="xs" wrap="nowrap">
-          <Button variant="subtle" color="red" disabled={disabled} onClick={() => setConfirming(true)}>
+          <Button size="xs" variant="subtle" color="red" disabled={disabled} onClick={() => setConfirming(true)}>
             Удалить
           </Button>
           <SaveActions
-            dirty={text !== content}
+            dirty={dirty}
             saving={saving ?? false}
             disabled={disabled}
-            onSave={() => onSave(text)}
-            onReset={() => setText(content)}
+            onSave={handleSave}
+            onReset={() => setText(normalizedContent)}
           />
         </Group>
       </Group>
-      <Textarea
+      <CodeEditor
         value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
-        autosize
-        minRows={16}
-        maxRows={36}
-        spellCheck={false}
-        styles={{input: {fontFamily: "var(--mantine-font-family-monospace)", fontSize: "var(--mantine-font-size-sm)", whiteSpace: "pre"}}}
+        onChange={setText}
+        language={language ?? label}
+        readOnly={disabled}
+        minHeight={360}
+        maxHeight={680}
+        onSave={handleSave}
       />
       <Modal opened={confirming} onClose={() => setConfirming(false)} title="Удалить файл?" centered>
         <Stack>

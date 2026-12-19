@@ -27,6 +27,7 @@ type DraftRepository interface {
 	GetImport(context.Context, uuid.UUID) (model.ProblemImport, error)
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, model.Draft) (model.Draft, error)
+	ReplaceDraft(context.Context, model.Draft, []model.StoredObject) (model.Draft, error)
 	EnqueueBuild(context.Context, uuid.UUID, int64, model.BuildOptions) (uuid.UUID, error)
 	GetBuild(context.Context, uuid.UUID) (model.ProblemBuildReport, error)
 	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuildSummary, error)
@@ -38,6 +39,7 @@ type DraftTxStore interface {
 	access.Loader
 	FinalizeCreate(ctx context.Context, org, user uuid.UUID, created []model.CreatedDraft, imp *model.ProblemImport) error
 	SaveDraft(context.Context, model.Draft) (model.Draft, error)
+	ReplaceDraft(context.Context, model.Draft, []model.StoredObject) (model.Draft, error)
 	EnqueueBuild(context.Context, uuid.UUID, int64, model.BuildOptions) (uuid.UUID, error)
 	CancelBuild(context.Context, uuid.UUID) error
 	FinalizeUploads(context.Context, uuid.UUID, int64, model.UploadChange, map[string]model.StoredObject) (model.Draft, error)
@@ -137,6 +139,35 @@ func (uc *DraftUseCase) SaveDraft(ctx context.Context, id uuid.UUID, expected in
 	err := uc.withinProblemEdit(ctx, id, func(tx DraftTxStore) error {
 		var err error
 		saved, err = tx.SaveDraft(ctx, d)
+		return err
+	})
+	return saved, err
+}
+
+// ReplaceDraftFromArchive replaces an existing draft's content from a package archive (gfmt, Polygon, etc.)
+// while preserving problem identity, access permissions, packages, and build history.
+func (uc *DraftUseCase) ReplaceDraftFromArchive(ctx context.Context, id uuid.UUID, expected int64, reader io.Reader) (model.Draft, error) {
+	problem, err := uc.authorize(ctx, id, true)
+	if err != nil {
+		return model.Draft{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, uc.UploadTTL)
+	defer cancel()
+	plan, err := uc.parseImport(ctx, reader, id)
+	if err != nil {
+		return model.Draft{}, err
+	}
+	defer plan.Close()
+	objects, err := uc.uploadImport(ctx, problem.OrganizationID, plan, nil)
+	if err != nil {
+		return model.Draft{}, err
+	}
+	plan.draft.Revision = expected
+	plan.draft.TrimStatements()
+	var saved model.Draft
+	err = uc.withinProblemEdit(ctx, id, func(tx DraftTxStore) error {
+		var err error
+		saved, err = tx.ReplaceDraft(ctx, plan.draft, objects)
 		return err
 	})
 	return saved, err

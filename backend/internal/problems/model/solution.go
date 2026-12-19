@@ -61,12 +61,23 @@ func (s *DraftSolution) expected() string {
 	return strings.Join(s.Verdicts, " or ")
 }
 
+// SolutionTestResult records one test outcome of a solution during a build.
+type SolutionTestResult struct {
+	Test     int           `json:"test"`
+	Verdict  string        `json:"verdict"`
+	TimeMs   int64         `json:"time_ms"`
+	MemoryKb int64         `json:"memory_kb,omitempty"`
+	Points   *points.Value `json:"points,omitempty"`
+	Message  string        `json:"message,omitempty"`
+}
+
 // SolutionResult is what a build saw of a solution; Test is the first test whose verdict is not OK.
 type SolutionResult struct {
-	Name     string        `json:"name"`
-	Verdict  string        `json:"verdict"`
-	Test     *int          `json:"test"`
-	TimeMs   int64         `json:"time_ms"`
-	Points   *points.Value `json:"points"`
-	Mismatch string        `json:"mismatch"`
+	Name     string               `json:"name"`
+	Verdict  string               `json:"verdict"`
+	Test     *int                 `json:"test"`
+	TimeMs   int64                `json:"time_ms"`
+	Points   *points.Value        `json:"points"`
+	Mismatch string               `json:"mismatch"`
+	Tests    []SolutionTestResult `json:"tests,omitempty"`
 }

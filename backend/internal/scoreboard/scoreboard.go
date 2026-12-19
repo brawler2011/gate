@@ -386,7 +386,6 @@ func buildResponse(
 		headers[i] = contestsmodel.ScoreboardProblemHeader{
 			ProblemID: p.ProblemID,
 			Title:     p.Title,
-			ShortName: p.ShortName,
 			Ordinal:   int32(p.Ordinal), // #nosec G115
 			MaxScore:  p.MaxScore,
 			Bonus:     p.Bonus,

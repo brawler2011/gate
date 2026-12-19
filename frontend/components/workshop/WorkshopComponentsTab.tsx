@@ -1,11 +1,14 @@
-import {Badge, Box, Button, Grid, Group, MultiSelect, NavLink, Select, Stack, Text, TextInput} from "@mantine/core";
+import {ActionIcon, Badge, Button, Grid, Group, MultiSelect, NavLink, Popover, Select, Stack, Text, TextInput, Tooltip} from "@mantine/core";
+import {IconPlus} from "@tabler/icons-react";
 import {useState} from "react";
 import {useSearchParams} from "react-router-dom";
 
+import {SaveActions} from "@/components/shared/SaveActions";
 import {CheckerTests, ValidatorTests} from "@/components/workshop/ProgramTests";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {ResultBadge, SolutionExpectation, useLastSolutionResults} from "@/components/workshop/SolutionExpectation";
 import {NewStandardChecker, StandardChecker} from "@/components/workshop/StandardCheckerSection";
+import {useWorkshopDirty} from "@/components/workshop/WorkshopContext";
 import {FileMapPanel} from "@/components/workshop/WorkshopLibTab";
 import {languageName, useLanguages, type SupportedLanguage} from "@/lib/languages";
 import {useSystemLibrary} from "@/lib/systemLibrary";
@@ -57,26 +60,38 @@ type ProgramEditorProps = {
 const ProgramEditor = (props: ProgramEditorProps): ReactNode => {
   const {label, program, saving, onChange, onDelete, children} = props;
   const catalog = useLanguages();
+  const [language, setLanguage] = useState(program.language);
+  const langDirty = language !== program.language;
+  useWorkshopDirty(`program-lang:${label}`, langDirty);
+
   return (
     <SectionPaper>
       <Stack gap="md">
         <Group align="flex-end" wrap="wrap">
           <Select
             label="Язык"
-            description="Компилятор или интерпретатор и его версия"
             data={languageOptions(catalog)}
-            value={program.language}
+            value={language}
             allowDeselect={false}
-            onChange={(value) => value && onChange({language: value})}
-            w={260}
+            onChange={(value) => value && setLanguage(value)}
+            w={240}
           />
+          {langDirty && (
+            <SaveActions
+              dirty={langDirty}
+              saving={saving}
+              onSave={() => onChange({language})}
+              onReset={() => setLanguage(program.language)}
+            />
+          )}
           {children}
         </Group>
         <SourceEditor
           label={label}
           content={program.source}
+          language={language}
           saving={saving}
-          onSave={(source) => onChange({source})}
+          onSave={(source) => onChange({source, language})}
           onDelete={onDelete}
         />
       </Stack>
@@ -84,14 +99,52 @@ const ProgramEditor = (props: ProgramEditorProps): ReactNode => {
   );
 };
 
+const ValidatorGroupsControl = ({
+  draft,
+  name,
+  saving,
+  onSave,
+}: {
+  draft: ProblemDraft;
+  name: string;
+  saving: boolean;
+  onSave: (groups: string[]) => void;
+}): ReactNode => {
+  const stored = draft.validators.find((v) => v.name === name)?.groups ?? [];
+  const [groups, setGroups] = useState<string[]>(stored);
+  const dirty = groups.length !== stored.length || groups.some((g, i) => g !== stored[i]);
+  useWorkshopDirty(`validator-groups:${name}`, dirty);
+
+  return (
+    <Group align="flex-end" gap="xs" wrap="nowrap">
+      <MultiSelect
+        label="Группы"
+        placeholder="Все тесты"
+        data={groupRows(draft)
+          .filter(({depth}) => depth > 0)
+          .map(({group}) => ({value: group.id, label: groupLabel(group)}))}
+        value={groups}
+        onChange={setGroups}
+        clearable
+        w={280}
+      />
+      {dirty && (
+        <SaveActions
+          dirty={dirty}
+          saving={saving}
+          onSave={() => onSave(groups)}
+          onReset={() => setGroups(stored)}
+        />
+      )}
+    </Group>
+  );
+};
+
 // Imported programs of another format, such as ICPC validators, run behind a system adapter that speaks testlib to Gate.
 const AdapterNote = ({adapter}: {adapter?: string}): ReactNode =>
   adapter ? <Text size="xs" c="dimmed">Запускается через системный переходник {adapter}</Text> : null;
 
-const ownFilesNote = (role: ComponentRole): string =>
-  role === "solution"
-    ? "Своих файлов нет. Они компилируются вместе с решением, например модули на Python или заголовки."
-    : "Своих файлов нет. Они компилируются вместе с программой поверх библиотеки: файл с именем файла библиотеки заменяет его.";
+const ownFilesNote = (): string => "Файлов нет.";
 
 const NewProgramForm = ({withName, saving, onCreate}: {
   withName: boolean;
@@ -113,6 +166,7 @@ const NewProgramForm = ({withName, saving, onCreate}: {
         value={language}
         allowDeselect={false}
         onChange={setLanguage}
+        comboboxProps={{withinPortal: false}}
       />
       <Button
         variant="light"
@@ -190,7 +244,7 @@ const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNod
       >
         <AdapterNote adapter={draft[role]?.adapter} />
       </ProgramEditor>
-      <FileMapPanel draft={draft} problemId={problemId} owner={{role}} title="Файлы программы" empty={ownFilesNote(role)} param="program-file" />
+      <FileMapPanel draft={draft} problemId={problemId} owner={{role}} title="Файлы программы" empty={ownFilesNote()} param="program-file" />
       {checker && <CheckerTests draft={draft} problemId={problemId} />}
     </Stack>
   );
@@ -223,7 +277,7 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
   const [params, setParams] = useSearchParams();
   const programs = programsOf(draft, role);
   const results = useLastSolutionResults(problemId, role === "solution");
-  const resultOf = (name: string) => results?.solutions.find((r) => r.name === name);
+  const resultOf = (name: string) => results?.find((r) => r.name === name);
   // Keep editor identity across renames to preserve unsaved source.
   const [renamed, setRenamed] = useState<Record<string, string>>({});
   const editorKey = (name: string): string => renamed[name] ?? `name:${name}`;
@@ -263,15 +317,49 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
     }
   };
 
+  const [addOpened, setAddOpened] = useState(false);
+
+  const addAction = (
+    <Popover opened={addOpened} onChange={setAddOpened} position="bottom-end" width={280} shadow="sm" withinPortal>
+      <Popover.Target>
+        <Tooltip label="Создать">
+          <ActionIcon size="sm" variant="subtle" color="gray" onClick={() => setAddOpened((o) => !o)}>
+            <IconPlus size={15} />
+          </ActionIcon>
+        </Tooltip>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack gap="xs">
+          <NewProgramForm
+            withName
+            saving={isSaving}
+            onCreate={async (name, language) => {
+              const ok = await create(name, language);
+              if (ok) {
+                setAddOpened(false);
+              }
+              return ok;
+            }}
+          />
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
+  );
+
   return (
-    <Grid gutter="lg">
-      <Grid.Col span={{base: 12, md: 4}}>
-        <SectionPaper title={ROLE_LABELS[role]}>
-          <Stack gap="xs">
+    <Grid gutter="md">
+      <Grid.Col span={{base: 12, md: 3}}>
+        <SectionPaper title={ROLE_LABELS[role]} actions={addAction}>
+          <Stack gap={4}>
             {programs.length === 0 && (
-              <Text size="sm" c="dimmed">
-                Программ пока нет.
-              </Text>
+              <Stack gap="xs">
+                <Text size="sm" c="dimmed">
+                  Программ пока нет.
+                </Text>
+                <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setAddOpened(true)}>
+                  Создать
+                </Button>
+              </Stack>
             )}
             {programs.map((program) => (
               <NavLink
@@ -296,11 +384,10 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
                 onClick={() => open(program.name)}
               />
             ))}
-            <NewProgramForm withName saving={isSaving} onCreate={create} />
           </Stack>
         </SectionPaper>
       </Grid.Col>
-      <Grid.Col span={{base: 12, md: 8}}>
+      <Grid.Col span={{base: 12, md: 9}}>
         {selected ? (
           <Stack gap="lg">
             <ProgramEditor
@@ -318,27 +405,21 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
               />
               {role === "validator" && <AdapterNote adapter={draft.validators.find((v) => v.name === selected.name)?.adapter} />}
               {role === "validator" && (
-                <MultiSelect
-                  label="Группы"
-                  description="Проверяет тесты групп вместе с подгруппами; пусто — все тесты"
-                  data={groupRows(draft)
-                    .filter(({depth}) => depth > 0)
-                    .map(({group}) => ({value: group.id, label: groupLabel(group)}))}
-                  value={draft.validators.find((v) => v.name === selected.name)?.groups ?? []}
-                  onChange={(groups) =>
-                    void save((current) => setValidatorGroups(current, selected.name, groups))
-                  }
-                  clearable
-                  w={320}
+                <ValidatorGroupsControl
+                  key={`${selected.name}:${draft.revision}`}
+                  draft={draft}
+                  name={selected.name}
+                  saving={isSaving}
+                  onSave={(groups) => void save((current) => setValidatorGroups(current, selected.name, groups))}
                 />
               )}
               {role === "solution" && (
                 <SolutionExpectation
-                  key={selected.name}
+                  key={`${selected.name}:${draft.revision}`}
                   draft={draft}
                   name={selected.name}
+                  saving={isSaving}
                   result={resultOf(selected.name)}
-                  revision={results?.revision}
                   onChange={(change) => void save(change)}
                 />
               )}
@@ -358,7 +439,7 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
               problemId={problemId}
               owner={{role, name: selected.name}}
               title="Файлы программы"
-              empty={ownFilesNote(role)}
+              empty={ownFilesNote()}
               param="program-file"
             />
             {role === "validator" && (
@@ -383,17 +464,15 @@ type Props = {
 };
 
 export const WorkshopComponentsTab = ({problemId, role}: Props): ReactNode => (
-  <Box p="lg">
-    <Stack gap="lg" maw={1200} mx="auto">
-      <DraftGate problemId={problemId}>
-        {(draft) =>
-          isSingleRole(role) ? (
-            <SinglePanel draft={draft} problemId={problemId} role={role} />
-          ) : (
-            <ListPanel draft={draft} problemId={problemId} role={role} />
-          )
-        }
-      </DraftGate>
-    </Stack>
-  </Box>
+  <Stack gap="lg">
+    <DraftGate problemId={problemId}>
+      {(draft) =>
+        isSingleRole(role) ? (
+          <SinglePanel draft={draft} problemId={problemId} role={role} />
+        ) : (
+          <ListPanel draft={draft} problemId={problemId} role={role} />
+        )
+      }
+    </DraftGate>
+  </Stack>
 );

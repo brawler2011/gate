@@ -604,7 +604,6 @@ func GetScoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *corev1.Scor
 		problems[i] = corev1.ScoreboardProblemHeaderModel{
 			ProblemID: p.ProblemID,
 			Title:     p.Title,
-			ShortName: p.ShortName,
 			Ordinal:   p.Ordinal,
 			Bonus:     p.Bonus.Float64(),
 			MaxScore:  p.MaxScore.Float64(),
