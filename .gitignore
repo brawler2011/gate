@@ -1,5 +1,6 @@
 .*
 !.air.toml
+!.goreleaser.yaml
 !*.env.example
 !.env.example
 !**/.env.example
