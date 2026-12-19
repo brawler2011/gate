@@ -23,10 +23,10 @@ func InsertPackage(ctx context.Context, pool *pgxpool.Pool, problemID, organizat
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var revision int64
-	var title, shortName string
+	var title string
 	var timeMs, memoryMb int
-	if err := tx.QueryRow(ctx, `SELECT revision,title,short_name,time_limit_ms,memory_limit_mb FROM problem_drafts WHERE problem_id=$1`, problemID).
-		Scan(&revision, &title, &shortName, &timeMs, &memoryMb); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT revision,title,time_limit_ms,memory_limit_mb FROM problem_drafts WHERE problem_id=$1`, problemID).
+		Scan(&revision, &title, &timeMs, &memoryMb); err != nil {
 		return uuid.Nil(), fmt.Errorf("read draft: %w", err)
 	}
 	buildID, objectID, packageID := uuid.New(), uuid.New(), uuid.New()
@@ -36,8 +36,8 @@ func InsertPackage(ctx context.Context, pool *pgxpool.Pool, problemID, organizat
 VALUES($1::uuid,$2::uuid,'package','objects/'||$2::text||'/'||$1::text,$3,1)`, objectID, organizationID, hash); err != nil {
 		return uuid.Nil(), fmt.Errorf("object: %w", err)
 	}
-	snapshot := fmt.Sprintf(`{"organization_id":%q,"input_objects":[],"draft":{"problem_id":%q,"revision":%d,"title":%q,"short_name":%q,"time_limit_ms":%d,"memory_limit_mb":%d,"tests":[],"assets":[]}}`,
-		organizationID, problemID, revision, title, shortName, timeMs, memoryMb)
+	snapshot := fmt.Sprintf(`{"organization_id":%q,"input_objects":[],"draft":{"problem_id":%q,"revision":%d,"title":%q,"time_limit_ms":%d,"memory_limit_mb":%d,"tests":[],"assets":[]}}`,
+		organizationID, problemID, revision, title, timeMs, memoryMb)
 	if _, err := tx.Exec(ctx, `INSERT INTO problem_builds(id,problem_id,organization_id,revision,snapshot,state,lease_token,lease_deadline,attempt,max_attempts,deadline)
 VALUES($1,$2,$3,$4,$5::jsonb,'running',$6,clock_timestamp()+interval '1 hour',1,1,clock_timestamp()+interval '1 hour')`,
 		buildID, problemID, organizationID, revision, snapshot, uuid.New()); err != nil {
@@ -46,9 +46,9 @@ VALUES($1,$2,$3,$4,$5::jsonb,'running',$6,clock_timestamp()+interval '1 hour',1,
 	if created.IsZero() {
 		created = time.Now()
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO problem_packages(id,problem_id,organization_id,build_id,object_id,package_hash,created_at,revision,title,short_name,type,grading,time_limit_ms,memory_limit_mb,input_file,output_file,statements,samples)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'standard','pass-fail',$11,$12,'','','[]','[]')`,
-		packageID, problemID, organizationID, buildID, objectID, hash, created, revision, title, shortName, timeMs, memoryMb); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO problem_packages(id,problem_id,organization_id,build_id,object_id,package_hash,created_at,revision,title,type,grading,time_limit_ms,memory_limit_mb,input_file,output_file,statements,samples)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'standard','pass-fail',$10,$11,'','','[]','[]')`,
+		packageID, problemID, organizationID, buildID, objectID, hash, created, revision, title, timeMs, memoryMb); err != nil {
 		return uuid.Nil(), fmt.Errorf("package: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE problem_builds SET state='succeeded',lease_token=NULL,lease_deadline=NULL,finished_at=clock_timestamp() WHERE id=$1`, buildID); err != nil {
@@ -68,7 +68,7 @@ type Execer interface {
 type ProblemSpec struct {
 	ID, OrganizationID, Owner uuid.UUID
 	Visibility                string
-	Title, ShortName          string
+	Title                     string
 	CreatedAt                 time.Time
 }
 
@@ -84,8 +84,8 @@ INSERT INTO problem_members(problem_id,user_id,role) SELECT id,$5,'owner' FROM p
 		spec.ID, spec.OrganizationID, spec.Visibility, spec.CreatedAt, spec.Owner); err != nil {
 		return fmt.Errorf("problem: %w", err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO problem_drafts(problem_id,organization_id,title,short_name,type,grading,time_limit_ms,memory_limit_mb)
-VALUES($1,$2,$3,$4,'standard','pass-fail',1000,256)`, spec.ID, spec.OrganizationID, spec.Title, spec.ShortName); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO problem_drafts(problem_id,organization_id,title,type,grading,time_limit_ms,memory_limit_mb)
+VALUES($1,$2,$3,'standard','pass-fail',1000,256)`, spec.ID, spec.OrganizationID, spec.Title); err != nil {
 		return fmt.Errorf("draft: %w", err)
 	}
 	return nil

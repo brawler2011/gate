@@ -4,6 +4,7 @@ import {WorkshopAccessTab} from "./WorkshopAccessTab";
 import {WorkshopComponentsTab} from "./WorkshopComponentsTab";
 import classes from "./WorkshopEditor.module.css";
 import {WorkshopGeneralTab} from "./WorkshopGeneralTab";
+import {WorkshopInvocationsTab} from "./WorkshopInvocationsTab";
 import {WorkshopLibTab} from "./WorkshopLibTab";
 import {WorkshopPackagesTab} from "./WorkshopPackagesTab";
 import {WorkshopStatementTab} from "./WorkshopStatementTab";
@@ -42,6 +43,8 @@ export const WorkshopEditor = ({problemId, activeTab}: Props): ReactNode => {
         return <WorkshopAccessTab problemId={problemId} />;
       case "packages":
         return <WorkshopPackagesTab problemId={problemId} />;
+      case "invocations":
+        return <WorkshopInvocationsTab problemId={problemId} />;
       default:
         return <WorkshopGeneralTab problemId={problemId} />;
     }

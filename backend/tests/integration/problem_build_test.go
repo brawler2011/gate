@@ -104,9 +104,9 @@ func (s *IntegrationTestSuite) TestProblemBuildHistoryAndReport() {
 	builds, err := s.client.ListProblemBuilds(ctx, corev1.ListProblemBuildsParams{ID: problem.ID})
 	s.Require().NoError(err)
 	s.Require().Len(builds, 100)
-	s.EqualValues(1, builds[0].Revision)
-	s.EqualValues(101, builds[1].Revision)
-	s.EqualValues(3, builds[99].Revision)
+	s.Equal("00000000-0000-0000-0000-000000000001", builds[0].ID.String())
+	s.Equal("00000000-0000-0000-0000-000000000101", builds[1].ID.String())
+	s.Equal("00000000-0000-0000-0000-000000000003", builds[99].ID.String())
 	s.True(builds[0].HasMessages && builds[0].HasSolutions && builds[0].HasProgramTests)
 	s.False(builds[1].HasProgramTests || builds[1].HasMessages)
 

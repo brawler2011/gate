@@ -47,7 +47,7 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 			var problems []uuid.UUID
 			for i := 0; i < size+1; i++ {
 				problem := uuid.New()
-				require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Problem", ShortName: fmt.Sprint(i)}))
+				require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Problem"}))
 				problems = append(problems, problem)
 				// The final problem is deliberately absent from the contest.
 				if i < size {
@@ -148,7 +148,7 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 	var problems []uuid.UUID
 	for i := range 2 {
 		problem := uuid.New()
-		require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Problem", ShortName: fmt.Sprint(i)}))
+		require.NoError(t, dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org, Owner: owner, Title: "Problem"}))
 		pack, err := dbfixtures.InsertPackage(ctx, pool, problem, org, time.Time{})
 		require.NoError(t, err)
 		require.NoError(t, repo.CreateContestProblem(ctx, contestsmodel.ContestProblemCreation{ContestId: contest, ProblemId: problem, PackageId: pack}))

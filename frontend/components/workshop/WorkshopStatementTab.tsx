@@ -14,6 +14,7 @@ import {problemMessage} from "@/lib/problemText";
 import {DraftGate} from "./draft/DraftGate";
 import {emptyStatement, isInteractive, removeAsset, renameAsset, setStatement, STATEMENT_SECTIONS, type StatementSection} from "./draft/draftOps";
 import {objectUrl, useSaveDraft, useUploadToDraft} from "./draft/useDraft";
+import {useWorkshopDirty} from "./WorkshopContext";
 
 import "../problems/Problem.css";
 
@@ -193,10 +194,15 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
     statement.title !== stored.title
     || (statement.pdf ?? "") !== (stored.pdf ?? "")
     || STATEMENT_SECTIONS.some((key) => statement[key] !== stored[key]);
+  useWorkshopDirty(`statement:${language}`, changed);
   const pdfAssets = draft.assets.filter((a) => a.name.toLowerCase().endsWith(".pdf")).map((a) => a.name);
   const sections = statement.pdf
     ? (["tutorial"] as StatementSection[])
-    : STATEMENT_SECTIONS.filter((key) => key !== "interaction" || isInteractive(draft.type) || stored.interaction !== "");
+    : STATEMENT_SECTIONS.filter(
+      (key) =>
+        (key !== "interaction" || isInteractive(draft.type) || stored.interaction !== "") &&
+          (key !== "scoring" || draft.grading === "points" || stored.scoring !== ""),
+    );
   return (
     <Grid gutter="lg">
       <Grid.Col span={{base: 12, md: 3}}>
@@ -381,7 +387,5 @@ type Props = {
 };
 
 export const WorkshopStatementTab = ({problemId}: Props): ReactNode => (
-  <Box p="lg" maw={1600} mx="auto" w="100%">
-    <DraftGate problemId={problemId}>{(draft) => <StatementTab draft={draft} problemId={problemId} />}</DraftGate>
-  </Box>
+  <DraftGate problemId={problemId}>{(draft) => <StatementTab draft={draft} problemId={problemId} />}</DraftGate>
 );

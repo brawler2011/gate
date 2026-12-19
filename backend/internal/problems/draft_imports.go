@@ -141,12 +141,11 @@ func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, ro
 	imported := make([]model.ImportedProblem, len(plans))
 	for i, plan := range plans {
 		id := plan.draft.ProblemID
-		plan.draft.ShortName = "problem-" + id.String()[:8]
 		if title != "" && len(plans) == 1 {
 			plan.draft.Title = title
 		}
 		if strings.TrimSpace(plan.draft.Title) == "" {
-			plan.draft.Title = plan.draft.ShortName
+			plan.draft.Title = "problem-" + id.String()[:8]
 		}
 		objects, err := uc.uploadImport(ctx, p.imp.OrganizationID, plan, p)
 		if err != nil {

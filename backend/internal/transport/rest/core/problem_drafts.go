@@ -18,6 +18,7 @@ type ProblemDraftUC interface {
 	ForkProblem(context.Context, *model.ForkProblemInput) (uuid.UUID, error)
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, uuid.UUID, int64, model.Draft) (model.Draft, error)
+	ReplaceDraftFromArchive(context.Context, uuid.UUID, int64, io.Reader) (model.Draft, error)
 	RequestBuild(context.Context, uuid.UUID, int64) (uuid.UUID, error)
 	GetBuild(context.Context, uuid.UUID, uuid.UUID) (model.ProblemBuildReport, error)
 	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuildSummary, error)
@@ -62,7 +63,7 @@ func (h *CoreServer) BuildProblemPackage(ctx context.Context, req *corev1.BuildP
 	if err != nil {
 		return nil, err
 	}
-	return &corev1.ProblemBuildAccepted{BuildID: id, Revision: req.ExpectedRevision}, nil
+	return &corev1.ProblemBuildAccepted{BuildID: id}, nil
 }
 func (h *CoreServer) GetProblemBuild(ctx context.Context, p corev1.GetProblemBuildParams) (*corev1.ProblemBuild, error) {
 	b, err := h.ProblemDrafts.GetBuild(ctx, p.ID, p.BuildId)
@@ -79,9 +80,9 @@ func (h *CoreServer) ListProblemBuilds(ctx context.Context, p corev1.ListProblem
 	result := make([]corev1.ProblemBuildSummary, len(builds))
 	for i, b := range builds {
 		result[i] = corev1.ProblemBuildSummary{
-			ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
-			State: corev1.ProblemBuildSummaryState(b.State), Attempt: int64(b.Attempt), MaxAttempts: int64(b.MaxAttempts),
-			Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: corev1.NilDateTime{Null: b.FinishedAt == nil},
+			ID: b.ID, ProblemID: b.ProblemID,
+			State: corev1.ProblemBuildSummaryState(b.State),
+			CreatedAt: b.CreatedAt, FinishedAt: corev1.NilDateTime{Null: b.FinishedAt == nil},
 			HasMessages: b.HasMessages, HasSolutions: b.HasSolutions, HasProgramTests: b.HasProgramTests,
 		}
 		if b.FinishedAt != nil {
@@ -120,6 +121,13 @@ func (h *CoreServer) ExportProblemDraft(ctx context.Context, p corev1.ExportProb
 		return corev1.ExportProblemDraftOK{}, err
 	}
 	return corev1.ExportProblemDraftOK{Data: reader}, nil
+}
+
+func (h *CoreServer) ImportProblemDraft(ctx context.Context, req *corev1.ImportProblemDraftReq, p corev1.ImportProblemDraftParams) (*corev1.ProblemDraft, error) {
+	if req == nil || req.Package.File == nil {
+		return nil, pkg.ErrInvalid
+	}
+	return draftResult(h.ProblemDrafts.ReplaceDraftFromArchive(ctx, p.ID, p.ExpectedRevision, req.Package.File))
 }
 
 func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProblemDraftObjectParams) (*corev1.GetProblemDraftObjectOKHeaders, error) {

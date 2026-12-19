@@ -44,14 +44,14 @@ const history = (page: number) => ({
 
 // A draft with every component a build requires, so the build button is enabled.
 const buildableDraft = {
-  problem_id: "problem", revision: 7, title: "A", short_name: "a", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
+  problem_id: "problem", revision: 7, title: "A", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
   memory_limit_mb: 256, input_file: "", output_file: "", max_score: null,
   main_solution: null, files: {"checkers/check.cpp": ""}, assets: [],
   components: [{id: "checker", role: "checker", path: "checkers/check.cpp", dependencies: {}}],
   testset: {id: "s", name: "", aggregate: "sum", stop_on_failure: false, requires: [], feedback: "complete", checker_args: [], validator_args: [], groups: []},
   tests: [{
     id: "t", ordinal: 1, group_id: "s", sample: false, points: 1,
-    input: {mode: "manual", object_id: "in", key: "", steps: [], file: ""},
+    input: {mode: "manual", object_id: "in", steps: [], file: ""},
     answer: {mode: "provided", object_id: "ans", component_id: null},
   }],
 };
@@ -78,7 +78,7 @@ describe("List pagination through production components", () => {
     mockApi((url, init) => {
       if (url.pathname.endsWith("/packages/build")) {
         built = {url, init};
-        return Response.json({build_id: "build", revision: 7}, {status: 202});
+        return Response.json({build_id: "build"}, {status: 202});
       }
       if (url.pathname.endsWith("/draft")) {
         return Response.json(buildableDraft);
@@ -130,7 +130,7 @@ describe("List pagination through production components", () => {
     fireEvent.click(view.getByRole("button", {name: "Ещё"}));
     const input = await view.findByRole("textbox", {name: "Выберите версию пакета"});
     fireEvent.click(input);
-    fireEvent.click(await view.findByRole("option", {name: /Ревизия 1 /}));
+    fireEvent.click(await view.findByRole("option", {name: /00000001 /}));
     fireEvent.click(view.getByRole("button", {name: "Обновить пакет на контесте"}));
     await waitFor(() => expect(submitted).toBe("package-1"));
   });

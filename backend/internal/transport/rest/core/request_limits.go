@@ -25,6 +25,7 @@ func NewHTTPHandler(handler corev1.Handler, logger *slog.Logger, limiter *rateli
 		corev1.PatchPostByIdOperation:           MaxMediaFileSize + multipartOverheadLimit,
 		corev1.CreateOutputsSubmissionOperation: outputs.MaxBytes + multipartOverheadLimit,
 		corev1.SaveProblemDraftOperation:        draftBytes,
+		corev1.ImportProblemDraftOperation:      objectBytes + multipartOverheadLimit,
 		corev1.StartProblemImportOperation:      objectBytes + multipartOverheadLimit,
 		corev1.UploadProblemDraftOperation:      2*objectBytes + multipartOverheadLimit,
 	}

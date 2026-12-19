@@ -40,7 +40,7 @@ export const ReplaceProblemPackageModal = ({
 
   const loadingPackages = !!target && packageHistory.isPending;
   const availablePackages = [...new Map((packageHistory.data?.pages.flatMap((p) => p.packages) ?? [])
-    .map((p) => [p.id, {value: p.id, label: `Ревизия ${p.revision} · ${p.package_hash.slice(0, 8)} (${new Date(p.created_at).toLocaleString("ru-RU")})`}])).values()];
+    .map((p) => [p.id, {value: p.id, label: `${p.package_hash.slice(0, 8)} (${new Date(p.created_at).toLocaleString("ru-RU")})`}])).values()];
 
   const effectivePackageId = selectedPackageId ?? availablePackages[0]?.value ?? null;
 

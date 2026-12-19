@@ -66,8 +66,8 @@ SELECT id FROM problem_packages WHERE build_id=$1;
 
 -- name: InsertProblemPackage :exec
 INSERT INTO problem_packages(id,problem_id,organization_id,build_id,object_id,package_hash,revision,
- title,short_name,type,grading,time_limit_ms,memory_limit_mb,max_score,input_file,output_file,statements,samples,files_object_id,languages)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20);
+ title,type,grading,time_limit_ms,memory_limit_mb,max_score,input_file,output_file,statements,samples,files_object_id,languages)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19);
 
 -- name: InsertPackageAssets :exec
 INSERT INTO problem_package_assets(package_id,name,object_id)
@@ -159,7 +159,7 @@ UPDATE problem_builds SET state=CASE WHEN attempt<max_attempts AND deadline>cloc
 UPDATE problem_builds SET state='cancelled',lease_token=NULL,lease_deadline=NULL,finished_at=clock_timestamp() WHERE id=$1;
 
 -- name: ListProblemBuildSummaries :many
-SELECT id, problem_id, organization_id, revision, state, attempt, max_attempts, deadline, created_at, finished_at,
+SELECT id, problem_id, state, created_at, finished_at,
        (diagnostic IS NOT NULL OR cardinality(warnings) > 0)::boolean AS has_messages,
        (solutions IS NOT NULL)::boolean AS has_solutions,
        (program_tests IS NOT NULL)::boolean AS has_program_tests
@@ -171,5 +171,5 @@ SELECT id, problem_id, organization_id, revision, state, attempt, max_attempts, 
 FROM problem_builds WHERE id=$1;
 
 -- name: UpdateProblemDraftRow :exec
-UPDATE problem_drafts SET updated_at=clock_timestamp(),revision=$2,title=$3,short_name=$4,type=$5,grading=$6,time_limit_ms=$7,memory_limit_mb=$8,max_score=$9,
- content=$10,object_ids=$11 WHERE problem_id=$1;
+UPDATE problem_drafts SET updated_at=clock_timestamp(),revision=$2,title=$3,type=$4,grading=$5,time_limit_ms=$6,memory_limit_mb=$7,max_score=$8,
+ content=$9,object_ids=$10 WHERE problem_id=$1;

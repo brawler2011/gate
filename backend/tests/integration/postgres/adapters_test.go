@@ -246,37 +246,23 @@ func TestProblemsRepo_Integration(t *testing.T) {
 
 	probID := uuid.New()
 	title := "Test Problem " + suffix
-	shortName := "p_" + suffix
 
-	err := dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: probID, OrganizationID: orgID, Owner: helperOrgOwner(t, ctx, pool, orgID), Visibility: "public", Title: title, ShortName: shortName})
+	err := dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: probID, OrganizationID: orgID, Owner: helperOrgOwner(t, ctx, pool, orgID), Visibility: "public", Title: title})
 	require.NoError(t, err)
 
 	prob, err := repo.GetProblemById(ctx, probID)
 	require.NoError(t, err)
 	require.Equal(t, probID, prob.ID)
 	require.Equal(t, title, prob.Title)
-	require.Equal(t, shortName, prob.ShortName)
 	require.Equal(t, orgID, prob.OrganizationID)
 	require.Equal(t, new(1000), prob.TimeLimitMs)
 	require.Equal(t, 256, prob.MemoryLimitMb)
-
-	// Duplicate short names within an organization map to ErrConflict.
-	err = repo.CreateProblem(ctx, &problemsmodel.CreateProblemParams{
-		ID:             uuid.New(),
-		OrganizationID: orgID,
-		Title:          "Another Title",
-		ShortName:      shortName,
-		Visibility:     problemsmodel.ProblemVisibilityPublic,
-	})
-	require.Error(t, err)
-	require.True(t, errors.Is(err, pkg.ErrConflict), "expected ErrConflict on duplicate short_name in org, got: %v", err)
 
 	// Missing organizations map to ErrBadInput.
 	err = repo.CreateProblem(ctx, &problemsmodel.CreateProblemParams{
 		ID:             uuid.New(),
 		OrganizationID: uuid.New(),
 		Title:          "Orphan Problem",
-		ShortName:      "orphan_" + suffix,
 		Visibility:     problemsmodel.ProblemVisibilityPublic,
 	})
 	require.Error(t, err)
@@ -437,7 +423,7 @@ func TestSubmissionsRepo_Integration(t *testing.T) {
 	require.NoError(t, err)
 
 	problemID := uuid.New()
-	err = dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: orgID, Owner: helperOrgOwner(t, ctx, pool, orgID), Title: "Sub Problem", ShortName: "sub_p_" + suffix})
+	err = dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: orgID, Owner: helperOrgOwner(t, ctx, pool, orgID), Title: "Sub Problem"})
 	require.NoError(t, err)
 
 	pkgID := helperCreatePackage(t, ctx, pool, problemID, orgID)

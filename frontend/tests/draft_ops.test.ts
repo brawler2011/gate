@@ -34,7 +34,6 @@ const emptyDraft = (): ProblemDraft => ({
   problem_id: "11111111-1111-4111-8111-111111111111",
   revision: 1,
   title: "A",
-  short_name: "a",
   type: "standard", grading: "pass-fail",
   time_limit_ms: 1000, time_rule: null,
   memory_limit_mb: 256, input_file: "", output_file: "", either_streams: false, processes: 0, passes: 0,
@@ -114,12 +113,11 @@ describe("groups and tests", () => {
     const draft = applied(addProgram(emptyDraft(), "generator", "gen", "python3", ""));
     const generated = (file: string) => {
       const test = newGeneratedTest(draft, draft.testset.id);
-      return {...test, input: {...test.input, file, object_id: `saved-${file}`, key: "recipe"}};
+      return {...test, input: {...test.input, file, object_id: `saved-${file}`}};
     };
     draft.tests = [generated("a"), generated("b"), generated(""), newManualTest(draft, draft.testset.id)];
     const next = regenerateTests(draft, [draft.tests[0].id]);
     expect(next.tests.map((t) => t.input.object_id)).toEqual([null, null, "saved-", null]);
-    expect(next.tests.slice(0, 2).map((t) => t.input.key)).toEqual(["", ""]);
     expect(regenerateTests(draft).tests[2].input.object_id).toBeNull();
     expect(next.tests[3]).toBe(draft.tests[3]);
     expect(draft.tests[0].input.object_id).toBe("saved-a");

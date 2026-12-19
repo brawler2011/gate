@@ -98,7 +98,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 	ctx = accessmodel.WithUser(ctx, accessmodel.User{Id: userID, Role: accessmodel.UserRoleUser})
 
 	problemID := uuid.New()
-	require.NoError(t, dbfixtures.InsertProblem(ctx, dbPool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: org.ID, Owner: userID, Visibility: "public", Title: "Sum of Two Numbers", ShortName: "sum-problem"}))
+	require.NoError(t, dbfixtures.InsertProblem(ctx, dbPool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: org.ID, Owner: userID, Visibility: "public", Title: "Sum of Two Numbers"}))
 	d, err := drafts.GetDraft(ctx, problemID)
 	require.NoError(t, err)
 	generator, solution, group := "gen", "main", uuid.New()
@@ -230,7 +230,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 	t.Run("UnreadablePackageIsInternalError", func(t *testing.T) {
 		// A Package whose archive object was never uploaded cannot be loaded.
 		brokenProblem := uuid.New()
-		require.NoError(t, dbfixtures.InsertProblem(ctx, dbPool, dbfixtures.ProblemSpec{ID: brokenProblem, OrganizationID: org.ID, Owner: userID, Visibility: "public", Title: "Broken", ShortName: "broken-problem"}))
+		require.NoError(t, dbfixtures.InsertProblem(ctx, dbPool, dbfixtures.ProblemSpec{ID: brokenProblem, OrganizationID: org.ID, Owner: userID, Visibility: "public", Title: "Broken"}))
 		brokenPackage, err := dbfixtures.InsertPackage(ctx, dbPool, brokenProblem, org.ID, time.Time{})
 		require.NoError(t, err)
 		require.NoError(t, contestsRepo.CreateContestProblem(ctx, contestsmodel.ContestProblemCreation{ContestId: contestID, ProblemId: brokenProblem, PackageId: brokenPackage}))
@@ -322,7 +322,7 @@ func (h *judgeHarness) build(t *testing.T, shortName string, edit func(*problems
 	t.Helper()
 	ctx := h.ctx
 	problemID = uuid.New()
-	require.NoError(t, dbfixtures.InsertProblem(ctx, h.pool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: h.orgID, Owner: h.userID, Visibility: "public", Title: shortName, ShortName: shortName}))
+	require.NoError(t, dbfixtures.InsertProblem(ctx, h.pool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: h.orgID, Owner: h.userID, Visibility: "public", Title: shortName}))
 	d, err := h.drafts.GetDraft(ctx, problemID)
 	require.NoError(t, err)
 	edit(&d)

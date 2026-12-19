@@ -253,7 +253,7 @@ paths:
       - problems
       operationId: ExportProblemDraft
       summary: Download the draft as a Gate author package
-      description: The archive imports back through StartProblemImport.
+      description: The archive imports back through StartProblemImport or ImportProblemDraft.
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
       responses:
@@ -266,6 +266,39 @@ paths:
               schema:
                 type: string
                 format: binary
+  /problems/{id}/draft/import:
+    put:
+      tags:
+      - problems
+      operationId: ImportProblemDraft
+      summary: Replace an existing problem draft from a package archive
+      description: Replaces draft content and uploaded objects from a gfmt or supported package archive while preserving problem identity, permissions, packages, and build history.
+      parameters:
+      - $ref: '#/components/parameters/ProblemIDPath'
+      - $ref: '#/components/parameters/ExpectedRevisionQuery'
+      requestBody:
+        required: true
+        description: Archive package to import into the existing draft.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - package
+              properties:
+                package:
+                  type: string
+                  format: binary
+                  description: Problem package archive (zip)
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        '200':
+          description: Updated draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDraft'
   /problems/{id}/draft/statement-preview:
     post:
       tags: [problems]
@@ -3731,7 +3764,6 @@ components:
       required:
       - mode
       - object_id
-      - key
       - steps
       - file
       properties:
@@ -3744,9 +3776,6 @@ components:
           type: string
           format: uuid
           nullable: true
-        key:
-          type: string
-          description: Server-managed recipe key of a saved generated input; empty without one.
         steps:
           type: array
           description: Generators run connected by pipes, each reading the previous one's output; empty for manual input.
@@ -3995,6 +4024,35 @@ components:
       - FAIL
       - POINTS
       - CE
+    ProblemBuildSolutionTest:
+      description: Per-test result of a solution during a build.
+      type: object
+      required:
+      - test
+      - verdict
+      - time_ms
+      properties:
+        test:
+          type: integer
+          format: int64
+          description: Test ordinal (1-based).
+        verdict:
+          $ref: '#/components/schemas/ProblemSolutionVerdict'
+        time_ms:
+          type: integer
+          format: int64
+          description: CPU time on this test in milliseconds.
+        memory_kb:
+          type: integer
+          format: int64
+          description: Peak memory on this test in kibibytes.
+        points:
+          type: number
+          format: double
+          nullable: true
+        message:
+          type: string
+          description: Checker or interactor comment, if any.
     ProblemBuildSolution:
       description: What a build saw of a solution.
       type: object
@@ -4005,6 +4063,7 @@ components:
       - time_ms
       - points
       - mismatch
+      - tests
       properties:
         name:
           type: string
@@ -4026,6 +4085,11 @@ components:
         mismatch:
           type: string
           description: How the result misses the expected verdicts or points; empty when it matches.
+        tests:
+          type: array
+          description: Per-test verdicts and timings for this solution.
+          items:
+            $ref: '#/components/schemas/ProblemBuildSolutionTest'
     ProblemDraftValidator:
       description: A validator; the build fails when it rejects a test input. testlib validators receive --group with the name of the test's group.
       type: object
@@ -4312,7 +4376,6 @@ components:
       - problem_id
       - revision
       - title
-      - short_name
       - type
       - grading
       - time_limit_ms
@@ -4346,8 +4409,6 @@ components:
           type: integer
           format: int64
         title:
-          type: string
-        short_name:
           type: string
         type:
           $ref: "#/components/schemas/ProblemType"
@@ -4444,7 +4505,7 @@ components:
             $ref: '#/components/schemas/ProblemDraftTest'
     ProblemPackage:
       type: object
-      required: [id, problem_id, build_id, revision, package_hash, created_at, time_limit_ms]
+      required: [id, problem_id, build_id, package_hash, created_at, time_limit_ms]
       properties:
         time_limit_ms:
           type: integer
@@ -4459,9 +4520,6 @@ components:
         build_id:
           type: string
           format: uuid
-        revision:
-          type: integer
-          format: int64
         package_hash:
           type: string
           description: Full SHA-256 of the archive.
@@ -4473,12 +4531,7 @@ components:
       required:
       - id
       - problem_id
-      - organization_id
-      - revision
       - state
-      - attempt
-      - max_attempts
-      - deadline
       - created_at
       - finished_at
       properties:
@@ -4488,12 +4541,6 @@ components:
         problem_id:
           type: string
           format: uuid
-        organization_id:
-          type: string
-          format: uuid
-        revision:
-          type: integer
-          format: int64
         state:
           type: string
           enum:
@@ -4502,15 +4549,6 @@ components:
           - succeeded
           - failed
           - cancelled
-        attempt:
-          type: integer
-          format: int64
-        max_attempts:
-          type: integer
-          format: int64
-        deadline:
-          type: string
-          format: date-time
         created_at:
           type: string
           format: date-time
@@ -4564,14 +4602,10 @@ components:
       type: object
       required:
       - build_id
-      - revision
       properties:
         build_id:
           type: string
           format: uuid
-        revision:
-          type: integer
-          format: int64
     ProblemBuildCancelled:
       type: object
       required:
@@ -4652,7 +4686,6 @@ components:
         - organization_login_taken
         - contest_login_taken
         - team_slug_taken
-        - problem_short_name_taken
         - problem_in_contest
         - email_not_verified
         - wrong_password
@@ -7020,7 +7053,6 @@ components:
       example:
         problem_id: 123e4567-e89b-42d3-a456-426614174000
         title: A + B
-        short_name: example
         ordinal: 1
         max_score: 100
       title: ScoreboardProblemHeaderModel
@@ -7029,7 +7061,6 @@ components:
         - bonus
         - problem_id
         - title
-        - short_name
         - ordinal
         - max_score
       properties:
@@ -7041,8 +7072,6 @@ components:
           type: string
           format: uuid
         title:
-          type: string
-        short_name:
           type: string
         ordinal:
           type: integer
@@ -7063,7 +7092,6 @@ components:
         problems:
         - problem_id: 123e4567-e89b-42d3-a456-426614174000
           title: A + B
-          short_name: example
           ordinal: 1
           max_score: 100
         items:
@@ -8102,19 +8130,17 @@ components:
         content:
           type: string
     SystemLibraryFile:
-      description: "A system library file and the upstream commit it is vendored from."
+      description: "A system library file."
       example:
         name: testlib.h
         extensions: [cpp]
         version: 0.9.51
-        commit: b0f7477019d79ba900a57c1cda30f262065c01f6
         content: "#ifndef _TESTLIB_H_"
       type: object
       required:
         - name
         - extensions
         - version
-        - commit
         - content
       properties:
         name:
@@ -8125,8 +8151,6 @@ components:
           items:
             type: string
         version:
-          type: string
-        commit:
           type: string
         content:
           type: string

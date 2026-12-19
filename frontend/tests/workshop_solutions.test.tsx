@@ -18,14 +18,14 @@ afterEach(() => {
 const solution = (name: string, verdicts: ProblemDraft["solutions"][number]["verdicts"]) => ({name, language: "cpp20", source: name, files: {}, verdicts, points: null});
 
 const draft: ProblemDraft = {
-  problem_id: "problem", revision: 5, title: "A", short_name: "a", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
+  problem_id: "problem", revision: 5, title: "A", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
   memory_limit_mb: 256, input_file: "", output_file: "", either_streams: false, processes: 0, passes: 0, max_score: null, checker: null, interactor: null, validators: [], generators: [],
   solutions: [solution("wrong", ["WA"])], main_solution: null, statements: [], assets: [], testset: {id: "root", name: "", aggregate: "sum", stop_on_failure: false, requires: [], feedback: "complete", checker_args: [], validator_args: [], groups: []}, tests: [], library: {}, graders: [], solution_name: "", attachments: [],
 };
 
-const build = (revision: number, solutions: ProblemBuild["solutions"]): ProblemBuild => ({
-  id: `build-${revision}`, problem_id: "problem", organization_id: "org", revision, state: "failed", attempt: 1, max_attempts: 3,
-  deadline: "2026-11-20T00:00:00Z", created_at: "2026-11-20T00:00:00Z", finished_at: "2026-11-20T00:00:00Z", diagnostic: null, solutions, program_tests: null, warnings: [],
+const build = (n: number, solutions: ProblemBuild["solutions"]): ProblemBuild => ({
+  id: `build-${n}`, problem_id: "problem", state: "failed",
+  created_at: "2026-11-20T00:00:00Z", finished_at: "2026-11-20T00:00:00Z", diagnostic: null, solutions, program_tests: null, warnings: [],
 });
 
 describe("workshop solutions", () => {
@@ -33,7 +33,7 @@ describe("workshop solutions", () => {
     // The newest build failed before judging, so the one before it holds the results.
     const builds = [
       build(4, null),
-      build(3, [{name: "wrong", verdict: "OK", test: null, time_ms: 15, points: null, mismatch: "passed every test, expected WA"}]),
+      build(3, [{name: "wrong", verdict: "OK", test: null, time_ms: 15, points: null, mismatch: "passed every test, expected WA", tests: []}]),
     ];
     const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
       (input: RequestInfo | URL) => {
@@ -55,7 +55,7 @@ describe("workshop solutions", () => {
     ));
     restore = () => fetch.mockRestore();
     const view = renderWithProviders(<WorkshopComponentsTab problemId="problem" role="solution" />);
-    await waitFor(() => expect(view.getByText(/Сборка ревизии 3: OK, 15 мс/)).toBeTruthy());
+    await waitFor(() => expect(view.getByText(/Последняя сборка: OK, 15 мс/)).toBeTruthy());
     expect(view.getByText(/не совпадает с ожидаемым \(passed every test, expected WA\)/)).toBeTruthy();
     expect(Array.from(view.container.querySelectorAll(".mantine-Pill-label"), (pill) => pill.textContent)).toEqual(["WA — неправильный ответ"]);
   });

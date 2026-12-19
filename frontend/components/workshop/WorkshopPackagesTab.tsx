@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Box, Button, Code, Group, List, Loader, Pagination, Stack, Table, Text} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Code, Group, List, Loader, Pagination, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconDownload} from "@tabler/icons-react";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
@@ -109,9 +109,9 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
         }),
       );
     },
-    onSuccess: (accepted) => {
+    onSuccess: () => {
       setProblems([]);
-      notifications.show({title: "Сборка поставлена в очередь", message: `Ревизия черновика ${accepted.revision}`, color: "green"});
+      notifications.show({title: "Сборка поставлена в очередь", message: "", color: "green"});
       refresh();
     },
     onError: (error: Error & {status?: number}) => {
@@ -146,156 +146,140 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
   const packageItems = packages.data?.packages ?? [];
 
   return (
-    <Box p="lg">
-      <Stack gap="lg" maw={1000} mx="auto">
-        <SectionPaper title="Сборка пакета">
-          <Stack gap="sm">
-            <Text size="sm" c="dimmed">
-              Пакет собирается из снимка текущей ревизии черновика. Правки, сделанные после запуска, в этот пакет не
-              попадут. Контесты и посылки привязываются к конкретному пакету.
-            </Text>
-            {problems.length > 0 && (
-              <Alert color="yellow" variant="light" title="Перед сборкой исправьте">
-                <List size="sm">
-                  {problems.map((problem) => (
-                    <List.Item key={problem}>{problem}</List.Item>
-                  ))}
-                </List>
-              </Alert>
-            )}
-            <Group>
-              <Button
-                loading={build.isPending}
-                disabled={!draft.data || hasActive}
-                onClick={() => build.mutate()}
-              >
+    <Stack gap="lg" maw={1100} mx="auto" w="100%">
+      <SectionPaper title="Сборка пакета">
+        <Stack gap="sm">
+          {problems.length > 0 && (
+            <Alert color="yellow" variant="light" title="Перед сборкой исправьте">
+              <List size="sm">
+                {problems.map((problem) => (
+                  <List.Item key={problem}>{problem}</List.Item>
+                ))}
+              </List>
+            </Alert>
+          )}
+          <Group>
+            <Button
+              loading={build.isPending}
+              disabled={!draft.data || hasActive}
+              onClick={() => build.mutate()}
+            >
                 Собрать пакет
-              </Button>
-              {draft.data && <Text size="sm" c="dimmed">Ревизия черновика: {draft.data.revision}</Text>}
-              <Button
-                component="a"
-                href={`/api/problems/${problemId}/draft/export`}
-                download={`problem-${problemId}.zip`}
-                variant="light"
-                leftSection={<IconDownload size={16} />}
-                ml="auto"
-              >
+            </Button>
+            <Button
+              component="a"
+              href={`/api/problems/${problemId}/draft/export`}
+              download={`problem-${problemId}.zip`}
+              variant="light"
+              leftSection={<IconDownload size={16} />}
+              ml="auto"
+            >
                 Скачать черновик
-              </Button>
-            </Group>
-          </Stack>
-        </SectionPaper>
+            </Button>
+          </Group>
+        </Stack>
+      </SectionPaper>
 
-        <SectionPaper title="Сборки">
-          {builds.isPending && (
-            <Group justify="center" py="md">
-              <Loader size="sm" />
-            </Group>
-          )}
-          {builds.error && <Text c="red">{builds.error.message}</Text>}
-          {builds.data && builds.data.length === 0 && <Text size="sm" c="dimmed">Сборок ещё не было.</Text>}
-          {builds.data && builds.data.length > 0 && (
-            <Table withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Ревизия</Table.Th>
-                  <Table.Th>Состояние</Table.Th>
-                  <Table.Th>Создана</Table.Th>
-                  <Table.Th>Результат</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {builds.data.map((item) => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td>{item.revision}</Table.Td>
-                    <Table.Td>
-                      <Badge color={STATE_BADGES[item.state].color} variant="light">
-                        {STATE_BADGES[item.state].label}
-                      </Badge>
-                      {isBuildActive(item) && item.attempt > 0 && (
-                        <Text size="xs" c="dimmed">
-                          попытка {item.attempt} из {item.max_attempts}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>{formatDateTime(item.created_at)}</Table.Td>
-                    <Table.Td>
-                      {item.has_messages && (
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          aria-expanded={expanded === item.id}
-                          onClick={() => setExpanded(expanded === item.id ? undefined : item.id)}
-                        >
-                          {expanded === item.id ? "Скрыть" : "Подробности"}
-                        </Button>
-                      )}
-                      {expanded === item.id && <BuildMessages problemId={problemId} buildId={item.id} />}
-                    </Table.Td>
-                    <Table.Td>
-                      {isBuildActive(item) && (
-                        <Button size="xs" variant="subtle" color="red" loading={cancel.isPending && cancel.variables === item.id} onClick={() => cancel.mutate(item.id)}>
+      <SectionPaper title="Сборки">
+        {builds.isPending && (
+          <Group justify="center" py="md">
+            <Loader size="sm" />
+          </Group>
+        )}
+        {builds.error && <Text c="red">{builds.error.message}</Text>}
+        {builds.data && builds.data.length === 0 && <Text size="sm" c="dimmed">Сборок ещё не было.</Text>}
+        {builds.data && builds.data.length > 0 && (
+          <Table withTableBorder>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Состояние</Table.Th>
+                <Table.Th>Создана</Table.Th>
+                <Table.Th>Результат</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {builds.data.map((item) => (
+                <Table.Tr key={item.id}>
+                  <Table.Td>
+                    <Badge color={STATE_BADGES[item.state].color} variant="light">
+                      {STATE_BADGES[item.state].label}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td>{formatDateTime(item.created_at)}</Table.Td>
+                  <Table.Td>
+                    {item.has_messages && (
+                      <Button
+                        size="xs"
+                        variant="subtle"
+                        aria-expanded={expanded === item.id}
+                        onClick={() => setExpanded(expanded === item.id ? undefined : item.id)}
+                      >
+                        {expanded === item.id ? "Скрыть" : "Подробности"}
+                      </Button>
+                    )}
+                    {expanded === item.id && <BuildMessages problemId={problemId} buildId={item.id} />}
+                  </Table.Td>
+                  <Table.Td>
+                    {isBuildActive(item) && (
+                      <Button size="xs" variant="subtle" color="red" loading={cancel.isPending && cancel.variables === item.id} onClick={() => cancel.mutate(item.id)}>
                           Отменить
-                        </Button>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          )}
-        </SectionPaper>
-
-        <SectionPaper title="Пакеты">
-          {packages.error && <Text c="red">{packages.error.message}</Text>}
-          {packages.isPending && (
-            <Group justify="center" py="md">
-              <Loader size="sm" />
-            </Group>
-          )}
-          {!packages.isPending && !packages.error && packageItems.length === 0 && <Text size="sm" c="dimmed">Успешно собранных пакетов нет.</Text>}
-          {packageItems.length > 0 && (
-            <Table withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Ревизия</Table.Th>
-                  <Table.Th>Хеш</Table.Th>
-                  <Table.Th>Время</Table.Th>
-                  <Table.Th>Собран</Table.Th>
-                  <Table.Th />
+                      </Button>
+                    )}
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {packageItems.map((item) => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td>{item.revision}</Table.Td>
-                    <Table.Td>
-                      <Text size="xs" ff="monospace" title={item.package_hash}>
-                        {item.package_hash.slice(0, 8)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>{item.time_limit_ms} мс</Table.Td>
-                    <Table.Td>{formatDateTime(item.created_at)}</Table.Td>
-                    <Table.Td>
-                      <Anchor size="sm" href={`/api/problems/${problemId}/packages/${item.id}/download`}>
+              ))}
+            </Table.Tbody>
+          </Table>
+        )}
+      </SectionPaper>
+
+      <SectionPaper title="Пакеты">
+        {packages.error && <Text c="red">{packages.error.message}</Text>}
+        {packages.isPending && (
+          <Group justify="center" py="md">
+            <Loader size="sm" />
+          </Group>
+        )}
+        {!packages.isPending && !packages.error && packageItems.length === 0 && <Text size="sm" c="dimmed">Успешно собранных пакетов нет.</Text>}
+        {packageItems.length > 0 && (
+          <Table withTableBorder>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Хеш</Table.Th>
+                <Table.Th>Время</Table.Th>
+                <Table.Th>Собран</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {packageItems.map((item) => (
+                <Table.Tr key={item.id}>
+                  <Table.Td>
+                    <Text size="xs" ff="monospace" title={item.package_hash}>
+                      {item.package_hash.slice(0, 8)}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>{item.time_limit_ms} мс</Table.Td>
+                  <Table.Td>{formatDateTime(item.created_at)}</Table.Td>
+                  <Table.Td>
+                    <Anchor size="sm" href={`/api/problems/${problemId}/packages/${item.id}/download`}>
                         Скачать
-                      </Anchor>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          )}
-          {packages.data && packages.data.pagination.total_pages > 1 && (
-            <Pagination
-              value={packages.page}
-              onChange={packages.setPage}
-              total={packages.data.pagination.total_pages}
-            />
-          )}
-        </SectionPaper>
-      </Stack>
-    </Box>
+                    </Anchor>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        )}
+        {packages.data && packages.data.pagination.total_pages > 1 && (
+          <Pagination
+            value={packages.page}
+            onChange={packages.setPage}
+            total={packages.data.pagination.total_pages}
+          />
+        )}
+      </SectionPaper>
+    </Stack>
   );
 };

@@ -81,7 +81,7 @@ func (s *IntegrationTestSuite) TestListContestAnnouncements() {
 		}
 		ownerID := owner.Id
 		err := dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: id, OrganizationID: org.ID, Owner: ownerID,
-			Visibility: problemsmodel.ProblemVisibilityPrivate, Title: title, ShortName: fmt.Sprintf("ann-problem-%d", i)})
+			Visibility: problemsmodel.ProblemVisibilityPrivate, Title: title})
 		s.Require().NoError(err)
 		if i < 3 {
 			packageID, err := dbfixtures.InsertPackage(s.ctx, s.dbPool, id, org.ID, time.Time{})

@@ -41,7 +41,7 @@ func newContestProblemFixture(t *testing.T) *contestProblemFixture {
 	f.repo = postgres.NewContestsRepo(f.pool)
 	require.NoError(t, dbfixtures.CreateContest(f.ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: destination, Title: "Attachment", Login: uuid.New().String(), Visibility: contestsmodel.ContestVisibilityPublic}, f.actor))
 	for _, problem := range []uuid.UUID{f.problem, f.other} {
-		err = dbfixtures.InsertProblem(f.ctx, f.pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: f.sourceOrg, Owner: helperOrgOwner(t, f.ctx, f.pool, f.sourceOrg), Title: "Source problem", ShortName: uuid.New().String()})
+		err = dbfixtures.InsertProblem(f.ctx, f.pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: f.sourceOrg, Owner: helperOrgOwner(t, f.ctx, f.pool, f.sourceOrg), Title: "Source problem"})
 		require.NoError(t, err)
 	}
 	f.original = f.pack(t, f.problem, time.Now().Add(-time.Hour))

@@ -139,13 +139,13 @@ ON CONFLICT (contest_id, problem_id) DO UPDATE SET package_id = EXCLUDED.package
 RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
 -- name: GetContestProblem :one
-SELECT cp.*, pp.title, pp.short_name, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
+SELECT cp.*, pp.title, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
 FROM contest_problems cp
 JOIN problem_packages pp ON cp.package_id = pp.id
 WHERE cp.contest_id = $1 AND cp.problem_id = $2;
 
 -- name: ListContestProblems :many
-SELECT cp.*, pp.title, pp.short_name, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
+SELECT cp.*, pp.title, pp.type, pp.grading, COALESCE(pp.max_score, cp.points)::numeric AS max_score, pp.time_limit_ms, pp.memory_limit_mb, pp.input_file, pp.output_file, pp.languages, (pp.files_object_id IS NOT NULL)::boolean AS files, pp.created_at AS problem_updated_at
 FROM contest_problems cp
 JOIN problem_packages pp ON cp.package_id = pp.id
 WHERE cp.contest_id = $1

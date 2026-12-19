@@ -1162,11 +1162,29 @@ func (e *execution) checkSolutions(ctx context.Context) error {
 		if len(tests) == 0 && !e.uncompiled[sol.Name] {
 			continue
 		}
-		result := model.SolutionResult{Name: sol.Name, Verdict: string(sandbox.StatusOK)}
+		result := model.SolutionResult{Name: sol.Name, Verdict: string(sandbox.StatusOK), Tests: make([]model.SolutionTestResult, len(tests))}
 		verdicts := make([]model.TestVerdict, len(tests))
 		for i, t := range tests {
 			verdicts[i] = model.TestVerdict{Ordinal: t.TestNumber, Verdict: string(t.Verdict)}
-			result.TimeMs = max(result.TimeMs, t.Time/int64(time.Millisecond))
+			timeMs := t.Time / int64(time.Millisecond)
+			result.TimeMs = max(result.TimeMs, timeMs)
+			msg := t.Message
+			if len(msg) > 256 {
+				msg = msg[:256]
+			}
+			var testPoints *points.Value
+			if d.Grading == spec.GradingPoints {
+				p := t.Points
+				testPoints = &p
+			}
+			result.Tests[i] = model.SolutionTestResult{
+				Test:     t.TestNumber,
+				Verdict:  string(t.Verdict),
+				TimeMs:   timeMs,
+				MemoryKb: t.Memory / 1024,
+				Points:   testPoints,
+				Message:  msg,
+			}
 			if result.Test == nil && t.Verdict != sandbox.StatusOK {
 				result.Verdict, result.Test = string(t.Verdict), &t.TestNumber
 			}

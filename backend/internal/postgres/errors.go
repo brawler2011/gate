@@ -20,7 +20,6 @@ var constraintErrors = map[string]struct {
 	"organizations_login_lower_idx":                 {pkg.ErrOrganizationLoginTaken, "organization login is taken"},
 	"contests_org_id_login_lower_idx":               {pkg.ErrContestLoginTaken, "contest login is taken"},
 	"teams_organization_id_slug_key":                {pkg.ErrTeamSlugTaken, "team slug is taken"},
-	"problem_drafts_organization_id_short_name_key": {pkg.ErrProblemShortNameTaken, "problem short name is taken"},
 	"organization_members_pkey":                     {pkg.ErrAlreadyMember, "user is already a member"},
 	"team_members_pkey":                             {pkg.ErrAlreadyMember, "user is already a member"},
 	"contest_members_pkey":                          {pkg.ErrAlreadyMember, "user is already a member"},

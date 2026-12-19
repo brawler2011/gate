@@ -71,7 +71,7 @@ func (h *CoreServer) GetStatementLanguages(ctx context.Context) (*corev1.Stateme
 func (h *CoreServer) GetSystemLibrary(ctx context.Context) (*corev1.SystemLibrary, error) {
 	files := []corev1.SystemLibraryFile{}
 	for _, f := range syslib.Files() {
-		files = append(files, corev1.SystemLibraryFile{Name: f.Name, Extensions: f.Extensions, Version: f.Version, Commit: f.Commit, Content: f.Content})
+		files = append(files, corev1.SystemLibraryFile{Name: f.Name, Extensions: f.Extensions, Version: f.Version, Content: f.Content})
 	}
 	checkers := []corev1.SystemChecker{}
 	for _, c := range syslib.Checkers() {

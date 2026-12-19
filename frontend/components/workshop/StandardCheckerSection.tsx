@@ -1,7 +1,9 @@
-import {Button, Code, Group, ScrollArea, Select, Stack, Text} from "@mantine/core";
+import {Button, Code, Group, ScrollArea, Select, Stack} from "@mantine/core";
 import {useState, type ReactNode} from "react";
 
+import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
+import {useWorkshopDirty} from "@/components/workshop/WorkshopContext";
 import {useLanguages, type SupportedLanguage} from "@/lib/languages";
 import {useStandardCheckers} from "@/lib/systemLibrary";
 
@@ -20,14 +22,13 @@ const StandardCheckerSelect = ({value, onChange}: StandardCheckerSelectProps): R
   return (
     <Select
       label="Стандартный чекер"
-      description="Готовый чекер testlib"
       placeholder="Выберите чекер"
       data={checkers.map((checker) => ({value: checker.name, label: `${checker.name} — ${checker.description}`}))}
       value={value}
       searchable
       allowDeselect={false}
       onChange={(name) => name && onChange(name)}
-      w={520}
+      w={460}
     />
   );
 };
@@ -63,26 +64,39 @@ export const StandardChecker = ({
   onDelete,
 }: StandardCheckerProps): ReactNode => {
   const catalog = useLanguages();
-  const standard = useStandardCheckers()?.find((s) => s.name === checker.standard);
+  const [selectedStandard, setSelectedStandard] = useState(checker.standard);
+  const [selectedLanguage, setSelectedLanguage] = useState(checker.language);
+  const dirty = selectedStandard !== checker.standard || selectedLanguage !== checker.language;
+  useWorkshopDirty("standard-checker", dirty);
+
+  const standard = useStandardCheckers()?.find((s) => s.name === selectedStandard);
   return (
-    <SectionPaper>
+    <SectionPaper
+      title="Чекер"
+      actions={
+        <SaveActions
+          dirty={dirty}
+          saving={saving}
+          onSave={() => onChange({standard: selectedStandard, language: selectedLanguage})}
+          onReset={() => {
+            setSelectedStandard(checker.standard);
+            setSelectedLanguage(checker.language);
+          }}
+        />
+      }
+    >
       <Stack gap="md">
         <Group align="flex-end" wrap="wrap">
-          <StandardCheckerSelect value={checker.standard} onChange={(name) => onChange({standard: name})} />
+          <StandardCheckerSelect value={selectedStandard} onChange={setSelectedStandard} />
           <Select
             label="Язык"
-            description="Компилятор C++"
             data={languageOptions(cppLanguages(catalog))}
-            value={checker.language}
+            value={selectedLanguage}
             allowDeselect={false}
-            onChange={(value) => value && onChange({language: value})}
-            w={260}
+            onChange={(value) => value && setSelectedLanguage(value)}
+            w={240}
           />
         </Group>
-        <Text size="sm" c="dimmed">
-          Каждая сборка берёт текущую версию чекера и компилирует его с системным testlib.h. Чтобы изменить чекер,
-          сделайте редактируемую копию.
-        </Text>
         <ScrollArea.Autosize mah={480}>
           <Code block>{standard?.content ?? ""}</Code>
         </ScrollArea.Autosize>

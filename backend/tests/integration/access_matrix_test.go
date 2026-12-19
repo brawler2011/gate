@@ -32,7 +32,7 @@ func (s *IntegrationTestSuite) TestAccessMatrix() {
 	s.Require().NoError(err)
 	s.Require().NoError(s.teamsRepo.AddTeamMember(s.ctx, team.ID, teamUser, accessmodel.TeamMember))
 	problem, contest := uuid.New(), uuid.New()
-	s.Require().NoError(dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org.ID, Owner: owner, Title: "Matrix", ShortName: "matrix"}))
+	s.Require().NoError(dbfixtures.InsertProblem(s.ctx, s.dbPool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: org.ID, Owner: owner, Title: "Matrix"}))
 	start, end := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	s.Require().NoError(dbfixtures.InsertContest(s.ctx, s.dbPool, dbfixtures.ContestSpec{ID: contest, OrganizationID: org.ID, Owner: owner, Login: "matrix", Start: &start, End: &end}))
 	exec := func(query string, args ...any) {

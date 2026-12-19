@@ -272,9 +272,8 @@ func (r *ProblemDraftsRepo) ListBuilds(ctx context.Context, id uuid.UUID) ([]mod
 	for i, b := range rows {
 		result[i] = model.ProblemBuildSummary{
 			ProblemBuildMetadata: model.ProblemBuildMetadata{
-				ID: b.ID, ProblemID: b.ProblemID, OrganizationID: b.OrganizationID, Revision: b.Revision,
-				State: b.State, Attempt: int(b.Attempt), MaxAttempts: int(b.MaxAttempts),
-				Deadline: b.Deadline, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
+				ID: b.ID, ProblemID: b.ProblemID,
+				State: b.State, CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
 			},
 			HasMessages: b.HasMessages, HasSolutions: b.HasSolutions, HasProgramTests: b.HasProgramTests,
 		}

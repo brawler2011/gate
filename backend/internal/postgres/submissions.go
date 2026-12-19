@@ -210,8 +210,6 @@ func mapGetSubmissionRow(row sqlc.GetSubmissionRow) submissionsmodel.Submission 
 	var problemTitle string
 	if row.ProblemTitle != nil {
 		problemTitle = *row.ProblemTitle
-	} else if row.ProblemShortName != nil {
-		problemTitle = *row.ProblemShortName
 	}
 
 	var contestTitle string
@@ -289,8 +287,6 @@ func mapListSubmissionsRow(row sqlc.ListSubmissionsRow) submissionsmodel.Submiss
 	var problemTitle string
 	if row.ProblemTitle != nil {
 		problemTitle = *row.ProblemTitle
-	} else if row.ProblemShortName != nil {
-		problemTitle = *row.ProblemShortName
 	}
 
 	var contestTitle string

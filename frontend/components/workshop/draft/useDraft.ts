@@ -22,7 +22,6 @@ const isConflict = (error: unknown): boolean => (error as DraftError | undefined
 
 const FIELD_LABELS: Record<string, string> = {
   title: "название",
-  short_name: "короткое имя",
   type: "тип задачи",
   time_limit_ms: "ограничение времени",
   memory_limit_mb: "ограничение памяти",

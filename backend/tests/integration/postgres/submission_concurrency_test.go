@@ -58,7 +58,7 @@ func newConcurrencyFixture(t *testing.T) *concurrencyFixture {
 	for _, user := range f.users[1:] {
 		require.NoError(t, repo.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{ContestId: f.contest, UserId: user, Role: accessmodel.ContestParticipant}))
 	}
-	err := dbfixtures.InsertProblem(ctx, f.pool, dbfixtures.ProblemSpec{ID: f.problem, OrganizationID: org, Owner: f.users[0], Title: "Problem", ShortName: "a"})
+	err := dbfixtures.InsertProblem(ctx, f.pool, dbfixtures.ProblemSpec{ID: f.problem, OrganizationID: org, Owner: f.users[0], Title: "Problem"})
 	require.NoError(t, err)
 	pack, err := dbfixtures.InsertPackage(ctx, f.pool, f.problem, org, time.Time{})
 	require.NoError(t, err)

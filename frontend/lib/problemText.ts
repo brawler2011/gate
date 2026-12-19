@@ -100,7 +100,6 @@ const texts: Record<ErrorCode, string | ((params: Params) => string)> = {
   organization_login_taken: "Логин организации уже занят",
   contest_login_taken: "Логин контеста уже занят",
   team_slug_taken: "Команда с таким названием уже существует",
-  problem_short_name_taken: "Короткое имя задачи уже занято",
   problem_in_contest: "Задача уже добавлена в контест",
   email_not_verified: "Почта ещё не подтверждена",
   wrong_password: "Неверный пароль",
