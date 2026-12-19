@@ -35,7 +35,7 @@ func TestAuthFailureKinds(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			reached := false
 			auth := authFunc(func(context.Context, uuid.UUID) (accessmodel.User, error) { return accessmodel.User{}, tc.err })
-			h := AuthMiddleware(auth, ResponseErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil))))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := AuthMiddleware(auth, nil, ResponseErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil))))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				reached = true
 				assert.ErrorIs(t, AuthenticationError(r.Context()), pkg.ErrUnauthenticated)
 				w.WriteHeader(http.StatusNoContent)

@@ -110,6 +110,7 @@ CREATE TABLE users (
     claimed_by_user_id uuid,
     claimed_at timestamptz,
     is_email_verified boolean DEFAULT false NOT NULL,
+    is_bot boolean DEFAULT false NOT NULL,
     CONSTRAINT users_username_check CHECK ((length((username)::text) > 0)),
     CONSTRAINT users_avatar_url_check CHECK ((avatar_url IS NULL OR avatar_url <> ''::text)),
     CONSTRAINT users_pkey PRIMARY KEY (id),
@@ -118,6 +119,7 @@ CREATE TABLE users (
 CREATE INDEX users_claimed_by_user_id_idx ON users USING btree (claimed_by_user_id);
 CREATE UNIQUE INDEX users_email_idx ON users USING btree (email) WHERE (email IS NOT NULL);
 CREATE INDEX users_expires_at_idx ON users USING btree (expires_at);
+CREATE INDEX users_is_bot_idx ON users USING btree (is_bot) WHERE (is_bot = true);
 CREATE INDEX users_role_idx ON users USING btree (role);
 CREATE UNIQUE INDEX users_username_lower_idx ON users USING btree (lower((username)::text));
 CREATE INDEX users_username_trgm_idx ON users USING gin (lower((username)::text) gin_trgm_ops);
@@ -168,6 +170,30 @@ CREATE TABLE organizations (
 CREATE INDEX organizations_created_at_idx ON organizations USING btree (created_at DESC);
 CREATE UNIQUE INDEX organizations_login_lower_idx ON organizations USING btree (lower(login));
 CREATE INDEX organizations_name_trgm_idx ON organizations USING gin (name gin_trgm_ops);
+
+CREATE TABLE api_keys (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    organization_id uuid,
+    created_by_user_id uuid,
+    name varchar(100) NOT NULL,
+    prefix varchar(24) NOT NULL,
+    key_hash text NOT NULL,
+    scopes text[] NOT NULL,
+    expires_at timestamptz NOT NULL,
+    last_used_at timestamptz,
+    revoked_at timestamptz,
+    created_at timestamptz DEFAULT now() NOT NULL,
+    CONSTRAINT api_keys_pkey PRIMARY KEY (id),
+    CONSTRAINT api_keys_name_check CHECK ((length(trim(name)) > 0)),
+    CONSTRAINT api_keys_scopes_check CHECK ((cardinality(scopes) > 0)),
+    CONSTRAINT api_keys_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT api_keys_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    CONSTRAINT api_keys_created_by_user_id_fkey FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX api_keys_key_hash_idx ON api_keys USING btree (key_hash);
+CREATE INDEX api_keys_user_id_idx ON api_keys USING btree (user_id, created_at DESC);
+CREATE INDEX api_keys_organization_id_idx ON api_keys USING btree (organization_id, created_at DESC) WHERE (organization_id IS NOT NULL);
 
 CREATE TABLE organization_members (
     organization_id uuid NOT NULL,

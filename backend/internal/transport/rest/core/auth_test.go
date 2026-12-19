@@ -119,7 +119,7 @@ func TestAuthHTTPCookies(t *testing.T) {
 						req.AddCookie(&http.Cookie{Name: "session_id", Value: uuid.New().String()})
 					}
 					rr := httptest.NewRecorder()
-					middleware.AuthMiddleware(identity, middleware.ResponseErrorHandler(slog.Default()))(server).ServeHTTP(rr, req)
+					middleware.AuthMiddleware(identity, nil, middleware.ResponseErrorHandler(slog.Default()))(server).ServeHTTP(rr, req)
 					status := http.StatusOK
 					if operation.failure {
 						status = http.StatusBadRequest

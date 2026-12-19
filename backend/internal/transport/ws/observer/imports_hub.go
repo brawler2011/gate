@@ -10,6 +10,7 @@ import (
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -96,6 +97,9 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 	grant, release := s.watch(ctx, nil)
 	defer release()
 	if err = middleware.AuthenticationError(ctx); err == nil {
+		err = requireAPIKeyScope(ctx, identitymodel.APIKeyScopeWorkshopWrite)
+	}
+	if err == nil {
 		err = s.validate(ctx, grant)
 	}
 	if err == nil && accessmodel.UserFromContext(ctx).IsGuest() {

@@ -31,6 +31,7 @@ type User struct {
 	AvatarUrl       *string
 	ExpiresAt       *time.Time
 	IsEmailVerified bool
+	IsBot           bool
 	ClaimedByUserID *uuid.UUID
 	ClaimedAt       *time.Time
 	CreatedAt       time.Time

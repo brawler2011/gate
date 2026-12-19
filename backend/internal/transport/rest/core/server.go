@@ -13,6 +13,7 @@ var _ corev1.Handler = (*CoreServer)(nil)
 
 type Services struct {
 	Auth      AuthUC
+	APIKeys   APIKeysUC
 	Users     UsersUC
 	UserReads UsersReader
 	Avatars   AvatarsUC

@@ -1,10 +1,11 @@
-import {IconAlertTriangle, IconSettings} from "@tabler/icons-react";
+import {IconAlertTriangle, IconKey, IconSettings} from "@tabler/icons-react";
 
 import type {ButtonProps} from "@mantine/core";
 import type React from "react";
 
 const ORG_SETTINGS_NAV_CONFIG = {
   settings: {label: "Настройки", icon: IconSettings},
+  "api-keys": {label: "API-ключи", icon: IconKey},
   danger: {label: "Опасная зона", icon: IconAlertTriangle},
 } as const;
 

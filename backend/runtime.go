@@ -30,6 +30,7 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	submissions "github.com/brawler2011/gate/backend/internal/submissions"
+	apidocs "github.com/brawler2011/gate/backend/internal/transport/docs"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	handlers "github.com/brawler2011/gate/backend/internal/transport/rest/core"
 	wsobserver "github.com/brawler2011/gate/backend/internal/transport/ws/observer"
@@ -404,6 +405,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	}
 
 	authRepo := pgstore.NewAuthRepo(pool)
+	apiKeysRepo := pgstore.NewAPIKeysRepo(pool)
 	emailService := email.NewEmailService(cfg.Email.Provider == config.EmailProviderResend, cfg.Secrets.ResendAPIKey, cfg.Email.From, cfg.Email.AppBaseURL)
 
 	usersUC := identity.NewUsersUseCase(usersRepo, pgstore.NewIdentityTransactions(pool), emailService)
@@ -412,6 +414,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 
 	avatarsUC := identity.NewAvatarsUseCase(usersRepo, pgstore.NewIdentityTransactions(pool), store, defaultS3AvatarBucket)
 	accessLoader := pgstore.NewAccess(pool)
+	apiKeysUC := identity.NewAPIKeysUseCase(apiKeysRepo, pgstore.NewAPIKeyTransactions(pool), accessLoader, apiKeysRepo)
 	contestsUC := contests.NewContestsUseCase(contestsRepo, orgsRepo, pgstore.NewContestCommandTransactions(pool), accessLoader)
 	contestsUC.SetNotificationsUC(notificationsUC)
 
@@ -445,8 +448,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		*pgstore.AnnouncementsRepo
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
-	authenticate := middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))
-	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, draftUC)
+	authenticate := middleware.AuthMiddleware(authUC, apiKeysUC, middleware.ResponseErrorHandler(logger))
+	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, draftUC).WithAPIKeyValidator(apiKeysUC)
 
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())
@@ -454,6 +457,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	workersRepo := pgstore.NewWorkersRepo(pool)
 	coreServer := handlers.NewCoreServer(handlers.Services{
 		Auth:              authUC,
+		APIKeys:           apiKeysUC,
 		Users:             usersUC,
 		UserReads:         usersRepo,
 		Avatars:           avatarsUC,
@@ -488,6 +492,9 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
 	)
 
+	docsHandler := apidocs.NewHandler()
+	publicMux.Handle("/api/docs", docsHandler)
+	publicMux.Handle("/api/docs/", docsHandler)
 	publicMux.Handle("/api/", http.StripPrefix("/api", apiHandler))
 	publicMux.Handle("/health", apiHandler)
 	publicMux.HandleFunc("GET /ready", apiReadyHandler(localReady, workersRepo.HasReadyWorker))

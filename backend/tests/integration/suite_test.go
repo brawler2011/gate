@@ -70,6 +70,10 @@ func (testSecuritySource) CookieAuth(ctx context.Context, _ corev1.OperationName
 	return nil
 }
 
+func (testSecuritySource) BearerAuth(_ context.Context, _ corev1.OperationName, _ *http.Request) error {
+	return nil
+}
+
 type IntegrationTestSuite struct {
 	suite.Suite
 	ctx        context.Context
@@ -229,11 +233,13 @@ func (s *IntegrationTestSuite) initApp() {
 	server, err := handlers.NewHTTPHandler(coreServer, logger, s.limiter, 16<<20, int64(draftUC.BuildOptions.Limits.ObjectBytes))
 	s.Require().NoError(err)
 
+	apiKeysRepo := pgstore.NewAPIKeysRepo(s.dbPool)
+	apiKeysUC := identity.NewAPIKeysUseCase(apiKeysRepo, pgstore.NewAPIKeyTransactions(s.dbPool), loader, apiKeysRepo)
 	s.transport = &testTransport{}
 	s.handler = middleware.RequestLoggerMiddleware(logger, func(r *http.Request) string {
 		return "unmatched"
 	})(
-		middleware.AuthMiddleware(authUC, middleware.ResponseErrorHandler(logger))(
+		middleware.AuthMiddleware(authUC, apiKeysUC, middleware.ResponseErrorHandler(logger))(
 			s.testMiddleware(
 				middleware.RateLimit(s.limiter, netip.MustParseAddr("192.0.2.254"), middleware.ResponseErrorHandler(logger))(server),
 			),

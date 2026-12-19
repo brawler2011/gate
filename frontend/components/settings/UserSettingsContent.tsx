@@ -15,11 +15,12 @@ import {
 } from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
-import {IconCheck, IconLink, IconShieldLock, IconTrash, IconUpload, IconUser} from "@tabler/icons-react";
+import {IconCheck, IconKey, IconLink, IconShieldLock, IconTrash, IconUpload, IconUser} from "@tabler/icons-react";
 import {useRef, useState, type ReactNode} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 
 import {getOrgSettingsNavTabStyles} from "@/components/orgs/OrgSettingsNavShared";
+import {ApiKeysSection} from "@/components/settings/ApiKeysSection";
 import {ClaimTemporaryAccountSection} from "@/components/users/ClaimTemporaryAccountSection";
 import {useSession} from "@/contexts/SessionContext";
 import {api} from "@/lib/api";
@@ -36,6 +37,7 @@ type Props = {
 const SECTIONS = [
   {key: "account", label: "Аккаунт", icon: IconUser},
   {key: "security", label: "Безопасность", icon: IconShieldLock},
+  {key: "api-keys", label: "API-ключи", icon: IconKey},
   {key: "accounts", label: "Олимпиадные аккаунты", icon: IconLink},
 ] as const;
 
@@ -516,6 +518,10 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
                   </form>
                 </Stack>
               </Stack>
+            )}
+
+            {activeSection === "api-keys" && (
+              <ApiKeysSection kind="personal" />
             )}
 
             {activeSection === "accounts" && (

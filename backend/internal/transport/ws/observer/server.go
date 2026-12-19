@@ -24,6 +24,7 @@ type Observer struct {
 	importsHub  *ImportsHub
 	imports     ImportReader
 	sessions    SessionValidator
+	apiKeys     APIKeyValidator
 	access      access.Loader
 }
 
@@ -46,6 +47,11 @@ func NewObserver(hub *Hub, contestsHub *ContestsHub, importsHub *ImportsHub, mid
 	observer.handler = middleware(mux)
 
 	return observer
+}
+
+func (s *Observer) WithAPIKeyValidator(v APIKeyValidator) *Observer {
+	s.apiKeys = v
+	return s
 }
 
 func (s *Observer) Handler() http.Handler {
