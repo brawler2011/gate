@@ -1,13 +1,30 @@
-import {Alert, Badge, Button, Container, Divider, Group, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Container,
+  Divider,
+  FileButton,
+  Group,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
-import {IconCheck, IconKey, IconMail, IconUser} from "@tabler/icons-react";
-import {useState, type ReactNode} from "react";
+import {IconCheck, IconLink, IconShieldLock, IconTrash, IconUpload, IconUser} from "@tabler/icons-react";
+import {useRef, useState, type ReactNode} from "react";
+import {Link, useSearchParams} from "react-router-dom";
 
+import {getOrgSettingsNavTabStyles} from "@/components/orgs/OrgSettingsNavShared";
 import {ClaimTemporaryAccountSection} from "@/components/users/ClaimTemporaryAccountSection";
 import {useSession} from "@/contexts/SessionContext";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
+import {userAvatarUrl} from "@/lib/routes";
 import {APP_COLORS} from "@/lib/theme/colors";
 
 import type {UserModel} from "@/contracts/core/v1/schema";
@@ -16,7 +33,22 @@ type Props = {
   initialUser: UserModel;
 };
 
+const SECTIONS = [
+  {key: "account", label: "Аккаунт", icon: IconUser},
+  {key: "security", label: "Безопасность", icon: IconShieldLock},
+  {key: "accounts", label: "Олимпиадные аккаунты", icon: IconLink},
+] as const;
+
+type SectionKey = (typeof SECTIONS)[number]["key"];
+
+const isSectionKey = (value: string | null): value is SectionKey =>
+  SECTIONS.some((section) => section.key === value);
+
 export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
+  const [searchParams] = useSearchParams();
+  const rawSection = searchParams.get("section");
+  const activeSection: SectionKey = isSectionKey(rawSection) ? rawSection : "account";
+
   const {user: sessionUser, setUser} = useSession();
   const user = sessionUser || initialUser;
 
@@ -39,6 +71,79 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailChangeSuccess, setEmailChangeSuccess] = useState<string | null>(null);
   const [resendLoading, setResendLoading] = useState(false);
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const resetAvatarRef = useRef<() => void>(null);
+
+  const handleUploadAvatar = async (file: File | null) => {
+    if (!file) {
+      return;
+    }
+    setAvatarLoading(true);
+    try {
+      const body = new FormData();
+      body.append("avatar", file);
+      const {data, error} = await api.POST("/users/{username}/avatar", {
+        params: {path: {username: user.username}},
+        body: body as unknown as {avatar: string},
+      });
+      if (error || !data) {
+        notifications.show({
+          title: "Ошибка загрузки аватара",
+          message: problemMessage(error, "Не удалось загрузить аватар"),
+          color: "red",
+        });
+        return;
+      }
+      setUser({...user, img_id: data.img_id});
+      notifications.show({
+        title: "Аватар обновлён",
+        message: "Изображение профиля сохранено",
+        color: "green",
+        icon: <IconCheck size={18} />,
+      });
+    } catch {
+      notifications.show({
+        title: "Ошибка",
+        message: "Не удалось подключиться к серверу",
+        color: "red",
+      });
+    } finally {
+      resetAvatarRef.current?.();
+      setAvatarLoading(false);
+    }
+  };
+
+  const handleDeleteAvatar = async () => {
+    setAvatarLoading(true);
+    try {
+      const {error} = await api.DELETE("/users/{username}/avatar", {
+        params: {path: {username: user.username}},
+      });
+      if (error) {
+        notifications.show({
+          title: "Ошибка удаления аватара",
+          message: problemMessage(error, "Не удалось удалить аватар"),
+          color: "red",
+        });
+        return;
+      }
+      setUser({...user, img_id: undefined});
+      notifications.show({
+        title: "Аватар удалён",
+        message: "Изображение профиля сброшено",
+        color: "green",
+        icon: <IconCheck size={18} />,
+      });
+    } catch {
+      notifications.show({
+        title: "Ошибка",
+        message: "Не удалось подключиться к серверу",
+        color: "red",
+      });
+    } finally {
+      setAvatarLoading(false);
+    }
+  };
 
   const emailForm = useForm({
     initialValues: {
@@ -167,210 +272,259 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   };
 
   return (
-    <Container size="md" pb="xl">
-      <Stack gap="xl">
-        <div>
-          <Title order={1} fz={28}>
-            Настройки профиля
-          </Title>
-          <Text c="dimmed" fz={14}>
-            Управление параметрами аккаунта, безопасностью и адресом электронной почты
-          </Text>
-        </div>
+    <Container size="lg" px={0} pb="xl">
+      <Stack gap="lg">
+        <Title order={2}>Настройки</Title>
 
-        <Stack gap="md">
-          <Group justify="space-between" align="center">
-            <Group gap="sm">
-              <ThemeIcon size={40} radius="md" color={APP_COLORS.users} variant="light">
-                <IconUser size={24} />
-              </ThemeIcon>
-              <div>
-                <Title order={3} fz={18}>
-                  Учётная запись
-                </Title>
-                <Text c="dimmed" fz={13}>
-                  Основные данные профиля
-                </Text>
-              </div>
-            </Group>
-            <Badge
-              color={user.role === "admin" ? APP_COLORS.admin : "blue"}
-              variant="light"
-              size="md"
-            >
-              {user.role === "admin" ? "Администратор" : "Пользователь"}
-            </Badge>
-          </Group>
+        <Group align="flex-start" gap="xl" wrap="nowrap">
+          <Box w={240} style={{flexShrink: 0}} visibleFrom="sm">
+            <Stack gap="xs">
+              {SECTIONS.map(({key, label, icon: Icon}) => {
+                const isActive = activeSection === key;
+                return (
+                  <Button
+                    key={key}
+                    component={Link}
+                    to={key === "account" ? "/settings" : `/settings?section=${key}`}
+                    style={{textDecoration: "none"}}
+                    variant="transparent"
+                    size="sm"
+                    leftSection={<Icon size={18} color="currentColor" />}
+                    fullWidth
+                    justify="flex-start"
+                    data-active={isActive || undefined}
+                    styles={getOrgSettingsNavTabStyles(isActive)}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            </Stack>
+          </Box>
 
-          <Stack gap="xs">
-            <Group justify="space-between">
-              <Text fw={500} fz={14}>
-                Имя пользователя:
-              </Text>
-              <Text fz={14}>@{user.username}</Text>
-            </Group>
-
-            <Group justify="space-between" align="center">
-              <Text fw={500} fz={14}>
-                Email:
-              </Text>
-              <Group gap="xs">
-                <Text fz={14}>{user.email || "Не указан"}</Text>
-                {user.email && (
-                  user.is_email_verified ? (
-                    <Badge color="green" variant="light" size="sm">
-                      Подтверждён
-                    </Badge>
-                  ) : (
-                    <Group gap={6}>
-                      <Badge color="orange" variant="light" size="sm">
-                        Не подтверждён
-                      </Badge>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        loading={resendLoading}
-                        onClick={handleResendCurrentEmailVerification}
-                      >
-                        Подтвердить
-                      </Button>
-                    </Group>
-                  )
-                )}
-              </Group>
-            </Group>
-
-            <Group justify="space-between">
-              <Text fw={500} fz={14}>
-                Дата регистрации:
-              </Text>
-              <Text fz={14} c="dimmed">
-                {new Date(user.created_at).toLocaleDateString("ru-RU", {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
+          <Box style={{flex: 1, minWidth: 0}}>
+            <Box hiddenFrom="sm" mb="md">
+              <Group gap="xs" wrap="wrap">
+                {SECTIONS.map(({key, label, icon: Icon}) => {
+                  const isActive = activeSection === key;
+                  return (
+                    <Button
+                      key={key}
+                      component={Link}
+                      to={key === "account" ? "/settings" : `/settings?section=${key}`}
+                      style={{textDecoration: "none"}}
+                      variant="transparent"
+                      size="xs"
+                      leftSection={<Icon size={16} color="currentColor" />}
+                      data-active={isActive || undefined}
+                      styles={getOrgSettingsNavTabStyles(isActive)}
+                    >
+                      {label}
+                    </Button>
+                  );
                 })}
-              </Text>
-            </Group>
-          </Stack>
-        </Stack>
-
-        <Divider />
-
-        <Stack gap="md">
-          <Group gap="sm">
-            <ThemeIcon size={40} radius="md" color="teal" variant="light">
-              <IconMail size={24} />
-            </ThemeIcon>
-            <div>
-              <Title order={3} fz={18}>
-                Смена адреса электронной почты
-              </Title>
-              <Text c="dimmed" fz={13}>
-                Для смены email необходимо ввести текущий пароль
-              </Text>
-            </div>
-          </Group>
-
-          {emailChangeSuccess && (
-            <Alert
-              icon={<IconCheck size={18} />}
-              color="green"
-              title="Запрос на смену email отправлен"
-              radius="md"
-            >
-              Мы отправили ссылку для подтверждения на адрес <b>{emailChangeSuccess}</b>,
-              а также оповещение на ваш текущий email. Перейдите по ссылке для завершения смены.
-            </Alert>
-          )}
-
-          <form onSubmit={emailForm.onSubmit(handleRequestEmailChange)}>
-            <Stack gap="md">
-              <TextInput
-                label="Новый Email"
-                placeholder="new-email@example.com"
-                type="email"
-                required
-                {...emailForm.getInputProps("newEmail")}
-              />
-
-              <PasswordInput
-                label="Текущий пароль"
-                placeholder="Введите пароль для подтверждения"
-                required
-                {...emailForm.getInputProps("currentPassword")}
-              />
-
-              <Text c="dimmed" fz={12}>
-                На новый адрес будет отправлена ссылка для подтверждения.
-                До момента перехода по ссылке старый адрес останется активным.
-              </Text>
-
-              <Group justify="flex-end">
-                <Button type="submit" loading={emailLoading} color="teal">
-                  Запросить смену email
-                </Button>
               </Group>
-            </Stack>
-          </form>
-        </Stack>
+            </Box>
 
-        <Divider />
+            {activeSection === "account" && (
+              <Stack gap="lg" maw={600}>
+                <Stack gap="md">
+                  <Title order={3} size="h4">
+                    Аватар
+                  </Title>
+                  <Group align="center" gap="lg" wrap="wrap">
+                    <Avatar
+                      src={userAvatarUrl(user.username, user.img_id)}
+                      size={72}
+                      radius="xl"
+                      color={APP_COLORS.users}
+                    >
+                      {user.username?.[0]?.toUpperCase() ?? "?"}
+                    </Avatar>
+                    <Stack gap={6}>
+                      <Group gap="xs">
+                        <FileButton
+                          resetRef={resetAvatarRef}
+                          onChange={handleUploadAvatar}
+                          accept="image/png,image/jpeg,image/gif,image/webp"
+                        >
+                          {(props) => (
+                            <Button
+                              {...props}
+                              size="xs"
+                              variant="default"
+                              leftSection={<IconUpload size={14} />}
+                              loading={avatarLoading}
+                            >
+                              {user.img_id ? "Сменить" : "Загрузить"}
+                            </Button>
+                          )}
+                        </FileButton>
+                        {user.img_id && (
+                          <Button
+                            size="xs"
+                            variant="subtle"
+                            color="red"
+                            leftSection={<IconTrash size={14} />}
+                            loading={avatarLoading}
+                            onClick={handleDeleteAvatar}
+                          >
+                            Удалить
+                          </Button>
+                        )}
+                      </Group>
+                      <Text size="xs" c="dimmed">
+                        PNG, JPEG, GIF или WebP
+                      </Text>
+                    </Stack>
+                  </Group>
+                </Stack>
 
-        <Stack gap="md">
-          <Group gap="sm">
-            <ThemeIcon size={40} radius="md" color="indigo" variant="light">
-              <IconKey size={24} />
-            </ThemeIcon>
-            <div>
-              <Title order={3} fz={18}>
-                Смена пароля
-              </Title>
-              <Text c="dimmed" fz={13}>
-                Обновите пароль вашей учётной записи
-              </Text>
-            </div>
-          </Group>
+                <Divider />
 
-          <form onSubmit={passwordForm.onSubmit(handleChangePassword)}>
-            <Stack gap="md">
-              <PasswordInput
-                label="Текущий пароль"
-                placeholder="Введите текущий пароль"
-                required
-                {...passwordForm.getInputProps("oldPassword")}
-              />
+                <Stack gap="sm">
+                  <Title order={3} size="h4">
+                    Основные данные
+                  </Title>
+                  <Group justify="space-between" py={4}>
+                    <Text size="sm" c="dimmed">
+                      Имя пользователя
+                    </Text>
+                    <Text size="sm" fw={500}>
+                      @{user.username}
+                    </Text>
+                  </Group>
+                  <Group justify="space-between" align="center" py={4} wrap="wrap">
+                    <Text size="sm" c="dimmed">
+                      Email
+                    </Text>
+                    <Group gap="xs">
+                      <Text size="sm">{user.email || "Не указан"}</Text>
+                      {user.email && !user.is_email_verified && (
+                        <Button
+                          size="compact-xs"
+                          variant="light"
+                          color="orange"
+                          loading={resendLoading}
+                          onClick={handleResendCurrentEmailVerification}
+                        >
+                          Подтвердить
+                        </Button>
+                      )}
+                    </Group>
+                  </Group>
+                  <Group justify="space-between" py={4}>
+                    <Text size="sm" c="dimmed">
+                      Дата регистрации
+                    </Text>
+                    <Text size="sm">
+                      {new Date(user.created_at).toLocaleDateString("ru-RU", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </Text>
+                  </Group>
+                </Stack>
+              </Stack>
+            )}
 
-              <PasswordInput
-                label="Новый пароль"
-                placeholder="Не менее 8 символов"
-                required
-                {...passwordForm.getInputProps("newPassword")}
-              />
+            {activeSection === "security" && (
+              <Stack gap="xl" maw={600}>
+                <Stack gap="md">
+                  <div>
+                    <Title order={3} size="h4">
+                      Смена email
+                    </Title>
+                    <Text c="dimmed" size="sm" mt={4}>
+                      На новый адрес придёт ссылка для подтверждения. До перехода по ней активен текущий адрес.
+                    </Text>
+                  </div>
 
-              <PasswordInput
-                label="Подтверждение нового пароля"
-                placeholder="Повторите новый пароль"
-                required
-                {...passwordForm.getInputProps("confirmNewPassword")}
-              />
+                  {emailChangeSuccess && (
+                    <Alert
+                      icon={<IconCheck size={16} />}
+                      color="green"
+                      title="Письмо отправлено"
+                    >
+                      Подтвердите смену по ссылке, отправленной на <b>{emailChangeSuccess}</b>.
+                    </Alert>
+                  )}
 
-              <Text c="dimmed" fz={12}>
-                После смены пароля все остальные активные сессии на других устройствах будут принудительно завершены.
-              </Text>
+                  <form onSubmit={emailForm.onSubmit(handleRequestEmailChange)}>
+                    <Stack gap="sm">
+                      <TextInput
+                        label="Новый email"
+                        placeholder="new-email@example.com"
+                        type="email"
+                        required
+                        {...emailForm.getInputProps("newEmail")}
+                      />
+                      <PasswordInput
+                        label="Текущий пароль"
+                        placeholder="Введите пароль для подтверждения"
+                        required
+                        {...emailForm.getInputProps("currentPassword")}
+                      />
+                      <Group justify="flex-end" mt="xs">
+                        <Button type="submit" loading={emailLoading}>
+                          Изменить email
+                        </Button>
+                      </Group>
+                    </Stack>
+                  </form>
+                </Stack>
 
-              <Group justify="flex-end">
-                <Button type="submit" loading={passwordLoading} color="indigo">
-                  Изменить пароль
-                </Button>
-              </Group>
-            </Stack>
-          </form>
-        </Stack>
+                <Divider />
 
-        <Divider />
+                <Stack gap="md">
+                  <div>
+                    <Title order={3} size="h4">
+                      Смена пароля
+                    </Title>
+                    <Text c="dimmed" size="sm" mt={4}>
+                      После смены пароля все остальные активные сессии будут завершены.
+                    </Text>
+                  </div>
 
-        <ClaimTemporaryAccountSection />
+                  <form onSubmit={passwordForm.onSubmit(handleChangePassword)}>
+                    <Stack gap="sm">
+                      <PasswordInput
+                        label="Текущий пароль"
+                        placeholder="Введите текущий пароль"
+                        required
+                        {...passwordForm.getInputProps("oldPassword")}
+                      />
+                      <PasswordInput
+                        label="Новый пароль"
+                        placeholder="Не менее 8 символов"
+                        required
+                        {...passwordForm.getInputProps("newPassword")}
+                      />
+                      <PasswordInput
+                        label="Подтверждение пароля"
+                        placeholder="Повторите новый пароль"
+                        required
+                        {...passwordForm.getInputProps("confirmNewPassword")}
+                      />
+                      <Group justify="flex-end" mt="xs">
+                        <Button type="submit" loading={passwordLoading}>
+                          Изменить пароль
+                        </Button>
+                      </Group>
+                    </Stack>
+                  </form>
+                </Stack>
+              </Stack>
+            )}
+
+            {activeSection === "accounts" && (
+              <Box maw={720}>
+                <ClaimTemporaryAccountSection />
+              </Box>
+            )}
+          </Box>
+        </Group>
       </Stack>
     </Container>
   );

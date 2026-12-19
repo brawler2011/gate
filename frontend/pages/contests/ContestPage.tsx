@@ -1,4 +1,5 @@
-import {Box, Center, Container, Stack, Text} from "@mantine/core";
+import {Center, Container, Stack, Text} from "@mantine/core";
+import {IconFileText} from "@tabler/icons-react";
 import {useParams} from "react-router-dom";
 
 import {ContestCountdown} from "@/components/contests/ContestCountdown";
@@ -35,10 +36,8 @@ const Contest = ({contest, orgLogin, problems, isManager, isAuthenticated, hasAc
       {showCountdown && <ContestCountdown startTime={contest.start_time!} title={contest.title} />}
       {!showCountdown && problems.length === 0 && (
         <Center py={{base: "xl", md: "3xl"}}>
-          <Stack gap="md" align="center">
-            <Box component="div" style={{fontSize: "2.5rem"}}>
-              📝
-            </Box>
+          <Stack gap="sm" align="center">
+            <IconFileText size={40} stroke={1.5} style={{color: "var(--mantine-color-dimmed)", opacity: 0.5}} />
             <Text c="dimmed" size="md" fw={500}>
               Нет задач в контесте
             </Text>

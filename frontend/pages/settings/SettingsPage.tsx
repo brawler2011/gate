@@ -1,6 +1,7 @@
 import {Navigate, useLoaderData} from "react-router-dom";
 
 import {UserSettingsContent} from "@/components/settings";
+import {DefaultLayout} from "@/components/shared";
 import {api} from "@/lib/api";
 
 import type {ReactNode} from "react";
@@ -18,10 +19,10 @@ const SettingsPage = (): ReactNode => {
     return <Navigate to="/auth/login?return_to=/settings" replace />;
   }
   return (
-    <>
+    <DefaultLayout headerUser={data.user}>
       <title>Настройки</title>
       <UserSettingsContent initialUser={data.user} />
-    </>
+    </DefaultLayout>
   );
 };
 
