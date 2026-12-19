@@ -461,15 +461,54 @@ func (h *CoreServer) ListContestSubmissions(ctx context.Context, params corev1.L
 	return SubmissionsListToDTO(submissionsList), nil
 }
 
-func (h *CoreServer) GetContestScoreboard(ctx context.Context, params corev1.GetContestScoreboardParams) (*corev1.ScoreboardResponseModel, error) {
+func (h *CoreServer) GetContestScoreboard(ctx context.Context, params corev1.GetContestScoreboardParams) (corev1.GetContestScoreboardRes, error) {
 	unfrozen := params.Unfrozen.Or(false)
 
-	sb, err := h.Contests.GetContestScoreboard(ctx, params.ContestID, unfrozen, params.Virtual.Or(false))
+	snap, err := h.Contests.GetContestScoreboardSnapshot(ctx, params.ContestID, unfrozen, params.Virtual.Or(false))
 	if err != nil {
 		return nil, err
 	}
 
-	return GetScoreboardResponseDTO(sb), nil
+	cacheControl := "private, no-store"
+	if snap.Public {
+		cacheControl = "public, no-cache"
+	} else if snap.ETag != "" {
+		cacheControl = "private, no-cache"
+	}
+
+	var etagOpt corev1.OptString
+	if snap.ETag != "" {
+		etagOpt = corev1.NewOptString(snap.ETag)
+		if params.IfNoneMatch.IsSet() && etagMatches(params.IfNoneMatch.Value, snap.ETag) {
+			return &corev1.GetContestScoreboardNotModified{
+				ETag:         etagOpt,
+				CacheControl: corev1.NewOptString(cacheControl),
+			}, nil
+		}
+	}
+
+	return &corev1.ScoreboardResponseModelHeaders{
+		Response:     *GetScoreboardResponseDTO(snap.Response),
+		ETag:         etagOpt,
+		CacheControl: corev1.NewOptString(cacheControl),
+	}, nil
+}
+
+func etagMatches(ifNoneMatch, etag string) bool {
+	if ifNoneMatch == "" || etag == "" {
+		return false
+	}
+	target := strings.TrimPrefix(strings.TrimSpace(etag), "W/")
+	for part := range strings.SplitSeq(ifNoneMatch, ",") {
+		candidate := strings.TrimSpace(part)
+		if candidate == "*" {
+			return true
+		}
+		if strings.TrimPrefix(candidate, "W/") == target {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *CoreServer) ListContestTeams(ctx context.Context, params corev1.ListContestTeamsParams) (*corev1.ListContestTeamsResponseModel, error) {

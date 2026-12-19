@@ -510,6 +510,12 @@ type ScoreboardResponse struct {
 	Items             []ScoreboardItem          `json:"items"`
 }
 
+type ScoreboardSnapshot struct {
+	Response *ScoreboardResponse
+	ETag     string
+	Public   bool
+}
+
 type ScoreboardFilter struct {
 	ContestID       uuid.UUID
 	UserID          *uuid.UUID

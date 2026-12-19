@@ -86,7 +86,8 @@ RETURNING pg_notify('gate_access', 'contest:' || id);
 -- name: AddContestMember :exec
 INSERT INTO contest_members (contest_id, user_id, role)
 VALUES ($1, $2, $3)
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 -- name: ListContestOwners :many
 SELECT user_id FROM contest_members WHERE contest_id = $1 AND role = 'owner' ORDER BY user_id;
@@ -112,12 +113,14 @@ SELECT COUNT(*) FROM contest_members WHERE contest_id = $1;
 UPDATE contest_members
 SET role = $3
 WHERE contest_id = $1 AND user_id = $2
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 -- name: RemoveContestMember :exec
 DELETE FROM contest_members
 WHERE contest_id = $1 AND user_id = $2
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 -- name: ListUserContestMemberships :many
 SELECT contest_id, role
@@ -128,7 +131,8 @@ WHERE user_id = $1;
 INSERT INTO contest_members (contest_id, user_id, role)
 VALUES ($1, $2, $3)
 ON CONFLICT (contest_id, user_id) DO NOTHING
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 
 
@@ -225,12 +229,14 @@ WHERE contest_id = $1 AND (sqlc.narg('user_id')::uuid IS NULL OR user_id = sqlc.
 
 -- name: CreateVirtualRun :exec
 INSERT INTO contest_virtual_runs (contest_id, user_id, started_at, ends_at) VALUES ($1, $2, $3, $4)
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 -- name: FinishVirtualRun :exec
 UPDATE contest_virtual_runs SET finished_at = sqlc.arg('finished_at')::timestamptz
 WHERE contest_id = $1 AND user_id = $2 AND finished_at IS NULL AND ends_at > sqlc.arg('finished_at')::timestamptz
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 -- name: ListVirtualRuns :many
 SELECT r.user_id, u.username, r.started_at, r.ends_at, r.finished_at

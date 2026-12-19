@@ -70,10 +70,12 @@ func (s *IntegrationTestSuite) TestVirtualContest() {
 	s.Equal(corev1.SubmissionKindVirtual, sub.Submission.Kind)
 
 	board := func(user uuid.UUID, virtual bool) map[uuid.UUID]corev1.ScoreboardItemModel {
-		resp, err := s.client.GetContestScoreboard(as(user), corev1.GetContestScoreboardParams{ContestID: contestID, Virtual: corev1.NewOptBool(virtual)})
+		res, err := s.client.GetContestScoreboard(as(user), corev1.GetContestScoreboardParams{ContestID: contestID, Virtual: corev1.NewOptBool(virtual)})
 		s.Require().NoError(err)
+		okResp, ok := res.(*corev1.ScoreboardResponseModelHeaders)
+		s.Require().True(ok, "expected 200 scoreboard response")
 		rows := map[uuid.UUID]corev1.ScoreboardItemModel{}
-		for _, item := range resp.Items {
+		for _, item := range okResp.Response.Items {
 			rows[item.UserID] = item
 		}
 		return rows

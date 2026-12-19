@@ -205,8 +205,11 @@ func (s *IntegrationTestSuite) TestUpsolving() {
 	setEnd(time.Now().Add(time.Hour))
 	s.Require().NoError(s.client.UpdateSubmission(withTestUser(s.ctx, admin.Id), &corev1.UpdateSubmissionRequestModel{Blocked: true},
 		corev1.UpdateSubmissionParams{SubmissionID: upsolved}))
-	board, err := s.client.GetContestScoreboard(withTestUser(s.ctx, admin.Id), corev1.GetContestScoreboardParams{ContestID: contestID})
+	res, err := s.client.GetContestScoreboard(withTestUser(s.ctx, admin.Id), corev1.GetContestScoreboardParams{ContestID: contestID})
 	s.Require().NoError(err)
+	okResp, ok := res.(*corev1.ScoreboardResponseModelHeaders)
+	s.Require().True(ok, "expected 200 scoreboard response")
+	board := okResp.Response
 	s.Require().Len(board.Items, 1)
 	for _, result := range board.Items[0].ProblemResults {
 		s.False(result.Solved)

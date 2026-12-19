@@ -37,15 +37,20 @@ type Request struct {
 // Service builds contest scoreboards.
 type Service struct {
 	store Store
+	cache *snapshotCache
 }
 
 func NewService(store Store) *Service {
-	return &Service{store: store}
+	return &Service{
+		store: store,
+		cache: newSnapshotCache(defaultMaxCacheEntries),
+	}
 }
 
-// Build computes the full scoreboard for req.
+// Build computes the full scoreboard for req without reading or writing the snapshot cache.
 func (s *Service) Build(ctx context.Context, req Request) (*contestsmodel.ScoreboardResponse, error) {
-	return s.build(ctx, req)
+	resp, _, err := s.build(ctx, req)
+	return resp, err
 }
 
 // Run defines the time window and freeze rules for one scoreboard row.
@@ -67,15 +72,15 @@ type rankedRow struct {
 	tieTime *time.Time
 }
 
-func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.ScoreboardResponse, error) {
+func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.ScoreboardResponse, []contestsmodel.VirtualRun, error) {
 	contest := req.Contest
 	problems, err := s.store.GetContestProblems(ctx, contest.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	participants, err := s.store.ListContestParticipants(ctx, contest.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	replaying := req.Replay != nil && contest.StartTime != nil && contest.EndTime != nil
@@ -101,7 +106,7 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 			IncludeSubtasks: contest.Settings.UsesSubtasks(),
 		})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
@@ -114,7 +119,7 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 		}
 		virtualRuns, err = s.store.ListVirtualRuns(ctx, contest.ID, onlyUser)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(virtualRuns) > 0 {
 			virtualSubs, err = s.store.GetScoreboardSubmissions(ctx, contestsmodel.ScoreboardFilter{
@@ -124,7 +129,7 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 				IncludeSubtasks: contest.Settings.UsesSubtasks(),
 			})
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 	}
@@ -197,7 +202,7 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 	}
 
 	items := rankRows(rows, contest.Settings)
-	return buildResponse(contest, problems, responseFrozen, responseFreezeTime, items), nil
+	return buildResponse(contest, problems, responseFrozen, responseFreezeTime, items), virtualRuns, nil
 }
 
 func groupByUser(subs []contestsmodel.ScoreboardSubmission) map[uuid.UUID][]contestsmodel.ScoreboardSubmission {

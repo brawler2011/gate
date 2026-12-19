@@ -1465,6 +1465,7 @@ paths:
         - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
+        - $ref: "#/components/parameters/IfNoneMatchHeader"
         - name: unfrozen
           in: query
           required: false
@@ -1482,10 +1483,26 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ScoreboardResponseModel"
+        "304":
+          description: Not modified
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
   /contests/{contest_id}/virtual:
     post:
       summary: "Start a virtual run of a finished contest"

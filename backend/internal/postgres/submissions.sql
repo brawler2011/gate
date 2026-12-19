@@ -1,33 +1,40 @@
 -- name: CreateSubmission :one
-INSERT INTO submissions (
-    contest_id,
-    package_id,
-    problem_id,
-    owner_id,
-    kind,
-    source,
-    language,
-    penalty,
-    state,
-    ban_reason,
-    outputs,
-    revision
-  )
-VALUES (
-    @contest_id::uuid,
-    (SELECT cp.package_id FROM contest_problems cp WHERE cp.contest_id = @contest_id::uuid AND cp.problem_id = @problem_id::uuid),
-    @problem_id::uuid,
-    @owner_id::uuid,
-    @kind::submission_kind,
-    @source,
-    @language,
-    @penalty,
-    COALESCE(sqlc.narg('state')::integer, 1),
-    sqlc.narg('ban_reason'),
-    sqlc.narg('outputs'),
-    1
-  )
-RETURNING id;
+WITH inserted AS (
+  INSERT INTO submissions (
+      contest_id,
+      package_id,
+      problem_id,
+      owner_id,
+      kind,
+      source,
+      language,
+      penalty,
+      state,
+      ban_reason,
+      outputs,
+      revision
+    )
+  VALUES (
+      @contest_id::uuid,
+      (SELECT cp.package_id FROM contest_problems cp WHERE cp.contest_id = @contest_id::uuid AND cp.problem_id = @problem_id::uuid),
+      @problem_id::uuid,
+      @owner_id::uuid,
+      @kind::submission_kind,
+      @source,
+      @language,
+      @penalty,
+      COALESCE(sqlc.narg('state')::integer, 1),
+      sqlc.narg('ban_reason'),
+      sqlc.narg('outputs'),
+      1
+    )
+  RETURNING id, contest_id
+),
+notify AS (
+  SELECT count(pg_notify('gate_access', 'scoreboard_data:' || contest_id))
+  FROM inserted WHERE contest_id IS NOT NULL
+)
+SELECT i.id FROM inserted i CROSS JOIN notify;
 
 -- name: GetSubmission :one
 SELECT s.id,
@@ -71,30 +78,45 @@ WHERE s.id = @id::uuid;
 -- name: UpdateSubmission :one
 WITH previous AS (
   SELECT id, state FROM submissions WHERE id = @id::uuid FOR UPDATE
+),
+updated AS (
+  UPDATE submissions s
+  SET state = @state, score = @score, test_details = @test_details, subtask_scores = @subtask_scores, pretests = @pretests,
+      updated_at = NOW(), revision = s.revision + 1
+  FROM previous WHERE s.id = previous.id
+  RETURNING s.id, s.contest_id, previous.state AS previous_state, s.revision
+),
+notify AS (
+  SELECT count(pg_notify('gate_access', 'scoreboard_data:' || contest_id))
+  FROM updated WHERE contest_id IS NOT NULL
 )
-UPDATE submissions s
-SET state = @state, score = @score, test_details = @test_details, subtask_scores = @subtask_scores, pretests = @pretests,
-    updated_at = NOW(), revision = s.revision + 1
-FROM previous WHERE s.id = previous.id
-RETURNING s.id, previous.state AS previous_state, s.revision;
+SELECT u.id, u.previous_state, u.revision FROM updated u CROSS JOIN notify;
 
 -- name: BlockSubmission :exec
 UPDATE submissions
 SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
     updated_at = NOW(), revision = revision + 1
-WHERE id = @id::uuid;
+WHERE id = @id::uuid
+RETURNING CASE WHEN contest_id IS NOT NULL THEN pg_notify('gate_access', 'scoreboard_data:' || contest_id) END;
 
 -- name: BlockUserProblemSubmissions :many
 WITH previous AS (
   SELECT id, state FROM submissions
   WHERE contest_id = @contest_id::uuid AND owner_id = @owner_id::uuid AND problem_id = @problem_id::uuid
   ORDER BY id FOR UPDATE
+),
+updated AS (
+  UPDATE submissions s
+  SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
+      updated_at = NOW(), revision = s.revision + 1
+  FROM previous WHERE s.id = previous.id
+  RETURNING s.id, s.contest_id, previous.state AS previous_state, s.revision
+),
+notify AS (
+  SELECT count(pg_notify('gate_access', 'scoreboard_data:' || contest_id))
+  FROM (SELECT DISTINCT contest_id FROM updated WHERE contest_id IS NOT NULL) c
 )
-UPDATE submissions s
-SET state = 300, score = 0, subtask_scores = NULL, ban_reason = @ban_reason,
-    updated_at = NOW(), revision = s.revision + 1
-FROM previous WHERE s.id = previous.id
-RETURNING s.id, previous.state AS previous_state, s.revision;
+SELECT u.id, u.previous_state, u.revision FROM updated u CROSS JOIN notify;
 
 -- name: ListSubmissions :many
 SELECT s.id,
