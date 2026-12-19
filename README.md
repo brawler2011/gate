@@ -34,7 +34,7 @@ SHA-256 checksums in `checksums.txt`), extract `gate` to a directory on your
 `PATH`, and verify with `gate version`.
 
 For coding agents working on local `gfmt` problems, see
-[skills/gate-problem/SKILL.md](skills/gate-problem/SKILL.md).
+[skills/gfmt/SKILL.md](skills/gfmt/SKILL.md).
 
 To build from source instead, run `task gen` and `go install ./cmd/gate` from a
 checkout. The Go API client is generated locally and not committed, so direct

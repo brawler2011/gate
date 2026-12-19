@@ -1,5 +1,5 @@
 ---
-name: gate-problem
+name: gfmt
 description: Develop and validate Gate competitive programming problems in local gfmt directories using the gate CLI (offline or connected to a Gate server).
 ---
 
