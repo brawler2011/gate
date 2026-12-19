@@ -11,6 +11,7 @@ import (
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/gorilla/websocket"
@@ -49,7 +50,21 @@ func contestAudience(a access.ContestAccess) access.ContestAudience {
 	return access.AudiencePublic
 }
 
+func requireAPIKeyScope(ctx context.Context, scope identitymodel.APIKeyScope) error {
+	key, ok := middleware.GetAPIKey(ctx)
+	if !ok {
+		return nil
+	}
+	if !key.HasScope(scope) {
+		return pkg.Wrap(pkg.ErrForbidden, nil, fmt.Sprintf("API key is missing required scope %q", scope))
+	}
+	return nil
+}
+
 func (s *Observer) admitSubmissions(ctx context.Context, f *SubmissionsFilter, g *grant) error {
+	if err := requireAPIKeyScope(ctx, identitymodel.APIKeyScopeSubmissionsRead); err != nil {
+		return err
+	}
 	if f.ContestId == nil {
 		if err := middleware.AuthenticationError(ctx); err != nil {
 			return err
@@ -84,6 +99,9 @@ func (s *Observer) admitSubmissions(ctx context.Context, f *SubmissionsFilter, g
 }
 
 func (s *Observer) admitContest(ctx context.Context, f *ContestFilter, g *grant) error {
+	if err := requireAPIKeyScope(ctx, identitymodel.APIKeyScopeContestsRead); err != nil {
+		return err
+	}
 	a, user, err := s.loadContestAccess(ctx, f.ContestId)
 	if err != nil {
 		return err
@@ -101,6 +119,20 @@ func (s *Observer) validate(ctx context.Context, grant *grant) error {
 	}
 	actor := accessmodel.UserFromContext(ctx)
 	if actor.IsGuest() {
+		return nil
+	}
+	if key, ok := middleware.GetAPIKey(ctx); ok {
+		if s.apiKeys == nil {
+			return pkg.ErrUnauthenticated
+		}
+		user, expires, err := s.apiKeys.ValidateAPIKey(ctx, key.ID)
+		if err != nil {
+			return err
+		}
+		if user.Id != actor.Id || user.Role != actor.Role {
+			return pkg.ErrUnauthenticated
+		}
+		grant.expires = expires
 		return nil
 	}
 	session, err := middleware.GetSession(ctx)

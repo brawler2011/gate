@@ -39,6 +39,9 @@ paths:
       tags:
       - problems
       operationId: GetProblemDraft
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Read the editable problem draft
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -55,6 +58,9 @@ paths:
       tags:
       - problems
       operationId: SaveProblemDraft
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Replace the draft in one revision change
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -80,6 +86,9 @@ paths:
       tags:
       - problems
       operationId: BuildProblemPackage
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Queue an immutable draft snapshot
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -110,6 +119,9 @@ paths:
       tags:
       - problems
       operationId: ListProblemBuilds
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List summaries of the latest 100 builds, newest first
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -129,6 +141,9 @@ paths:
       tags:
       - problems
       operationId: GetProblemBuild
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Read build progress, diagnostics, warnings and test results
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -145,6 +160,9 @@ paths:
     patch:
       tags: [problems]
       operationId: CancelProblemBuild
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Cancel a queued or running build
       parameters:
         - $ref: "#/components/parameters/ProblemIDPath"
@@ -170,6 +188,9 @@ paths:
       tags:
       - problems
       operationId: UploadProblemDraft
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Upload immutable test files or a statement resource
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -220,6 +241,9 @@ paths:
       tags:
       - problems
       operationId: GetProblemDraftObject
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Download a binary referenced by this draft
       parameters:
       - $ref: '#/components/parameters/ProblemIDPath'
@@ -252,6 +276,9 @@ paths:
       tags:
       - problems
       operationId: ExportProblemDraft
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Download the draft as a Gate author package
       description: The archive imports back through StartProblemImport or ImportProblemDraft.
       parameters:
@@ -271,6 +298,9 @@ paths:
       tags:
       - problems
       operationId: ImportProblemDraft
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Replace an existing problem draft from a package archive
       description: Replaces draft content and uploaded objects from a gfmt or supported package archive while preserving problem identity, permissions, packages, and build history.
       parameters:
@@ -303,6 +333,9 @@ paths:
     post:
       tags: [problems]
       operationId: PreviewProblemDraftStatement
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Typeset an edited draft statement as the site shows it
       description: "Fails with a format error that names the section and line pandoc cannot show."
       parameters:
@@ -326,6 +359,9 @@ paths:
     post:
       tags: [problems]
       operationId: PreviewProblemDraftStatementPdf
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Typeset an edited draft statement as builds print it, with the samples known without a build
       description: "Fails with a format error that names the section and line of the LaTeX error."
       parameters:
@@ -352,6 +388,7 @@ paths:
       operationId: GetLanguages
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: Get supported programming languages
       responses:
@@ -369,6 +406,7 @@ paths:
       operationId: GetStatementLanguages
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: Get the languages statements can be written in
       responses:
@@ -386,6 +424,7 @@ paths:
       operationId: GetSystemLibrary
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: Get the system library files
       description: The files auto-updated library files of problem drafts build with, such as testlib.h.
@@ -405,6 +444,7 @@ paths:
       operationId: ListProblems
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       parameters:
         - $ref: "#/components/parameters/PageQuery"
@@ -451,6 +491,9 @@ paths:
       summary: "Create problem"
       tags: [problems]
       operationId: CreateProblem
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - name: title
           description: "Title of the new problem."
@@ -482,6 +525,9 @@ paths:
       description: "Converts the archive in the background into a problem for each problem it holds: one for most packages, one per problem of an ejudge contest. The problems appear when the import is done."
       tags: [problems]
       operationId: StartProblemImport
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/OrganizationIDQuery"
       requestBody:
@@ -514,6 +560,9 @@ paths:
       summary: "Get an import started by the current user"
       tags: [problems]
       operationId: GetProblemImport
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -535,6 +584,9 @@ paths:
       summary: "List problem templates"
       tags: [problems]
       operationId: ListProblemTemplates
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/OrganizationIDQuery"
       responses:
@@ -552,6 +604,9 @@ paths:
     post:
       tags: [problems]
       operationId: ForkProblem
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Fork a readable problem into another organization
       parameters:
         - $ref: "#/components/parameters/ProblemIDPath"
@@ -578,6 +633,7 @@ paths:
       operationId: GetProblem
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       parameters:
         - $ref: "#/components/parameters/ProblemIDPath"
@@ -606,6 +662,9 @@ paths:
       summary: "Update problem"
       tags: [problems]
       operationId: UpdateProblem
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ProblemIDPath"
       requestBody:
@@ -629,6 +688,7 @@ paths:
       operationId: ListContests
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       parameters:
         - $ref: "#/components/parameters/PageQuery"
@@ -670,6 +730,9 @@ paths:
       summary: "Create contest"
       tags: [contests]
       operationId: CreateContest
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       requestBody:
         description: "Request payload for create contest."
         required: true
@@ -773,6 +836,7 @@ paths:
       operationId: GetContest
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       parameters:
         - $ref: "#/components/parameters/OrgLoginPath"
@@ -802,6 +866,9 @@ paths:
       summary: "Update contest"
       tags: [contests]
       operationId: UpdateContest
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       requestBody:
@@ -867,6 +934,9 @@ paths:
       summary: "Create contest problem"
       tags: [contests]
       operationId: CreateContestProblem
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDQuery"
@@ -887,6 +957,9 @@ paths:
       summary: "Reorder contest problems"
       tags: [contests]
       operationId: ReorderContestProblems
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       requestBody:
@@ -925,6 +998,9 @@ paths:
       summary: "Update contest problem"
       tags: [contests]
       operationId: UpdateContestProblem
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDPathBySnakeName"
@@ -944,6 +1020,9 @@ paths:
       summary: "Delete contest problem"
       tags: [contests]
       operationId: DeleteContestProblem
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/ProblemIDPathBySnakeName"
@@ -1045,6 +1124,9 @@ paths:
       summary: "List contest members"
       tags: [contests]
       operationId: ListContestMembers
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/PageQuery"
@@ -1062,6 +1144,9 @@ paths:
       summary: "Delete contest member"
       tags: [contests]
       operationId: DeleteContestMember
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/UserIDQuery"
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1074,6 +1159,9 @@ paths:
       summary: "Update contest member"
       tags: [contests]
       operationId: UpdateContestMember
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/UserIDQuery"
@@ -1088,6 +1176,9 @@ paths:
       summary: "List pending contest invitations"
       tags: [invitations]
       operationId: ListContestInvitations
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       responses:
@@ -1103,6 +1194,9 @@ paths:
       summary: "Invite a user to take part in the contest"
       tags: [invitations]
       operationId: InviteContestParticipant
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       requestBody:
@@ -1126,6 +1220,9 @@ paths:
       summary: "Get the contest join link"
       tags: [invitations]
       operationId: GetContestJoinLink
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       responses:
@@ -1141,6 +1238,9 @@ paths:
       summary: "Turn on the contest join link with a new token"
       tags: [invitations]
       operationId: ResetContestJoinLink
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       responses:
@@ -1156,6 +1256,9 @@ paths:
       summary: "Turn off the contest join link"
       tags: [invitations]
       operationId: DisableContestJoinLink
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       responses:
@@ -1168,6 +1271,9 @@ paths:
       summary: "List contest teams"
       tags: [contests]
       operationId: ListContestTeams
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       responses:
@@ -1183,6 +1289,9 @@ paths:
       summary: "Create contest team"
       tags: [contests]
       operationId: CreateContestTeam
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/TeamIDQuery"
@@ -1203,6 +1312,9 @@ paths:
       summary: "Delete contest team"
       tags: [contests]
       operationId: DeleteContestTeam
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/TeamIDQuery"
@@ -1215,6 +1327,9 @@ paths:
       summary: "Update contest team"
       tags: [contests]
       operationId: UpdateContestTeam
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/TeamIDQuery"
@@ -1229,6 +1344,9 @@ paths:
       summary: "List contest submissions"
       tags: [contests]
       operationId: ListContestSubmissions
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/PageQuery"
@@ -1252,6 +1370,9 @@ paths:
       summary: "Block problem for user"
       tags: [contests]
       operationId: BlockProblemForUser
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/UserIDPath"
@@ -1272,6 +1393,9 @@ paths:
       summary: "Unblock problem for user"
       tags: [contests]
       operationId: UnblockProblemForUser
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/UserIDPath"
@@ -1292,6 +1416,9 @@ paths:
       summary: "Get problem block status for user"
       tags: [contests]
       operationId: GetProblemBlockStatusForUser
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
         - $ref: "#/components/parameters/UserIDPath"
@@ -1310,6 +1437,9 @@ paths:
       summary: "Rejudge contest submissions"
       tags: [contests]
       operationId: RejudgeContest
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
       requestBody:
@@ -1331,6 +1461,7 @@ paths:
       operationId: GetContestScoreboard
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1452,6 +1583,9 @@ paths:
     get:
       tags: [contests]
       operationId: ListContestJoinRequests
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List pending contest join requests
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1490,6 +1624,9 @@ paths:
     patch:
       tags: [contests]
       operationId: ResolveContestJoinRequest
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Approve or reject a contest join request
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1524,6 +1661,7 @@ paths:
       operationId: ListContestAnnouncements
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: List contest announcements
       parameters:
@@ -1542,6 +1680,9 @@ paths:
     post:
       tags: [contests]
       operationId: CreateContestAnnouncement
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Create a contest announcement (jury only)
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1565,6 +1706,9 @@ paths:
     delete:
       tags: [contests]
       operationId: DeleteContestAnnouncement
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Delete a contest announcement (jury only)
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1584,6 +1728,9 @@ paths:
     get:
       tags: [contests]
       operationId: ListContestClarifications
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: "List contest clarifications (for participant: own questions; for jury: all questions)"
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1635,6 +1782,9 @@ paths:
     post:
       tags: [contests]
       operationId: AnswerContestClarification
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Answer a clarification question (jury only)
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
@@ -1764,6 +1914,9 @@ paths:
       description: "Visible where the submission's source would be; files are named by test number."
       tags: [submissions]
       operationId: DownloadSubmissionOutputs
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/SubmissionIDPath"
       responses:
@@ -1781,6 +1934,9 @@ paths:
       summary: "Get submission"
       tags: [submissions]
       operationId: GetSubmission
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/SubmissionIDPath"
       responses:
@@ -1796,6 +1952,9 @@ paths:
       summary: "Block or unblock a contest submission"
       tags: [submissions]
       operationId: UpdateSubmission
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/SubmissionIDPath"
       requestBody:
@@ -1921,6 +2080,9 @@ paths:
       summary: "Get me"
       tags: [users]
       operationId: GetMe
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       responses:
         default:
           $ref: "#/components/responses/Problem"
@@ -1930,6 +2092,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GetUserResponseModel"
+  /users/me/api-keys:
+    get:
+      summary: List current user's personal API keys
+      tags: [users]
+      operationId: ListMyAPIKeys
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Personal API keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListAPIKeysResponseModel"
+    post:
+      summary: Create a personal API key
+      tags: [users]
+      operationId: CreateMyAPIKey
+      requestBody:
+        description: Fields for creating a personal API key.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAPIKeyRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "201":
+          description: API key created (secret is returned once)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateAPIKeyResponseModel"
+  /users/me/api-keys/{key_id}:
+    delete:
+      summary: Revoke a personal API key
+      tags: [users]
+      operationId: RevokeMyAPIKey
+      parameters:
+        - name: key_id
+          in: path
+          required: true
+          description: API key ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "204":
+          description: API key revoked
   /users/claim-temporary:
     post:
       tags: [users]
@@ -2095,6 +2309,9 @@ paths:
       summary: "List problem members"
       tags: [problems]
       operationId: ListProblemMembers
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ProblemIDPath"
         - $ref: "#/components/parameters/PageQuery"
@@ -2157,6 +2374,9 @@ paths:
     get:
       tags: [problems]
       operationId: ListProblemPackages
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List a page of built problem packages, newest first
       parameters:
         - $ref: '#/components/parameters/ProblemIDPath'
@@ -2183,6 +2403,9 @@ paths:
     get:
       tags: [problems]
       operationId: DownloadProblemPackage
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Download a built problem package archive
       description: A gfmt package with every test's input and answer as files. Importing it gives the draft it was built from.
       parameters:
@@ -2209,6 +2432,7 @@ paths:
       operationId: GetProblemAsset
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: "Get a problem statement image"
       description: "Serves a statement image of the problem's latest package, addressed by content hash."
@@ -2247,6 +2471,7 @@ paths:
       operationId: DownloadProblemStatementPdf
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: "Download the statement PDF of the problem's latest package"
       parameters:
@@ -2272,6 +2497,7 @@ paths:
       operationId: DownloadProblemFiles
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       summary: "Download the participants' files of a problem's latest package"
       parameters:
@@ -2290,6 +2516,9 @@ paths:
     get:
       tags: [organizations]
       operationId: ListOrganizations
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List organizations
       parameters:
         - $ref: "#/components/parameters/PageQuery"
@@ -2341,6 +2570,9 @@ paths:
     get:
       tags: [organizations]
       operationId: GetOrganization
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Get organization by login
       parameters:
         - $ref: "#/components/parameters/OrganizationLoginPath"
@@ -2382,10 +2614,70 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: Organization deleted successfully
+  /organizations/{login}/api-keys:
+    get:
+      tags: [organizations]
+      operationId: ListOrganizationAPIKeys
+      summary: List organization API keys
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Organization API keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListAPIKeysResponseModel"
+    post:
+      tags: [organizations]
+      operationId: CreateOrganizationAPIKey
+      summary: Create an organization API key
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+      requestBody:
+        description: Fields for creating an organization API key.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAPIKeyRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "201":
+          description: API key created (secret is returned once)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateAPIKeyResponseModel"
+  /organizations/{login}/api-keys/{key_id}:
+    delete:
+      tags: [organizations]
+      operationId: RevokeOrganizationAPIKey
+      summary: Revoke an organization API key
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - name: key_id
+          in: path
+          required: true
+          description: API key ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "204":
+          description: API key revoked
   /organizations/{login}/problem-shares:
     get:
       tags: [organizations]
       operationId: ListOrganizationProblemShares
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List organizations with access to this organization's shared problem bank
       parameters:
         - $ref: "#/components/parameters/OrganizationLoginPath"
@@ -2441,6 +2733,7 @@ paths:
       summary: List contest folders and their attached teams
       security:
         - cookieAuth: []
+        - bearerAuth: []
         - {}
       parameters:
         - $ref: "#/components/parameters/OrganizationLoginPath"
@@ -2575,6 +2868,9 @@ paths:
     get:
       tags: [organizations]
       operationId: ListOrganizationMembers
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List organization members
       parameters:
         - $ref: "#/components/parameters/OrganizationLoginPath"
@@ -2876,6 +3172,9 @@ paths:
     get:
       tags: [teams]
       operationId: ListTeams
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List teams
       parameters:
         - $ref: "#/components/parameters/PageQuery"
@@ -2932,6 +3231,9 @@ paths:
     get:
       tags: [teams]
       operationId: GetTeam
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: Get team by ID
       parameters:
         - $ref: "#/components/parameters/TeamIDPath"
@@ -2977,6 +3279,9 @@ paths:
     get:
       tags: [teams]
       operationId: ListTeamMembers
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       summary: List team members
       parameters:
         - $ref: "#/components/parameters/TeamIDPath"
@@ -3451,6 +3756,11 @@ components:
       type: apiKey
       in: cookie
       name: session_id
+    bearerAuth:
+      x-ogen-custom-security: true
+      description: "Authenticate using a personal or organization API key (Authorization: Bearer gate_...)."
+      type: http
+      scheme: bearer
 
   parameters:
     ExpectedRevisionQuery:
@@ -9059,3 +9369,132 @@ components:
             $ref: "#/components/schemas/ContestClarificationModel"
         pagination:
           $ref: "#/components/schemas/PaginationModel"
+
+    APIKeyScope:
+      description: Permission scope granted to an API key.
+      type: string
+      enum:
+        - contests:read
+        - contests:write
+        - contests:moderate
+        - submissions:read
+        - problems:read
+        - workshop:write
+        - organizations:read
+
+    APIKeyModel:
+      description: Metadata for a personal or organization API key.
+      example:
+        id: 123e4567-e89b-42d3-a456-426614174000
+        name: Contest monitor bot
+        prefix: gate_a1b2c3d4
+        scopes:
+          - contests:read
+        expires_at: "2027-03-19T12:00:00Z"
+        created_at: "2026-12-19T12:00:00Z"
+      type: object
+      required:
+        - id
+        - name
+        - prefix
+        - scopes
+        - expires_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/APIKeyScope"
+        organization_id:
+          type: string
+          format: uuid
+        created_by_username:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    CreateAPIKeyRequestModel:
+      description: Fields for creating a new API key.
+      example:
+        name: Contest monitor bot
+        scopes:
+          - contests:read
+        ttl_days: 90
+      type: object
+      required:
+        - name
+        - scopes
+        - ttl_days
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        scopes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/APIKeyScope"
+        ttl_days:
+          type: integer
+          enum: [30, 90]
+
+    CreateAPIKeyResponseModel:
+      description: Newly created API key with its one-time secret value.
+      example:
+        api_key:
+          id: 123e4567-e89b-42d3-a456-426614174000
+          name: Contest monitor bot
+          prefix: gate_a1b2c3d4
+          scopes:
+            - contests:read
+          expires_at: "2027-03-19T12:00:00Z"
+          created_at: "2026-12-19T12:00:00Z"
+        secret: gate_a1b2c3d4_example_secret
+      type: object
+      required:
+        - api_key
+        - secret
+      properties:
+        api_key:
+          $ref: "#/components/schemas/APIKeyModel"
+        secret:
+          type: string
+
+    ListAPIKeysResponseModel:
+      description: Collection of API keys.
+      example:
+        items:
+          - id: 123e4567-e89b-42d3-a456-426614174000
+            name: Contest monitor bot
+            prefix: gate_a1b2c3d4
+            scopes:
+              - contests:read
+            expires_at: "2027-03-19T12:00:00Z"
+            created_at: "2026-12-19T12:00:00Z"
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/APIKeyModel"

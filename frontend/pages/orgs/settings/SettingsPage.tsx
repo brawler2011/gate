@@ -7,6 +7,7 @@ import {OrgSettingsForm} from "@/components/orgs/OrgSettingsForm";
 import {OrgSettingsMobileNav} from "@/components/orgs/OrgSettingsMobileNav";
 import {ORG_SETTINGS_NAV_SECTIONS} from "@/components/orgs/OrgSettingsNavShared";
 import {OrgSettingsSidebarNav} from "@/components/orgs/OrgSettingsSidebarNav";
+import {ApiKeysSection} from "@/components/settings/ApiKeysSection";
 import {api, unwrap} from "@/lib/api";
 import NotFound from "@/pages/NotFoundPage";
 
@@ -38,6 +39,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
 
 const SECTIONS = {
   SETTINGS: "settings",
+  API_KEYS: "api-keys",
   DANGER: "danger",
 } as const;
 
@@ -75,6 +77,9 @@ const OrgSettingsPage = (): ReactNode => {
                   <OrgSettingsForm org={org} />
                   <OrgProblemSharesSection orgLogin={org.login} />
                 </>
+              )}
+              {activeSection === SECTIONS.API_KEYS && (
+                <ApiKeysSection kind="organization" orgLogin={org.login} />
               )}
               {activeSection === SECTIONS.DANGER && org.permissions.delete
                 && <OrgDangerZone orgLogin={org.login} orgName={org.name} />}

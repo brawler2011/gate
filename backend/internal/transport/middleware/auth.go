@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 	"uuid"
 
@@ -20,19 +21,54 @@ import (
 type contextKey string
 
 const sessionKey contextKey = "session"
+const apiKeyKey contextKey = "api_key"
 const authenticationErrorKey contextKey = "authentication_error"
+
+type bearerAttemptKey struct{}
 
 const sessionCookieName = "session_id"
 
-// onError answers infrastructure failures; an invalid session only leaves the request unauthenticated.
-func AuthMiddleware(authUC AuthUC, onError corev1.ErrorHandler) func(http.Handler) http.Handler {
+func extractBearerToken(r *http.Request) (string, bool) {
+	header := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(header) < 7 || !strings.EqualFold(header[:7], "Bearer ") {
+		return "", false
+	}
+	return strings.TrimSpace(header[7:]), true
+}
+
+// onError answers infrastructure failures; invalid credentials leave the request unauthenticated.
+func AuthMiddleware(authUC AuthUC, apiKeyAuth APIKeyAuthUC, onError corev1.ErrorHandler) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Capabilities and other authenticated projections must never enter shared caches.
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Add("Vary", "Cookie")
+			w.Header().Add("Vary", "Authorization")
 			ctx := accessmodel.WithReadTime(r.Context(), time.Now().UTC())
 			r = r.WithContext(ctx)
+
+			if token, ok := extractBearerToken(r); ok {
+				ctx = context.WithValue(ctx, bearerAttemptKey{}, true)
+				if apiKeyAuth == nil || token == "" {
+					ctx = context.WithValue(ctx, authenticationErrorKey, pkg.ErrUnauthenticated)
+					next.ServeHTTP(w, r.WithContext(ctx))
+					return
+				}
+				key, user, err := apiKeyAuth.AuthenticateAPIKey(ctx, token)
+				if err != nil {
+					if !errors.Is(err, pkg.ErrUnauthenticated) {
+						onError(ctx, w, r, fmt.Errorf("authenticate api key: %w", err))
+						return
+					}
+					ctx = context.WithValue(ctx, authenticationErrorKey, err)
+					next.ServeHTTP(w, r.WithContext(ctx))
+					return
+				}
+				ctx = context.WithValue(ctx, apiKeyKey, key)
+				ctx = accessmodel.WithUser(ctx, user)
+				next.ServeHTTP(w, r.WithContext(ctx))
+				return
+			}
 
 			cookie, err := r.Cookie(sessionCookieName)
 			if err != nil || cookie.Value == "" {
@@ -80,6 +116,16 @@ func GetSession(ctx context.Context) (identitymodel.Session, error) {
 	return session, nil
 }
 
+func GetAPIKey(ctx context.Context) (identitymodel.APIKey, bool) {
+	key, ok := ctx.Value(apiKeyKey).(identitymodel.APIKey)
+	return key, ok
+}
+
+func IsBearerAuthAttempted(ctx context.Context) bool {
+	attempted, _ := ctx.Value(bearerAttemptKey{}).(bool)
+	return attempted
+}
+
 type SecurityHandler struct {
 	limiter      *ratelimit.Limiter
 	defaultLimit int64
@@ -90,8 +136,7 @@ func NewSecurityHandler(defaultLimit int64, limits map[corev1.OperationName]int6
 	return &SecurityHandler{defaultLimit: defaultLimit, limits: limits, limiter: limiter}
 }
 
-func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName corev1.OperationName, auth corev1.CookieAuth) (context.Context, error) {
-	r := auth.Request
+func (s *SecurityHandler) applyRequestLimit(ctx context.Context, operationName corev1.OperationName, r *http.Request) error {
 	if state, ok := ctx.Value(requestLogKey{}).(*requestLog); ok {
 		state.route = r.Pattern
 	}
@@ -100,10 +145,30 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 		limit = s.defaultLimit
 	}
 	if r.ContentLength > limit {
-		return ctx, &http.MaxBytesError{Limit: limit}
+		return &http.MaxBytesError{Limit: limit}
 	}
 	if r.Body != nil && r.Body != http.NoBody {
 		r.Body = http.MaxBytesReader(nil, r.Body, limit)
+	}
+	return nil
+}
+
+func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName corev1.OperationName, auth corev1.CookieAuth) (context.Context, error) {
+	if err := s.applyRequestLimit(ctx, operationName, auth.Request); err != nil {
+		return ctx, err
+	}
+
+	if _, isAPIKey := GetAPIKey(ctx); isAPIKey {
+		if _, allowed := RequiredAPIKeyScope(operationName); allowed {
+			return ctx, ogenerrors.ErrSkipServerSecurity
+		}
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this endpoint is not available with API key authentication")
+	}
+	if IsBearerAuthAttempted(ctx) {
+		if err := AuthenticationError(ctx); err != nil {
+			return ctx, err
+		}
+		return ctx, pkg.ErrUnauthenticated
 	}
 
 	// AuthMiddleware resolved the session. Only operations with anonymous access accept a skipped scheme.
@@ -128,6 +193,29 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 		if !user.IsAdmin() {
 			return ctx, pkg.ErrForbidden
 		}
+	}
+	return ctx, nil
+}
+
+func (s *SecurityHandler) HandleBearerAuth(ctx context.Context, operationName corev1.OperationName, auth corev1.BearerAuth) (context.Context, error) {
+	if err := s.applyRequestLimit(ctx, operationName, auth.Request); err != nil {
+		return ctx, err
+	}
+	if IsBearerAuthAttempted(ctx) {
+		if err := AuthenticationError(ctx); err != nil {
+			return ctx, err
+		}
+	}
+	key, ok := GetAPIKey(ctx)
+	if !ok {
+		return ctx, ogenerrors.ErrSkipServerSecurity
+	}
+	requiredScope, allowed := RequiredAPIKeyScope(operationName)
+	if !allowed {
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this endpoint is not available with API key authentication")
+	}
+	if requiredScope != "" && !key.HasScope(requiredScope) {
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, fmt.Sprintf("API key is missing required scope %q", requiredScope))
 	}
 	return ctx, nil
 }

@@ -38,6 +38,15 @@ type AuthUC interface {
 	ConfirmEmailChange(ctx context.Context, token string) error
 }
 
+type APIKeysUC interface {
+	ListPersonalAPIKeys(ctx context.Context) ([]identitymodel.APIKey, error)
+	CreatePersonalAPIKey(ctx context.Context, input identitymodel.CreateAPIKeyInput) (identitymodel.APIKey, string, error)
+	RevokePersonalAPIKey(ctx context.Context, keyID uuid.UUID) error
+	ListOrganizationAPIKeys(ctx context.Context, orgLogin string) ([]identitymodel.APIKey, error)
+	CreateOrganizationAPIKey(ctx context.Context, orgLogin string, input identitymodel.CreateAPIKeyInput) (identitymodel.APIKey, string, error)
+	RevokeOrganizationAPIKey(ctx context.Context, orgLogin string, keyID uuid.UUID) error
+}
+
 type ContestsUC interface {
 	GetContest(ctx context.Context, id uuid.UUID) (contestsmodel.Contest, error)
 	CreateContest(ctx context.Context, c *contestsmodel.CreateContestInput) (uuid.UUID, string, error)

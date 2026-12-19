@@ -32,6 +32,8 @@ func (s *Observer) watch(ctx context.Context, contest *uuid.UUID) (*grant, func(
 	targets := []string{"all"}
 	if session, err := middleware.GetSession(ctx); err == nil {
 		targets = append(targets, "user:"+session.UserID.String(), "session:"+session.ID.String())
+	} else if key, ok := middleware.GetAPIKey(ctx); ok {
+		targets = append(targets, "user:"+key.UserID.String(), "api_key:"+key.ID.String())
 	}
 	if contest != nil {
 		targets = append(targets, "contest:"+contest.String())
@@ -88,7 +90,7 @@ func (s *Observer) Invalidate(target string) {
 
 func (r *watchRegistry) invalidate(target string) {
 	err := pkg.ErrConflict
-	if strings.HasPrefix(target, "session:") {
+	if strings.HasPrefix(target, "session:") || strings.HasPrefix(target, "api_key:") {
 		err = pkg.ErrUnauthenticated
 	}
 	for g := range r.targets[target] {

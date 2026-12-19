@@ -50,13 +50,16 @@ SELECT om.organization_id, om.user_id, om.role, om.created_at,
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1
+  AND NOT u.is_bot
 ORDER BY om.created_at;
 
 -- name: ListOrganizationAdminUserIDs :many
-SELECT user_id
-FROM organization_members
-WHERE organization_id = $1 AND role IN ('owner', 'admin')
-ORDER BY created_at, user_id;
+SELECT om.user_id
+FROM organization_members om
+JOIN users u ON om.user_id = u.id
+WHERE om.organization_id = $1 AND om.role IN ('owner', 'admin')
+  AND NOT u.is_bot
+ORDER BY om.created_at, om.user_id;
 
 -- name: UpdateOrganizationMemberRole :exec
 UPDATE organization_members
@@ -116,6 +119,7 @@ SELECT om.organization_id, om.user_id, om.role, om.created_at,
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1
+  AND NOT u.is_bot
 ORDER BY om.created_at, om.user_id
 LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
 
