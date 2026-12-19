@@ -321,3 +321,19 @@ func TestPullRejectsUnsafeArchive(t *testing.T) {
 	require.NoFileExists(t, filepath.Join(dir, "escaped"))
 	success(t, "problem", "validate", dir)
 }
+
+func TestVersion(t *testing.T) {
+	origVersion, origCommit, origDate := version, commit, date
+	t.Cleanup(func() {
+		version, commit, date = origVersion, origCommit, origDate
+	})
+
+	version, commit, date = "dev", "", ""
+	require.Equal(t, "gate version dev\n", success(t, "version"))
+	require.Equal(t, "gate version dev\n", success(t, "--version"))
+
+	version, commit, date = "1.2.3", "abc1234", "2026-12-19T20:00:00Z"
+	want := "gate version 1.2.3 (commit abc1234, built 2026-12-19T20:00:00Z)\n"
+	require.Equal(t, want, success(t, "version"))
+	require.Equal(t, want, success(t, "--version"))
+}

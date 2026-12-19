@@ -6,9 +6,30 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
+
+var (
+	version = "dev"
+	commit  = ""
+	date    = ""
+)
+
+func versionInfo() string {
+	var meta []string
+	if commit != "" {
+		meta = append(meta, "commit "+commit)
+	}
+	if date != "" {
+		meta = append(meta, "built "+date)
+	}
+	if len(meta) == 0 {
+		return version
+	}
+	return fmt.Sprintf("%s (%s)", version, strings.Join(meta, ", "))
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -32,13 +53,21 @@ type options struct {
 
 func command() *cobra.Command {
 	var o options
-	root := &cobra.Command{Use: "gate", Short: "Develop Gate problems in local gfmt directories", SilenceUsage: true, SilenceErrors: true}
+	root := &cobra.Command{Use: "gate", Short: "Develop Gate problems in local gfmt directories", Version: versionInfo(), SilenceUsage: true, SilenceErrors: true}
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().StringVar(&o.url, "url", "", "Gate instance URL (e.g. https://gate.example.com)")
 	root.PersistentFlags().StringVar(&o.token, "token", "", "Gate API key (overrides the saved key)")
 	auth := &cobra.Command{Use: "auth", Short: "Manage credentials by instance URL"}
 	problem := &cobra.Command{Use: "problem", Short: "Edit a problem draft locally and build it on Gate"}
-	root.AddCommand(auth, problem)
+	versionCmd := &cobra.Command{
+		Use:   "version",
+		Short: "Print version information",
+		Args:  cobra.NoArgs,
+		Run: func(cmd *cobra.Command, _ []string) {
+			fmt.Fprintf(cmd.OutOrStdout(), "gate version %s\n", versionInfo())
+		},
+	}
+	root.AddCommand(auth, problem, versionCmd)
 	for _, item := range []struct{ name, desc string }{
 		{"login", "Verify and save an API key for this instance"},
 		{"status", "Verify the active identity and show the config path"},

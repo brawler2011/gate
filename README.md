@@ -22,9 +22,14 @@ SQL, or generator settings. Development and check tasks generate them automatica
 
 ## Problem CLI
 
-After `task gen`, run `go install ./cmd/gate` from this checkout. The Go client
-is generated locally, so installing from a module version with `@latest` requires
-a release that includes the client.
+Download a prebuilt binary for Linux, macOS, or Windows (`amd64`/`arm64`) from
+[GitHub Releases](https://github.com/brawler2011/gate/releases) (with SHA-256
+checksums in `checksums.txt`), extract `gate` to a directory on your `PATH`, and
+verify with `gate version`.
+
+To build from source instead, run `task gen` and `go install ./cmd/gate` from a
+checkout. The Go API client is generated locally and not committed, so direct
+`go install github.com/brawler2011/gate/cmd/gate@latest` is not supported.
 
 ```sh
 gate auth login --url https://gate.example.com   # Prompts for a gate_ API key
