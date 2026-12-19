@@ -85,6 +85,9 @@ func (p *Problem) Program(role string) (string, Source, bool) {
 
 // CheckBuilt checks what the judge relies on; regular checks that a package path is a file.
 func (p *Problem) CheckBuilt(regular func(string) error) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
 	if p.FormatVersion != FormatVersion {
 		return fmt.Errorf("unsupported package format version %q", p.FormatVersion)
 	}

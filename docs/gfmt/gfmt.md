@@ -87,6 +87,9 @@ Add this comment at the top of `problem.yaml` for editor autocompletion and vali
 | --- | --- | --- | --- |
 | `format_version` | `string` | **Yes** | Must be `"1.0"`. |
 | `title` | `string` | **Yes** | Default problem title. |
+| `tags` | `string[]` | No | Unique canonical algorithm IDs from `gate problem tags`. Include essential alternative approaches and omit incidental operations. |
+| `difficulty` | `integer` | No | Estimated rating from 100 through 3500 in steps of 100. Omit when unknown. |
+| `origin` | `object` | No | Source with required string `name` and optional strings `id` and `url`. |
 | `type` | `enum` | **Yes** | Execution model: `standard`, `interactive`, `communication`, `output-only`. |
 | `grading` | `enum` | **Yes** | Scoring mode: `pass-fail` or `points`. |
 | `max_score` | `points` | Built only | Total maximum score for `points` problems (recomputed on import). |

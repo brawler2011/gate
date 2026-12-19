@@ -1,4 +1,5 @@
 import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
+import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
@@ -7,9 +8,9 @@ import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/components/contests/ReplaceProblemPackageModal";
+import {BankFilters, emptyBankSelection} from "@/components/problems/BankFilters";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
-import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {api} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
@@ -117,27 +118,23 @@ export const ProblemsSection = ({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const {
-    searchQuery,
-    setSearchQuery,
-    results: autocompleteData,
-    rawResults: searchResults,
-    searching,
-    selectedId: selectedProblemId,
-    selectOption: setSelectedProblemId,
-    reset: resetProblemSearch,
-  } = useEntitySearch<corev1.ProblemsListItemModel>({
-    searchFn: async (query) => {
-      const {data: response, error} = await api.GET("/problems", {
-        params: {query: {page: 1, pageSize: 10, search: query}},
-      });
-      if (error) {
-        return [];
-      }
-      return response?.problems ?? [];
-    },
-    mapToItem: (p) => ({value: p.id, label: p.title}),
-  });
+  const [filters, setFilters] = useState(emptyBankSelection);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
+  const [query] = useDebouncedValue(searchQuery.trim(), 250);
+  const hasFilters = filters.tags.length || filters.exclude_tags.length ||
+    filters.difficulty_min || filters.difficulty_max;
+  const {data: matches, isFetching: searching, error: searchError} = api.useQuery("get", "/problems", {params: {query: {
+    ...filters, search: query, ready_only: true, exclude_contest_ids: [contestId], pageSize: 20,
+  }}}, {enabled: !selectedProblemId && Boolean(query || hasFilters)});
+  const searchResults = matches?.problems ?? [];
+  const autocompleteData = searchResults.map((p) => ({
+    value: p.id, label: [p.title, p.difficulty, ...p.tags ?? []].filter(Boolean).join(" · "),
+  }));
+  const resetProblemSearch = () => {
+    setSearchQuery("");
+    setSelectedProblemId(null);
+  };
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -345,18 +342,21 @@ export const ProblemsSection = ({
           <Text size="sm" fw={500}>
             Добавить задачу
           </Text>
+          <BankFilters value={filters} onChange={(value) => {
+            setFilters(value);
+            if (selectedProblemId) {
+              resetProblemSearch();
+            }
+          }} />
           <Group gap="sm">
             <Autocomplete
-              placeholder="Поиск среди ваших задач..."
+              filter={({options}) => options}
+              placeholder="Алгоритм, название или условие"
+              error={searchError ? problemMessage(searchError) : undefined}
               value={searchQuery}
               onChange={setSearchQuery}
-              onOptionSubmit={(value) => {
-                setSelectedProblemId(value);
-                const selected = searchResults.find((p) => p.id === value);
-                if (selected) {
-                  setSearchQuery(selected.title);
-                }
-              }}
+              onInput={() => setSelectedProblemId(null)}
+              onOptionSubmit={setSelectedProblemId}
               data={autocompleteData}
               rightSection={searching && <Loader size="xs" />}
               style={{flex: 1}}

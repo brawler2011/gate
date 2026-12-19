@@ -5,6 +5,11 @@ description: Develop and validate Gate competitive programming problems in local
 
 # Gate Problem Development (`gate` CLI)
 
+Run `gate problem tags` to see the canonical algorithm IDs. When authoring,
+include essential approaches and alternatives in `tags`, omit incidental steps,
+estimate `difficulty` from 100 to 3500 in steps of 100, and preserve known
+`origin` fields. Leave uncertain values unset.
+
 Use this skill when creating, editing, validating, previewing, or building Gate problems in local `gfmt 1.0` directories.
 
 ## 1. Ensure `gate` CLI is installed

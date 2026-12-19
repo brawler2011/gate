@@ -77,6 +77,9 @@ func set[T any](dst *T, value *T) {
 }
 
 type meta struct {
+	Tags       *[]string    `json:"tags,omitempty"`
+	Difficulty *int         `json:"difficulty,omitempty" jsonschema:"100..3500 by 100 or 0 to clear"`
+	Origin     *spec.Origin `json:"origin,omitempty"`
 	target
 	Title     *string        `json:"title,omitempty"`
 	Type      *string        `json:"type,omitempty"`
@@ -100,6 +103,19 @@ func (in meta) apply(_ Services, d *model.Draft) error {
 		return invalid("choose derive_time_limit or time_limit_ms")
 	}
 	set(&d.Title, in.Title)
+	set(&d.Tags, in.Tags)
+	if in.Difficulty != nil {
+		d.Difficulty = in.Difficulty
+		if *in.Difficulty == 0 {
+			d.Difficulty = nil
+		}
+	}
+	if in.Origin != nil {
+		d.Origin = in.Origin
+		if in.Origin.Name == "" {
+			d.Origin = nil
+		}
+	}
 	set(&d.Type, in.Type)
 	set(&d.Grading, in.Grading)
 	set(&d.MemoryLimitMb, in.Memory)

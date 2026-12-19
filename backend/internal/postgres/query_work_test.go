@@ -25,7 +25,7 @@ var databaseCommand = []string{
 	"postgres",
 	"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off",
 	"-c", "autovacuum=off", "-c", "max_parallel_workers_per_gather=0",
-	"-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track_utility=off",
+	"-c", "pg_stat_statements.track_utility=off",
 }
 
 const queryWorkBudgets = "testdata/query_work.json"

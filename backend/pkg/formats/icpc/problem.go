@@ -1,9 +1,11 @@
 package icpc
 
 type Problem struct {
-	Type   string  `yaml:"type"` // "pass-fail" or "scoring", optionally with "submit-answer"
-	Name   names   `yaml:"name"`
-	Limits *Limits `yaml:"limits"`
+	Keywords list    `yaml:"keywords"`
+	Tags     list    `yaml:"tags"`
+	Type     string  `yaml:"type"` // "pass-fail" or "scoring", optionally with "submit-answer"
+	Name     names   `yaml:"name"`
+	Limits   *Limits `yaml:"limits"`
 	// Validation accepts default or custom followed by optional score, interactive and multi-pass flags.
 	Validation string `yaml:"validation"`
 	// ValidatorFlags are arguments of the output validator, the default one included.

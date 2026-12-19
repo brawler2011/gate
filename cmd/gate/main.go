@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/signal"
 	"strings"
+
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 
 	"github.com/spf13/cobra"
 )
@@ -93,7 +96,9 @@ func command() *cobra.Command {
 	for _, cmd := range []*cobra.Command{push, build, preview} {
 		cmd.Flags().StringVar(&o.problemID, "problem-id", "", "Remote problem UUID (defaults to .gate.yaml)")
 	}
-	problem.AddCommand(initCmd, validate, pull, push, build, preview)
+	problem.AddCommand(initCmd, validate, pull, push, build, preview, &cobra.Command{Use: "tags", Short: "List canonical algorithm tags as JSON", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(spec.Tags)
+	}})
 	return root
 }
 

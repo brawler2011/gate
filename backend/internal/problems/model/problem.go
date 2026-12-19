@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
 
@@ -91,6 +92,7 @@ const (
 )
 
 type Problem struct {
+	spec.Metadata
 	ID                uuid.UUID
 	OrganizationID    uuid.UUID
 	OrganizationLogin string
@@ -165,7 +167,20 @@ type CreateProblemParams struct {
 	ForkedFromID   *uuid.UUID
 }
 
+type BankFilter struct {
+	Tags              []string    `json:"tags,omitempty"`
+	ExcludeTags       []string    `json:"exclude_tags,omitempty"`
+	AnyTag            bool        `json:"any_tag,omitempty"`
+	MinRating         int32       `json:"difficulty_min,omitempty"`
+	MaxRating         int32       `json:"difficulty_max,omitempty"`
+	MissingTags       bool        `json:"missing_tags,omitempty"`
+	MissingDifficulty bool        `json:"missing_difficulty,omitempty"`
+	ReadyOnly         bool        `json:"ready_only,omitempty"`
+	Excluded          []uuid.UUID `json:"exclude_contest_ids,omitempty"`
+}
+
 type ProblemsFilter struct {
+	BankFilter
 	Page           int32
 	PageSize       int32
 	OrganizationID *uuid.UUID

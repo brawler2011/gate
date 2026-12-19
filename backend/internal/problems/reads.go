@@ -11,6 +11,7 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 )
 
 type Template struct {
@@ -23,6 +24,19 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 		return nil, pkg.ErrInvalid
 	}
 	copy := *filter
+	if len(copy.Excluded) > 100 || len(copy.Search) > 1024 || copy.MinRating < 0 || copy.MaxRating < 0 || (copy.MaxRating > 0 && copy.MinRating > copy.MaxRating) {
+		return nil, pkg.ErrInvalid
+	}
+	for _, ids := range [][]string{copy.Tags, copy.ExcludeTags} {
+		if err := (spec.Metadata{Tags: ids}).Validate(); err != nil {
+			return nil, pkg.Wrap(pkg.ErrInvalid, err, "invalid tags")
+		}
+	}
+	for _, id := range copy.Excluded {
+		if _, err := access.Contest(ctx, uc.access, id, accessmodel.ContestManage); err != nil {
+			return nil, err
+		}
+	}
 	var err error
 	copy.Page, copy.PageSize, err = paging.Normalize(copy.Page, copy.PageSize, 50)
 	if err != nil {

@@ -33,7 +33,10 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 	if manifest.FormatVersion != FormatVersion {
 		return nil, spec.Fail(pkg.ErrUnsupported, "problem.yaml", manifest.FormatVersion, "unsupported gfmt format_version %q (expected %q)", manifest.FormatVersion, FormatVersion)
 	}
-	p := &spec.Problem{Title: manifest.Title, Type: manifest.Type, Grading: manifest.Grading, TimeLimitMs: manifest.Limits.TimeMs, MemoryLimitMb: manifest.Limits.MemoryMb, TimeRule: manifest.Limits.TimeRule,
+	if err := manifest.Validate(); err != nil {
+		return nil, spec.Syntax("problem.yaml", err)
+	}
+	p := &spec.Problem{Metadata: manifest.Metadata, Title: manifest.Title, Type: manifest.Type, Grading: manifest.Grading, TimeLimitMs: manifest.Limits.TimeMs, MemoryLimitMb: manifest.Limits.MemoryMb, TimeRule: manifest.Limits.TimeRule,
 		InputFile: manifest.InputFile, OutputFile: manifest.OutputFile, EitherStreams: manifest.AllowStdio, Processes: manifest.Processes, Passes: manifest.Passes, SolutionName: manifest.SolutionName}
 	programs := map[string][]spec.Program{}
 	// owned holds files under a role folder's subfolders by the folder.

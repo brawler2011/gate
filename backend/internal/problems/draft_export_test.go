@@ -23,6 +23,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/templates"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/ziputil"
 	"github.com/stretchr/testify/require"
@@ -52,9 +53,13 @@ func TestExportRoundTrip(t *testing.T) {
 			first, err := uc.parseImport(context.Background(), bytes.NewReader(data), uuid.New())
 			require.NoError(t, err)
 			defer first.Close()
+			first.draft.Tags = []string{"tree-dp", "bfs"}
+			first.draft.Difficulty = new(1400)
+			first.draft.Origin = &spec.Origin{Name: "Example", ID: "01", URL: "https://example.org/1"}
 			second, err := uc.parseImport(context.Background(), bytes.NewReader(writeArchive(t, first, nil)), uuid.New())
 			require.NoError(t, err)
 			defer second.Close()
+			require.Equal(t, first.draft.Metadata, second.draft.Metadata)
 			require.Equal(t, normalized(first), normalized(second))
 		})
 	}

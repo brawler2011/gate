@@ -449,6 +449,46 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PageQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
+        - name: tags
+          in: query
+          description: "Required canonical algorithm IDs. Includes descendants."
+          schema: {type: array, items: {type: string}}
+        - name: exclude_tags
+          in: query
+          description: "Omit tasks matching any of these algorithms or descendants."
+          schema: {type: array, items: {type: string}}
+        - name: any_tag
+          in: query
+          description: "Match any required algorithm instead of all."
+          schema: {type: boolean}
+        - name: difficulty_min
+          in: query
+          description: "Minimum inclusive rating."
+          schema: {type: integer, format: int32}
+        - name: difficulty_max
+          in: query
+          description: "Maximum inclusive rating."
+          schema: {type: integer, format: int32}
+        - name: ready_only
+          in: query
+          description: "Require a published package."
+          schema: {type: boolean}
+        - name: missing_tags
+          in: query
+          description: "Only return drafts without algorithm tags."
+          schema: {type: boolean}
+        - name: missing_difficulty
+          in: query
+          description: "Only return drafts with unknown difficulty."
+          schema: {type: boolean}
+        - name: exclude_contest_ids
+          in: query
+          description: "Exclude problems already used in these managed contests."
+          schema: {type: array, items: {type: string, format: uuid}}
+        - name: include_taxonomy
+          in: query
+          description: "Include the global dictionary of algorithm tags."
+          schema: {type: boolean}
         - name: search
           description: "Search text used to filter results."
           in: query
@@ -4692,6 +4732,32 @@ components:
         resolution_ms:
           type: integer
           format: int64
+    AlgorithmTag:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        parents:
+          type: array
+          items:
+            type: string
+    ProblemOrigin:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        id:
+          type: string
+        url:
+          type: string
     ProblemDraft:
       description: >-
         The editable problem as typed entries without package paths. Programs
@@ -4729,6 +4795,17 @@ components:
       - testset
       - tests
       properties:
+        tags:
+          type: array
+          items:
+            type: string
+        difficulty:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 3500
+        origin:
+          $ref: '#/components/schemas/ProblemOrigin'
         problem_id:
           type: string
           format: uuid
@@ -5458,6 +5535,17 @@ components:
         - created_at
         - updated_at
       properties:
+        tags:
+          type: array
+          items:
+            type: string
+        difficulty:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 3500
+        origin:
+          $ref: '#/components/schemas/ProblemOrigin'
         permissions:
           $ref: "#/components/schemas/ProblemPermissionsModel"
         id:
@@ -5516,6 +5604,10 @@ components:
         - problems
         - pagination
       properties:
+        taxonomy:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlgorithmTag'
         problems:
           type: array
           items:

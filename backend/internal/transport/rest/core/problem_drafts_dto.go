@@ -165,6 +165,7 @@ func draftGroupFromContract(g corev1.ProblemDraftGroup) model.DraftGroup {
 
 func draftToContract(d model.Draft) *corev1.ProblemDraft {
 	out := &corev1.ProblemDraft{
+		Tags: d.Tags, Difficulty: ratingDTO(d.Difficulty), Origin: originDTO(d.Origin),
 		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title,
 		Type: corev1.ProblemType(d.Type), Grading: corev1.ProblemGrading(d.Grading),
 		TimeLimitMs: nilIntToContract(d.TimeLimitMs), MemoryLimitMB: int64(d.MemoryLimitMb), MaxScore: nilPointsToContract(d.MaxScore),
@@ -280,6 +281,7 @@ func draftFromContract(src *corev1.ProblemDraft) (*model.Draft, error) {
 		Type: string(src.Type), Grading: string(src.Grading),
 		TimeLimitMs: nilIntFromContract(src.TimeLimitMs), MemoryLimitMb: int(src.MemoryLimitMB), MaxScore: maxScore,
 		DraftContent: model.DraftContent{
+			Metadata:     metadataFromContract(src),
 			MainSolution: nilStringFromContract(src.MainSolution), Library: draftFilesFromContract(src.Library),
 			SolutionName: src.SolutionName, Testset: draftGroupFromContract(src.Testset),
 			InputFile: src.InputFile, OutputFile: src.OutputFile, EitherStreams: src.EitherStreams,
@@ -378,4 +380,28 @@ func problemBuildToContract(b model.ProblemBuildReport) (*corev1.ProblemBuild, e
 		out.Diagnostic.SetTo(diag)
 	}
 	return out, nil
+}
+
+func ratingDTO(n *int) corev1.OptInt32 {
+	if n == nil {
+		return corev1.OptInt32{}
+	}
+	return corev1.NewOptInt32(safeInt32(*n))
+}
+func originDTO(o *spec.Origin) corev1.OptProblemOrigin {
+	if o == nil {
+		return corev1.OptProblemOrigin{}
+	}
+	return corev1.NewOptProblemOrigin(corev1.ProblemOrigin{Name: o.Name, ID: stringToOptString(o.ID), URL: stringToOptString(o.URL)})
+}
+func metadataFromContract(src *corev1.ProblemDraft) spec.Metadata {
+	m := spec.Metadata{Tags: src.Tags}
+	if v, ok := src.Difficulty.Get(); ok {
+		n := int(v)
+		m.Difficulty = &n
+	}
+	if o, ok := src.Origin.Get(); ok {
+		m.Origin = &spec.Origin{Name: o.Name, ID: o.ID.Or(""), URL: o.URL.Or("")}
+	}
+	return m
 }

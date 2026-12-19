@@ -144,6 +144,7 @@ func TestJSONSchemaConformance(t *testing.T) {
 
 	// 1. Verify Go struct YAML tags match JSON Schema properties in both directions.
 	assertStructMatchesSchema(t, reflect.TypeFor[gfmt.Problem](), schema)
+	assertStructMatchesSchema(t, reflect.TypeFor[spec.Origin](), schema["properties"].(map[string]any)["origin"].(map[string]any))
 	assertStructMatchesSchema(t, reflect.TypeFor[gfmt.Limits](), defs["limits"].(map[string]any))
 	assertStructMatchesSchema(t, reflect.TypeFor[spec.TimeRule](), defs["timeRule"].(map[string]any))
 	assertStructMatchesSchema(t, reflect.TypeFor[gfmt.Statement](), defs["statement"].(map[string]any))
@@ -294,8 +295,8 @@ func assertStructMatchesSchema(t *testing.T, typ reflect.Type, schemaObj map[str
 	require.True(t, ok, "schema for %s missing properties", typ.Name())
 
 	var goFields []string
-	for i := range typ.NumField() {
-		tag := typ.Field(i).Tag.Get("yaml")
+	for _, field := range reflect.VisibleFields(typ) {
+		tag := field.Tag.Get("yaml")
 		name, _, _ := strings.Cut(tag, ",")
 		if name == "" || name == "-" {
 			continue
@@ -473,4 +474,13 @@ func resolveRef(root map[string]any, ref string) (map[string]any, error) {
 		return nil, fmt.Errorf("ref %q is not an object", ref)
 	}
 	return res, nil
+}
+
+func TestBankMetadata(t *testing.T) {
+	for _, bad := range []string{"tags: [unknown]", "tags: [bfs,bfs]", "difficulty: 1401", "difficulty: 0", "difficulty: 3600", "origin: {id: X}"} {
+		_, err := gfmt.Read(fstest.MapFS{"problem.yaml": {Data: []byte("format_version: \"1.0\"\n" + bad + "\n")}})
+		require.Error(t, err, bad)
+	}
+	require.Equal(t, []string{"dynamic-programming", "binary-search"}, spec.ExternalTags([]string{"dp, binary search", "Динамика", "easy"}))
+	require.Contains(t, spec.SearchTags([]string{"dijkstra"}), "graphs")
 }

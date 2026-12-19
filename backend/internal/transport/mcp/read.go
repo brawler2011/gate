@@ -87,7 +87,7 @@ func (s Services) draft(ctx context.Context, in struct {
 	for _, t := range d.Tests[in.Offset:min(in.Offset+20, len(d.Tests))] {
 		tests = append(tests, result{"ordinal": t.Ordinal, "group_id": t.GroupID, "sample": t.Sample, "pretest": t.Pretest, "points": t.Points, "input": t.Input.Mode, "input_id": t.Input.ObjectID, "answer": t.Answer, "steps": len(t.Input.Steps)})
 	}
-	return result{"problem_id": d.ProblemID, "revision": d.Revision, "title": d.Title, "type": d.Type, "grading": d.Grading, "time_limit_ms": d.TimeLimitMs, "time_rule": d.TimeRule, "memory_limit_mb": d.MemoryLimitMb, "max_score": d.MaxScore,
+	return result{"problem_id": d.ProblemID, "revision": d.Revision, "title": d.Title, "tags": d.Tags, "difficulty": d.Difficulty, "origin": d.Origin, "type": d.Type, "grading": d.Grading, "time_limit_ms": d.TimeLimitMs, "time_rule": d.TimeRule, "memory_limit_mb": d.MemoryLimitMb, "max_score": d.MaxScore,
 		"input_file": d.InputFile, "output_file": d.OutputFile, "either_streams": d.EitherStreams, "passes": d.Passes, "processes": d.Processes,
 		"statements": statements, "checker": checker, "interactor": interactor,
 		"validators": validators, "generators": generators, "solutions": solutions,

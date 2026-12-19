@@ -17,7 +17,7 @@ services:
       - backend
 
   postgres:
-    image: postgres:18-alpine
+    image: paradedb/paradedb:0.28.2-pg18
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres

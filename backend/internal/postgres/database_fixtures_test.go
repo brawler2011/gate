@@ -29,7 +29,7 @@ import (
 )
 
 // Pin the PostgreSQL release because query plans and page counts can change between minor versions.
-const postgresImage = "postgres:18.3-alpine"
+const postgresImage = "paradedb/paradedb:0.28.2-pg18"
 
 var (
 	databaseOnce      sync.Once

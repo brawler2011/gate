@@ -36,6 +36,14 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		InputFile:     prob.Judging.InputFile,
 		OutputFile:    prob.Judging.OutputFile,
 	}
+	var tags []string
+	for _, t := range prob.Tags {
+		tags = append(tags, t.Value)
+	}
+	p.Tags = spec.ExternalTags(tags)
+	if prob.URL != "" {
+		p.Origin = &spec.Origin{Name: "Polygon", ID: prob.ShortName, URL: prob.URL}
+	}
 	assets := prob.Assets
 	if assets == nil {
 		assets = &Assets{}

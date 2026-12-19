@@ -38,6 +38,13 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
         pageSize: 20,
         organization_id: orgData.organization.id,
         include_shared: true,
+        search: searchParams.search,
+        tags: searchParams.tags?.split(","),
+        exclude_tags: searchParams.exclude_tags?.split(","),
+        any_tag: searchParams.any_tag === "true",
+        ready_only: searchParams.ready_only === "true",
+        difficulty_min: Number(searchParams.difficulty_min) || undefined,
+        difficulty_max: Number(searchParams.difficulty_max) || undefined,
       },
     },
   });
@@ -47,12 +54,12 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
       message: problemMessage(problemsErr),
     }
     : null;
-  return {orgData, problemsError, problemsData};
+  return {orgData, problemsError, problemsData, searchParamsForPage: searchParams};
 }) satisfies LoaderFunction;
 
 const OrgProblemsPage = (): ReactNode => {
   const data = useLoaderData<typeof loader>();
-  const {orgData, problemsError, problemsData} = data;
+  const {orgData, problemsError, problemsData, searchParamsForPage} = data;
   const org = orgData.organization;
   const problems = problemsData?.problems ?? [];
   const problemsPagination = problemsData?.pagination ?? {page_size: 50, total_items: 0, page: 1, total_pages: 0};
@@ -63,6 +70,7 @@ const OrgProblemsPage = (): ReactNode => {
         <ErrorDisplay error={problemsError} />
       ) : (
         <OrgProblemsTab
+          key={JSON.stringify(searchParamsForPage)}
           problems={problems}
           pagination={problemsPagination}
           org={org}

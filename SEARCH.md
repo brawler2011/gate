@@ -1,0 +1,104 @@
+# Problem bank and search
+
+The catalog serves authors assembling contests. Edits through the workshop and
+MCP use the same draft revision and permissions. Search reflects saved drafts
+immediately. A pinned contest package stays immutable. No enrichment worker,
+annotation overlay or inference provider runs in Gate.
+
+## Plan and acceptance criteria
+
+1. Keep a reproducible local corpus outside Git. Start with the pinned ICPC,
+   Nordic, Polygon and NEERC archives in ../import-corpus. Check the original
+   [ICPC archive](https://github.com/icpc/archive) and
+   [regional archive index](https://icpc-contest-archive.github.io/contests/source/index.html)
+   for new sources. Check redistribution terms per source. A statement, tests
+   and accepted solution are useful selection criteria. Require a successful
+   Gate build before treating a package as ready. Timus keeps tests private.
+2. Round-trip optional tags, difficulty (100..3500 by 100) and origin
+   (name, optional id and url) through gfmt, imports, draft editing and export.
+   Reject unknown native IDs. Map known external aliases. Keep a single Go
+   vocabulary. Record essential ideas including alternative solutions, omit
+   incidental operations. External agents can fill gaps with normal edits.
+3. Run the pinned PG18 ParadeDB image in development, tests and production.
+   Derive searchable text on draft saves. Rank exact references, algorithm
+   matches including RU/EN aliases and descendants, titles and statements.
+   Never index solutions or tutorials. Restrict private signals before
+   pagination, counts and ranking. Preserve public title lookup.
+4. Share list filters across REST, MCP and the contest picker. Verify with
+   task check and SQL integration tests in disposable databases.
+5. Curate 100–200 reviewed tasks and bilingual queries with graded judgments.
+   Measure nDCG@10, recall@10, p95 and permission leaks on the same snapshot.
+   Compare lexical retrieval with and without tags. Embeddings can retrieve
+   paraphrases outside the dictionary, but require a compatible encoder for
+   each new query. Keep this experiment outside the default request path.
+
+No runtime taxonomy editor, automatic deduplication or learning history.
+
+## Local operation
+
+**Use an isolated development stack with empty volumes and buckets.** The
+repository migration runner resets the public schema and empties S3 buckets
+when the schema hash changes. Never test this migration against retained data.
+Both Compose configurations and DB tests use paradedb/paradedb:0.28.2-pg18.
+The stock image preloads pg_search, pg_cron and pg_stat_statements.
+
+From the repo root, with the local source archives restored, use Go, Python 3
+and curl. The JSONL inventory and archives stay outside the repository.
+
+```sh
+go run ./tools/problem-bank ../import-corpus/raw/github > ../import-corpus/search-bank.jsonl
+go run ./tools/problem-bank ../import-corpus/unpacked > ../import-corpus/search-neerc.jsonl
+head -10 ../import-corpus/search-neerc.jsonl | python3 tools/problem-bank/seed.py ../import-corpus/unpacked ../import-corpus/sample-zips
+```
+
+The scanner requires a title, text statement, tests and a main solution.
+It does not execute submitted code. Inspect the JSONL before importing.
+For local API import, run the last command with a **new output directory** and
+append `--organization ORG_UUID --port 8080`. It prompts for the local API key,
+submits each zip to POST /api/problem-imports and reports each job as JSONL.
+Repeated imports create new drafts. Review then build a selection before
+testing the contest picker. No task packages or credentials belong in Git.
+
+## Interfaces
+
+- `gate problem tags` prints the dictionary. Use `gate problem validate DIR`,
+  then the usual push. Invalid native tags and off-step ratings are errors.
+- GET /api/problems accepts search, tags, exclude_tags, any_tag, difficulty_min,
+  difficulty_max, missing_tags, missing_difficulty, ready_only and
+  exclude_contest_ids. Repeat array keys. Request include_taxonomy for aliases
+  and parents. Contest exclusions require management access to each contest.
+- MCP list_problems shares the filters. get_workshop_capabilities provides
+  algorithm_tags. Use get_problem_draft followed by update_problem_meta
+  with expected_revision. An empty tags array clears tags, zero clears the
+  rating, and an empty origin name clears the origin in PATCH-style MCP edits.
+- The organization page searches all pages on submit. The contest picker
+  limits candidates to ready packages and excludes the active contest.
+- Public-only viewers get title matches. Members with problem read access
+  can also match draft metadata and statement text. Stored search_tags includes
+  ancestors. Re-save drafts if the static parent relationships change.
+  Language-specific titles, origin name/ID and statement sections are copied
+  on write. For PDF-only tasks use titles and tags. No OCR is performed.
+
+## Local smoke test (2026-12-20)
+
+The two scans returned 500 GitHub and 299 NEERC candidates, 195 with recognized
+tags. For the API test we selected 84 small English or Russian packages with
+at least five tests and a main solution on disk. Of those, 64 imported into
+the disposable integration stack, 38 with tags. The remaining 20 needed
+unavailable languages or missing package assets. For a wider language set,
+use `task infra:up VARIANT=full` on an isolated stack.
+
+The local manifest `../import-corpus/search-verified.jsonl` contains the
+successful subset. Paths in it are relative to `../import-corpus`. To load
+the subset into an empty local organization, replace the UUID and run once.
+
+```sh
+python3 tools/problem-bank/seed.py ../import-corpus ../import-corpus/local-import --organization ORG_UUID < ../import-corpus/search-verified.jsonl
+```
+
+We repeated 20 queries on the same packages. Requiring all terms in the
+statement while keeping partial title and algorithm matches reduced results
+for “ДП по деревьям” from 37 to 9, with Funfair first in both runs. “дп”,
+“dp” and “динамика” each returned seven results. The sample is deliberately
+biased toward tagged problems. This checks behavior, not relevance on an
+independent test set. No full judge build or human review of these 64 is implied.

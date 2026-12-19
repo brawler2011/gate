@@ -3,6 +3,9 @@ package polygon
 import "encoding/xml"
 
 type Problem struct {
+	Tags []struct {
+		Value string `xml:"value,attr"`
+	} `xml:"tags>tag"`
 	XMLName     xml.Name    `xml:"problem"`
 	Revision    int         `xml:"revision,attr"`
 	ShortName   string      `xml:"short-name,attr"`

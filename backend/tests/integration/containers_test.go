@@ -122,7 +122,7 @@ func sharedPostgres(t *testing.T) string {
 		return shared.postgres
 	}
 	c, err := startShared(ctx, "PostgreSQL", testcontainers.ContainerRequest{
-		Image:        "postgres:18-alpine",
+		Image:        "paradedb/paradedb:0.28.2-pg18",
 		ExposedPorts: []string{postgresPort},
 		Env:          map[string]string{"POSTGRES_PASSWORD": "postgres", "POSTGRES_DB": templateDatabase},
 		// Every parallel test holds its own pool; durability is irrelevant for throwaway data.

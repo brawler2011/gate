@@ -2,12 +2,14 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -62,7 +64,10 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		return nil, err
 	}
 	params := sqlc.ScopeProblemsParams{
-		ViewerID: viewer, All: all, OrganizationID: filter.OrganizationID,
+		QueryTags: spec.TagIDs(filter.Search, false), Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
+		MinRating: filter.MinRating, MaxRating: filter.MaxRating, MissingTags: filter.MissingTags, MissingDifficulty: filter.MissingDifficulty, ReadyOnly: filter.ReadyOnly, Excluded: filter.Excluded,
+		FilterMetadata: len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty,
+		ViewerID:       viewer, All: all, OrganizationID: filter.OrganizationID,
 		IncludeShared: filter.IncludeShared,
 		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
 		IsTemplate: filter.IsTemplate, Descending: descending,
@@ -78,6 +83,9 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		for i, row := range rows {
 			total = row.TotalItems
 			items[i] = mapProblem(row.ProblemCatalog, row.OrgLogin)
+			if err := json.Unmarshal(row.Metadata, &items[i].Metadata); err != nil {
+				return nil, 0, dbError("decode problem metadata", err)
+			}
 		}
 		return items, total, nil
 	})

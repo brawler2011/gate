@@ -2,6 +2,7 @@
 
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS pg_search;
 
 CREATE TYPE auth_token_type AS ENUM (
     'email_verification',
@@ -339,6 +340,9 @@ CREATE INDEX problem_imports_user_id_idx ON problem_imports USING btree (user_id
 
 
 CREATE TABLE problem_drafts (
+    search_titles text NOT NULL DEFAULT '',
+    search_body text NOT NULL DEFAULT '',
+    search_tags text[] NOT NULL DEFAULT '{}',
     problem_id uuid NOT NULL,
     organization_id uuid NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
@@ -368,6 +372,9 @@ CREATE TABLE problem_drafts (
     CONSTRAINT problem_drafts_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
 );
 CREATE INDEX problem_drafts_title_trgm ON problem_drafts USING gin (title gin_trgm_ops);
+
+CREATE INDEX problem_text_search ON problem_drafts
+USING paradedb (problem_id, title, search_titles, search_body);
 
 CREATE VIEW problem_catalog AS
  SELECT p.id,
