@@ -41,6 +41,7 @@ const ContestLayout = (): ReactNode => {
           contest={response.contest}
           orgLogin={org.login}
           user={user}
+          virtualRun={response.virtual_run}
         />
       }
     >

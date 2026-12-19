@@ -3,20 +3,21 @@ import {IconEdit} from "@tabler/icons-react";
 import {useNavigate} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
+import {VirtualRunButton} from "@/components/contests/VirtualRunButton";
 import {CONTEST_CONTENT_MAX_WIDTH} from "@/lib/constants";
 import {numberToLetters} from "@/lib/lib";
 
 import classes from "./ContestProblemsTable.module.css";
 
-import type {ContestProblemListItemModel} from "@/contracts/core/v1/schema";
+import type {ContestModel, ContestProblemListItemModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 type ContestProblemsTableProps = {
-  contestId: string;
-  contestLogin: string;
+  contest: ContestModel;
   orgLogin: string;
   problems: Array<ContestProblemListItemModel>;
   isManager?: boolean;
+  isAuthenticated?: boolean;
   canDownloadPdfs: boolean;
 };
 
@@ -32,25 +33,28 @@ const formatMemoryLimit = (memoryKb: number) => {
 };
 
 export const ContestProblemsTable = ({
-  contestId,
-  contestLogin,
+  contest,
   orgLogin,
   problems,
   isManager,
+  isAuthenticated,
   canDownloadPdfs,
 }: ContestProblemsTableProps): ReactNode => {
   const navigate = useNavigate();
 
   return (
     <Box style={{width: "100%", maxWidth: CONTEST_CONTENT_MAX_WIDTH, margin: "0 auto"}}>
-      {canDownloadPdfs && (
-        <Group justify="flex-end" mb="sm">
-          <DownloadStatementsButton
-            contestId={contestId}
-            contestLogin={contestLogin}
-            size="xs"
-            variant="default"
-          />
+      {(canDownloadPdfs || isAuthenticated) && (
+        <Group justify="flex-end" gap="xs" mb="sm">
+          {isAuthenticated && <VirtualRunButton contest={contest} orgLogin={orgLogin} />}
+          {canDownloadPdfs && (
+            <DownloadStatementsButton
+              contestId={contest.id}
+              contestLogin={contest.login}
+              size="xs"
+              variant="default"
+            />
+          )}
         </Group>
       )}
       <Box className={classes.tableContainer}>
@@ -67,7 +71,7 @@ export const ContestProblemsTable = ({
           </Table.Thead>
           <Table.Tbody className={classes.tbody}>
             {problems.map((problem) => {
-              const problemUrl = `/${orgLogin}/${contestLogin}/${numberToLetters(problem.position)}`;
+              const problemUrl = `/${orgLogin}/${contest.login}/${numberToLetters(problem.position)}`;
 
               return (
                 <Table.Tr
