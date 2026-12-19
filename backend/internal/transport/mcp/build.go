@@ -93,8 +93,12 @@ func (s Services) build(ctx context.Context, in struct {
 }
 
 func status(b model.ProblemBuildReport) result {
+	tests := 0
+	for _, sol := range b.Solutions {
+		tests = max(tests, len(sol.Tests))
+	}
 	return result{"build_id": b.ID, "status": b.State, "revision": b.Revision, "attempt": b.Attempt, "finished_at": b.FinishedAt,
-		"solutions": len(b.Solutions), "program_tests": len(b.ProgramTests), "warnings": len(b.Warnings)}
+		"tests": tests, "solutions": len(b.Solutions), "program_tests": len(b.ProgramTests), "warnings": len(b.Warnings)}
 }
 
 func diagnostics(b model.ProblemBuildReport) result {

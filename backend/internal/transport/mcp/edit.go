@@ -183,21 +183,43 @@ type program struct {
 	Source   string `json:"source"`
 }
 
-func (in program) write(p *model.DraftNamedProgram) error {
+// normalizedName strips a redundant language extension (e.g. "main.cpp" -> "main")
+// so exported gfmt paths do not end up with doubled extensions like main.cpp.cpp.
+func (in program) normalizedName(s Services) string {
+	name := in.Name
+	if s.Languages == nil || in.Language == "" {
+		return name
+	}
+	lang, err := s.Languages.Lookup(in.Language)
+	if err != nil {
+		return name
+	}
+	lower := strings.ToLower(name)
+	for _, ext := range lang.Extensions {
+		suffix := "." + ext
+		if strings.HasSuffix(lower, suffix) && len(name) > len(suffix) {
+			return name[:len(name)-len(suffix)]
+		}
+	}
+	return name
+}
+
+func (in program) write(name string, p *model.DraftNamedProgram) error {
 	if strings.TrimSpace(in.Source) == "" {
 		return invalid("provide nonempty program source")
 	}
-	p.Name, p.Language, p.Source = in.Name, in.Language, in.Source
+	p.Name, p.Language, p.Source = name, in.Language, in.Source
 	return nil
 }
 
-func (in program) apply(_ Services, d *model.Draft) error {
-	p := d.Generator(in.Name)
+func (in program) apply(s Services, d *model.Draft) error {
+	name := in.normalizedName(s)
+	p := d.Generator(name)
 	if p == nil {
 		d.Generators = append(d.Generators, model.DraftNamedProgram{})
 		p = &d.Generators[len(d.Generators)-1]
 	}
-	return in.write(p)
+	return in.write(name, p)
 }
 
 type validator struct {
@@ -207,16 +229,17 @@ type validator struct {
 	Args    []string    `json:"args,omitempty"`
 }
 
-func (in validator) apply(_ Services, d *model.Draft) error {
+func (in validator) apply(s Services, d *model.Draft) error {
+	name := in.normalizedName(s)
 	i := 0
-	for i < len(d.Validators) && d.Validators[i].Name != in.Name {
+	for i < len(d.Validators) && d.Validators[i].Name != name {
 		i++
 	}
 	if i == len(d.Validators) {
 		d.Validators = append(d.Validators, model.DraftValidator{})
 	}
 	v := &d.Validators[i]
-	if err := in.write(&v.DraftNamedProgram); err != nil {
+	if err := in.write(name, &v.DraftNamedProgram); err != nil {
 		return err
 	}
 	if in.Groups != nil {
@@ -236,13 +259,14 @@ type solution struct {
 	Points   *points.Value `json:"points,omitempty"`
 }
 
-func (in solution) apply(_ Services, d *model.Draft) error {
-	p := d.Solution(in.Name)
+func (in solution) apply(s Services, d *model.Draft) error {
+	name := in.normalizedName(s)
+	p := d.Solution(name)
 	if p == nil {
 		d.Solutions = append(d.Solutions, model.DraftSolution{Verdicts: []string{"OK"}})
 		p = &d.Solutions[len(d.Solutions)-1]
 	}
-	if err := in.write(&p.DraftNamedProgram); err != nil {
+	if err := in.write(name, &p.DraftNamedProgram); err != nil {
 		return err
 	}
 	if in.Role != "" {
@@ -250,7 +274,7 @@ func (in solution) apply(_ Services, d *model.Draft) error {
 		if role == "MAIN" {
 			d.MainSolution = &p.Name
 			role = "OK"
-		} else if d.MainSolution != nil && *d.MainSolution == in.Name {
+		} else if d.MainSolution != nil && *d.MainSolution == name {
 			d.MainSolution = nil
 		}
 		switch role {

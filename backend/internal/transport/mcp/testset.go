@@ -38,9 +38,20 @@ func (s Services) testset(ctx context.Context, in struct {
 	target
 	Group *groupEdit `json:"group,omitempty"`
 	Test  *testEdit  `json:"test,omitempty"`
+	Tests []testEdit `json:"tests,omitempty" jsonschema:"Batch of tests to add or update in order"`
 }) (result, error) {
-	if (in.Group == nil) == (in.Test == nil) {
-		return nil, invalid("provide either group or test")
+	modes := 0
+	if in.Group != nil {
+		modes++
+	}
+	if in.Test != nil {
+		modes++
+	}
+	if len(in.Tests) > 0 {
+		modes++
+	}
+	if modes != 1 {
+		return nil, invalid("provide exactly one of group, test or tests")
 	}
 	d, err := in.load(ctx, s)
 	if err != nil {
@@ -49,7 +60,10 @@ func (s Services) testset(ctx context.Context, in struct {
 	if in.Group != nil {
 		return s.group(ctx, d, *in.Group)
 	}
-	return s.test(ctx, d, *in.Test)
+	if in.Test != nil {
+		return s.tests(ctx, d, []testEdit{*in.Test})
+	}
+	return s.tests(ctx, d, in.Tests)
 }
 
 func (s Services) group(ctx context.Context, d model.Draft, in groupEdit) (result, error) {
@@ -85,51 +99,77 @@ func (s Services) group(ctx context.Context, d model.Draft, in groupEdit) (resul
 	return out, err
 }
 
-func (s Services) test(ctx context.Context, d model.Draft, in testEdit) (result, error) {
-	if in.Ordinal <= 0 || in.Input != nil && in.Steps != nil || in.Answer != nil && in.Solution != nil {
-		return nil, invalid("use a positive ordinal, at most one input or steps, and at most one answer or solution")
-	}
-	i := slices.IndexFunc(d.Tests, func(t model.DraftTest) bool { return t.Ordinal == in.Ordinal })
-	if i < 0 {
-		if in.Input == nil && len(in.Steps) == 0 {
-			return nil, invalid("new tests require input or steps")
+func (s Services) tests(ctx context.Context, d model.Draft, edits []testEdit) (result, error) {
+	dirty := false
+	for _, in := range edits {
+		if in.Ordinal <= 0 || in.Input != nil && in.Steps != nil || in.Answer != nil && in.Solution != nil {
+			return nil, invalid("use a positive ordinal, at most one input or steps, and at most one answer or solution")
 		}
-		i = len(d.Tests)
-		d.Tests = append(d.Tests, model.DraftTest{ID: uuid.New(), Ordinal: in.Ordinal, GroupID: d.Testset.ID, Points: points.Unit})
-	}
-	t := &d.Tests[i]
-	set(&t.GroupID, in.Group)
-	set(&t.Points, in.Points)
-	set(&t.Sample, in.Sample)
-	set(&t.Pretest, in.Pretest)
-	if !t.Sample {
-		t.StatementInput, t.StatementOutput = nil, nil
-	}
-	files := map[string]io.Reader{}
-	switch {
-	case in.Input != nil:
-		t.Input = model.DraftInput{Mode: "manual"}
-		files["input"] = strings.NewReader(*in.Input)
-	case in.Steps != nil:
-		t.Input = model.DraftInput{Mode: "generator", Steps: in.Steps}
-	}
-	switch {
-	case in.Answer != nil:
-		t.Answer = model.DraftAnswer{Mode: "provided"}
-		files["answer"] = strings.NewReader(*in.Answer)
-	case in.Solution != nil:
-		t.Answer = model.DraftAnswer{Mode: "generated", Solution: in.Solution}
-	case t.Answer.Mode == "" && spec.Interactive(d.Type):
-		t.Answer = model.DraftAnswer{Mode: "interactive"}
-	case t.Answer.Mode == "":
-		if d.MainSolution == nil {
-			return nil, invalid("provide an answer, name a solution or set a main solution first")
+		hasFiles := in.Input != nil || in.Answer != nil
+		if hasFiles && dirty {
+			saved, err := s.Drafts.SaveDraft(ctx, d.ProblemID, d.Revision, d)
+			if err != nil {
+				return nil, err
+			}
+			d = saved
+			dirty = false
 		}
-		t.Answer = model.DraftAnswer{Mode: "generated", Solution: d.MainSolution}
+		i := slices.IndexFunc(d.Tests, func(t model.DraftTest) bool { return t.Ordinal == in.Ordinal })
+		if i < 0 {
+			if in.Input == nil && len(in.Steps) == 0 {
+				return nil, invalid("new tests require input or steps")
+			}
+			i = len(d.Tests)
+			d.Tests = append(d.Tests, model.DraftTest{ID: uuid.New(), Ordinal: in.Ordinal, GroupID: d.Testset.ID, Points: points.Unit})
+		}
+		t := &d.Tests[i]
+		set(&t.GroupID, in.Group)
+		set(&t.Points, in.Points)
+		set(&t.Sample, in.Sample)
+		set(&t.Pretest, in.Pretest)
+		if !t.Sample {
+			t.StatementInput, t.StatementOutput = nil, nil
+		}
+		files := map[string]io.Reader{}
+		switch {
+		case in.Input != nil:
+			t.Input = model.DraftInput{Mode: "manual"}
+			files["input"] = strings.NewReader(*in.Input)
+		case in.Steps != nil:
+			t.Input = model.DraftInput{Mode: "generator", Steps: in.Steps}
+		}
+		switch {
+		case in.Answer != nil:
+			t.Answer = model.DraftAnswer{Mode: "provided"}
+			files["answer"] = strings.NewReader(*in.Answer)
+		case in.Solution != nil:
+			t.Answer = model.DraftAnswer{Mode: "generated", Solution: in.Solution}
+		case t.Answer.Mode == "" && spec.Interactive(d.Type):
+			t.Answer = model.DraftAnswer{Mode: "interactive"}
+		case t.Answer.Mode == "":
+			if d.MainSolution == nil {
+				return nil, invalid("provide an answer, name a solution or set a main solution first")
+			}
+			t.Answer = model.DraftAnswer{Mode: "generated", Solution: d.MainSolution}
+		}
+		if len(files) == 0 {
+			dirty = true
+			continue
+		}
+		saved, err := s.Drafts.Upload(ctx, d.ProblemID, d.Revision, model.UploadChange{Test: t}, files)
+		if err != nil {
+			return nil, err
+		}
+		d = saved
 	}
-	if len(files) == 0 {
-		return s.save(ctx, d)
+	if dirty {
+		saved, err := s.Drafts.SaveDraft(ctx, d.ProblemID, d.Revision, d)
+		if err != nil {
+			return nil, err
+		}
+		d = saved
 	}
-	saved, err := s.Drafts.Upload(ctx, d.ProblemID, d.Revision, model.UploadChange{Test: t}, files)
-	return revision(saved), err
+	out := revision(d)
+	out["tests"] = len(d.Tests)
+	return out, nil
 }

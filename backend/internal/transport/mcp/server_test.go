@@ -246,14 +246,17 @@ func TestWorkshop(t *testing.T) {
 	denied(t, c, "update_problem_meta", result{"problem_id": id, "expected_revision": 2, "title": "Stale"}, "get_problem_draft")
 	call(t, c, "update_problem_meta", result{"problem_id": id, "expected_revision": 3, "title": "Updated", "grading": "points"})
 	call(t, c, "set_checker", result{"problem_id": id, "standard": "wcmp"})
-	call(t, c, "upsert_solution", result{"problem_id": id, "name": "ref", "language": "cpp", "role": "main", "source": strings.Repeat("a", 40000)})
+	call(t, c, "upsert_solution", result{"problem_id": id, "name": "ref.cpp", "language": "cpp", "role": "main", "source": strings.Repeat("a", 40000)})
 	call(t, c, "upsert_solution", result{"problem_id": id, "name": "slow", "language": "cpp", "role": "tl", "source": "slow code"})
-	call(t, c, "upsert_validator", result{"problem_id": id, "name": "validate", "language": "cpp", "source": "read input"})
+	call(t, c, "upsert_validator", result{"problem_id": id, "name": "validate.cpp", "language": "cpp", "source": "read input"})
 	call(t, c, "set_library_file", result{"problem_id": id, "name": "testlib.h", "auto_update": true})
-	call(t, c, "upsert_generator", result{"problem_id": id, "name": "gen", "language": "cpp", "source": "generate"})
+	call(t, c, "upsert_generator", result{"problem_id": id, "name": "gen.cpp", "language": "cpp", "source": "generate"})
 	group := call(t, c, "update_testset", result{"problem_id": id, "group": result{"name": "small", "aggregate": "min"}})
-	call(t, c, "update_testset", result{"problem_id": id, "test": result{"ordinal": 1, "input": "1\n", "sample": true}})
-	call(t, c, "update_testset", result{"problem_id": id, "test": result{"ordinal": 2, "group_id": group["group_id"], "points": 2.5, "steps": []result{{"generator": "gen", "args": []string{"42"}}}}})
+	batch := call(t, c, "update_testset", result{"problem_id": id, "tests": []result{
+		{"ordinal": 1, "input": "1\n", "sample": true},
+		{"ordinal": 2, "group_id": group["group_id"], "points": 2.5, "steps": []result{{"generator": "gen", "args": []string{"42"}}}},
+	}})
+	require.Equal(t, json.Number("2"), batch["tests"])
 	d := call(t, c, "get_problem_draft", result{"problem_id": id})
 	require.Equal(t, "Updated", d["title"])
 	require.Equal(t, "ref", d["main_solution"])
