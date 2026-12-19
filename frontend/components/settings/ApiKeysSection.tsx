@@ -8,6 +8,7 @@ import {
   CopyButton,
   Group,
   Modal,
+  PasswordInput,
   SegmentedControl,
   Skeleton,
   Stack,
@@ -116,6 +117,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
   const [ttlDays, setTtlDays] = useState<"30" | "90">("90");
   const [selectedScopes, setSelectedScopes] = useState<ApiKeyScope[]>(["contests:read"]);
   const [createdSecret, setCreatedSecret] = useState<{name: string; secret: string} | null>(null);
+  const [secretVisible, setSecretVisible] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ApiKeyModel | null>(null);
 
   const {data, isLoading, error} = useQuery({
@@ -152,6 +154,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
     onSuccess: (res) => {
       void queryClient.invalidateQueries({queryKey});
       setCreateOpen(false);
+      setSecretVisible(false);
       setCreatedSecret({name: res.api_key.name, secret: res.secret});
       setName("");
       setTtlDays("90");
@@ -399,7 +402,10 @@ export const ApiKeysSection = (props: Props): ReactNode => {
 
       <Modal
         opened={createdSecret !== null}
-        onClose={() => setCreatedSecret(null)}
+        onClose={() => {
+          setCreatedSecret(null);
+          setSecretVisible(false);
+        }}
         title="API-ключ создан"
         size="lg"
         closeOnClickOutside={false}
@@ -412,10 +418,16 @@ export const ApiKeysSection = (props: Props): ReactNode => {
             <Text size="sm">
               Ключ <Text span fw={600}>{createdSecret.name}</Text>:
             </Text>
-            <Group gap="xs" wrap="nowrap">
-              <Code block style={{flex: 1, wordBreak: "break-all"}}>
-                {createdSecret.secret}
-              </Code>
+            <Group gap="xs" wrap="nowrap" align="center">
+              <PasswordInput
+                readOnly
+                value={createdSecret.secret}
+                visible={secretVisible}
+                onVisibilityChange={setSecretVisible}
+                aria-label="Секретный API-ключ"
+                style={{flex: 1}}
+                styles={{input: {fontFamily: "var(--mantine-font-family-monospace)"}}}
+              />
               <CopyButton value={createdSecret.secret}>
                 {({copied, copy}) => (
                   <Button
@@ -430,7 +442,14 @@ export const ApiKeysSection = (props: Props): ReactNode => {
               </CopyButton>
             </Group>
             <Group justify="flex-end">
-              <Button onClick={() => setCreatedSecret(null)}>Готово</Button>
+              <Button
+                onClick={() => {
+                  setCreatedSecret(null);
+                  setSecretVisible(false);
+                }}
+              >
+                Готово
+              </Button>
             </Group>
           </Stack>
         )}
