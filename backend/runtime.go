@@ -31,6 +31,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	submissions "github.com/brawler2011/gate/backend/internal/submissions"
 	apidocs "github.com/brawler2011/gate/backend/internal/transport/docs"
+	"github.com/brawler2011/gate/backend/internal/transport/mcp"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	handlers "github.com/brawler2011/gate/backend/internal/transport/rest/core"
 	wsobserver "github.com/brawler2011/gate/backend/internal/transport/ws/observer"
@@ -488,9 +489,14 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		return nil, fmt.Errorf("create core api server: %w", err)
 	}
 
-	apiHandler := authenticate(
-		middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, middleware.ResponseErrorHandler(logger))(apiServer),
-	)
+	onError := middleware.ResponseErrorHandler(logger)
+	rateLimit := middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, onError)
+	apiHandler := authenticate(rateLimit(apiServer))
+	mcpHandler := mcp.NewHandler(mcp.Services{
+		Drafts: draftUC, Problems: problemsUC, Organizations: orgsUC, Contests: contestsUC, Details: contestDetails,
+		Languages: languages, Quotas: problemPolicy.Draft, RequestBytes: int64(problemPolicy.RequestBytes),
+	})
+	publicMux.Handle("/mcp", middleware.APIKeyOnly(apiKeysUC, onError, rateLimit(mcpHandler)))
 
 	docsHandler := apidocs.NewHandler()
 	publicMux.Handle("/api/docs", docsHandler)
@@ -503,8 +509,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	publicServer := &http.Server{
 		Addr: cfg.HTTP.Address,
 		Handler: middleware.RequestLoggerMiddleware(logger, func(r *http.Request) string {
-			if r.URL.Path == "/ready" {
-				return "/ready"
+			if r.URL.Path == "/ready" || r.URL.Path == "/mcp" {
+				return r.URL.Path
 			}
 			if strings.HasPrefix(r.URL.Path, "/ws/") {
 				return "/ws/*"

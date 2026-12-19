@@ -225,3 +225,26 @@ func AuthenticationError(ctx context.Context) error {
 	err, _ := ctx.Value(authenticationErrorKey).(error)
 	return err
 }
+
+// APIKeyOnly rejects session cookies before attempting authentication.
+func APIKeyOnly(keys APIKeyAuthUC, onError corev1.ErrorHandler, next http.Handler) http.Handler {
+	reject := func(w http.ResponseWriter) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(w, "A valid Bearer gate_ API key is required", http.StatusUnauthorized)
+	}
+	auth := AuthMiddleware(nil, keys, onError)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := GetAPIKey(r.Context()); !ok {
+			reject(w)
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := extractBearerToken(r)
+		if !ok || !strings.HasPrefix(token, identitymodel.APIKeyPrefix) || len(r.Header.Values("Authorization")) != 1 {
+			reject(w)
+			return
+		}
+		auth.ServeHTTP(w, r)
+	})
+}
