@@ -101,6 +101,17 @@ func (r *ProblemDraftsRepo) saveDraft(ctx context.Context, q *sqlc.Queries, draf
 	if err != nil {
 		return model.Draft{}, err
 	}
+	// Restore server-managed generation keys before Validate; ReconcileInputs then verifies or clears them.
+	oldInputs := make(map[uuid.UUID]model.DraftInput, len(current.Tests))
+	for _, t := range current.Tests {
+		oldInputs[t.ID] = t.Input
+	}
+	for i := range draft.Tests {
+		in, p := &draft.Tests[i].Input, oldInputs[draft.Tests[i].ID]
+		if in.Mode == "generator" && in.ObjectID != nil && p.Mode == "generator" && p.ObjectID != nil && *in.ObjectID == *p.ObjectID {
+			in.Key = p.Key
+		}
+	}
 	if err := draft.Validate(r.quotas); err != nil {
 		return model.Draft{}, pkg.Wrap(pkg.ErrInvalid, err, "invalid draft")
 	}
