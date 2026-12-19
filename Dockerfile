@@ -22,6 +22,7 @@ FROM toolchain AS builder
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/root/go/pkg/mod/ mise exec go bun -- go mod download
 COPY backend/ ./backend/
+COPY contracts/ ./contracts/
 COPY --from=codegen /workspace/backend/contracts/ ./backend/contracts/
 COPY --from=codegen /workspace/backend/internal/postgres/sqlc/ ./backend/internal/postgres/sqlc/
 RUN --mount=type=cache,target=/root/go/pkg/mod/ \
