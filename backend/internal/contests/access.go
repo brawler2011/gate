@@ -28,6 +28,15 @@ func usableProblemPackage(ctx context.Context, tx CommandTxStore, problemID, pac
 
 // GetContestScoreboard adds virtual rows when asked; a caller replaying the contest always gets the replayed standings.
 func (uc *ContestsUseCase) GetContestScoreboard(ctx context.Context, contestID uuid.UUID, unfrozen, virtual bool) (*contestsmodel.ScoreboardResponse, error) {
+	snap, err := uc.GetContestScoreboardSnapshot(ctx, contestID, unfrozen, virtual)
+	if err != nil {
+		return nil, err
+	}
+	return snap.Response, nil
+}
+
+// GetContestScoreboardSnapshot returns the scoreboard together with its ETag and cacheability metadata.
+func (uc *ContestsUseCase) GetContestScoreboardSnapshot(ctx context.Context, contestID uuid.UUID, unfrozen, virtual bool) (*contestsmodel.ScoreboardSnapshot, error) {
 	a, err := access.Contest(ctx, uc.access, contestID, accessmodel.ContestView)
 	if err != nil {
 		return nil, err
@@ -48,7 +57,7 @@ func (uc *ContestsUseCase) GetContestScoreboard(ctx context.Context, contestID u
 		replay = a.Facts.Run
 		now = a.Facts.Now
 	}
-	return uc.scoreboard.Build(ctx, scoreboard.Request{
+	snap, err := uc.scoreboard.GetSnapshot(ctx, scoreboard.Request{
 		Contest:  a.Facts.Contest,
 		Now:      now,
 		Unfrozen: unfrozen,
@@ -56,4 +65,12 @@ func (uc *ContestsUseCase) GetContestScoreboard(ctx context.Context, contestID u
 		Replay:   replay,
 		CallerID: a.Actor.Id,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &contestsmodel.ScoreboardSnapshot{
+		Response: snap.Response,
+		ETag:     snap.ETag,
+		Public:   a.Actor.Id == uuid.Nil() && a.Facts.Contest.Visibility == contestsmodel.ContestVisibilityPublic && !unfrozen && replay == nil,
+	}, nil
 }

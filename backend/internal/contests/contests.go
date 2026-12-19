@@ -48,6 +48,14 @@ func (uc *ContestsUseCase) SetNotificationsUC(n NotificationsUC) {
 	uc.notificationsUC = n
 }
 
+func (uc *ContestsUseCase) ScoreboardCacheReady(ready bool) {
+	uc.scoreboard.SetCacheReady(ready)
+}
+
+func (uc *ContestsUseCase) InvalidateScoreboard(target string) {
+	uc.scoreboard.InvalidateTarget(target)
+}
+
 func (uc *ContestsUseCase) CreateContest(
 	ctx context.Context,
 	c *contestsmodel.CreateContestInput,

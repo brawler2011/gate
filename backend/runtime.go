@@ -524,7 +524,16 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 
 	services := []appService{
 		newService("observer access listener", func(ctx context.Context) error {
-			return pgstore.ListenAccess(ctx, pool, observer.AccessReady, observer.Invalidate)
+			return pgstore.ListenAccess(ctx, pool,
+				func(ready bool) {
+					observer.AccessReady(ready)
+					contestsUC.ScoreboardCacheReady(ready)
+				},
+				func(target string) {
+					observer.Invalidate(target)
+					contestsUC.InvalidateScoreboard(target)
+				},
+			)
 		}, func(context.Context) error { return nil }),
 		newService("event listener", func(ctx context.Context) error {
 			return pgstore.Listen(ctx, pool, pgstore.EventsChannel, feed.Resync,

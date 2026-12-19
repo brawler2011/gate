@@ -97,7 +97,8 @@ SET username = COALESCE(sqlc.narg(username), username),
     expires_at = COALESCE(sqlc.narg(expires_at), expires_at),
     is_email_verified = COALESCE(sqlc.narg(is_email_verified), is_email_verified)
 WHERE id = @id::uuid
-RETURNING pg_notify('gate_access', 'user:' || id);
+RETURNING pg_notify('gate_access', 'user:' || id),
+          CASE WHEN sqlc.narg(username)::text IS NOT NULL THEN pg_notify('gate_access', 'scoreboard_data:all') END;
 
 -- name: SetUserAvatar :exec
 UPDATE users

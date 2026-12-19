@@ -66,7 +66,7 @@ type ContestsUC interface {
 	ReorderContestProblems(ctx context.Context, contestId uuid.UUID, problems []contestsmodel.ContestProblemReorderItem) error
 	UpdateContestProblemSettings(ctx context.Context, contestID, problemID uuid.UUID, patch contestsmodel.ContestProblemPatch) error
 
-	GetContestScoreboard(ctx context.Context, contestID uuid.UUID, unfrozen, virtual bool) (*contestsmodel.ScoreboardResponse, error)
+	GetContestScoreboardSnapshot(ctx context.Context, contestID uuid.UUID, unfrozen, virtual bool) (*contestsmodel.ScoreboardSnapshot, error)
 	StartVirtualRun(ctx context.Context, contestID uuid.UUID) (contestsmodel.VirtualRun, error)
 	FinishVirtualRun(ctx context.Context, contestID uuid.UUID) error
 
