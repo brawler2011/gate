@@ -853,6 +853,22 @@ CREATE TABLE judge_jobs (
 CREATE INDEX judge_jobs_recovery ON judge_jobs USING btree (deadline_at) WHERE (state = 'processing'::text);
 CREATE INDEX judge_jobs_pending ON judge_jobs USING btree (created_at) WHERE (state = 'pending'::text);
 
+CREATE TABLE workers (
+    id uuid NOT NULL,
+    hostname text NOT NULL,
+    mode text NOT NULL,
+    ready boolean NOT NULL,
+    reasons text[] DEFAULT '{}'::text[] NOT NULL,
+    judge_image_digest text NOT NULL,
+    concurrency integer NOT NULL,
+    started_at timestamptz DEFAULT now() NOT NULL,
+    last_seen_at timestamptz DEFAULT now() NOT NULL,
+    CONSTRAINT workers_mode_check CHECK ((mode = ANY (ARRAY['strict'::text, 'dirty'::text]))),
+    CONSTRAINT workers_concurrency_check CHECK ((concurrency > 0)),
+    CONSTRAINT workers_pkey PRIMARY KEY (id)
+);
+CREATE INDEX workers_last_seen_idx ON workers USING btree (last_seen_at DESC);
+
 CREATE TRIGGER on_submissions_update BEFORE UPDATE ON submissions FOR EACH ROW EXECUTE FUNCTION updated_at_update();
 
 

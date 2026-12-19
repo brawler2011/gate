@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"uuid"
 
 	"github.com/brawler2011/gate/backend/config"
 	access "github.com/brawler2011/gate/backend/internal/access"
@@ -150,6 +151,7 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 
 	var services []appService
 	var languages *sandbox.Config
+	var localReady func() (bool, []string)
 	if mode.Worker() {
 		sandboxClient, err := sandbox.NewClient(cfg.GoJudge.HTTPURL, &http.Client{})
 		if err != nil {
@@ -168,6 +170,7 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 		if err != nil {
 			return err
 		}
+		localReady = ready
 		services = append(services, workers...)
 		if !mode.API() {
 			services = append(services, newHTTPService("worker server", &http.Server{Addr: cfg.HTTP.Address, Handler: workerHandler(ready), ReadHeaderTimeout: 10 * time.Second, ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError)}))
@@ -185,7 +188,7 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 			return err
 		}
 		defer client.Close()
-		api, err := apiServices(shared, languages, ratelimit.New(client))
+		api, err := apiServices(shared, languages, ratelimit.New(client), localReady)
 		if err != nil {
 			return err
 		}
@@ -311,6 +314,31 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 	if hostMonitor != nil {
 		services = append(services, newService("judging host monitor", hostMonitor.Run, noStop))
 	}
+	hostname, _ := os.Hostname()
+	if hostname == "" {
+		hostname = "unknown"
+	}
+	heartbeatWake := make(chan struct{}, 1)
+	if hostMonitor != nil {
+		hostMonitor.OnChange = func() {
+			select {
+			case heartbeatWake <- struct{}{}:
+			default:
+			}
+		}
+	}
+	workerHeartbeat := &judging.WorkerHeartbeat{
+		Store:            pgstore.NewWorkersRepo(d.pool),
+		ID:               uuid.New(),
+		Hostname:         hostname,
+		Mode:             string(d.cfg.Judge.Mode),
+		JudgeImageDigest: judgeImage.Identity.Digest,
+		Concurrency:      int32(d.cfg.Judge.Workers), // #nosec G115 -- validated worker count
+		Status:           status,
+		Wake:             heartbeatWake,
+		Logger:           d.logger.With("component", "worker_heartbeat"),
+	}
+	services = append(services, newService("worker heartbeat", workerHeartbeat.Run, noStop))
 	return services, status, nil
 }
 
@@ -331,7 +359,26 @@ func workerHandler(ready func() (bool, []string)) http.Handler {
 	return mux
 }
 
-func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Limiter) ([]appService, error) {
+func apiReadyHandler(localReady func() (bool, []string), checkDB func(context.Context) (bool, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ok := false
+		if localReady != nil {
+			ok, _ = localReady()
+		}
+		if !ok {
+			if dbOK, err := checkDB(r.Context()); err == nil {
+				ok = dbOK
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if !ok {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]bool{"ready": ok})
+	}
+}
+
+func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Limiter, localReady func() (bool, []string)) ([]appService, error) {
 	cfg, logger, pool, store := d.cfg, d.logger, d.pool, d.store
 
 	usersRepo := pgstore.NewUsersRepo(pool)
@@ -404,6 +451,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	publicMux := http.NewServeMux()
 	publicMux.Handle("/ws/", observer.Handler())
 
+	workersRepo := pgstore.NewWorkersRepo(pool)
 	coreServer := handlers.NewCoreServer(handlers.Services{
 		Auth:              authUC,
 		Users:             usersUC,
@@ -428,6 +476,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		Blogs:             blogsUC,
 		BlogReads:         blogsRepo,
 		Permissions:       access.NewPermissions(accessLoader),
+		SystemStatus:      workersRepo,
 	}, cfg.HTTP.SecureCookies).WithLanguages(languages)
 
 	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, limiter, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
@@ -441,11 +490,15 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 
 	publicMux.Handle("/api/", http.StripPrefix("/api", apiHandler))
 	publicMux.Handle("/health", apiHandler)
+	publicMux.HandleFunc("GET /ready", apiReadyHandler(localReady, workersRepo.HasReadyWorker))
 	publicMux.Handle("/", spaHandler("dist"))
 
 	publicServer := &http.Server{
 		Addr: cfg.HTTP.Address,
 		Handler: middleware.RequestLoggerMiddleware(logger, func(r *http.Request) string {
+			if r.URL.Path == "/ready" {
+				return "/ready"
+			}
 			if strings.HasPrefix(r.URL.Path, "/ws/") {
 				return "/ws/*"
 			}

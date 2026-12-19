@@ -123,7 +123,8 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 		corev1.AdminChangeEmailOperation,
 		corev1.AdminSetPasswordOperation,
 		corev1.AdminSendPasswordResetOperation,
-		corev1.AdminResendVerificationOperation:
+		corev1.AdminResendVerificationOperation,
+		corev1.GetAdminStatusOperation:
 		if !user.IsAdmin() {
 			return ctx, pkg.ErrForbidden
 		}
