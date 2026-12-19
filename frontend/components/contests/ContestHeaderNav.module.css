@@ -1,0 +1,16 @@
+.navRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: var(--gate-header-max, 100%);
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.tabs {
+  flex: 1;
+  width: auto;
+  margin: 0 0 0 -11px;
+  min-width: 0;
+}

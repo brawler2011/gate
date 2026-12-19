@@ -5,18 +5,23 @@ import {useLocation} from "react-router-dom";
 import {AdaptiveTabs, type AdaptiveTabItem} from "@/components/shared/AdaptiveTabs";
 import {useSession} from "@/contexts/SessionContext";
 
-import type {ContestModel, UserModel} from "@/contracts/core/v1/schema";
+import classes from "./ContestHeaderNav.module.css";
+import {ContestTimer} from "./ContestTimer";
+
+import type {ContestModel, UserModel, VirtualRunModel} from "@/contracts/core/v1/schema";
 
 export type ContestHeaderNavProps = {
   contest: ContestModel;
   orgLogin?: string;
   user?: UserModel | null;
+  virtualRun?: VirtualRunModel | null;
 };
 
 export const ContestHeaderNav = ({
   contest,
   orgLogin,
   user: propUser,
+  virtualRun,
 }: ContestHeaderNavProps): ReactNode => {
   const {pathname} = useLocation();
   const {user: sessionUser} = useSession();
@@ -132,5 +137,14 @@ export const ContestHeaderNav = ({
     });
   }
 
-  return <AdaptiveTabs items={items} />;
+  return (
+    <div className={classes.navRow}>
+      <AdaptiveTabs items={items} className={classes.tabs} />
+      <ContestTimer
+        startTime={contest.start_time}
+        endTime={contest.end_time}
+        virtualEndsAt={virtualRun?.ends_at}
+      />
+    </div>
+  );
 };

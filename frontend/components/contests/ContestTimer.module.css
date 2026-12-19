@@ -1,0 +1,44 @@
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  color: var(--gate-text-secondary);
+  font-size: 13.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--gate-text-muted);
+}
+
+.value {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--gate-text-primary);
+}
+
+.timer[data-color="green"] .icon {
+  color: var(--mantine-color-green-5);
+}
+
+.timer[data-color="yellow"] .icon,
+.timer[data-color="yellow"] .value {
+  color: var(--mantine-color-yellow-5);
+}
+
+.timer[data-color="violet"] .icon,
+.timer[data-color="violet"] .value {
+  color: var(--mantine-color-violet-5);
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .timer {
+    font-size: 12.5px;
+  }
+}
