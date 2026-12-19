@@ -20,16 +20,18 @@ export const useVirtualRun = (orgLogin: string, contestLogin: string): VirtualRu
   const [now, setNow] = useState(() => Date.now());
   const endsAt = run ? Date.parse(run.ends_at) : 0;
   useEffect(() => {
-    if (endsAt <= Date.now()) {
+    const current = Date.now();
+    setNow(current);
+    if (endsAt <= current) {
       return;
     }
     // Browser timers cannot represent delays beyond a signed 32-bit interval.
     const timer = setTimeout(() => {
       setNow(Date.now());
       void client.invalidateQueries();
-    }, Math.min(endsAt - Date.now() + 1, 2147483647));
+    }, Math.min(endsAt - current + 1, 2147483647));
     return () => clearTimeout(timer);
-  }, [client, endsAt]);
+  }, [client, endsAt, query.dataUpdatedAt]);
   return {
     run, replaying: run !== null && endsAt > now,
     pending: Boolean(user) && query.isPending, known: !user || query.isSuccess,

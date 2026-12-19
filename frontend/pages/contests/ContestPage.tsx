@@ -3,7 +3,6 @@ import {useParams} from "react-router-dom";
 
 import {ContestCountdown} from "@/components/contests/ContestCountdown";
 import {ContestJoinButton} from "@/components/contests/ContestJoinButton";
-import {VirtualRunPanel} from "@/components/contests/VirtualRunPanel";
 import {QueryState} from "@/components/shared/QueryState";
 import {useContestData} from "@/hooks/useContestData";
 
@@ -33,7 +32,6 @@ const Contest = ({contest, orgLogin, problems, isManager, isAuthenticated, hasAc
         isAuthenticated={isAuthenticated}
         hasAccess={hasAccess || isManager}
       />
-      {isAuthenticated && <VirtualRunPanel contest={contest} orgLogin={orgLogin} />}
       {showCountdown && <ContestCountdown startTime={contest.start_time!} title={contest.title} />}
       {!showCountdown && problems.length === 0 && (
         <Center py={{base: "xl", md: "3xl"}}>
@@ -49,11 +47,11 @@ const Contest = ({contest, orgLogin, problems, isManager, isAuthenticated, hasAc
       )}
       {!showCountdown && problems.length > 0 && (
         <ContestProblemsTable
-          contestId={contest.id}
-          contestLogin={contest.login}
+          contest={contest}
           orgLogin={orgLogin}
           problems={problems}
           isManager={isManager}
+          isAuthenticated={isAuthenticated}
           canDownloadPdfs={contest.permissions.download_pdfs}
         />
       )}

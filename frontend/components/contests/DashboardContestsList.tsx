@@ -1,6 +1,9 @@
-import {Group, Stack, Text, Title, Badge, Card, ThemeIcon} from "@mantine/core";
+import {Group, Stack, Text, Title, Badge, Card, ThemeIcon, Tooltip} from "@mantine/core";
 import {IconTrophy, IconChevronRight} from "@tabler/icons-react";
+import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
+
+import {formatRemaining, getContestPhaseColor, getContestTimerState} from "@/components/contests/ContestTimer";
 
 import type {ContestModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -9,8 +12,25 @@ type DashboardContestsListProps = {
   contests: ContestModel[];
 };
 
+const formatDateTime = (iso: string): string =>
+  new Date(iso).toLocaleString("ru-RU", {dateStyle: "medium", timeStyle: "short"});
+
 export const DashboardContestsList = ({contests}: DashboardContestsListProps): ReactNode => {
   const navigate = useNavigate();
+  const [now, setNow] = useState(() => Date.now());
+
+  const hasCountdown = contests.some((contest) => {
+    const timer = getContestTimerState(contest.start_time, contest.end_time, null, now);
+    return timer !== null;
+  });
+
+  useEffect(() => {
+    if (!hasCountdown) {
+      return;
+    }
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [hasCountdown]);
 
   if (contests.length === 0) {
     return (
@@ -22,27 +42,20 @@ export const DashboardContestsList = ({contests}: DashboardContestsListProps): R
     );
   }
 
-  const getContestStatus = (start?: string | null, end?: string | null) => {
-    if (!start) {
-      return {label: "Идет", color: "green"};
-    }
-    const now = new Date();
-    const startTime = new Date(start);
-    const endTime = end ? new Date(end) : null;
-
-    if (now < startTime) {
-      return {label: "Скоро", color: "yellow"};
-    }
-    if (endTime && now > endTime) {
-      return {label: "Завершен", color: "gray"};
-    }
-    return {label: "Идет", color: "green"};
-  };
-
   return (
     <Stack gap="sm">
       {contests.map((contest) => {
-        const status = getContestStatus(contest.start_time, contest.end_time);
+        const timer = getContestTimerState(contest.start_time, contest.end_time, null, now);
+        const endMs = contest.end_time ? Date.parse(contest.end_time) : null;
+        const ended = endMs !== null && Number.isFinite(endMs) && endMs <= now;
+        const color = getContestPhaseColor(timer, ended);
+        let statusLabel = ended ? "Завершён" : "Идёт";
+        if (timer) {
+          statusLabel = `${timer.kind === "upcoming" ? "Через" : "Идёт ·"} ${formatRemaining(timer.remainingMs)}`;
+        }
+        const statusTooltip = timer
+          ? `${timer.kind === "upcoming" ? "Начало" : "Окончание"}: ${formatDateTime(timer.targetTime)}`
+          : "";
 
         return (
           <Card
@@ -72,7 +85,7 @@ export const DashboardContestsList = ({contests}: DashboardContestsListProps): R
                   variant="light"
                   size="xl"
                   radius="md"
-                  color={status.color}
+                  color={color}
                 >
                   <IconTrophy size={20} />
                 </ThemeIcon>
@@ -93,9 +106,16 @@ export const DashboardContestsList = ({contests}: DashboardContestsListProps): R
                     Модератор
                   </Badge>
                 )}
-                <Badge size="sm" variant="filled" color={status.color}>
-                  {status.label}
-                </Badge>
+                <Tooltip label={statusTooltip} disabled={!statusTooltip} withArrow>
+                  <Badge
+                    size="sm"
+                    variant="filled"
+                    color={color}
+                    style={{fontVariantNumeric: "tabular-nums"}}
+                  >
+                    {statusLabel}
+                  </Badge>
+                </Tooltip>
                 <IconChevronRight size={18} style={{opacity: 0.3}} />
               </Group>
             </Group>
