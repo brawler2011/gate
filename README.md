@@ -22,10 +22,19 @@ SQL, or generator settings. Development and check tasks generate them automatica
 
 ## Problem CLI
 
-Download a prebuilt binary for Linux, macOS, or Windows (`amd64`/`arm64`) from
-[GitHub Releases](https://github.com/brawler2011/gate/releases) (with SHA-256
-checksums in `checksums.txt`), extract `gate` to a directory on your `PATH`, and
-verify with `gate version`.
+Install the latest release on Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/brawler2011/gate/main/install.sh | sh
+```
+
+Or download a prebuilt binary for Linux, macOS, or Windows (`amd64`/`arm64`)
+from [GitHub Releases](https://github.com/brawler2011/gate/releases) (with
+SHA-256 checksums in `checksums.txt`), extract `gate` to a directory on your
+`PATH`, and verify with `gate version`.
+
+For coding agents working on local `gfmt` problems, see
+[skills/gate-problem/SKILL.md](skills/gate-problem/SKILL.md).
 
 To build from source instead, run `task gen` and `go install ./cmd/gate` from a
 checkout. The Go API client is generated locally and not committed, so direct

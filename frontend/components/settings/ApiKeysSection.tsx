@@ -108,26 +108,64 @@ const keyStatus = (key: ApiKeyModel): {label: string; color: string; active: boo
   return {label: "Активен", color: "green", active: true};
 };
 
-const McpConnection = ({secret, visible}: {secret: string; visible: boolean}): ReactNode => {
+const INSTALL_SCRIPT_URL = "https://raw.githubusercontent.com/brawler2011/gate/main/install.sh";
+const RELEASES_URL = "https://github.com/brawler2011/gate/releases";
+
+const ApiKeyConnections = ({secret, visible}: {secret: string; visible: boolean}): ReactNode => {
   const [client, setClient] = useState("Claude Code");
-  const url = `${window.location.origin}/mcp`;
-  const snippet = (token: string) => {
+  const origin = window.location.origin;
+  const mcpUrl = `${origin}/mcp`;
+  const mcpSnippet = (token: string) => {
     const authorization = `Bearer ${token}`;
     switch (client) {
       case "Codex":
         return `[mcp_servers.gate]
-url = "${url}"
+url = "${mcpUrl}"
 http_headers = { Authorization = "${authorization}" }
 tool_timeout_sec = 620`;
       case "Cursor":
-        return JSON.stringify({mcpServers: {gate: {url, headers: {Authorization: authorization}}}}, null, 2);
+        return JSON.stringify({mcpServers: {gate: {url: mcpUrl, headers: {Authorization: authorization}}}}, null, 2);
       default:
-        return `claude mcp add --transport http gate ${url} --header "Authorization: ${authorization}"`;
+        return `claude mcp add --transport http gate ${mcpUrl} --header "Authorization: ${authorization}"`;
     }
   };
+  const cliSnippet = (token: string) =>
+    `curl -fsSL ${INSTALL_SCRIPT_URL} | sh\ngate auth login --url ${origin} --token ${token}`;
 
   return (
     <Accordion variant="contained">
+      <Accordion.Item value="cli">
+        <Accordion.Control>Подключить CLI</Accordion.Control>
+        <Accordion.Panel>
+          <Stack gap="xs">
+            <Text size="sm">
+              Установите <Code>gate</Code> и сохраните ключ (для Windows скачайте архив из{" "}
+              <Anchor href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+                GitHub Releases
+              </Anchor>
+              ).
+            </Text>
+            <Code block style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
+              {cliSnippet(visible ? secret : "gate_••••••••")}
+            </Code>
+            <Text size="xs" c="dimmed">
+              Копируется полный ключ. Не публикуйте команду и не сохраняйте её в истории или Git.
+            </Text>
+            <CopyButton value={cliSnippet(secret)}>
+              {({copied, copy}) => (
+                <Button
+                  variant="light"
+                  color={copied ? "teal" : "blue"}
+                  leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                  onClick={copy}
+                >
+                  {copied ? "Скопировано" : "Скопировать с ключом"}
+                </Button>
+              )}
+            </CopyButton>
+          </Stack>
+        </Accordion.Panel>
+      </Accordion.Item>
       <Accordion.Item value="mcp">
         <Accordion.Control>Подключить MCP</Accordion.Control>
         <Accordion.Panel>
@@ -144,12 +182,12 @@ tool_timeout_sec = 620`;
               {client === "Cursor" && <>Добавьте в <Code>~/.cursor/mcp.json</Code>.</>}
             </Text>
             <Code block style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
-              {snippet(visible ? secret : "gate_••••••••")}
+              {mcpSnippet(visible ? secret : "gate_••••••••")}
             </Code>
             <Text size="xs" c="dimmed">
               Копируется полный ключ. Не публикуйте конфигурацию и не добавляйте её в Git.
             </Text>
-            <CopyButton value={snippet(secret)}>
+            <CopyButton value={mcpSnippet(secret)}>
               {({copied, copy}) => (
                 <Button
                   variant="light"
@@ -502,7 +540,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
                 )}
               </CopyButton>
             </Group>
-            <McpConnection secret={createdSecret.secret} visible={secretVisible} />
+            <ApiKeyConnections secret={createdSecret.secret} visible={secretVisible} />
             <Group justify="flex-end">
               <Button
                 onClick={() => {
