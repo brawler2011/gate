@@ -1,4 +1,5 @@
 import {
+  Accordion,
   Alert,
   Anchor,
   Badge,
@@ -105,6 +106,66 @@ const keyStatus = (key: ApiKeyModel): {label: string; color: string; active: boo
     return {label: "Истёк", color: "gray", active: false};
   }
   return {label: "Активен", color: "green", active: true};
+};
+
+const McpConnection = ({secret, visible}: {secret: string; visible: boolean}): ReactNode => {
+  const [client, setClient] = useState("Claude Code");
+  const url = `${window.location.origin}/mcp`;
+  const snippet = (token: string) => {
+    const authorization = `Bearer ${token}`;
+    switch (client) {
+      case "Codex":
+        return `[mcp_servers.gate]
+url = "${url}"
+http_headers = { Authorization = "${authorization}" }
+tool_timeout_sec = 620`;
+      case "Cursor":
+        return JSON.stringify({mcpServers: {gate: {url, headers: {Authorization: authorization}}}}, null, 2);
+      default:
+        return `claude mcp add --transport http gate ${url} --header "Authorization: ${authorization}"`;
+    }
+  };
+
+  return (
+    <Accordion variant="contained">
+      <Accordion.Item value="mcp">
+        <Accordion.Control>Подключить MCP</Accordion.Control>
+        <Accordion.Panel>
+          <Stack gap="xs">
+            <SegmentedControl
+              fullWidth
+              data={["Claude Code", "Codex", "Cursor"]}
+              value={client}
+              onChange={setClient}
+            />
+            <Text size="sm">
+              {client === "Claude Code" && "Выполните команду в терминале."}
+              {client === "Codex" && <>Добавьте в <Code>~/.codex/config.toml</Code>.</>}
+              {client === "Cursor" && <>Добавьте в <Code>~/.cursor/mcp.json</Code>.</>}
+            </Text>
+            <Code block style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
+              {snippet(visible ? secret : "gate_••••••••")}
+            </Code>
+            <Text size="xs" c="dimmed">
+              Копируется полный ключ. Не публикуйте конфигурацию и не добавляйте её в Git.
+            </Text>
+            <CopyButton value={snippet(secret)}>
+              {({copied, copy}) => (
+                <Button
+                  variant="light"
+                  color={copied ? "teal" : "blue"}
+                  leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                  onClick={copy}
+                >
+                  {copied ? "Скопировано" : "Скопировать с ключом"}
+                </Button>
+              )}
+            </CopyButton>
+          </Stack>
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
+  );
 };
 
 export const ApiKeysSection = (props: Props): ReactNode => {
@@ -441,6 +502,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
                 )}
               </CopyButton>
             </Group>
+            <McpConnection secret={createdSecret.secret} visible={secretVisible} />
             <Group justify="flex-end">
               <Button
                 onClick={() => {
