@@ -1,5 +1,5 @@
 ---
-name: gate-problem
+name: gfmt
 description: Develop and validate Gate competitive programming problems in local gfmt directories using the gate CLI (offline or connected to a Gate server).
 ---
 
@@ -15,13 +15,13 @@ Check if `gate` is available:
 command -v gate && gate version
 ```
 
-If missing:
+If missing, **do not download or run an installer without user confirmation**. Ask the user to install `gate` (or confirm running the install command) using:
 
 - **Linux / macOS:**
   ```sh
   curl -fsSL https://raw.githubusercontent.com/brawler2011/gate/main/install.sh | sh
   ```
-- **Windows:** download the `gate_*_windows_*.zip` archive from `https://github.com/brawler2011/gate/releases/latest`, verify against `checksums.txt`, and place `gate.exe` on `PATH`.
+- **Windows (or manual install):** download the archive from `https://github.com/brawler2011/gate/releases/latest`, verify against `checksums.txt`, and place `gate` on `PATH`.
 
 ## 2. Local-only workflow (no server required)
 
