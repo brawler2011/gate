@@ -88,6 +88,7 @@ type IntegrationTestSuite struct {
 	organizationsRepo *pgstore.OrganizationsRepo
 	teamsRepo         *pgstore.TeamsRepo
 	problemsRepo      *pgstore.ProblemsRepo
+	encoderErr        error
 	storage           storage.Storage
 	objectStore       *storage.S3Storage
 	bucket            string
@@ -176,7 +177,12 @@ func (s *IntegrationTestSuite) initApp() {
 	s.objectStore, s.bucket, s.problemDrafts = objectStore, bucket, problemDrafts
 	packageContent := &problems.PackageContent{Repo: problemDrafts, Store: objectStore, Bucket: bucket}
 	draftUC := &problems.DraftUseCase{DraftQuotas: quotas, Organizations: s.organizationsRepo, Templates: packagesRepo, PackageContent: packageContent, Repo: problemDrafts, Transactor: pgstore.NewProblemDraftTransactions(s.dbPool, quotas), Problems: s.problemsRepo, Access: loader, Store: objectStore, Bucket: bucket, TempDir: diskTempDir(s.T()), UploadTTL: time.Minute, BuildOptions: testBuildOptions(s.T()), Languages: testLanguages(s.T()), Typeset: dbfixtures.Typesetter(s.T())}
-	problemsUC := problems.NewProblemsUseCase(s.problemsRepo, pgstore.NewProblemTransactions(s.dbPool), s.organizationsRepo, loader, packagesRepo)
+	encode := func(context.Context, string) ([]float32, error) {
+		v := make([]float32, 768)
+		v[0] = 1
+		return v, s.encoderErr
+	}
+	problemsUC := problems.NewProblemsUseCase(s.problemsRepo, pgstore.NewProblemTransactions(s.dbPool), s.organizationsRepo, loader, packagesRepo, encode)
 	packagesUC := &problems.PackageUseCase{Repo: packagesRepo, Content: packageContent, Access: loader}
 	contestsUC := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
 	submissionsUC := submissions.NewSubmissionsUseCase(submissionsRepo, s.contestsRepo, pgstore.NewSubmissionTransactions(s.dbPool), loader, submissions.OutputsStore{Store: objectStore, Bucket: bucket})

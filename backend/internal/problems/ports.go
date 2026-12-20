@@ -20,6 +20,8 @@ type PackagesRepo interface {
 }
 
 type ProblemsRepo interface {
+	PendingEmbedding(context.Context) (*problemsmodel.EmbeddingJob, error)
+	StoreEmbedding(context.Context, *problemsmodel.EmbeddingJob, []float32) error
 	GetProblemById(context.Context, uuid.UUID) (problemsmodel.Problem, error)
 	ListProblemMembers(context.Context, uuid.UUID, paging.Request) ([]problemsmodel.ProblemMember, int32, error)
 	ListProblems(context.Context, *problemsmodel.ProblemsFilter) (*problemsmodel.ProblemsList, error)

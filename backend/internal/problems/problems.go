@@ -11,7 +11,10 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
+type Encode func(context.Context, string) ([]float32, error)
+
 type ProblemsUseCase struct {
+	encode        Encode
 	access        access.Loader
 	repo          ProblemsRepo
 	organizations OrganizationsRepo
@@ -19,8 +22,8 @@ type ProblemsUseCase struct {
 	transactions  ProblemTransactions
 }
 
-func NewProblemsUseCase(repo ProblemsRepo, transactions ProblemTransactions, organizations OrganizationsRepo, loader access.Loader, templates TemplatePackages) *ProblemsUseCase {
-	return &ProblemsUseCase{repo: repo, transactions: transactions, organizations: organizations, access: loader, templates: templates}
+func NewProblemsUseCase(repo ProblemsRepo, transactions ProblemTransactions, organizations OrganizationsRepo, loader access.Loader, templates TemplatePackages, encode Encode) *ProblemsUseCase {
+	return &ProblemsUseCase{encode: encode, repo: repo, transactions: transactions, organizations: organizations, access: loader, templates: templates}
 }
 
 func (uc *ProblemsUseCase) UpdateProblem(ctx context.Context, id uuid.UUID, problem *problemsmodel.ProblemUpdate) error {

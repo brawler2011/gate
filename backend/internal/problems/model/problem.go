@@ -179,7 +179,13 @@ type BankFilter struct {
 	Excluded          []uuid.UUID `json:"exclude_contest_ids,omitempty"`
 }
 
+type EmbeddingJob struct {
+	ProblemID, Generation uuid.UUID
+	Title, Body           string
+}
+
 type ProblemsFilter struct {
+	QueryVector []float32
 	BankFilter
 	Page           int32
 	PageSize       int32

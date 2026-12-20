@@ -204,6 +204,7 @@ func (c Config) Validate(mode Mode) error {
 	var v validator
 	v.required("http.address", c.HTTP.Address)
 	if mode.API() {
+		v.url("encoder_url", c.EncoderURL)
 		v.required("valkey.address", c.Valkey.Address)
 		v.required("VALKEY_PASSWORD", c.Secrets.ValkeyPassword)
 	}
@@ -225,9 +226,6 @@ func (c Config) Validate(mode Mode) error {
 	}
 	if mode == ModeAPI {
 		v.required("judge.manifest_dir", c.Judge.ManifestDir)
-	}
-	if c.EncoderURL != "" {
-		v.url("encoder_url", c.EncoderURL)
 	}
 	v.url("typeset.http_url", c.Typeset.HTTPURL)
 	v.url("storage.s3_endpoint", c.Storage.S3Endpoint)

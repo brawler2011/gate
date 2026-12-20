@@ -13,8 +13,10 @@ import (
 
 	access "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/postgres"
+	"github.com/brawler2011/gate/backend/internal/problems"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/jackc/pgx/v5"
+	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/encoder"
 	"github.com/stretchr/testify/require"
 )
 
@@ -54,33 +56,50 @@ func TestProblemEmbeddings(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(vector)
 	}))
 	defer server.Close()
-	repo.Encoder = postgres.NewEncoder(server.URL)
+	enc, err := encoder.Open(ctx, server.URL)
+	require.NoError(t, err)
+	uc := problems.NewProblemsUseCase(repo, postgres.NewProblemTransactions(pool), postgres.NewOrganizationsRepo(pool), postgres.NewAccess(pool), postgres.NewPackagesRepo(pool), enc.Embed)
+	index := func() {
+		t.Helper()
+		worked, e := uc.IndexNext(ctx)
+		require.NoError(t, e)
+		require.True(t, worked)
+	}
 	filter := model.ProblemsFilter{OrganizationID: &org, Search: "как посчитать фонари", Page: 1, PageSize: 10}
-	require.NoError(t, repo.IndexNext(ctx))
-	stale, err := repo.ListProblems(owner, &filter)
+	index()
+	stale, err := uc.ListProblems(owner, &filter)
 	require.NoError(t, err)
 	require.Empty(t, stale.Problems)
-	require.NoError(t, repo.IndexNext(ctx))
-	result, err := repo.ListProblems(owner, &filter)
+	index()
+	result, err := uc.ListProblems(owner, &filter)
 	require.NoError(t, err)
 	require.Len(t, result.Problems, 1)
 	require.Equal(t, id, result.Problems[0].ID)
 	other := helperCreateOrg(t, ctx, pool, "outsiders", "Outsiders")
 	outsider := access.WithUser(ctx, access.User{Id: helperOrgOwner(t, ctx, pool, other), Role: access.UserRoleUser})
-	public, err := repo.ListProblems(outsider, &filter)
+	public, err := uc.ListProblems(outsider, &filter)
 	require.NoError(t, err)
 	require.Empty(t, public.Problems)
 	_, err = pool.Exec(ctx, "UPDATE problem_drafts SET search_tags='{graphs}' WHERE problem_id=$1", id)
 	require.NoError(t, err)
-	require.ErrorIs(t, repo.IndexNext(ctx), pgx.ErrNoRows)
+	worked, err := uc.IndexNext(ctx)
+	require.NoError(t, err)
+	require.False(t, worked)
 	server.Close()
+	_, err = encoder.Open(ctx, server.URL)
+	require.Error(t, err)
 	filter.Search = "count the lanterns"
-	result, err = repo.ListProblems(owner, &filter)
+	_, err = uc.ListProblems(owner, &filter)
+	require.ErrorIs(t, err, pkg.ErrSearchUnavailable)
+	require.Equal(t, http.StatusServiceUnavailable, pkg.HTTPStatus(pkg.CodeOf(err)))
+	filter.Search = "lanterns"
+	result, err = uc.ListProblems(owner, &filter)
 	require.NoError(t, err)
 	require.Len(t, result.Problems, 1)
 	_, err = pool.Exec(ctx, "UPDATE problem_drafts SET title='New roads' WHERE problem_id=$1", id)
 	require.NoError(t, err)
-	require.Error(t, repo.IndexNext(ctx))
+	_, err = uc.IndexNext(ctx)
+	require.Error(t, err)
 	var pending bool
 	require.NoError(t, pool.QueryRow(ctx, "SELECT embedding IS NULL FROM problem_embeddings WHERE problem_id=$1", id).Scan(&pending))
 	require.True(t, pending)

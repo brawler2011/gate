@@ -32,7 +32,7 @@ contest package stays immutable. The API never generates tags or solutions.
    Measure nDCG@10, recall@10, p95 and permission leaks on the same snapshot.
    Compare lexical retrieval with and without tags. Embeddings can retrieve
    paraphrases outside the dictionary, but require a compatible encoder for
-   each new query. Keep the lexical path available during encoder outages.
+   each new query. Return an explicit error if a required encoder call fails.
 
 No runtime taxonomy editor, automatic deduplication or learning history.
 
@@ -63,7 +63,9 @@ testing the contest picker. No task packages or credentials belong in Git.
 
 ## Semantic search
 
-Both Compose stacks run a CPU-only ONNX service. Local `task infra:up`
+The API requires `encoder_url` and verifies a real embedding before startup.
+The dedicated judge worker has no encoder dependency. Compose checks
+`/health` after the CPU-only ONNX service has warmed up. Local `task infra:up`
 builds it and publishes it on loopback port 8090. The production container
 has no published port. On first start the service fetches the pinned
 [EmbeddingGemma export](https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX)
@@ -85,8 +87,9 @@ after replacing the encoder and stopping old workers.
 
 Authenticated searches with at least three whitespace-separated words and
 no recognized algorithm use the encoder. On timeout (one second), invalid
-response or connection failure, Gate keeps the lexical results. Omit
-`encoder_url` to disable both encoding and the indexing loop. The SQL query
+response or connection failure, Gate returns HTTP 503 with code
+`search_unavailable`. Short queries, known algorithms and guest title
+lookups never invoke the encoder. The SQL query
 applies visibility and list filters before choosing up to 50 nearest
 documents by cosine distance. Only readers of a draft can match its vector.
 Exact references, matching titles and tags retain priority. Lexical matches

@@ -4,6 +4,7 @@
 package integration
 
 import (
+	"errors"
 	"net/http"
 	"uuid"
 
@@ -286,4 +287,16 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 	s.Require().NoError(err)
 	s.Require().NotEmpty(res.Problems)
 	s.Equal(target.ProblemID, res.Problems[0].ID)
+
+	s.encoderErr = errors.New("encoder offline")
+	params = corev1.ListProblemsParams{Search: corev1.NewOptString("count glowing lanterns"), OrganizationID: corev1.NewOptUUID(org.ID)}
+	_, err = s.client.ListProblems(ctx, params)
+	var problem *corev1.ProblemStatusCodeWithHeaders
+	s.Require().ErrorAs(err, &problem)
+	s.Equal(http.StatusServiceUnavailable, problem.StatusCode)
+	s.Equal(corev1.ErrorCodeSearchUnavailable, problem.Response.Code)
+	params.Search = corev1.NewOptString("графы")
+	res, err = s.client.ListProblems(ctx, params)
+	s.Require().NoError(err)
+	s.Require().NotEmpty(res.Problems)
 }

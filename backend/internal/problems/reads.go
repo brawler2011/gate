@@ -3,6 +3,8 @@ package problems
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
@@ -41,6 +43,14 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 	copy.Page, copy.PageSize, err = paging.Normalize(copy.Page, copy.PageSize, 50)
 	if err != nil {
 		return nil, err
+	}
+	if accessmodel.UserFromContext(ctx).Id != uuid.Nil() && len(strings.Fields(copy.Search)) >= 3 && len(spec.TagIDs(copy.Search, false)) == 0 {
+		queryCtx, cancel := context.WithTimeout(ctx, time.Second)
+		copy.QueryVector, err = uc.encode(queryCtx, "task: search result | query: "+copy.Search)
+		cancel()
+		if err != nil {
+			return nil, pkg.Wrap(pkg.ErrSearchUnavailable, err, "Semantic search unavailable")
+		}
 	}
 	return uc.repo.ListProblems(ctx, &copy)
 }

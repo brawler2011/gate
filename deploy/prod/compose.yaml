@@ -136,6 +136,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:?}
     stop_grace_period: 40s
     depends_on:
+      encoder:
+        condition: service_healthy
       valkey:
         condition: service_healthy
       postgres:

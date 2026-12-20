@@ -13,10 +13,10 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pgvector/pgvector-go"
 )
 
 type ProblemsRepo struct {
-	Encoder *Encoder
 	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
@@ -77,8 +77,9 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
 		IsTemplate: filter.IsTemplate, Descending: descending,
 	}
-	if viewer != uuid.Nil() && r.Encoder != nil && len(params.QueryTags) == 0 && len(strings.Fields(filter.Search)) >= 3 {
-		params.QueryVector = r.Encoder.query(ctx, filter.Search)
+	if filter.QueryVector != nil {
+		vector := pgvector.NewVector(filter.QueryVector).String()
+		params.QueryVector = &vector
 	}
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]problemsmodel.Problem, int64, error) {
 		params.PageOffset, params.PageSize = offset, size

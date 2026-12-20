@@ -51,6 +51,12 @@ def encode(text):
 class Handler(BaseHTTPRequestHandler):
     timeout = 5
 
+    def do_GET(self):
+        if self.path != "/health":
+            return self.send_error(404)
+        self.send_response(204)
+        self.end_headers()
+
     def do_POST(self):
         if self.path != "/embed":
             return self.send_error(404)

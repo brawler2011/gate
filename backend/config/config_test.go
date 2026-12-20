@@ -55,6 +55,7 @@ func TestInvalidConfigNamesField(t *testing.T) {
 	cases := []struct {
 		name, from, to, field string
 	}{
+		{"missing encoder", "encoder_url: http://encoder:8090", "", "encoder_url"},
 		{"missing address", "address: :8080", "address: ''", "http.address"},
 		{"relative go-judge url", "http_url: http://go-judge:5050", "http_url: go-judge:5050", "go_judge.http_url"},
 		{"unknown email provider", "provider: resend", "provider: smtp", "email.provider"},

@@ -5081,6 +5081,7 @@ components:
         - rate_limited
         - internal
         - not_implemented
+        - search_unavailable
         - concurrent_update
         - in_use
         - already_member
