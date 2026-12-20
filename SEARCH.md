@@ -164,6 +164,40 @@ EmbeddingGemma and 28/33 for Qwen3-Embedding-0.6B. The smaller candidate
 pool makes these results incomparable with the full-bank measurements.
 
 EmbeddingGemma retrieved 34/38 when fused with Gate using RRF and 33/35
-when used only for empty results. Evaluate it on the full bank and real
-queries before choosing a model. The offline comparison leaves inference
-and model weights outside Gate.
+when used only for empty results.
+
+## Full-bank EmbeddingGemma experiment
+
+We re-encoded all 8,822 tasks from scratch with the quantized ONNX build
+of EmbeddingGemma, revision 5090578d9565bb06545b4552f76e6bc2c93e4a66,
+using the title and beginning of the statement (128 tokens including the
+prompt). This took 18 min 31 s on a Ryzen 7 5825U with six inference threads.
+The 768-dimensional vectors took 34.7 MiB in PostgreSQL including the primary
+key. The Gate ParadeDB image already includes pgvector 0.8.7. Exact cosine
+search returned the same top-ten sets as NumPy for all 255 queries.
+
+| Retrieval | Russian hits / 40 | English hits / 40 | Typos / 120 | Multi-tag P@10 |
+| --- | ---: | ---: | ---: | ---: |
+| Gate | 1 | 28 | 119 | 100% |
+| EmbeddingGemma | 34 | 34 | 98 | 23.75% |
+| RRF | 33 | 34 | 119 | 67.5% |
+| Vector fallback on empty results | 32 | 28 | 120 | 100% |
+| Select by query | 32 | 35 | 119 | 100% |
+
+All hit counts use the top ten. The last experiment kept Gate results for
+queries with fewer than three words, any recognized algorithm, or a first
+title with trigram similarity at least 0.3. It used vector retrieval for
+the other 77 queries. The rule preserved all 14 known lookups. It missed
+some paraphrases containing incidental algorithm terms. Validate on real
+traffic before adopting the rule. All runs used the same owner-visible
+corpus. A production candidate query must apply authorization and filters
+before ranking or returning any IDs.
+
+At batch size one, p95 encoding took 247, 186 and 170 ms with one, three
+and six threads respectively. In a separate warm run of 255 sequential
+queries with six threads, encoding plus a local PostgreSQL round trip for
+50 IDs took 174 ms median and 183 ms p95. This excludes Gate's lexical
+search, access checks and HTTP. The encoder alone used 1.44 GiB of resident
+memory after warmup. Model and tokenizer initialization took 1.67 s, then
+the first query took 742 ms. Keep inference outside the Gate process.
+The local scripts and measurements are in `../import-corpus/crest/bench/fullgem`.
