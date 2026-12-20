@@ -1,11 +1,12 @@
-import {Button, Checkbox, Center, Group, Stack, Text, TextInput} from "@mantine/core";
+import {Autocomplete, Button, Checkbox, Center, Group, Stack, Text} from "@mantine/core";
 import {IconPlus, IconSearch} from "@tabler/icons-react";
 import {useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 
-import {BankFilters, type BankSelection, emptyBankSelection} from "@/components/problems/BankFilters";
+import {BankFilters, useBankSearch} from "@/components/problems/BankFilters";
 import {ProblemsTable} from "@/components/problems/ProblemsTable";
 import {RoutePagination} from "@/components/shared/Pagination";
+import {type BankSelection, emptyBankSelection} from "@/lib/bankSearch";
 
 import type {OrganizationModel, PaginationModel, ProblemsListItemModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -32,9 +33,13 @@ export const OrgProblemsTab = ({
     difficulty_max: Number(params.get("difficulty_max")) || undefined,
   });
 
+  const query = useBankSearch(searchValue, filters);
   const search = () => {
+    if (query.error) {
+      return;
+    }
     const next = new URLSearchParams();
-    for (const [key, value] of Object.entries({...filters, search: searchValue.trim(), ready_only: ready})) {
+    for (const [key, value] of Object.entries({...query.params, ready_only: ready})) {
       if (value && String(value)) {
         next.set(key, String(value));
       }
@@ -44,22 +49,25 @@ export const OrgProblemsTab = ({
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="center">
-        <TextInput
+      <Group component="form" justify="space-between" align="end" onSubmit={(event) => {
+        event.preventDefault();
+        search();
+      }}>
+        <Autocomplete
+          data={query.suggestions}
+          filter={({options}) => options}
+          renderOption={query.renderOption}
+          error={query.error}
+          description="tag:graphs  -tag:dp  difficulty:1400..1800"
           placeholder="Алгоритм, название или условие"
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              search();
-            }
-          }}
           leftSection={<IconSearch size={16} />}
           value={searchValue}
-          onChange={(event) => setSearchValue(event.currentTarget.value)}
+          onChange={setSearchValue}
           radius="md"
           size="md"
           style={{flex: 1}}
         />
-        <Button onClick={search}>Найти</Button>
+        <Button type="submit" disabled={Boolean(query.error)}>Найти</Button>
         {org.permissions.create && (
           <Button
             component={Link}

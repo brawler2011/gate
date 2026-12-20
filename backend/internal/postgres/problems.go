@@ -3,8 +3,6 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"strings"
-	"unicode"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -67,9 +65,8 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		return nil, err
 	}
 	params := sqlc.ScopeProblemsParams{
-		RelatedTerms: relatedTerms(filter.Search),
-		ExactTag:     len(spec.TagIDs(filter.Search, true)) > 0,
-		QueryTags:    spec.TagIDs(filter.Search, false), Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
+		ExactTag:  len(spec.TagIDs(filter.Search, true)) > 0,
+		QueryTags: spec.TagIDs(filter.Search, false), Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
 		MinRating: filter.MinRating, MaxRating: filter.MaxRating, MissingTags: filter.MissingTags, MissingDifficulty: filter.MissingDifficulty, ReadyOnly: filter.ReadyOnly, Excluded: filter.Excluded,
 		FilterMetadata: len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty,
 		ViewerID:       viewer, All: all, OrganizationID: filter.OrganizationID,
@@ -225,25 +222,4 @@ func mapListProblemMembersRow(pm sqlc.ListProblemMembersRow) problemsmodel.Probl
 		Email:     email,
 		CreatedAt: pm.CreatedAt,
 	}
-}
-
-// Allow partial statement matches for descriptive queries. Short lookups still
-// require all words so that a single preposition cannot dominate the results.
-func relatedTerms(query string) string {
-	terms := strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	var useful []string
-	for _, term := range terms {
-		if len([]rune(term)) < 3 {
-			continue
-		}
-		switch term {
-		case "the", "and", "for", "with", "from", "into", "that", "one", "или", "как", "для", "при", "без", "что", "под", "над", "это":
-			continue
-		}
-		useful = append(useful, term)
-	}
-	if len(useful) < 3 {
-		return ""
-	}
-	return strings.Join(useful, " ")
 }

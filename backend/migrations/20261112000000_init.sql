@@ -377,6 +377,17 @@ CREATE INDEX problem_drafts_title_trgm ON problem_drafts USING gin (title gin_tr
 CREATE INDEX problem_text_search ON problem_drafts
 USING paradedb (problem_id, title, search_titles, search_body);
 
+-- Use the index tokenizer and BM25 document frequencies across languages.
+-- A single common word must never suffice for a partial match.
+CREATE FUNCTION partial_statement_query(query_text text) RETURNS paradedb.searchqueryinput
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT paradedb.boolean(
+        should => ARRAY(SELECT paradedb.term('search_body', token)
+                        FROM (SELECT DISTINCT token FROM paradedb.tokenize(paradedb.tokenizer('default'), query_text)) words),
+        minimum_should_match => 2
+    )
+$$;
+
 -- A null vector is a durable indexing request. Generation guards in-flight results.
 CREATE TABLE problem_embeddings (
     problem_id uuid PRIMARY KEY REFERENCES problem_drafts(problem_id) ON DELETE CASCADE,

@@ -21,19 +21,21 @@ func (uc *ProblemsUseCase) IndexNext(ctx context.Context) (bool, error) {
 func (uc *ProblemsUseCase) RunIndexer(ctx context.Context) error {
 	for ctx.Err() == nil {
 		worked, err := uc.IndexNext(ctx)
-		if worked && err == nil {
-			continue
-		}
-		delay := 2 * time.Second
-		if err != nil && ctx.Err() == nil {
-			slog.WarnContext(ctx, "problem indexing paused", "error", err)
-			delay = 15 * time.Second
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(delay):
+		if !worked || err != nil {
+			waitForIndexRetry(ctx, err)
 		}
 	}
 	return nil
+}
+
+func waitForIndexRetry(ctx context.Context, err error) {
+	delay := 2 * time.Second
+	if err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "problem indexing paused", "error", err)
+		delay = 15 * time.Second
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(delay):
+	}
 }

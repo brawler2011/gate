@@ -6,7 +6,7 @@ WITH hits AS MATERIALIZED (
    title &&& sqlc.arg(search)::text::pdb.boost(6)
    OR search_titles &&& sqlc.arg(search)::text::pdb.boost(6)
    OR search_body &&& sqlc.arg(search)::text::pdb.boost(2)
-   OR search_body ||| sqlc.arg(related_terms)::text)
+   OR problem_id @@@ partial_statement_query(sqlc.arg(search)::text))
 ), matches AS (
 SELECT p.id AS pid, h.score, (a.role IS NOT NULL OR sqlc.arg('all')::boolean) AS can_read,
     CASE WHEN a.role IS NOT NULL OR sqlc.arg('all')::boolean
@@ -73,7 +73,7 @@ ORDER BY (sqlc.arg(search)::text <> '' AND (
     CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (m.can_read) THEN
       (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE (d.content->'tags') ? tag.id) ELSE 0 END DESC,
     (strpos(lower(p.title),lower(sqlc.arg(search)))>0) DESC,
-    CASE WHEN sqlc.arg(related_terms)::text = '' AND sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
+    CASE WHEN sqlc.narg(query_vector)::text IS NULL AND sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
       THEN similarity(p.title, sqlc.arg(search)) ELSE 0 END DESC,
     (sqlc.narg(query_vector)::text IS NOT NULL AND p.title % sqlc.arg(search)) DESC,
     m.distance ASC NULLS LAST,

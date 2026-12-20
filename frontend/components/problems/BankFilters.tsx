@@ -1,23 +1,35 @@
 import {Checkbox, Group, MultiSelect, NumberInput} from "@mantine/core";
 
 import {api} from "@/lib/api";
+import {bankQuery, bankSuggestions, type BankSelection} from "@/lib/bankSearch";
 
 import type {ReactNode} from "react";
 
-export const useTagOptions = (): {value: string; label: string}[] => {
+const useTaxonomy = () => {
   const {data} = api.useQuery("get", "/problems", {params: {query: {include_taxonomy: true, pageSize: 1}}}, {staleTime: Infinity});
-  return data?.taxonomy?.map((t) => ({value: t.id, label: t.name + " · " + t.id})) ?? [];
+  return data?.taxonomy ?? [];
 };
 
-export interface BankSelection {
-  tags: string[];
-  exclude_tags: string[];
-  difficulty_min?: number;
-  difficulty_max?: number;
-  any_tag: boolean;
-}
+export const useTagOptions = (): {value: string; label: string}[] =>
+  useTaxonomy().map((t) => ({value: t.id, label: t.name + " · " + t.id}));
 
-export const emptyBankSelection: BankSelection = {tags: [], exclude_tags: [], any_tag: false};
+type Option = {value: string; label?: string};
+
+export const useBankSearch = (text: string, filters: BankSelection): ReturnType<typeof bankQuery> & {
+  suggestions: ReturnType<typeof bankSuggestions>;
+  renderOption: (input: {option: Option}) => string;
+} => {
+  const taxonomy = useTaxonomy();
+  const suggestions = bankSuggestions(text, taxonomy);
+  const renderOption = ({option}: {option: Option}) => {
+    const item = suggestions.find((s) => s.value === option.value);
+    if (!item) {
+      return option.label ?? option.value;
+    }
+    return item.hint ? item.value + " · " + item.hint : item.value;
+  };
+  return {...bankQuery(text, filters, taxonomy), suggestions, renderOption};
+};
 
 interface Props {
   value: BankSelection;

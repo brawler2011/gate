@@ -8,10 +8,11 @@ import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/components/contests/ReplaceProblemPackageModal";
-import {BankFilters, emptyBankSelection} from "@/components/problems/BankFilters";
+import {BankFilters, useBankSearch} from "@/components/problems/BankFilters";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {api} from "@/lib/api";
+import {emptyBankSelection} from "@/lib/bankSearch";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -121,12 +122,13 @@ export const ProblemsSection = ({
   const [filters, setFilters] = useState(emptyBankSelection);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
-  const [query] = useDebouncedValue(searchQuery.trim(), 250);
+  const {params, error, suggestions, renderOption} = useBankSearch(selectedProblemId ? "" : searchQuery, filters);
+  const [query] = useDebouncedValue(searchQuery, 250);
   const hasFilters = filters.tags.length || filters.exclude_tags.length ||
     filters.difficulty_min || filters.difficulty_max;
   const {data: matches, isFetching: searching, error: searchError} = api.useQuery("get", "/problems", {params: {query: {
-    ...filters, search: query, ready_only: true, exclude_contest_ids: [contestId], pageSize: 20,
-  }}}, {enabled: !selectedProblemId && Boolean(query || hasFilters)});
+    ...params, ready_only: true, exclude_contest_ids: [contestId], pageSize: 20,
+  }}}, {enabled: !selectedProblemId && !error && query === searchQuery && Boolean(query.trim() || hasFilters)});
   const searchResults = matches?.problems ?? [];
   const autocompleteData = searchResults.map((p) => ({
     value: p.id, label: [p.title, p.difficulty, ...p.tags ?? []].filter(Boolean).join(" · "),
@@ -352,12 +354,16 @@ export const ProblemsSection = ({
             <Autocomplete
               filter={({options}) => options}
               placeholder="Алгоритм, название или условие"
-              error={searchError ? problemMessage(searchError) : undefined}
+              description="tag:graphs  -tag:dp  difficulty:1400..1800"
+              error={error ?? (searchError ? problemMessage(searchError) : undefined)}
               value={searchQuery}
               onChange={setSearchQuery}
               onInput={() => setSelectedProblemId(null)}
-              onOptionSubmit={setSelectedProblemId}
-              data={autocompleteData}
+              onOptionSubmit={(value) => {
+                setSelectedProblemId(autocompleteData.some((p) => p.value === value) ? value : null);
+              }}
+              renderOption={renderOption}
+              data={error ? suggestions : [...suggestions, ...autocompleteData]}
               rightSection={searching && <Loader size="xs" />}
               style={{flex: 1}}
             />

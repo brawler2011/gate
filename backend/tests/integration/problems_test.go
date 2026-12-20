@@ -239,14 +239,14 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 	d.Tags = []string{"dijkstra"}
 	d.Difficulty = corev1.NewOptInt32(1400)
 	d.Origin = corev1.NewOptProblemOrigin(corev1.ProblemOrigin{Name: "Regional", ID: corev1.NewOptString("101")})
-	d.Statements[0].Legend = "Count the lanterns."
+	d.Statements[0].Legend = "Count the lanterns. Comptez les étoiles."
 	saved, err := s.client.SaveProblemDraft(ctx, d, corev1.SaveProblemDraftParams{ID: d.ProblemID, ExpectedRevision: d.Revision})
 	s.Require().NoError(err)
 	s.Require().Equal(d.Tags, saved.Tags)
 	s.Require().Equal(d.Origin, saved.Origin)
 	s.Require().NoError(s.client.UpdateProblem(ctx, &corev1.UpdateProblemRequestModel{Visibility: corev1.NewOptString("public")}, corev1.UpdateProblemParams{ID: d.ProblemID}))
 	create("Алгоритм Дейкстра")
-	for _, q := range []string{"дейкстра", "графы", "lanterns", "count glowing lanterns", "Regional 101"} {
+	for _, q := range []string{"дейкстра", "графы", "lanterns", "count glowing lanterns", "COMPTEZ mille étoiles", "Regional 101"} {
 		params := corev1.ListProblemsParams{Search: corev1.NewOptString(q), OrganizationID: corev1.NewOptUUID(org.ID)}
 		res, err := s.client.ListProblems(ctx, params)
 		s.Require().NoError(err)
@@ -258,9 +258,11 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 		s.Empty(public.Problems, q)
 	}
 	// A common word alone must not match an unrelated statement.
-	unrelated, err := s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString("the telescope")})
-	s.Require().NoError(err)
-	s.Empty(unrelated.Problems)
+	for _, q := range []string{"the telescope", "les les télescopes"} {
+		unrelated, err := s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString(q)})
+		s.Require().NoError(err)
+		s.Empty(unrelated.Problems, q)
+	}
 	params := corev1.ListProblemsParams{Tags: []string{"graphs", "shortest-paths"}, DifficultyMin: corev1.NewOptInt32(1400)}
 	res, err := s.client.ListProblems(ctx, params)
 	s.Require().NoError(err)

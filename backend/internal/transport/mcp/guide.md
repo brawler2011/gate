@@ -1,0 +1,9 @@
+# Gate workshop
+
+Use list_problems to search the bank. Use get_problem_statement for candidates you have bank access to. Pass canonical algorithm IDs in tags and rating bounds in difficulty_min and difficulty_max. Keep only the description in search.
+
+1. Call get_workshop_capabilities for installed language IDs, grading modes and limits. Use list_organizations to find the teacher's organization. Create a problem, then inspect get_problem_draft. Gate imports and exports gfmt packages. Edit the working draft by component (set canonical tags for essential algorithms including alternatives, omit incidental operations, estimate difficulty 100..3500 by 100 and preserve origin when known) and let the build assign package paths.
+2. Pass the last revision as expected_revision with each edit. On a conflict, reread the draft and the affected file before retrying. Write LaTeX sections with upsert_statement and check preview_statement.
+3. Choose a standard checker such as wcmp for tokens or ncmp for integers. For custom C++ jury code include "testlib.h". Use set_library_file with auto_update=true for the system header. Validate constraints and EOF, and seed generators with registerGen(argc, argv, 1) and distinct arguments.
+4. Add a main solution before generating answers. Add independent accepted solutions and plausible WA and TL solutions. A WA or TL solution must fail at least one test as expected. Add samples, boundaries and large generated cases through update_testset. A manual sample can include input and answer text. A generated test uses steps such as [{"generator":"gen","args":["100","1"]}]. For subtasks create groups first and use their IDs with test points.
+5. Call build_problem. Use get_build_status after a timeout and get_build_diagnostics to locate the first failure. Fix the relevant component and build again. Add a ready package to a contest only when requested.
