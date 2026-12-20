@@ -102,14 +102,14 @@ export const OrgProblemsTab = ({
           leftSection={<IconSearch size={16} />}
           value={searchValue}
           onChange={setSearchValue}
-          radius="md"
-          size="md"
+          radius="sm"
+          size="sm"
           style={{flex: mobile ? "1 0 100%" : 1, minWidth: 0}}
         />
-        <Button type="submit" disabled={Boolean(query.error)} size="md" radius="md" w={170} flex={mobile ? 1 : undefined}>Найти</Button>
+        <Button type="submit" disabled={Boolean(query.error)} size="sm" radius="sm" flex={mobile ? 1 : undefined}>Найти</Button>
         {org.permissions.create && (
-          <Button component={Link} to={`/${org.login}/problems/new`} size="md" radius="md" w={170}
-            flex={mobile ? 1 : undefined} px="xs" leftSection={mobile ? undefined : <IconPlus size={18} />}>
+          <Button component={Link} to={`/${org.login}/problems/new`} size="sm" radius="sm"
+            flex={mobile ? 1 : undefined} leftSection={mobile ? undefined : <IconPlus size={16} />}>
             Новая задача
           </Button>
         )}

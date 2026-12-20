@@ -67,9 +67,9 @@ export const CreateTeamModal = ({orgId}: Props): ReactNode => {
   return (
     <>
       <Button
-        size="md"
+        size="sm"
         radius="sm"
-        leftSection={<IconPlus size={18} />}
+        leftSection={<IconPlus size={16} />}
         onClick={open}
       >
         Создать команду

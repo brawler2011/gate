@@ -118,7 +118,7 @@ export const OrgContestsTab = ({
             value={searchValue}
             onChange={(event) => setSearchValue(event.currentTarget.value)}
             radius="sm"
-            size="md"
+            size="sm"
             style={{flex: 1}}
           />
           <OrgJoinButton org={org} isAuthenticated={isAuthenticated} isMember={isMember} />
@@ -126,8 +126,8 @@ export const OrgContestsTab = ({
             <Button
               title="Создать новый контест"
               onClick={() => setCreateOpened(true)}
-              size="md"
-              leftSection={<IconPlus size={18} />}
+              size="sm"
+              leftSection={<IconPlus size={16} />}
               radius="sm"
             >
               Создать контест
