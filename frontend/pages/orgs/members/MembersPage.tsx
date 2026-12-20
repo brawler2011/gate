@@ -29,7 +29,8 @@ const OrgMembersPage = (): ReactNode => {
   return (
     <Container size="lg" pb="lg">
       <title>Участники</title>
-      <OrgMembersManagement orgLogin={decoded} canManageMembers={permissions.manage_members} />
+      <OrgMembersManagement orgLogin={decoded}
+        canManageMembers={permissions.manage_members} owner={permissions.delete} />
     </Container>
   );
 };

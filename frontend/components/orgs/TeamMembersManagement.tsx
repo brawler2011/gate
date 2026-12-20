@@ -1,8 +1,8 @@
-import {Pagination, ActionIcon, Autocomplete, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
+import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconEdit, IconPlus, IconTrash, IconUsers} from "@tabler/icons-react";
-import {useEffect, useState} from "react";
+import {useState} from "react";
 
 import {ChangeRoleModal} from "@/components/contests/ChangeRoleModal";
 import {LinkAnchor} from "@/components/shared";
@@ -31,8 +31,10 @@ const getRoleDisplay = (role: string) => {
 export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
-  const [searchResults, setSearchResults] = useState<{ value: string; label: string }[]>([]);
-  const [searching, setSearching] = useState(false);
+  const {data: users, isFetching: searching} = api.useQuery("get", "/users", {
+    params: {query: {page: 1, pageSize: 10, search: debouncedQuery}},
+  }, {enabled: debouncedQuery.length >= 2});
+  const searchResults = (users?.users ?? []).map((u) => ({value: u.id, label: u.username}));
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>("member");
   const [adding, setAdding] = useState(false);
@@ -51,22 +53,6 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
     (page, pageSize) => unwrap(api.GET("/teams/{id}/members", {params: {path: {id: teamId}, query: {page, pageSize}}})),
   );
   const members = data?.members ?? [];
-
-  useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-    setSearching(true);
-    api.GET("/users", {
-      params: {
-        query: {page: 1, pageSize: 10, search: debouncedQuery},
-      },
-    }).then(({data}) => {
-      setSearching(false);
-      setSearchResults((data?.users ?? []).map((u) => ({value: u.id, label: u.username})));
-    });
-  }, [debouncedQuery]);
 
   const handleAdd = async () => {
     if (!selectedUserId) {
@@ -155,17 +141,14 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
     <>
       <Stack gap="md">
         <Group gap="sm">
-          <Autocomplete
+          <Select
+            searchable
+            clearable
             placeholder="Поиск пользователя..."
-            value={searchQuery}
-            onChange={(v) => {
-              setSearchQuery(v);
-              setSelectedUserId(null);
-            }}
-            onOptionSubmit={(v) => {
-              setSelectedUserId(v);
-              setSearchQuery(searchResults.find((r) => r.value === v)?.label ?? v);
-            }}
+            value={selectedUserId}
+            onChange={setSelectedUserId}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
             data={searchResults}
             rightSection={searching ? <Loader size="xs" /> : null}
             style={{flex: 1}}

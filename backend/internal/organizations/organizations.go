@@ -176,7 +176,12 @@ func (uc *OrganizationsUseCase) ListMembersByLogin(ctx context.Context, login st
 	return &paging.List[organizationsmodel.OrganizationMember]{Items: items, Pagination: paging.NewPagination(request.Page, request.PageSize, total)}, nil
 }
 
-func (uc *OrganizationsUseCase) UpdateMemberRole(ctx context.Context, orgID, userID uuid.UUID, role accessmodel.OrganizationRole) error {
+func (uc *OrganizationsUseCase) UpdateMemberRole(ctx context.Context, login string, userID uuid.UUID, role accessmodel.OrganizationRole) error {
+	org, err := uc.repo.GetOrganizationByLogin(ctx, login)
+	if err != nil {
+		return err
+	}
+	orgID := org.ID
 	return uc.changeMember(ctx, orgID, userID, role, func(tx OrganizationTxStore) error { return tx.UpdateMemberRole(ctx, orgID, userID, role) })
 }
 
@@ -406,7 +411,7 @@ func (uc *OrganizationsUseCase) CreateJoinRequest(
 		}
 
 		pendingNotifications = nil
-		link := fmt.Sprintf("/%s/settings/members", org.Login)
+		link := fmt.Sprintf("/%s/members", org.Login)
 		for _, adminID := range adminIDs {
 			notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
 				UserID: adminID,
@@ -658,5 +663,44 @@ func (uc *OrganizationsUseCase) RemoveProblemShare(ctx context.Context, orgLogin
 			return err
 		}
 		return tx.RemoveProblemShare(ctx, org.ID, target.ID)
+	})
+}
+
+// Organization admins can manage the base role on every resource in their organization.
+func (uc *OrganizationsUseCase) withAccessTarget(ctx context.Context, login string, target organizationsmodel.AccessTarget, fn func(OrganizationTxStore, organizationsmodel.AccessTarget) error) error {
+	org, err := uc.repo.GetOrganizationByLogin(ctx, login)
+	if err != nil {
+		return err
+	}
+	target.OrganizationID = org.ID
+	return access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManageMembers, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
+		if target.Team {
+			team, err := tx.GetTeamByID(ctx, target.ID)
+			if err != nil {
+				return err
+			}
+			if team.OrganizationID != org.ID {
+				return pkg.ErrNotFound
+			}
+		} else if _, err := tx.GetMember(ctx, org.ID, target.ID); err != nil {
+			return err
+		}
+		return fn(tx, target)
+	})
+}
+
+func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, search string, page int32) ([]organizationsmodel.DirectAccess, error) {
+	var items []organizationsmodel.DirectAccess
+	err := uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
+		var err error
+		items, err = tx.ListDirectAccess(ctx, t, search, int64(page-1)*organizationsmodel.AccessPageSize)
+		return err
+	})
+	return items, err
+}
+
+func (uc *OrganizationsUseCase) SetDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, resource uuid.UUID, grant bool) error {
+	return uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
+		return tx.SetDirectAccess(ctx, t, resource, grant)
 	})
 }

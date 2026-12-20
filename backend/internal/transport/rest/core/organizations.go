@@ -381,3 +381,23 @@ func (h *CoreServer) AddContestFolderTeam(ctx context.Context, req *corev1.AddCo
 func (h *CoreServer) RemoveContestFolderTeam(ctx context.Context, params corev1.RemoveContestFolderTeamParams) error {
 	return h.Organizations.RemoveContestFolderTeam(ctx, params.Login, params.FolderID, params.TeamID)
 }
+
+func (h *CoreServer) UpdateOrganizationMemberRole(ctx context.Context, p corev1.UpdateOrganizationMemberRoleParams) error {
+	return h.Organizations.UpdateMemberRole(ctx, p.Login, p.UserID, accessmodel.OrganizationRole(p.Role))
+}
+
+func (h *CoreServer) ListDirectAccess(ctx context.Context, p corev1.ListDirectAccessParams) (*corev1.ListDirectAccessOK, error) {
+	items, err := h.Organizations.ListDirectAccess(ctx, p.Login, organizationsmodel.AccessTarget{ID: p.TargetID, Team: p.Team, Contest: p.Contest}, p.Search.Or(""), p.Page.Or(1))
+	if err != nil {
+		return nil, err
+	}
+	result := &corev1.ListDirectAccessOK{More: len(items) > organizationsmodel.AccessPageSize, Items: []corev1.ListDirectAccessOKItemsItem{}}
+	for _, item := range items[:min(len(items), organizationsmodel.AccessPageSize)] {
+		result.Items = append(result.Items, corev1.ListDirectAccessOKItemsItem{ID: item.ID, Title: item.Title, Role: item.Role})
+	}
+	return result, nil
+}
+
+func (h *CoreServer) SetDirectAccess(ctx context.Context, p corev1.SetDirectAccessParams) error {
+	return h.Organizations.SetDirectAccess(ctx, p.Login, organizationsmodel.AccessTarget{ID: p.TargetID, Team: p.Team, Contest: p.Contest}, p.ResourceID, p.Grant)
+}

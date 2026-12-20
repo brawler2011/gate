@@ -528,3 +528,56 @@ func (r *OrganizationsRepo) RemoveProblemShare(ctx context.Context, ownerOrgID, 
 	}
 	return nil
 }
+
+func (r *OrganizationsRepo) ListDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, search string, skip int64) ([]organizationsmodel.DirectAccess, error) {
+	params := sqlc.ListDirectProblemAccessParams{IsTeam: t.Team, TargetID: t.ID, OrgID: t.OrganizationID, Search: search, SkipRows: skip}
+	var items []organizationsmodel.DirectAccess
+	if t.Contest {
+		rows, err := r.q.ListDirectContestAccess(ctx, sqlc.ListDirectContestAccessParams(params))
+		if err != nil {
+			return nil, dbError("list contest grants", err)
+		}
+		for _, v := range rows {
+			items = append(items, organizationsmodel.DirectAccess{ID: v.ID, Title: v.Title, Role: v.DirectRole})
+		}
+	} else {
+		rows, err := r.q.ListDirectProblemAccess(ctx, params)
+		if err != nil {
+			return nil, dbError("list problem grants", err)
+		}
+		for _, v := range rows {
+			items = append(items, organizationsmodel.DirectAccess{ID: v.ID, Title: v.Title, Role: v.DirectRole})
+		}
+	}
+	return items, nil
+}
+
+func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, id uuid.UUID, grant bool) error {
+	var n int64
+	var err error
+	switch {
+	case t.Contest && t.Team && grant:
+		n, err = r.q.GrantContestTeamAccess(ctx, sqlc.GrantContestTeamAccessParams{ID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Contest && t.Team:
+		n, err = r.q.RevokeContestTeamAccess(ctx, sqlc.RevokeContestTeamAccessParams{ContestID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Contest && grant:
+		n, err = r.q.GrantContestUserAccess(ctx, sqlc.GrantContestUserAccessParams{ID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Contest:
+		n, err = r.q.RevokeContestUserAccess(ctx, sqlc.RevokeContestUserAccessParams{ContestID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Team && grant:
+		n, err = r.q.GrantProblemTeamAccess(ctx, sqlc.GrantProblemTeamAccessParams{ID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Team:
+		n, err = r.q.RevokeProblemTeamAccess(ctx, sqlc.RevokeProblemTeamAccessParams{ProblemID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case grant:
+		n, err = r.q.GrantProblemUserAccess(ctx, sqlc.GrantProblemUserAccessParams{ID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	default:
+		n, err = r.q.RevokeProblemUserAccess(ctx, sqlc.RevokeProblemUserAccessParams{ProblemID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	}
+	if err != nil {
+		return dbError("change direct access", err)
+	}
+	if n == 0 {
+		return pkg.ErrConflict
+	}
+	return nil
+}

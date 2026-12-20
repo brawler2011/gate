@@ -2,12 +2,14 @@ import {Avatar, Badge, Container, Group, Stack, Tabs, Text, Title} from "@mantin
 import {IconArrowLeft, IconTrophy, IconUsers} from "@tabler/icons-react";
 import {useLoaderData} from "react-router-dom";
 
+import {DirectAccessButton} from "@/components/orgs/DirectAccessButton";
 import {TeamContestsTab} from "@/components/orgs/TeamContestsTab";
 import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
 import {LinkAnchor} from "@/components/shared";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
 import {api, unwrap} from "@/lib/api";
+import {getOrgPermissions} from "@/lib/permissions";
 import {problemMessage} from "@/lib/problemText";
 import NotFound from "@/pages/NotFoundPage";
 
@@ -31,7 +33,8 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
       message: (error as {message?: string})?.message || response.statusText,
     }
     : null;
-  return {team_id, decoded, error: err, data};
+  const permissions = data?.team.permissions.manage ? await getOrgPermissions(decoded) : null;
+  return {team_id, decoded, error: err, data, permissions};
 }) satisfies LoaderFunction;
 
 const TeamPage = (): ReactNode => {
@@ -65,6 +68,10 @@ const TeamPage = (): ReactNode => {
             <Group gap="sm">
               <Title order={2}>{team.name}</Title>
               <Badge variant="light">Команда</Badge>
+              {loaded.permissions?.manage_members && (
+                <DirectAccessButton team login={decoded} target={team_id} name={team.name}
+                  canRevokeModerator={loaded.permissions.delete} />
+              )}
             </Group>
             {team.description && (
               <Text c="dimmed" size="sm">

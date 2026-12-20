@@ -6,6 +6,7 @@ import React from "react";
 
 import {ContestTeamsManagement} from "@/components/contests/ContestTeamsManagement";
 import {OrgMembersManagement} from "@/components/orgs/OrgMembersManagement";
+import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
 
 import {act, cleanup, fireEvent, renderWithProviders, setupDOMEnvironment, waitFor, within, problemResponse} from "./test-utils";
 
@@ -31,6 +32,32 @@ describe("Production entity management", () => {
     restoreFetch = () => fetch.mockRestore();
     return fetch;
   };
+
+  it("adds the selected username using its ID", async () => {
+    let member = false;
+    mockFetch(async (url, init) => {
+      if (url.pathname === "/users") {
+        return Response.json({users: [{id: "user-id", username: "alice"}]});
+      }
+      if (init?.method === "POST") {
+        member = url.pathname === "/teams/team/members" && url.searchParams.get("user_id") === "user-id";
+        return new Response(null, {status: 200});
+      }
+      return Response.json({
+        members: member ? [{user_id: "user-id", username: "alice", role: "member", permissions: {}}] : [],
+        pagination: {page: 1, page_size: 50, total_items: Number(member), total_pages: 1},
+      });
+    });
+    const view = renderWithProviders(<TeamMembersManagement teamId="team" />);
+    const input = view.getByPlaceholderText("Поиск пользователя...");
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: "ali"}});
+    fireEvent.keyUp(input, {key: "i", code: "KeyI"});
+    fireEvent.click(await view.findByRole("option", {name: "alice"}));
+    expect(view.getByDisplayValue("alice")).toBe(input);
+    fireEvent.click(view.getByRole("button", {name: "Добавить"}));
+    expect(await view.findByText("@alice")).toBeTruthy();
+  });
 
   it.each([false, true])("keeps contest team deletion behavior with failure=%s", async (failure) => {
     let deleted = false;
@@ -83,9 +110,9 @@ describe("Production entity management", () => {
     });
     const view = renderWithProviders(<OrgMembersManagement orgLogin="org" canManageMembers />);
     await waitFor(() => expect(view.getByText("@alice")).toBeTruthy());
-    expect(within(view.getByText("@owner").closest("tr")!).queryByRole("button")).toBeNull();
+    expect(within(view.getByText("@owner").closest("tr")!).queryByRole("button", {name: "Удалить из организации"})).toBeNull();
     await act(async () => {
-      fireEvent.click(within(view.getByText("@alice").closest("tr")!).getByRole("button"));
+      fireEvent.click(within(view.getByText("@alice").closest("tr")!).getByRole("button", {name: "Удалить из организации"}));
     });
     if (failure) {
       await waitFor(() => expect(notification).toHaveBeenCalledWith(expect.objectContaining({message: "Недостаточно прав", color: "red"})));

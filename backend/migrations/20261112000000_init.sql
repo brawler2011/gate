@@ -306,6 +306,16 @@ CREATE INDEX problems_organization_id_idx ON problems USING btree (organization_
 CREATE INDEX problems_visibility_idx ON problems USING btree (visibility);
 CREATE INDEX problems_forked_from_id_idx ON problems USING btree (forked_from_id) WHERE (forked_from_id IS NOT NULL);
 
+CREATE TABLE problem_teams (
+    problem_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    PRIMARY KEY (problem_id, team_id),
+    FOREIGN KEY (problem_id, organization_id) REFERENCES problems(id, organization_id) ON DELETE CASCADE,
+    FOREIGN KEY (team_id, organization_id) REFERENCES teams(id, organization_id) ON DELETE CASCADE
+);
+CREATE INDEX problem_teams_team_id_idx ON problem_teams (team_id);
+
 CREATE TABLE problem_members (
     problem_id uuid NOT NULL,
     user_id uuid NOT NULL,
@@ -1012,6 +1022,9 @@ CREATE CONSTRAINT TRIGGER owner_required AFTER INSERT OR UPDATE OR DELETE ON con
 CREATE VIEW problem_access AS
 SELECT problem_id, user_id, max(role) AS role FROM (
     SELECT problem_id, user_id, role FROM problem_members
+    UNION ALL
+    SELECT pt.problem_id, tm.user_id, 'viewer'::problem_role
+    FROM problem_teams pt JOIN team_members tm ON tm.team_id = pt.team_id
     UNION ALL
     SELECT p.id, om.user_id, CASE om.role WHEN 'owner' THEN 'owner'::problem_role WHEN 'admin' THEN 'admin'::problem_role ELSE 'viewer'::problem_role END
     FROM problems p JOIN organization_members om ON om.organization_id = p.organization_id

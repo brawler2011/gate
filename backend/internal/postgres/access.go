@@ -31,13 +31,13 @@ func (a Access) Actor(ctx context.Context, id uuid.UUID) (accessmodel.User, erro
 		if err != nil {
 			return accessmodel.User{}, dbError("lock access actor", err)
 		}
-		return accessmodel.User{Id: row.ID, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
+		return accessmodel.User{Id: row.ID, Username: row.Username, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
 	}
 	row, err := a.q.GetAccessActor(ctx, id)
 	if err != nil {
 		return accessmodel.User{}, dbError("get access actor", err)
 	}
-	return accessmodel.User{Id: row.ID, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
+	return accessmodel.User{Id: row.ID, Username: row.Username, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
 }
 
 func (a Access) OrganizationFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]access.OrganizationFacts, error) {

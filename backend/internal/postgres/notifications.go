@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"strings"
 	"uuid"
 
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
@@ -108,6 +109,14 @@ func listNotifications(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, f
 
 	notifs := make([]notificationsmodel.Notification, len(rows))
 	for i, row := range rows {
+		data := notificationsmodel.UnmarshalNotificationData(row.Data)
+		if !row.Actionable {
+			data["resolved"] = true
+		}
+		if row.MissingUsername != "" {
+			data["applicant_username"] = row.MissingUsername
+			row.Body = strings.Replace(row.Body, "@ ", "@"+row.MissingUsername+" ", 1)
+		}
 		notifs[i] = notificationsmodel.Notification{
 			ID:        row.ID,
 			UserID:    row.UserID,
@@ -115,7 +124,7 @@ func listNotifications(ctx context.Context, q *sqlc.Queries, userID uuid.UUID, f
 			Title:     row.Title,
 			Body:      row.Body,
 			Link:      row.Link,
-			Data:      notificationsmodel.UnmarshalNotificationData(row.Data),
+			Data:      data,
 			IsRead:    row.IsRead,
 			CreatedAt: row.CreatedAt,
 		}
