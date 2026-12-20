@@ -192,7 +192,7 @@ func ContestEnvelopeDTO(eventType string, event any) ([]byte, error) {
 			return nil, fmt.Errorf("invalid event payload for %s: %T", eventType, event)
 		}
 		payload := observerv1.MessageContestAnnouncementCreated{
-			AuthorId:       &e.AuthorID,
+			AuthorId:       e.AuthorID,
 			AuthorUsername: e.AuthorUsername,
 			Body:           e.Body,
 			ContestId:      e.ContestID,

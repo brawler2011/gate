@@ -210,6 +210,12 @@ func (s *SecurityHandler) HandleBearerAuth(ctx context.Context, operationName co
 	if !ok {
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
+	if key.OrganizationID != nil {
+		switch operationName {
+		case corev1.GetMeOperation, corev1.CreateProblemOperation, corev1.ForkProblemOperation, corev1.StartProblemImportOperation, corev1.GetProblemImportOperation, corev1.CreateContestOperation:
+			return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires a personal account")
+		}
+	}
 	requiredScope, allowed := RequiredAPIKeyScope(operationName)
 	if !allowed {
 		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this endpoint is not available with API key authentication")

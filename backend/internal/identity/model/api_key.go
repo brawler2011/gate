@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
@@ -44,7 +45,7 @@ func ValidAPIKeyScope(scope APIKeyScope) bool {
 
 type APIKey struct {
 	ID                uuid.UUID
-	UserID            uuid.UUID
+	UserID            *uuid.UUID
 	OrganizationID    *uuid.UUID
 	CreatedByUserID   *uuid.UUID
 	CreatedByUsername *string
@@ -59,6 +60,16 @@ type APIKey struct {
 
 func (k APIKey) HasScope(scope APIKeyScope) bool {
 	return slices.Contains(k.Scopes, scope)
+}
+
+func (k APIKey) OrganizationActor() accessmodel.User {
+	return accessmodel.User{OrganizationKey: &accessmodel.OrganizationKey{
+		ID: k.ID, OrganizationID: *k.OrganizationID,
+		ProblemsRead: k.HasScope(APIKeyScopeProblemsRead), ProblemsWrite: k.HasScope(APIKeyScopeProblemsWrite),
+		ContestsRead: k.HasScope(APIKeyScopeContestsRead), ContestsWrite: k.HasScope(APIKeyScopeContestsWrite),
+		Moderate: k.HasScope(APIKeyScopeContestsModerate), SubmissionsRead: k.HasScope(APIKeyScopeSubmissionsRead),
+		OrganizationsRead: k.HasScope(APIKeyScopeOrganizationsRead),
+	}}
 }
 
 func (k APIKey) IsActive(now time.Time) bool {
@@ -100,7 +111,7 @@ func (in *CreateAPIKeyInput) NormalizeAndValidate() error {
 
 type CreateAPIKeyParams struct {
 	ID              uuid.UUID
-	UserID          uuid.UUID
+	UserID          *uuid.UUID
 	OrganizationID  *uuid.UUID
 	CreatedByUserID *uuid.UUID
 	Name            string

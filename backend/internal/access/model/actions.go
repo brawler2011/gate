@@ -7,6 +7,7 @@ const (
 	OrganizationListMembers   OrganizationAction = "list_members"
 	OrganizationCreate        OrganizationAction = "create"
 	OrganizationInvite        OrganizationAction = "invite"
+	OrganizationListShares    OrganizationAction = "list_shares"
 	OrganizationManage        OrganizationAction = "manage"
 	OrganizationManageMembers OrganizationAction = "manage_members"
 	OrganizationDelete        OrganizationAction = "delete"
@@ -27,12 +28,13 @@ const (
 type ProblemAction string
 
 const (
-	ProblemView   ProblemAction = "view"
-	ProblemUse    ProblemAction = "use"
-	ProblemRead   ProblemAction = "read"
-	ProblemEdit   ProblemAction = "edit"
-	ProblemManage ProblemAction = "manage"
-	ProblemDelete ProblemAction = "delete"
+	ProblemView        ProblemAction = "view"
+	ProblemUse         ProblemAction = "use"
+	ProblemRead        ProblemAction = "read"
+	ProblemEdit        ProblemAction = "edit"
+	ProblemListMembers ProblemAction = "list_members"
+	ProblemManage      ProblemAction = "manage"
+	ProblemDelete      ProblemAction = "delete"
 )
 
 type ContestAction string
@@ -42,6 +44,7 @@ const (
 	ContestViewProblems       ContestAction = "view_problems"
 	ContestViewStatements     ContestAction = "view_statements"
 	ContestViewTutorials      ContestAction = "view_tutorials"
+	ContestModerate           ContestAction = "moderate"
 	ContestManage             ContestAction = "manage"
 	ContestDelete             ContestAction = "delete"
 	ContestViewScoreboard     ContestAction = "view_scoreboard"

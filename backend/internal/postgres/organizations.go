@@ -107,7 +107,14 @@ func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organ
 		search = filter.Search
 	}
 
-	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{
+	var orgID *uuid.UUID
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		if !k.OrganizationsRead {
+			return nil, 0, pkg.ErrForbidden
+		}
+		orgID = &k.OrganizationID
+	}
+	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: orgID,
 		Column1: search,
 		Limit:   filter.PageSize,
 		Offset:  Offset(filter.Page, filter.PageSize),
@@ -116,7 +123,7 @@ func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organ
 		return nil, 0, dbError("list organizations", err)
 	}
 
-	count, err := r.q.CountOrganizations(ctx, search)
+	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: orgID, Column1: search})
 	if err != nil {
 		return nil, 0, dbError("count organizations", err)
 	}

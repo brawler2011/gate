@@ -86,6 +86,9 @@ func tool[T any](server *sdk.Server, scope identity.APIKeyScope, name, descripti
 	}
 	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description + " Requires " + string(scope) + ".", InputSchema: schema}, func(ctx context.Context, req *sdk.CallToolRequest, in T) (*sdk.CallToolResult, result, error) {
 		key, ok := middleware.GetAPIKey(ctx)
+		if key.OrganizationID != nil && (name == "create_problem" || name == "create_contest") {
+			return nil, nil, fmt.Errorf("creation requires a personal API key")
+		}
 		if !ok || !key.HasScope(scope) {
 			return nil, nil, fmt.Errorf("use an API key with the %s scope", scope)
 		}

@@ -25,15 +25,26 @@ func (r *APIKeysRepo) GetAPIKeyByHash(ctx context.Context, keyHash string) (iden
 	if err != nil {
 		return identitymodel.APIKey{}, accessmodel.User{}, dbError("get api key by hash", err)
 	}
-	return mapAPIKey(row.ApiKey, nil), mapUserToModel(row.User), nil
+	return r.resolveActor(ctx, mapAPIKey(row, nil))
 }
 
-func (r *APIKeysRepo) GetAPIKeyByIDWithUser(ctx context.Context, id uuid.UUID) (identitymodel.APIKey, accessmodel.User, error) {
-	row, err := r.queries.GetAPIKeyByIDWithUser(ctx, id)
+func (r *APIKeysRepo) GetAPIKeyByIDWithActor(ctx context.Context, id uuid.UUID) (identitymodel.APIKey, accessmodel.User, error) {
+	row, err := r.queries.GetAPIKeyByID(ctx, id)
 	if err != nil {
 		return identitymodel.APIKey{}, accessmodel.User{}, dbError("get api key by id", err)
 	}
-	return mapAPIKey(row.ApiKey, nil), mapUserToModel(row.User), nil
+	return r.resolveActor(ctx, mapAPIKey(row, nil))
+}
+
+func (r *APIKeysRepo) resolveActor(ctx context.Context, key identitymodel.APIKey) (identitymodel.APIKey, accessmodel.User, error) {
+	if key.OrganizationID != nil {
+		return key, key.OrganizationActor(), nil
+	}
+	user, err := r.queries.GetUserById(ctx, *key.UserID)
+	if err != nil {
+		return identitymodel.APIKey{}, accessmodel.User{}, dbError("load API key user", err)
+	}
+	return key, mapUserToModel(user), nil
 }
 
 func (r *APIKeysRepo) TouchAPIKeyLastUsed(ctx context.Context, id uuid.UUID) error {
@@ -132,31 +143,12 @@ func (s *apiKeyTxStore) GetUserById(ctx context.Context, id uuid.UUID) (accessmo
 	return mapUserToModel(u), nil
 }
 
-func (s *apiKeyTxStore) CreateBotUser(ctx context.Context, id uuid.UUID, username string) error {
-	if err := s.q.CreateBotUser(ctx, sqlc.CreateBotUserParams{ID: id, Username: username}); err != nil {
-		return dbError("create bot user", err)
-	}
-	return nil
-}
-
 func (s *apiKeyTxStore) GetOrganizationIDByLogin(ctx context.Context, login string) (uuid.UUID, error) {
 	org, err := s.q.GetOrganizationByLogin(ctx, login)
 	if err != nil {
 		return uuid.Nil(), dbError("get organization by login", err)
 	}
 	return org.ID, nil
-}
-
-func (s *apiKeyTxStore) AddOrganizationMember(ctx context.Context, orgID, userID uuid.UUID, role accessmodel.OrganizationRole) error {
-	err := s.q.AddOrganizationMember(ctx, sqlc.AddOrganizationMemberParams{
-		OrganizationID: orgID,
-		UserID:         userID,
-		Role:           role,
-	})
-	if err != nil {
-		return dbError("add organization bot member", err)
-	}
-	return nil
 }
 
 func (s *apiKeyTxStore) CountActivePersonalAPIKeys(ctx context.Context, userID uuid.UUID) (int32, error) {
@@ -231,4 +223,12 @@ func mapAPIKey(row sqlc.ApiKey, createdByUsername *string) identitymodel.APIKey 
 		RevokedAt:         row.RevokedAt,
 		CreatedAt:         row.CreatedAt,
 	}
+}
+
+// auditActor stores the key itself for organization actions, never its issuer.
+func auditActor(ctx context.Context, userID uuid.UUID) (user, key *uuid.UUID) {
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		return nil, &k.ID
+	}
+	return &userID, nil
 }

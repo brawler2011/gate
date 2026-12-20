@@ -13,7 +13,7 @@ type ContestAnnouncement struct {
 	ProblemID      *uuid.UUID `json:"problem_id,omitempty"`
 	ProblemTitle   *string    `json:"problem_title,omitempty"`
 	ProblemLetter  *string    `json:"problem_letter,omitempty"`
-	AuthorID       uuid.UUID  `json:"author_id"`
+	AuthorID       *uuid.UUID `json:"author_id,omitempty"`
 	AuthorUsername string     `json:"author_username"`
 	Title          string     `json:"title"`
 	Body           string     `json:"body"`
@@ -39,7 +39,7 @@ type ContestAnnouncementCreatedEvent struct {
 	ProblemID      *uuid.UUID `json:"problem_id,omitempty"`
 	ProblemTitle   *string    `json:"problem_title,omitempty"`
 	ProblemLetter  *string    `json:"problem_letter,omitempty"`
-	AuthorID       uuid.UUID  `json:"author_id"`
+	AuthorID       *uuid.UUID `json:"author_id,omitempty"`
 	AuthorUsername string     `json:"author_username"`
 	Title          string     `json:"title"`
 	Body           string     `json:"body"`

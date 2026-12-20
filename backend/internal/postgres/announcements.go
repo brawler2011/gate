@@ -26,13 +26,14 @@ func NewAnnouncementsRepo(pool *pgxpool.Pool) *AnnouncementsRepo {
 
 func (r *AnnouncementsRepo) CreateAnnouncement(ctx context.Context, authorID uuid.UUID, input *contestsmodel.CreateContestAnnouncementInput) (*contestsmodel.ContestAnnouncement, error) {
 	id := uuid.New()
+	user, key := auditActor(ctx, authorID)
 	row, err := r.queries.CreateContestAnnouncement(ctx, sqlc.CreateContestAnnouncementParams{
 		ID:        id,
 		ContestID: input.ContestID,
 		ProblemID: input.ProblemID,
-		AuthorID:  authorID,
-		Title:     input.Title,
-		Body:      input.Body,
+		AuthorID:  user, AuthorKeyID: key,
+		Title: input.Title,
+		Body:  input.Body,
 	})
 	if err != nil {
 		return nil, dbError("create contest announcement in db", err)

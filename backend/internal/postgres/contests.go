@@ -178,6 +178,13 @@ func (r *ContestsRepo) listScopedContests(ctx context.Context, params sqlc.Scope
 	if params.ViewerID, params.All, err = (Access{q: r.queries}).visibility(ctx); err != nil {
 		return nil, err
 	}
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		if !k.ContestsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
+			return nil, pkg.ErrForbidden
+		}
+		params.OrganizationID = &k.OrganizationID
+		params.All = true
+	}
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(page)-1)*int64(size), size, func(q *sqlc.Queries, offset int64, size int32) ([]contestsmodel.Contest, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeContests(ctx, params)

@@ -36,6 +36,9 @@ func (uc *DraftUseCase) uploadImport(ctx context.Context, org uuid.UUID, plan *d
 
 // creationOrg defaults to the user's first organization.
 func (uc *DraftUseCase) creationOrg(ctx context.Context, user, org uuid.UUID) (uuid.UUID, error) {
+	if accessmodel.UserFromContext(ctx).OrganizationKey != nil {
+		return uuid.Nil(), pkg.ErrForbidden
+	}
 	if org != uuid.Nil() {
 		return org, nil
 	}

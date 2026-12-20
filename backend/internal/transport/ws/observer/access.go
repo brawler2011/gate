@@ -41,7 +41,7 @@ func (s *Observer) loadContestAccess(ctx context.Context, contestID uuid.UUID) (
 }
 
 func contestAudience(a access.ContestAccess) access.ContestAudience {
-	if a.Can(accessmodel.ContestManage) {
+	if a.Actor.OrganizationKey != nil || a.Can(accessmodel.ContestManage) {
 		return access.AudienceManagers
 	}
 	if a.Participates() {
@@ -129,7 +129,7 @@ func (s *Observer) validate(ctx context.Context, grant *grant) error {
 		if err != nil {
 			return err
 		}
-		if user.Id != actor.Id || user.Role != actor.Role {
+		if user.Id != actor.Id || user.Role != actor.Role || !sameOrganizationKey(user.OrganizationKey, actor.OrganizationKey) {
 			return pkg.ErrUnauthenticated
 		}
 		grant.expires = expires
@@ -158,4 +158,11 @@ func writeEvent(conn websocketConnection, payload []byte) error {
 		return fmt.Errorf("write observer event: %w", err)
 	}
 	return nil
+}
+
+func sameOrganizationKey(a, b *accessmodel.OrganizationKey) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

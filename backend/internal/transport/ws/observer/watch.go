@@ -33,7 +33,10 @@ func (s *Observer) watch(ctx context.Context, contest *uuid.UUID) (*grant, func(
 	if session, err := middleware.GetSession(ctx); err == nil {
 		targets = append(targets, "user:"+session.UserID.String(), "session:"+session.ID.String())
 	} else if key, ok := middleware.GetAPIKey(ctx); ok {
-		targets = append(targets, "user:"+key.UserID.String(), "api_key:"+key.ID.String())
+		targets = append(targets, "api_key:"+key.ID.String())
+		if key.UserID != nil {
+			targets = append(targets, "user:"+key.UserID.String())
+		}
 	}
 	if contest != nil {
 		targets = append(targets, "contest:"+contest.String())

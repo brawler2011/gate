@@ -48,7 +48,7 @@ func (uc *ContestsUseCase) GetContestScoreboardSnapshot(ctx context.Context, con
 		}
 		return nil, pkg.ErrForbidden
 	}
-	if unfrozen && !a.Can(accessmodel.ContestManage) {
+	if unfrozen && !a.Can(accessmodel.ContestManage) && a.Actor.OrganizationKey == nil {
 		return nil, pkg.ErrForbidden
 	}
 	now := accessmodel.ReadTime(ctx)
@@ -71,6 +71,6 @@ func (uc *ContestsUseCase) GetContestScoreboardSnapshot(ctx context.Context, con
 	return &contestsmodel.ScoreboardSnapshot{
 		Response: snap.Response,
 		ETag:     snap.ETag,
-		Public:   a.Actor.Id == uuid.Nil() && a.Facts.Contest.Visibility == contestsmodel.ContestVisibilityPublic && !unfrozen && replay == nil,
+		Public:   a.Actor.IsGuest() && a.Facts.Contest.Visibility == contestsmodel.ContestVisibilityPublic && !unfrozen && replay == nil,
 	}, nil
 }

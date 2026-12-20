@@ -380,3 +380,33 @@ func TestEventAudienceSeparatesAuthorFeedback(t *testing.T) {
 		}
 	}
 }
+
+func TestOrganizationKeyScopes(t *testing.T) {
+	org := uuid.New()
+	key := &m.OrganizationKey{ID: uuid.New(), OrganizationID: org, OrganizationsRead: true, ProblemsRead: true, ContestsRead: true}
+	actor := m.User{OrganizationKey: key}
+	organization := access.OrganizationAccess{Actor: actor, Facts: access.OrganizationFacts{ID: org}}
+	problem := access.ProblemAccess{Actor: actor, Facts: access.ProblemFacts{OrganizationID: org, Public: true}}
+	contest := access.ContestAccess{Actor: actor, Facts: access.ContestFacts{Contest: cm.Contest{OrganizationID: org, Visibility: cm.ContestVisibilityPublic}}}
+	if !organization.Can(m.OrganizationListMembers) || !problem.Can(m.ProblemRead) || !contest.Can(m.ContestViewScoreboard) {
+		t.Fatal("read scopes must grant access within the organization")
+	}
+	if organization.Can(m.OrganizationManage) || organization.Can(m.OrganizationCreate) || problem.Can(m.ProblemEdit) || contest.Can(m.ContestManage) || contest.Can(m.ContestModerate) || contest.Submission(access.SubmissionOther, false).Open {
+		t.Fatal("read scopes granted additional privileges")
+	}
+	key.Moderate = true
+	if !contest.Can(m.ContestModerate) || contest.Can(m.ContestManage) || contest.ChangeMember(uuid.New(), m.ContestOwner, "") == nil {
+		t.Fatal("moderation must not grant contest management or owner changes")
+	}
+	key.ProblemsWrite, key.ContestsWrite, key.SubmissionsRead = true, true, true
+	if !problem.Can(m.ProblemEdit) || !contest.Can(m.ContestManage) || !contest.Submission(access.SubmissionOther, false).Open {
+		t.Fatal("missing explicit grants")
+	}
+	if organization.Can(m.OrganizationCreate) || contest.Can(m.ContestDelete) || contest.Can(m.ContestSubmit) || contest.Participates() || problem.Can(m.ProblemManage) || problem.Can(m.ProblemDelete) {
+		t.Fatal("a key cannot create, own or compete")
+	}
+	key.OrganizationID = uuid.New()
+	if organization.Can(m.OrganizationView) || problem.Can(m.ProblemView) || contest.Can(m.ContestView) || contest.Submission(access.SubmissionOther, false).Open {
+		t.Fatal("key reached a public resource outside its organization")
+	}
+}

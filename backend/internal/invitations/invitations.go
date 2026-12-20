@@ -177,6 +177,9 @@ func invite(ctx context.Context, tx TxStore, input NewInvitation) (Invitation, *
 		n.Type = notificationsmodel.NotificationTypeContestInvitation
 		n.Title = fmt.Sprintf("Приглашение на контест %s", inv.Target.ContestTitle)
 		n.Body = fmt.Sprintf("Пользователь @%s пригласил вас участвовать в контесте %s", inv.InviterUsername, inv.Target.ContestTitle)
+		if inv.InviterUsername == "" {
+			n.Body = fmt.Sprintf("Организация %s приглашает вас участвовать в контесте %s", inv.Target.OrganizationName, inv.Target.ContestTitle)
+		}
 		n.Data["contest_login"] = inv.Target.ContestLogin
 		n.Data["contest_title"] = inv.Target.ContestTitle
 	} else {

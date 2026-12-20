@@ -112,7 +112,6 @@ CREATE TABLE users (
     claimed_by_user_id uuid,
     claimed_at timestamptz,
     is_email_verified boolean DEFAULT false NOT NULL,
-    is_bot boolean DEFAULT false NOT NULL,
     CONSTRAINT users_username_check CHECK ((length((username)::text) > 0)),
     CONSTRAINT users_avatar_url_check CHECK ((avatar_url IS NULL OR avatar_url <> ''::text)),
     CONSTRAINT users_pkey PRIMARY KEY (id),
@@ -121,7 +120,6 @@ CREATE TABLE users (
 CREATE INDEX users_claimed_by_user_id_idx ON users USING btree (claimed_by_user_id);
 CREATE UNIQUE INDEX users_email_idx ON users USING btree (email) WHERE (email IS NOT NULL);
 CREATE INDEX users_expires_at_idx ON users USING btree (expires_at);
-CREATE INDEX users_is_bot_idx ON users USING btree (is_bot) WHERE (is_bot = true);
 CREATE INDEX users_role_idx ON users USING btree (role);
 CREATE UNIQUE INDEX users_username_lower_idx ON users USING btree (lower((username)::text));
 CREATE INDEX users_username_trgm_idx ON users USING gin (lower((username)::text) gin_trgm_ops);
@@ -175,7 +173,8 @@ CREATE INDEX organizations_name_trgm_idx ON organizations USING gin (name gin_tr
 
 CREATE TABLE api_keys (
     id uuid NOT NULL,
-    user_id uuid NOT NULL,
+    user_id uuid,
+    CONSTRAINT api_keys_principal_check CHECK (num_nonnulls(user_id, organization_id) = 1),
     organization_id uuid,
     created_by_user_id uuid,
     name varchar(100) NOT NULL,
@@ -758,7 +757,8 @@ CREATE TABLE invitations (
     role text NOT NULL,
     user_id uuid,
     token text,
-    inviter_id uuid NOT NULL,
+    inviter_id uuid,
+    inviter_key_id uuid REFERENCES api_keys(id) ON DELETE SET NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
     CONSTRAINT invitations_target_check CHECK ((num_nonnulls(organization_id, team_id, contest_id) = 1)),
     CONSTRAINT invitations_kind_check CHECK ((num_nonnulls(user_id, token) = 1)),
@@ -780,7 +780,8 @@ CREATE TABLE contest_announcements (
     id uuid DEFAULT uuidv7() NOT NULL,
     contest_id uuid NOT NULL,
     problem_id uuid,
-    author_id uuid NOT NULL,
+    author_id uuid,
+    author_key_id uuid REFERENCES api_keys(id) ON DELETE SET NULL,
     title text NOT NULL,
     body text NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,

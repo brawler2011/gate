@@ -20,7 +20,7 @@ import (
 
 type APIKeysRepo interface {
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (identitymodel.APIKey, accessmodel.User, error)
-	GetAPIKeyByIDWithUser(ctx context.Context, id uuid.UUID) (identitymodel.APIKey, accessmodel.User, error)
+	GetAPIKeyByIDWithActor(ctx context.Context, id uuid.UUID) (identitymodel.APIKey, accessmodel.User, error)
 	TouchAPIKeyLastUsed(ctx context.Context, id uuid.UUID) error
 	ListPersonalAPIKeys(ctx context.Context, userID uuid.UUID) ([]identitymodel.APIKey, error)
 	ListOrganizationAPIKeys(ctx context.Context, orgID uuid.UUID) ([]identitymodel.APIKey, error)
@@ -30,9 +30,7 @@ type APIKeyTxStore interface {
 	Access() access.Loader
 	LockUser(ctx context.Context, id uuid.UUID) error
 	GetUserById(ctx context.Context, id uuid.UUID) (accessmodel.User, error)
-	CreateBotUser(ctx context.Context, id uuid.UUID, username string) error
 	GetOrganizationIDByLogin(ctx context.Context, login string) (uuid.UUID, error)
-	AddOrganizationMember(ctx context.Context, orgID, userID uuid.UUID, role accessmodel.OrganizationRole) error
 	CountActivePersonalAPIKeys(ctx context.Context, userID uuid.UUID) (int32, error)
 	CountActiveOrganizationAPIKeys(ctx context.Context, orgID uuid.UUID) (int32, error)
 	CreateAPIKey(ctx context.Context, params identitymodel.CreateAPIKeyParams) (identitymodel.APIKey, error)
@@ -106,7 +104,7 @@ func (uc *APIKeysUseCase) AuthenticateAPIKey(ctx context.Context, rawToken strin
 }
 
 func (uc *APIKeysUseCase) ValidateAPIKey(ctx context.Context, keyID uuid.UUID) (accessmodel.User, time.Time, error) {
-	key, user, err := uc.repo.GetAPIKeyByIDWithUser(ctx, keyID)
+	key, user, err := uc.repo.GetAPIKeyByIDWithActor(ctx, keyID)
 	if err != nil {
 		if errors.Is(err, pkg.ErrNotFound) {
 			return accessmodel.User{}, time.Time{}, pkg.ErrUnauthenticated
@@ -128,7 +126,7 @@ func (uc *APIKeysUseCase) ListPersonalAPIKeys(ctx context.Context) ([]identitymo
 	if actor.IsExpired() {
 		return nil, pkg.ErrUnauthenticated
 	}
-	if actor.IsTemporary() || actor.IsBot {
+	if actor.IsTemporary() || actor.OrganizationKey != nil {
 		return nil, pkg.Wrap(pkg.ErrForbidden, nil, "this account cannot manage personal API keys")
 	}
 	return uc.repo.ListPersonalAPIKeys(ctx, actor.Id)
@@ -161,7 +159,7 @@ func (uc *APIKeysUseCase) CreatePersonalAPIKey(ctx context.Context, input identi
 		if current.IsExpired() {
 			return pkg.ErrUnauthenticated
 		}
-		if current.IsTemporary() || current.IsBot {
+		if current.IsTemporary() {
 			return pkg.Wrap(pkg.ErrForbidden, nil, "this account cannot create personal API keys")
 		}
 		activeCount, err := store.CountActivePersonalAPIKeys(ctx, current.Id)
@@ -173,7 +171,7 @@ func (uc *APIKeysUseCase) CreatePersonalAPIKey(ctx context.Context, input identi
 		}
 		key, err := store.CreateAPIKey(ctx, identitymodel.CreateAPIKeyParams{
 			ID:              uuid.New(),
-			UserID:          current.Id,
+			UserID:          &current.Id,
 			CreatedByUserID: &current.Id,
 			Name:            input.Name,
 			Prefix:          prefix,
@@ -215,7 +213,7 @@ func (uc *APIKeysUseCase) RevokePersonalAPIKey(ctx context.Context, keyID uuid.U
 		if err != nil {
 			return err
 		}
-		if key.OrganizationID != nil || key.UserID != current.Id {
+		if key.OrganizationID != nil || key.UserID == nil || *key.UserID != current.Id {
 			return pkg.ErrNotFound
 		}
 		return store.RevokeAPIKey(ctx, keyID)
@@ -262,23 +260,8 @@ func (uc *APIKeysUseCase) CreateOrganizationAPIKey(ctx context.Context, orgLogin
 			return pkg.Wrap(pkg.ErrConflict, nil, fmt.Sprintf("maximum number of active organization API keys (%d) reached", identitymodel.MaxActiveAPIKeys))
 		}
 
-		// Provision an isolated bot user scoped exclusively to this organization.
-		botID := uuid.New()
-		botUsername := "bot_" + strings.ReplaceAll(botID.String(), "-", "")[:16]
-		if err := store.CreateBotUser(ctx, botID, botUsername); err != nil {
-			return err
-		}
-		if err := store.AddOrganizationMember(ctx, orgID, botID, accessmodel.OrganizationAdmin); err != nil {
-			return err
-		}
-
-		creator, err := store.GetUserById(ctx, auth.Actor.Id)
-		if err != nil {
-			return err
-		}
 		key, err := store.CreateAPIKey(ctx, identitymodel.CreateAPIKeyParams{
 			ID:              uuid.New(),
-			UserID:          botID,
 			OrganizationID:  &orgID,
 			CreatedByUserID: &auth.Actor.Id,
 			Name:            input.Name,
@@ -290,7 +273,7 @@ func (uc *APIKeysUseCase) CreateOrganizationAPIKey(ctx context.Context, orgLogin
 		if err != nil {
 			return err
 		}
-		username := creator.Username
+		username := auth.Actor.Username
 		key.CreatedByUsername = &username
 		created = key
 		return nil

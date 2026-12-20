@@ -52,12 +52,13 @@ func (r *InvitationsRepo) OrganizationID(ctx context.Context, login string) (uui
 
 func (r *InvitationsRepo) CreateInvitation(ctx context.Context, input invitations.NewInvitation) (uuid.UUID, error) {
 	org, _, contest := targetColumns(input.Target)
+	user, key := auditActor(ctx, input.InviterID)
 	id, err := r.q.CreateInvitation(ctx, sqlc.CreateInvitationParams{
 		OrganizationID: org,
 		ContestID:      contest,
 		Role:           input.Role,
 		UserID:         &input.UserID,
-		InviterID:      input.InviterID,
+		InviterID:      user, InviterKeyID: key,
 	})
 	return id, dbError("create invitation", err)
 }
@@ -142,7 +143,8 @@ func (r *InvitationsRepo) SetJoinLink(ctx context.Context, target invitations.Ta
 	if target.Kind == invitations.KindContest {
 		role = string(accessmodel.ContestParticipant)
 	}
-	return dbError("set join link", r.q.SetJoinLink(ctx, sqlc.SetJoinLinkParams{TeamID: team, ContestID: contest, Role: role, Token: token, InviterID: inviterID}))
+	user, key := auditActor(ctx, inviterID)
+	return dbError("set join link", r.q.SetJoinLink(ctx, sqlc.SetJoinLinkParams{TeamID: team, ContestID: contest, Role: role, Token: token, InviterID: user, InviterKeyID: key}))
 }
 
 func (r *InvitationsRepo) DeleteJoinLink(ctx context.Context, target invitations.Target) error {

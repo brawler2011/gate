@@ -9384,7 +9384,6 @@ components:
       required:
         - id
         - contest_id
-        - author_id
         - author_username
         - title
         - body

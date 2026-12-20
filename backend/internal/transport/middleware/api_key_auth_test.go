@@ -86,7 +86,7 @@ func TestAPIKeySecurityEnforcement(t *testing.T) {
 	user := accessmodel.User{Id: uuid.New(), Username: "teacher", Role: accessmodel.UserRoleUser}
 	key := identitymodel.APIKey{
 		ID:        uuid.New(),
-		UserID:    user.Id,
+		UserID:    &user.Id,
 		Name:      "Monitor bot",
 		Prefix:    "gate_a1b2c3d4",
 		Scopes:    []identitymodel.APIKeyScope{identitymodel.APIKeyScopeContestsRead},

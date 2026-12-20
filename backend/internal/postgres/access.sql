@@ -9,6 +9,12 @@ SELECT id, username, role, expires_at FROM users
 WHERE id = $1 AND (expires_at IS NULL OR expires_at > now())
 FOR SHARE;
 
+-- name: LockOrganizationKey :one
+SELECT id FROM api_keys
+WHERE id = @id::uuid AND organization_id = @organization_id::uuid
+  AND revoked_at IS NULL AND expires_at > now()
+FOR SHARE;
+
 -- name: LoadOrganizationAccess :many
 SELECT o.id, o.join_policy, COALESCE(om.role::text, '')::text AS role
 FROM organizations o

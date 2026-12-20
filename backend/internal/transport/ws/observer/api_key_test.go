@@ -40,22 +40,22 @@ func (s *apiKeyStub) ValidateAPIKey(_ context.Context, keyID uuid.UUID) (accessm
 }
 
 func TestWebSocketAPIKeyScopeAndRevocation(t *testing.T) {
-	botUser := accessmodel.User{Id: uuid.New(), Username: "bot_1234", Role: accessmodel.UserRoleUser, IsBot: true}
+	orgID := uuid.New()
 	key := identitymodel.APIKey{
-		ID:        uuid.New(),
-		UserID:    botUser.Id,
-		Name:      "Monitor bot",
-		Prefix:    "gate_test",
-		Scopes:    []identitymodel.APIKeyScope{identitymodel.APIKeyScopeContestsRead},
-		ExpiresAt: time.Now().Add(time.Hour),
+		ID:             uuid.New(),
+		OrganizationID: &orgID,
+		Name:           "Monitor bot",
+		Prefix:         "gate_test",
+		Scopes:         []identitymodel.APIKeyScope{identitymodel.APIKeyScopeContestsRead},
+		ExpiresAt:      time.Now().Add(time.Hour),
 	}
-	keyStub := &apiKeyStub{key: key, user: botUser}
+	keyStub := &apiKeyStub{key: key, user: key.OrganizationActor()}
 	accessS := &accessStub{
-		user: botUser,
-		role: accessmodel.ContestModerator,
+		user: key.OrganizationActor(),
+
 		contest: contestsmodel.Contest{
 			ID:             uuid.New(),
-			OrganizationID: uuid.New(),
+			OrganizationID: orgID,
 			Visibility:     contestsmodel.ContestVisibilityPrivate,
 		},
 	}

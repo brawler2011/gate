@@ -45,6 +45,7 @@ type ScopeOption = {
   value: ApiKeyScope;
   label: string;
   description: string;
+  organizationDescription?: string;
 };
 
 const SCOPE_OPTIONS: readonly ScopeOption[] = [
@@ -56,6 +57,7 @@ const SCOPE_OPTIONS: readonly ScopeOption[] = [
   {
     value: "contests:write",
     label: "contests:write",
+    organizationDescription: "Настройка существующих контестов, объявления и ответы",
     description: "Создание и настройка контестов, задач, объявлений и ответов",
   },
   {
@@ -76,6 +78,7 @@ const SCOPE_OPTIONS: readonly ScopeOption[] = [
   {
     value: "problems:write",
     label: "problems:write",
+    organizationDescription: "Редактирование существующих задач, черновики и сборки",
     description: "Разработка задач в мастерской (CLI, MCP, черновики, сборки, /ws/imports)",
   },
   {
@@ -320,7 +323,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
           </Title>
           <Text c="dimmed" size="sm" mt={4}>
             {isOrg
-              ? "Сервисные ключи для ботов и автоматизации организации. Действуют только внутри этой организации и не зависят от создавшего их администратора."
+              ? "Ключ действует только в этой организации. Для создания задач и контестов нужен личный ключ."
               : "Ключи для CLI, MCP и личных скриптов. Действуют с вашими правами, ограниченными выбранными скоупами."}
           </Text>
           <Anchor href="/api/docs" target="_blank" rel="noreferrer" size="sm" mt={4} display="inline-flex" style={{alignItems: "center", gap: 4}}>
@@ -475,7 +478,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
                     <Group gap={8}>
                       <Code>{opt.label}</Code>
                       <Text size="xs" c="dimmed">
-                        {opt.description}
+                        {isOrg ? (opt.organizationDescription ?? opt.description) : opt.description}
                       </Text>
                     </Group>
                   }

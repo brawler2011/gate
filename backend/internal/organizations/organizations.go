@@ -625,7 +625,7 @@ func (uc *OrganizationsUseCase) ListProblemShares(ctx context.Context, orgLogin 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationManage); err != nil {
+	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationListShares); err != nil {
 		return nil, err
 	}
 	return uc.repo.ListProblemShares(ctx, org.ID)

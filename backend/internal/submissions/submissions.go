@@ -239,7 +239,7 @@ func (uc *SubmissionsUseCase) SetSubmissionBlocked(ctx context.Context, submissi
 		_, err := uc.RejudgeSubmissions(ctx, submissionsmodel.RejudgeFilter{ContestID: contestID, SubmissionID: &submissionID})
 		return err
 	}
-	return access.WithinContest(ctx, uc.transactor, contestID, accessmodel.ContestManage, func(tx SubmissionTxStore, _ access.ContestAccess) error {
+	return access.WithinContest(ctx, uc.transactor, contestID, accessmodel.ContestModerate, func(tx SubmissionTxStore, _ access.ContestAccess) error {
 		if err := tx.BlockSubmission(ctx, submissionID, reason); err != nil {
 			return err
 		}
@@ -266,7 +266,7 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 		if !a.Can(action) {
 			return nil, pkg.ErrForbidden
 		}
-		if filter.State != nil && !a.Can(accessmodel.ContestManage) {
+		if filter.State != nil && !a.Can(accessmodel.ContestManage) && user.OrganizationKey == nil {
 			if !ownOnly && a.Facts.Contest.IsFrozenAt(a.Facts.Now) {
 				return nil, pkg.Wrap(pkg.ErrScoreboardFrozen, nil, "state filter is unavailable during freeze")
 			}
@@ -310,7 +310,7 @@ func (uc *SubmissionsUseCase) RejudgeSubmissions(ctx context.Context, filter sub
 	var rejudgedCount int
 	var rejudgedIDs []uuid.UUID
 
-	err := access.WithinContest(ctx, uc.transactor, filter.ContestID, accessmodel.ContestManage, func(tx SubmissionTxStore, _ access.ContestAccess) error {
+	err := access.WithinContest(ctx, uc.transactor, filter.ContestID, accessmodel.ContestModerate, func(tx SubmissionTxStore, _ access.ContestAccess) error {
 		if filter.SubmissionID != nil && *filter.SubmissionID != uuid.Nil() {
 			sub, err := tx.GetSubmission(ctx, *filter.SubmissionID)
 			if err != nil {

@@ -177,7 +177,7 @@ func (r *ClarificationsRepo) AnswerClarification(ctx context.Context, id, contes
 	if answer != "" {
 		ansPtr = &answer
 	}
-	ansByPtr := &answeredBy
+	ansByPtr, _ := auditActor(ctx, answeredBy)
 
 	_, err := r.queries.AnswerContestClarification(ctx, sqlc.AnswerContestClarificationParams{
 		Answer:     ansPtr,
