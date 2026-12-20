@@ -3,9 +3,10 @@ WITH hits AS MATERIALIZED (
  SELECT problem_id, pdb.score(problem_id)::real AS score
  FROM problem_drafts
  WHERE sqlc.arg(search)::text <> '' AND (
-   title ||| sqlc.arg(search)::text::pdb.boost(6)
-   OR search_titles ||| sqlc.arg(search)::text::pdb.boost(6)
-   OR search_body &&& sqlc.arg(search)::text)
+   title &&& sqlc.arg(search)::text::pdb.boost(6)
+   OR search_titles &&& sqlc.arg(search)::text::pdb.boost(6)
+   OR search_body &&& sqlc.arg(search)::text::pdb.boost(2)
+   OR search_body ||| sqlc.arg(related_terms)::text)
 )
 SELECT sqlc.embed(p), o.login AS org_login, count(*) OVER () AS total_items,
  CASE WHEN a.role IS NOT NULL OR sqlc.arg('all')::boolean THEN
@@ -51,9 +52,13 @@ ORDER BY (sqlc.arg(search)::text <> '' AND (
       ((a.role IS NOT NULL OR sqlc.arg('all')::boolean)
        AND lower(concat_ws(' ', d.content->'origin'->>'name', d.content->'origin'->>'id'))=lower(sqlc.arg(search)))
     )) DESC,
-    CASE WHEN a.role IS NOT NULL OR sqlc.arg('all')::boolean THEN
+    CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (a.role IS NOT NULL OR sqlc.arg('all')::boolean) THEN
       (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE tag.id=ANY(d.search_tags)) ELSE 0 END DESC,
+    CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (a.role IS NOT NULL OR sqlc.arg('all')::boolean) THEN
+      (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE (d.content->'tags') ? tag.id) ELSE 0 END DESC,
     (strpos(lower(p.title),lower(sqlc.arg(search)))>0) DESC,
+    CASE WHEN sqlc.arg(related_terms)::text = '' AND sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
+      THEN similarity(p.title, sqlc.arg(search)) ELSE 0 END DESC,
     CASE WHEN a.role IS NOT NULL OR sqlc.arg('all')::boolean THEN coalesce(h.score,0) ELSE 0 END DESC,
     CASE WHEN sqlc.arg('descending')::boolean THEN p.created_at END DESC,
     CASE WHEN NOT sqlc.arg('descending')::boolean THEN p.created_at END ASC,

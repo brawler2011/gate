@@ -234,7 +234,7 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 		s.Require().NoError(err)
 		return draft
 	}
-	d := create("Roads")
+	d := create("Graphs and roads")
 	d.Tags = []string{"dijkstra"}
 	d.Difficulty = corev1.NewOptInt32(1400)
 	d.Origin = corev1.NewOptProblemOrigin(corev1.ProblemOrigin{Name: "Regional", ID: corev1.NewOptString("101")})
@@ -245,7 +245,7 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 	s.Require().Equal(d.Origin, saved.Origin)
 	s.Require().NoError(s.client.UpdateProblem(ctx, &corev1.UpdateProblemRequestModel{Visibility: corev1.NewOptString("public")}, corev1.UpdateProblemParams{ID: d.ProblemID}))
 	create("Алгоритм Дейкстра")
-	for _, q := range []string{"дейкстра", "графы", "lanterns", "Regional 101"} {
+	for _, q := range []string{"дейкстра", "графы", "lanterns", "count glowing lanterns", "Regional 101"} {
 		params := corev1.ListProblemsParams{Search: corev1.NewOptString(q), OrganizationID: corev1.NewOptUUID(org.ID)}
 		res, err := s.client.ListProblems(ctx, params)
 		s.Require().NoError(err)
@@ -268,4 +268,15 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 	res, err = s.client.ListProblems(ctx, params)
 	s.Require().NoError(err)
 	s.Empty(res.Problems)
+
+	// Direct tags outrank inherited ones even when the latter also match the title.
+	direct := create("Connectivity")
+	direct.Tags = []string{"graphs"}
+	_, err = s.client.SaveProblemDraft(ctx, direct, corev1.SaveProblemDraftParams{ID: direct.ProblemID, ExpectedRevision: direct.Revision})
+	s.Require().NoError(err)
+	res, err = s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString("graphs"), OrganizationID: corev1.NewOptUUID(org.ID)})
+	s.Require().NoError(err)
+	s.Require().Len(res.Problems, 2)
+	s.Equal(direct.ProblemID, res.Problems[0].ID)
+	s.Equal(d.ProblemID, res.Problems[1].ID)
 }

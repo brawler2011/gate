@@ -102,3 +102,36 @@ for “ДП по деревьям” from 37 to 9, with Funfair first in both ru
 “dp” and “динамика” each returned seven results. The sample is deliberately
 biased toward tagged problems. This checks behavior, not relevance on an
 independent test set. No full judge build or human review of these 64 is implied.
+
+## Search evaluation on CREST
+
+The [CREST snapshot](https://huggingface.co/datasets/ZaniteA/crest-codeforces-annotated-problems/tree/275d3d043be5b505789d53f20f588986c5340c4a)
+yielded 8,822 unique Codeforces IDs with tags and a supported rating. We
+loaded English titles, statements, references and mapped tags into a disposable
+database and called ListProblems as the owner. These are search fixtures.
+They have no verified judge packages. The local harness, 135 queries and
+interactive results are under `../import-corpus/crest/bench` outside Git.
+
+Short queries require all terms for BM25 hits. Three or more meaningful words
+also allow partial statement matches. Among equal numbers of matching tags,
+prefer explicit tags over ancestors. Short fuzzy title matches use trigram
+similarity to break ties. Exact references still win.
+
+The tuning set included 28 English paraphrases and their Russian equivalents,
+14 title, typo or ID lookups and 41 algorithm queries. English hits in the
+first ten rose from 5 to 21. All 14 lookups succeeded. All top-ten slots for
+the algorithm queries carried the requested source tags. We tuned aliases on
+this set, so this measures dictionary coverage. On 12 additional problems
+sampled across four rating bands, Gate found 7 by English paraphrase and 1
+by Russian paraphrase. Median and p95 for a page of 50 were 192 and 291 ms
+during concurrent local workloads, excluding HTTP.
+
+Across all 40 pairs, multilingual MiniLM (first 128 tokens of title and
+statement, exact cosine similarity) retrieved 20 Russian and 22 English
+targets in the top ten. Gate retrieved 1 and 28 respectively. Combining both
+rankings via reciprocal rank fusion (k=60, depth 50) retrieved 20 and 28
+but reduced precision on multi-tag queries to 60%. Using vectors only on
+empty results also retrieved 20 and 28 and preserved the tag results.
+This experiment ran offline without access filtering on the vector side.
+Keep inference outside Gate. Any future fallback must enforce the same
+visibility and metadata filters before returning candidates.
