@@ -52,6 +52,10 @@ ORDER BY (sqlc.arg(search)::text <> '' AND (
       ((a.role IS NOT NULL OR sqlc.arg('all')::boolean)
        AND lower(concat_ws(' ', d.content->'origin'->>'name', d.content->'origin'->>'id'))=lower(sqlc.arg(search)))
     )) DESC,
+    -- A near-complete title can contain an incidental algorithm name.
+    CASE WHEN NOT sqlc.arg(exact_tag)::boolean AND sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
+      AND similarity(p.title, sqlc.arg(search)) >= 0.6
+      THEN similarity(p.title, sqlc.arg(search)) ELSE 0 END DESC,
     CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (a.role IS NOT NULL OR sqlc.arg('all')::boolean) THEN
       (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE tag.id=ANY(d.search_tags)) ELSE 0 END DESC,
     CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (a.role IS NOT NULL OR sqlc.arg('all')::boolean) THEN

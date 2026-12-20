@@ -20,8 +20,10 @@ annotation overlay or inference provider runs in Gate.
    vocabulary. Record essential ideas including alternative solutions, omit
    incidental operations. External agents can fill gaps with normal edits.
 3. Run the pinned PG18 ParadeDB image in development, tests and production.
-   Derive searchable text on draft saves. Rank exact references, algorithm
-   matches including RU/EN aliases and descendants, titles and statements.
+   Derive searchable text on draft saves. Rank exact references first.
+   Protect near-complete title matches against incidental tag words, then
+   rank algorithm matches including RU/EN aliases and descendants, titles
+   and statements.
    Never index solutions or tutorials. Restrict private signals before
    pagination, counts and ranking. Preserve public title lookup.
 4. Share list filters across REST, MCP and the contest picker. Verify with
@@ -114,8 +116,13 @@ interactive results are under `../import-corpus/crest/bench` outside Git.
 
 Short queries require all terms for BM25 hits. Three or more meaningful words
 also allow partial statement matches. Among equal numbers of matching tags,
-prefer explicit tags over ancestors. Short fuzzy title matches use trigram
-similarity to break ties. Exact references still win.
+prefer explicit tags over ancestors. Exact title and source references win. A title
+with trigram similarity of at least 0.6 gets priority over incidental tag
+matches unless the entire query names a known tag or alias. For example,
+“Graphs and Bridges in Winetr” should retrieve “Graphs and Bridges in Winter”
+before tasks tagged with graphs. A query for “graphs” still prioritizes
+the tag over a title such as “Graphs 2”. Weaker fuzzy title matches break
+ties on short queries.
 
 The tuning set included 28 English paraphrases and their Russian equivalents,
 14 title, typo or ID lookups and 41 algorithm queries. English hits in the
@@ -135,3 +142,28 @@ empty results also retrieved 20 and 28 and preserved the tag results.
 This experiment ran offline without access filtering on the vector side.
 Keep inference outside Gate. Any future fallback must enforce the same
 visibility and metadata filters before returning candidates.
+
+## Title typo evaluation
+
+On 120 English titles with one synthetic edit each, the number of target
+IDs in the top ten rose from 104 to 119. On another 120 previously unused
+IDs with unique titles, it rose from 106 to 118, including 115 first-place
+hits. Both runs used the full 8,822-task snapshot. The 41 algorithm queries
+retained their previous precision and all 14 known lookups still succeeded.
+These tests cover substitutions, adjacent transpositions, duplicate letters
+and deletions. They do not measure Russian typos or keyboard layout errors.
+
+## Local encoder comparison
+
+We ran Gate and five encoders on the same 1,000 English statements, including
+the 40 targets and 960 random distractors. Each encoder used up to 128 tokens
+including the title and any model-specific prompt. Cosine retrieval used no
+tags. Russian and English top-ten hits out of 40 were 1/35 for Gate, 25/26
+for MiniLM, 26/29 for Potion, 28/29 for multilingual E5-small, 35/39 for
+EmbeddingGemma and 28/33 for Qwen3-Embedding-0.6B. The smaller candidate
+pool makes these results incomparable with the full-bank measurements.
+
+EmbeddingGemma retrieved 34/38 when fused with Gate using RRF and 33/35
+when used only for empty results. Evaluate it on the full bank and real
+queries before choosing a model. The offline comparison leaves inference
+and model weights outside Gate.

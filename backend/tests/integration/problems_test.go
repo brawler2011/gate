@@ -234,7 +234,7 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 		s.Require().NoError(err)
 		return draft
 	}
-	d := create("Graphs and roads")
+	d := create("Graphs 2")
 	d.Tags = []string{"dijkstra"}
 	d.Difficulty = corev1.NewOptInt32(1400)
 	d.Origin = corev1.NewOptProblemOrigin(corev1.ProblemOrigin{Name: "Regional", ID: corev1.NewOptString("101")})
@@ -279,4 +279,11 @@ func (s *IntegrationTestSuite) TestBankSearch() {
 	s.Require().Len(res.Problems, 2)
 	s.Equal(direct.ProblemID, res.Problems[0].ID)
 	s.Equal(d.ProblemID, res.Problems[1].ID)
+
+	// An algorithm word inside a misspelled title should not bury the title.
+	target := create("Graphs and Bridges in Winter")
+	res, err = s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString("Graphs and Bridges in Winetr"), OrganizationID: corev1.NewOptUUID(org.ID)})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(res.Problems)
+	s.Equal(target.ProblemID, res.Problems[0].ID)
 }
