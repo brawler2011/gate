@@ -50,7 +50,7 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 	}
 	copy.Search = strings.TrimSpace(copy.Search)
 	if copy.Semantic && copy.Search != "" && !accessmodel.UserFromContext(ctx).IsGuest() {
-		queryCtx, cancel := context.WithTimeout(ctx, time.Second)
+		queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		vector, err := uc.encode(queryCtx, "task: search result | query: "+copy.Search)
 		cancel()
 		if err != nil {
