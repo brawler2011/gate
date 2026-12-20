@@ -33,6 +33,7 @@ type listInput struct {
 func (s Services) catalog(server *sdk.Server) {
 	tool(server, identity.APIKeyScopeProblemsRead, "get_workshop_capabilities", "List installed languages, templates, standard checkers, scoring options and quotas.", s.capabilities)
 	tool(server, identity.APIKeyScopeProblemsRead, "list_problems", "Search visible problems by title, algorithm or statement. Use canonical tags from get_workshop_capabilities.", s.listProblems)
+	tool(server, identity.APIKeyScopeProblemsRead, "get_problem_statement", "Read a search result's saved draft statement, limits and examples. Requires bank access to the problem. Public visibility or contest participation alone is insufficient. PDF-only statements return the asset name.", s.getStatement)
 	tool(server, identity.APIKeyScopeOrganizationsRead, "list_organizations", "Find organization IDs and logins for problem and contest creation.", s.listOrganizations)
 	tool(server, problemsWrite, "create_problem", "Create a problem from a template (default builtin:empty).", s.createProblem)
 	tool(server, identity.APIKeyScopeContestsRead, "list_contests", "List visible contests and their logins.", s.listContests)

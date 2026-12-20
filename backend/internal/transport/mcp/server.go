@@ -26,6 +26,7 @@ import (
 
 type Drafts interface {
 	CreateProblem(context.Context, *model.CreateProblemInput) (uuid.UUID, error)
+	GetStatement(context.Context, uuid.UUID, string) (model.SavedStatement, error)
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, uuid.UUID, int64, model.Draft) (model.Draft, error)
 	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (model.StatementPreview, error)

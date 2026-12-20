@@ -44,6 +44,29 @@ func groupSummary(g model.DraftGroup) result {
 	}
 }
 
+func (s Services) getStatement(ctx context.Context, in struct {
+	Problem  uuid.UUID `json:"problem_id"`
+	Language string    `json:"language,omitempty" jsonschema:"Language code, defaults to the first saved language"`
+}) (result, error) {
+	st, err := s.Drafts.GetStatement(ctx, in.Problem, in.Language)
+	if err != nil {
+		return nil, err
+	}
+	out := result{
+		"problem_id": in.Problem, "revision": st.Revision, "title": st.Title, "language": st.Language,
+		"time_limit_ms": st.TimeLimitMs, "memory_limit_mb": st.MemoryLimitMb, "input_file": st.InputFile, "output_file": st.OutputFile,
+		"samples": st.Samples, "pending_samples": st.PendingSamples,
+	}
+	if st.PDF != "" {
+		out["pdf"] = st.PDF
+	} else {
+		for _, section := range st.Sections() {
+			out[section.Name] = section.Text
+		}
+	}
+	return out, nil
+}
+
 func (s Services) draft(ctx context.Context, in struct {
 	Problem uuid.UUID `json:"problem_id"`
 	Offset  int       `json:"test_offset,omitempty" jsonschema:"Number of tests to skip (20 per page)"`

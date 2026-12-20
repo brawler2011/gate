@@ -13,10 +13,13 @@ import (
 	"time"
 	"uuid"
 
+	policy "github.com/brawler2011/gate/backend/internal/access"
+	"github.com/brawler2011/gate/backend/internal/access/accesstest"
 	access "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/contests"
 	cm "github.com/brawler2011/gate/backend/internal/contests/model"
 	identity "github.com/brawler2011/gate/backend/internal/identity/model"
+	"github.com/brawler2011/gate/backend/internal/problems"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -42,6 +45,8 @@ func (f *fixture) AuthenticateAPIKey(_ context.Context, token string) (identity.
 	scopes := []identity.APIKeyScope{identity.APIKeyScopeProblemsRead}
 	switch token {
 	case "gate_read":
+	case "gate_write_only":
+		scopes = []identity.APIKeyScope{problemsWrite}
 	case "gate_write":
 		scopes = append(scopes, problemsWrite, identity.APIKeyScopeContestsRead, identity.APIKeyScopeContestsWrite)
 	default:
@@ -325,4 +330,51 @@ func TestContestAndGuidance(t *testing.T) {
 	prompt, err := c.GetPrompt(t.Context(), &sdk.GetPromptParams{Name: "create_problem_from_idea", Arguments: map[string]string{"idea": "sum two integers"}})
 	require.NoError(t, err)
 	require.Contains(t, prompt.Messages[0].Content.(*sdk.TextContent).Text, "sum two integers")
+}
+
+type statementRepo struct {
+	problems.DraftRepository
+	draft model.Draft
+}
+
+func (r statementRepo) GetProblemById(_ context.Context, id uuid.UUID) (model.Problem, error) {
+	return model.Problem{ID: id}, nil
+}
+
+func (r statementRepo) GetDraft(_ context.Context, _ uuid.UUID) (model.Draft, error) {
+	return r.draft, nil
+}
+
+func TestGetProblemStatement(t *testing.T) {
+	id, public, private, user := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	loader := accesstest.Loader{Problems: map[uuid.UUID]policy.ProblemFacts{
+		id: {ID: id}, public: {ID: public, Public: true}, private: {ID: private},
+	}}
+	loader.Grant(id, user, "viewer")
+	repo := statementRepo{draft: model.Draft{ProblemID: id, Title: "Sum", TimeLimitMs: new(1000), MemoryLimitMb: 256, DraftContent: model.DraftContent{
+		Statements: []model.DraftStatement{{Language: "en", Legend: "Add", Tutorial: "secret"}, {Language: "ru", Title: "Сумма", Legend: "Сложите", Input: "Два числа", Output: "Число"}},
+		Tests:      []model.DraftTest{{Sample: true, StatementInput: new("1 2"), StatementOutput: new("3")}, {StatementInput: new("secret")}, {Sample: true}},
+	}}}
+	uc := &problems.DraftUseCase{Access: loader, Problems: repo, Repo: repo}
+	h := NewHandler(Services{Drafts: uc})
+	ts := httptest.NewServer(middleware.APIKeyOnly(&fixture{user: user}, middleware.ResponseErrorHandler(slog.Default()), h))
+	defer ts.Close()
+	c := connect(t, ts.URL, "gate_read", nil)
+	const toolName = "get_problem_statement"
+	denied(t, connect(t, ts.URL, "gate_write_only", nil), toolName, result{"problem_id": id}, "problems:read")
+	denied(t, c, toolName, result{"problem_id": public}, "forbidden")
+	denied(t, c, toolName, result{"problem_id": private}, "not_found")
+	denied(t, c, toolName, result{"problem_id": id, "language": "fr"}, "en ru")
+	first := call(t, c, toolName, result{"problem_id": id})
+	require.Equal(t, "Sum", first["title"])
+	require.Equal(t, "Add", first["legend"])
+	require.NotContains(t, first, "tutorial")
+	require.NotContains(t, first, "tests")
+	require.Equal(t, []any{map[string]any{"input": "1 2", "output": "3"}}, first["samples"])
+	require.Equal(t, json.Number("1"), first["pending_samples"])
+	ru := call(t, c, toolName, result{"problem_id": id, "language": "ru"})
+	require.Equal(t, "Сложите", ru["legend"])
+	require.Equal(t, "Два числа", ru["input"])
+	require.Equal(t, "Число", ru["output"])
+	require.Equal(t, json.Number("1000"), ru["time_limit_ms"])
 }

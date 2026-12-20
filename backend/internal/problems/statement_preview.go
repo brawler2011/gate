@@ -13,6 +13,40 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/statement"
 )
 
+// GetStatement reads the saved draft under ProblemRead, including only samples visible in the statement.
+func (uc *DraftUseCase) GetStatement(ctx context.Context, id uuid.UUID, language string) (model.SavedStatement, error) {
+	d, err := uc.GetDraft(ctx, id)
+	if err != nil {
+		return model.SavedStatement{}, err
+	}
+	if len(d.Statements) == 0 {
+		return model.SavedStatement{}, pkg.Wrap(pkg.ErrNotFound, nil, "draft has no statement")
+	}
+	if language == "" {
+		language = d.Statements[0].Language
+	}
+	st := d.Statement(language)
+	if st == nil {
+		languages := make([]string, 0, len(d.Statements))
+		for _, s := range d.Statements {
+			languages = append(languages, s.Language)
+		}
+		return model.SavedStatement{}, pkg.Wrap(pkg.ErrNotFound, nil, fmt.Sprintf("available statement languages: %v", languages))
+	}
+	saved := *st
+	if saved.Title == "" {
+		saved.Title = d.Title
+	}
+	samples, pending, err := uc.previewSamples(ctx, d)
+	if err != nil {
+		return model.SavedStatement{}, err
+	}
+	return model.SavedStatement{
+		DraftStatement: saved, Revision: d.Revision, Samples: samples, PendingSamples: pending,
+		PrintedLimits: model.PrintedLimits{TimeLimitMs: d.TimeLimitMs, MemoryLimitMb: d.MemoryLimitMb, InputFile: d.InputFile, OutputFile: d.OutputFile},
+	}, nil
+}
+
 // PreviewStatement typesets an edited statement of the draft as the site shows it.
 func (uc *DraftUseCase) PreviewStatement(ctx context.Context, id uuid.UUID, s model.DraftStatement) (model.StatementPreview, error) {
 	d, err := uc.preview(ctx, id, s)

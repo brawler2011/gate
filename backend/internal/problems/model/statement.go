@@ -13,6 +13,14 @@ type BuiltStatement struct {
 	HTML map[string]string `json:"html"`
 }
 
+type SavedStatement struct {
+	DraftStatement
+	PrintedLimits
+	Revision       int64
+	Samples        []Sample
+	PendingSamples int
+}
+
 // StatementPreview is an edited statement as the site shows it, with the samples known before a build.
 type StatementPreview struct {
 	HTML    map[string]string
