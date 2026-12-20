@@ -1,11 +1,10 @@
-import {Avatar, Badge, Container, Group, Stack, Tabs, Text, Title} from "@mantine/core";
-import {IconArrowLeft, IconTrophy, IconUsers} from "@tabler/icons-react";
+import {Avatar, Container, Group, Stack, Tabs, Text, Title} from "@mantine/core";
+import {IconTrophy, IconUsers} from "@tabler/icons-react";
 import {useLoaderData} from "react-router-dom";
 
 import {DirectAccessButton} from "@/components/orgs/DirectAccessButton";
 import {TeamContestsTab} from "@/components/orgs/TeamContestsTab";
 import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
-import {LinkAnchor} from "@/components/shared";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
 import {api, unwrap} from "@/lib/api";
@@ -55,11 +54,6 @@ const TeamPage = (): ReactNode => {
     <Container size="md" pb="lg">
       <title>{team.name}</title>
       <Stack gap="xl">
-        <LinkAnchor href={`/${decoded}`} size="sm">
-          <IconArrowLeft size={14} style={{marginRight: 4}} />
-          Назад к организации
-        </LinkAnchor>
-
         <Group wrap="nowrap">
           <Avatar size="lg" radius="xl" color="blue" aria-label={`Значок команды ${team.name}`}>
             {team.name.trim().slice(0, 2).toUpperCase()}
@@ -67,7 +61,6 @@ const TeamPage = (): ReactNode => {
           <Stack gap="xs">
             <Group gap="sm">
               <Title order={2}>{team.name}</Title>
-              <Badge variant="light">Команда</Badge>
               {loaded.permissions?.manage_members && (
                 <DirectAccessButton team login={decoded} target={team_id} name={team.name}
                   canRevokeModerator={loaded.permissions.delete} />

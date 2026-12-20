@@ -33,6 +33,25 @@ describe("Production entity management", () => {
     return fetch;
   };
 
+  it("saves a team role directly from the member row", async () => {
+    let role = "member";
+    mockFetch(async (url, init) => {
+      if (init?.method === "PATCH" && url.pathname === "/teams/team/members" && url.searchParams.get("user_id") === "alice-id") {
+        role = url.searchParams.get("role") ?? role;
+        return new Response(null, {status: 200});
+      }
+      return Response.json({
+        members: [{user_id: "alice-id", username: "alice", role, permissions: {change_role: true}}],
+        pagination: {page: 1, page_size: 50, total_items: 1, total_pages: 1},
+      });
+    });
+    const view = renderWithProviders(<TeamMembersManagement teamId="team" />);
+    const input = await view.findByLabelText("Роль @alice", {selector: "input"});
+    fireEvent.click(input);
+    fireEvent.click(await view.findByRole("option", {name: "Организатор"}));
+    await waitFor(() => expect(view.getByDisplayValue("Организатор")).toBe(input));
+  });
+
   it("adds the selected username using its ID", async () => {
     let member = false;
     mockFetch(async (url, init) => {
