@@ -538,7 +538,10 @@ func (r *OrganizationsRepo) ListDirectAccess(ctx context.Context, t organization
 			return nil, dbError("list contest grants", err)
 		}
 		for _, v := range rows {
-			items = append(items, organizationsmodel.DirectAccess{ID: v.ID, Title: v.Title, Role: v.DirectRole})
+			items = append(items, organizationsmodel.DirectAccess{
+				ID: v.ID, Title: v.Title, Role: v.DirectRole, ContestLogin: v.Login,
+				Visibility: string(v.Visibility), StartTime: v.StartTime, EndTime: v.EndTime,
+			})
 		}
 	} else {
 		rows, err := r.q.ListDirectProblemAccess(ctx, params)

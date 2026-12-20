@@ -393,7 +393,14 @@ func (h *CoreServer) ListDirectAccess(ctx context.Context, p corev1.ListDirectAc
 	}
 	result := &corev1.ListDirectAccessOK{More: len(items) > organizationsmodel.AccessPageSize, Items: []corev1.ListDirectAccessOKItemsItem{}}
 	for _, item := range items[:min(len(items), organizationsmodel.AccessPageSize)] {
-		result.Items = append(result.Items, corev1.ListDirectAccessOKItemsItem{ID: item.ID, Title: item.Title, Role: item.Role})
+		row := corev1.ListDirectAccessOKItemsItem{ID: item.ID, Title: item.Title, Role: item.Role}
+		if p.Contest {
+			row.ContestLogin = corev1.NewOptString(item.ContestLogin)
+			row.Visibility = corev1.NewOptString(item.Visibility)
+			row.StartTime = timePtrToOptDateTime(item.StartTime)
+			row.EndTime = timePtrToOptDateTime(item.EndTime)
+		}
+		result.Items = append(result.Items, row)
 	}
 	return result, nil
 }

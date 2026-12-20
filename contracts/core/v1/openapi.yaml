@@ -3049,6 +3049,10 @@ paths:
                         id: {type: string, format: uuid}
                         title: {type: string}
                         role: {type: string, description: Empty when no direct grant exists.}
+                        contest_login: {type: string, description: Contest slug for the detail page.}
+                        visibility: {type: string, description: Contest visibility.}
+                        start_time: {type: string, format: date-time}
+                        end_time: {type: string, format: date-time}
     patch:
       tags: [organizations]
       operationId: SetDirectAccess

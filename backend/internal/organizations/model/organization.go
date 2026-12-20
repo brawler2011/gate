@@ -148,8 +148,10 @@ type AccessTarget struct {
 	Team, Contest      bool
 }
 type DirectAccess struct {
-	ID          uuid.UUID
-	Title, Role string
+	ID                       uuid.UUID
+	Title, Role              string
+	ContestLogin, Visibility string
+	StartTime, EndTime       *time.Time
 }
 
 const AccessPageSize = 50

@@ -27,7 +27,7 @@ DELETE FROM problem_teams g USING problems r
 WHERE g.problem_id = $1 AND g.team_id = $2 AND r.id = g.problem_id AND r.organization_id = $3;
 
 -- name: ListDirectContestAccess :many
-SELECT r.id, r.title, COALESCE(m.role::text, t.role::text, '')::text AS direct_role
+SELECT r.id, r.title, r.login, r.visibility, r.start_time, r.end_time, COALESCE(m.role::text, t.role::text, '')::text AS direct_role
 FROM contests r
 LEFT JOIN contest_members m ON NOT sqlc.arg(is_team)::boolean AND m.contest_id = r.id AND m.user_id = sqlc.arg(target_id)::uuid
 LEFT JOIN contest_teams t ON sqlc.arg(is_team)::boolean AND t.contest_id = r.id AND t.team_id = sqlc.arg(target_id)::uuid

@@ -1,8 +1,8 @@
 import {Avatar, Container, Group, Stack, Tabs, Text, Title} from "@mantine/core";
-import {IconTrophy, IconUsers} from "@tabler/icons-react";
-import {useLoaderData} from "react-router-dom";
+import {IconListDetails, IconTrophy, IconUsers} from "@tabler/icons-react";
+import {useLoaderData, useLocation, useNavigate} from "react-router-dom";
 
-import {DirectAccessButton} from "@/components/orgs/DirectAccessButton";
+import {AccessList} from "@/components/orgs/DirectAccessButton";
 import {TeamContestsTab} from "@/components/orgs/TeamContestsTab";
 import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
@@ -38,6 +38,10 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
 
 const TeamPage = (): ReactNode => {
   const loaded = useLoaderData<typeof loader>();
+  const {hash, search} = useLocation();
+  const navigate = useNavigate();
+  const tab = hash === "#contests" || (hash === "#problems" && loaded.permissions?.manage_members)
+    ? hash.slice(1) : "members";
   const {team_id, decoded, error, data} = loaded;
   if (error) {
     if (error.status === 404) {
@@ -59,13 +63,7 @@ const TeamPage = (): ReactNode => {
             {team.name.trim().slice(0, 2).toUpperCase()}
           </Avatar>
           <Stack gap="xs">
-            <Group gap="sm">
-              <Title order={2}>{team.name}</Title>
-              {loaded.permissions?.manage_members && (
-                <DirectAccessButton team login={decoded} target={team_id} name={team.name}
-                  canRevokeModerator={loaded.permissions.delete} />
-              )}
-            </Group>
+            <Title order={2}>{team.name}</Title>
             {team.description && (
               <Text c="dimmed" size="sm">
                 {team.description}
@@ -74,22 +72,8 @@ const TeamPage = (): ReactNode => {
           </Stack>
         </Group>
 
-        {team.permissions.manage && (
-          <JoinLinkCard
-            queryKey={["team-join-link", team_id]}
-            load={() => unwrap(api.GET("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
-            reset={() => unwrap(api.PUT("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
-            disable={async () => {
-              const {error} = await api.DELETE("/teams/{id}/join-link", {params: {path: {id: team_id}}});
-              if (error) {
-                throw new Error(problemMessage(error, "Не удалось выключить ссылку"));
-              }
-            }}
-            description="По ссылке можно вступить в команду и организацию без приглашения."
-          />
-        )}
-
-        <Tabs defaultValue="members">
+        <Tabs value={tab} keepMounted={false}
+          onChange={(value) => navigate({search, hash: value === "members" ? "" : `#${value}`})}>
           <Tabs.List mb="md">
             <Tabs.Tab value="members" leftSection={<IconUsers size={16} />}>
               Участники
@@ -97,15 +81,45 @@ const TeamPage = (): ReactNode => {
             <Tabs.Tab value="contests" leftSection={<IconTrophy size={16} />}>
               Контесты
             </Tabs.Tab>
+            {loaded.permissions?.manage_members && (
+              <Tabs.Tab value="problems" leftSection={<IconListDetails size={16} />}>
+                Задачи
+              </Tabs.Tab>
+            )}
           </Tabs.List>
 
           <Tabs.Panel value="members">
-            <TeamMembersManagement teamId={team_id} />
+            <Stack gap="md">
+              {team.permissions.manage && (
+                <JoinLinkCard
+                  queryKey={["team-join-link", team_id]}
+                  load={() => unwrap(api.GET("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
+                  reset={() => unwrap(api.PUT("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
+                  disable={async () => {
+                    const {error} = await api.DELETE("/teams/{id}/join-link", {params: {path: {id: team_id}}});
+                    if (error) {
+                      throw new Error(problemMessage(error, "Не удалось выключить ссылку"));
+                    }
+                  }}
+                  description="По ссылке можно вступить в команду и организацию без приглашения."
+                />
+              )}
+              <TeamMembersManagement teamId={team_id} />
+            </Stack>
           </Tabs.Panel>
 
           <Tabs.Panel value="contests">
-            <TeamContestsTab teamId={team_id} />
+            {loaded.permissions?.manage_members ? (
+              <AccessList login={decoded} target={team_id} team contest
+                canRevokeModerator={loaded.permissions.delete} />
+            ) : <TeamContestsTab teamId={team_id} />}
           </Tabs.Panel>
+
+          {loaded.permissions?.manage_members && (
+            <Tabs.Panel value="problems">
+              <AccessList login={decoded} target={team_id} team contest={false} />
+            </Tabs.Panel>
+          )}
         </Tabs>
       </Stack>
     </Container>

@@ -1,14 +1,19 @@
-import {Badge, Button, Drawer, Group, Loader, SegmentedControl, Stack, Text, TextInput} from "@mantine/core";
+import {Badge, Button, Drawer, Group, Loader, SegmentedControl, Stack, Switch, Table, Text, TextInput} from "@mantine/core";
 import {useDebouncedValue, useDisclosure} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
+import {IconSearch} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
 import {useState, type ReactNode} from "react";
 
+import {getContestStatus} from "@/components/orgs/TeamContestsTab";
+import {LinkAnchor} from "@/components/shared";
+import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-type Props = {login: string; target: string; name: string; team?: boolean; canRevokeModerator?: boolean};
+type Target = {login: string; target: string};
+type ListProps = Target & {contest: boolean; team?: boolean; canRevokeModerator?: boolean};
 
 const endpoint = "/organizations/{login}/access/{target_id}";
 const roles: Record<string, string> = {
@@ -16,21 +21,27 @@ const roles: Record<string, string> = {
   owner: "Владелец", admin: "Администратор", editor: "Редактор",
 };
 
-export const DirectAccessButton = (props: Props): ReactNode => {
-  const {name, team} = props;
+export const DirectAccessButton = ({name, ...target}: Target & {name: string}): ReactNode => {
+  const [contest, setContest] = useState(false);
   const [opened, {open, close}] = useDisclosure(false);
   return (
     <>
-      <Button size="xs" variant="light" onClick={open}>{team ? "Доступ к задачам и контестам" : "Доступ"}</Button>
+      <Button size="xs" variant="light" onClick={open}>Доступ</Button>
       <Drawer opened={opened} onClose={close} title={`Прямой доступ · ${name}`} position="right" size="lg">
-        {opened && <AccessList {...props} />}
+        {opened && (
+          <Stack>
+            <SegmentedControl fullWidth data={["Задачи", "Контесты"]} value={contest ? "Контесты" : "Задачи"}
+              onChange={(v) => setContest(v === "Контесты")} />
+            <Text size="sm" c="dimmed">Права через организацию, команды и папки сохраняются отдельно.</Text>
+            <AccessList key={String(contest)} {...target} contest={contest} />
+          </Stack>
+        )}
       </Drawer>
     </>
   );
 };
 
-const AccessList = ({login, target, team = false, canRevokeModerator}: Props): ReactNode => {
-  const [contest, setContest] = useState(team);
+export const AccessList = ({login, target, contest, team = false, canRevokeModerator}: ListProps): ReactNode => {
   const [text, setText] = useState("");
   const [search] = useDebouncedValue(text, 250);
   const [page, setPage] = useState(1);
@@ -51,14 +62,8 @@ const AccessList = ({login, target, team = false, canRevokeModerator}: Props): R
   const removeTeam = api.useMutation("delete", "/contests/{contest_id}/teams", options);
   return (
     <Stack>
-      <SegmentedControl fullWidth data={["Задачи", "Контесты"]} value={contest ? "Контесты" : "Задачи"}
-        onChange={(v) => {
-          setContest(v === "Контесты");
-          setPage(1);
-          setText("");
-        }} />
-      <Text size="sm" c="dimmed">Сначала показаны прямые назначения. Права через организацию, команды и папки сохраняются отдельно.</Text>
-      <TextInput placeholder="Поиск по названию" maxLength={200} value={text}
+      <TextInput placeholder={contest ? "Поиск контеста" : "Поиск задачи"} maxLength={200} value={text}
+        leftSection={<IconSearch size={16} />}
         onChange={(e) => {
           setText(e.currentTarget.value);
           setPage(1);
@@ -66,16 +71,52 @@ const AccessList = ({login, target, team = false, canRevokeModerator}: Props): R
       {list.isPending && <Loader size="sm" />}
       {list.error && <ErrorDisplay error={list.error} />}
       {list.data?.items.length === 0 && <Text c="dimmed">Ничего не найдено</Text>}
-      {list.data?.items.map(({id, title, role}) => (
+      {team && list.data && list.data.items.length > 0 && (
+        <div className={tableClasses.tableContainer}>
+          <Table className={tableClasses.table}>
+            <Table.Thead className={tableClasses.thead}>
+              <Table.Tr>
+                <Table.Th>{contest ? "Контест" : "Задача"}</Table.Th>
+                {contest && <Table.Th>Статус</Table.Th>}
+                {contest && <Table.Th>Видимость</Table.Th>}
+                <Table.Th w={100}>Доступ</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody className={tableClasses.tbody}>
+              {list.data.items.map((item) => (
+                <Table.Tr key={item.id}>
+                  <Table.Td>
+                    <LinkAnchor href={contest ? `/${login}/${item.contest_login}` : `/${login}/problems/${item.id}`} size="sm">
+                      {item.title}
+                    </LinkAnchor>
+                    {item.role === "moderator" && <Text size="xs" c="dimmed">Модератор</Text>}
+                  </Table.Td>
+                  {contest && <Table.Td>{getContestStatus(item, list.dataUpdatedAt)}</Table.Td>}
+                  {contest && <Table.Td>{item.visibility === "public" ? "Публичный" : "Приватный"}</Table.Td>}
+                  <Table.Td>
+                    <Switch
+                      aria-label={`Доступ к «${item.title}»`}
+                      checked={Boolean(item.role)}
+                      disabled={change.isPending || removeTeam.isPending || (item.role === "moderator" && !canRevokeModerator)}
+                      onChange={() => {
+                        if (item.role === "moderator") {
+                          removeTeam.mutate({params: {path: {contest_id: item.id}, query: {team_id: target}}});
+                        } else {
+                          change.mutate({params: {path, query: {...query, resource_id: item.id, grant: !item.role}}});
+                        }
+                      }}
+                    />
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </div>
+      )}
+      {!team && list.data?.items.map(({id, title, role}) => (
         <Group key={id} wrap="nowrap">
           <Text flex={1} size="sm" style={{overflowWrap: "anywhere"}}>{title}</Text>
           {role && <Badge variant="light">{roles[role] ?? role}</Badge>}
-          {team && canRevokeModerator && role === "moderator" && (
-            <Button size="xs" variant="light" color="red" loading={removeTeam.isPending}
-              onClick={() => removeTeam.mutate({params: {path: {contest_id: id}, query: {team_id: target}}})}>
-              Отозвать
-            </Button>
-          )}
           {(!role || role === "viewer" || role === "participant") && (
             <Button size="xs" variant="light" color={role ? "red" : "blue"} disabled={change.isPending}
               onClick={() => change.mutate({params: {path, query: {...query, resource_id: id, grant: !role}}})}>
