@@ -25,7 +25,7 @@ Authorization: Bearer gate_<prefix>_<secret>
 - ` + "`contests:moderate`" + ` — block/unblock problems for users, update submissions, rejudge contests, manage contest members
 - ` + "`submissions:read`" + ` — list/read contest submissions, download outputs, and ` + "`/ws/submissions`" + `
 - ` + "`problems:read`" + ` — browse problems, packages, languages, and system library
-- ` + "`workshop:write`" + ` — create/edit/build problem drafts, preview statements, and ` + "`/ws/imports`" + `
+- ` + "`problems:write`" + ` — create/edit/build problem drafts, preview statements, and ` + "`/ws/imports`" + `
 - ` + "`organizations:read`" + ` — read organizations, members, folders, and teams
 
 ` + "`GET /api/users/me`" + ` is available to any valid API key.

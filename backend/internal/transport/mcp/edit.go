@@ -30,9 +30,9 @@ func (t target) load(ctx context.Context, s Services) (model.Draft, error) {
 }
 
 func (s Services) workshop(server *sdk.Server) {
-	tool(server, workshop, "get_problem_draft", "Inspect draft metadata, component inventory and testset without source or file contents.", s.draft)
-	tool(server, workshop, "get_problem_file", "Read one source, statement section, file or object as text (up to 32 KiB).", s.file)
-	tool(server, workshop, "preview_statement", "Render the saved statement and report HTML sections and sample counts.", s.preview)
+	tool(server, problemsWrite, "get_problem_draft", "Inspect draft metadata, component inventory and testset without source or file contents.", s.draft)
+	tool(server, problemsWrite, "get_problem_file", "Read one source, statement section, file or object as text (up to 32 KiB).", s.file)
+	tool(server, problemsWrite, "preview_statement", "Render the saved statement and report HTML sections and sample counts.", s.preview)
 	edit[meta](s, server, "update_problem_meta", "Patch problem metadata. Points grading derives max_score from the testset.")
 	edit[statementEdit](s, server, "upsert_statement", "Patch LaTeX sections for one statement language. Empty strings clear sections.")
 	edit[checker](s, server, "set_checker", "Set a syslib standard checker or supply language and custom source.")
@@ -40,8 +40,8 @@ func (s Services) workshop(server *sdk.Server) {
 	edit[program](s, server, "upsert_generator", "Create or replace a named test generator.")
 	edit[solution](s, server, "upsert_solution", "Set solution source and expectations by name. main supplies generated answers.")
 	edit[library](s, server, "set_library_file", "Set header content or select auto_update for a system header such as testlib.h.")
-	tool(server, workshop, "upload_problem_file", "Upload a named statement asset with exactly one of text or base64.", s.upload)
-	tool(server, workshop, "update_testset", "Upsert one group or test by ordinal per call. Supply manual input or generator steps. Answers default to the main solution.", s.testset)
+	tool(server, problemsWrite, "upload_problem_file", "Upload a named statement asset with exactly one of text or base64.", s.upload)
+	tool(server, problemsWrite, "update_testset", "Upsert one group or test by ordinal per call. Supply manual input or generator steps. Answers default to the main solution.", s.testset)
 }
 
 type change interface {
@@ -50,7 +50,7 @@ type change interface {
 }
 
 func edit[T change](s Services, server *sdk.Server, name, description string) {
-	tool(server, workshop, name, description, func(ctx context.Context, in T) (result, error) {
+	tool(server, problemsWrite, name, description, func(ctx context.Context, in T) (result, error) {
 		d, err := in.load(ctx, s)
 		if err != nil {
 			return nil, err

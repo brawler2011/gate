@@ -43,7 +43,7 @@ func (f *fixture) AuthenticateAPIKey(_ context.Context, token string) (identity.
 	switch token {
 	case "gate_read":
 	case "gate_write":
-		scopes = append(scopes, workshop, identity.APIKeyScopeContestsRead, identity.APIKeyScopeContestsWrite)
+		scopes = append(scopes, problemsWrite, identity.APIKeyScopeContestsRead, identity.APIKeyScopeContestsWrite)
 	default:
 		return identity.APIKey{}, access.User{}, pkg.ErrUnauthenticated
 	}
@@ -232,8 +232,8 @@ func TestAuthenticationAndScopes(t *testing.T) {
 	require.NotEmpty(t, caps["standard_checkers"])
 	list := call(t, c, "list_problems", result{"page_size": 10, "visibility": "private"})
 	require.Equal(t, id.String(), list["problems"].([]any)[0].(map[string]any)["problem_id"])
-	denied(t, c, "update_problem_meta", result{"problem_id": id, "title": "Denied"}, "workshop:write")
-	denied(t, c, "get_problem_draft", result{"problem_id": id}, "workshop:write")
+	denied(t, c, "update_problem_meta", result{"problem_id": id, "title": "Denied"}, "problems:write")
+	denied(t, c, "get_problem_draft", result{"problem_id": id}, "problems:write")
 	denied(t, c, "list_contests", result{}, "contests:read")
 	denied(t, c, "create_contest", result{"organization_id": id, "title": "Denied"}, "contests:write")
 }

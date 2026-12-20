@@ -97,7 +97,7 @@ func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 	grant, release := s.watch(ctx, nil)
 	defer release()
 	if err = middleware.AuthenticationError(ctx); err == nil {
-		err = requireAPIKeyScope(ctx, identitymodel.APIKeyScopeWorkshopWrite)
+		err = requireAPIKeyScope(ctx, identitymodel.APIKeyScopeProblemsWrite)
 	}
 	if err == nil {
 		err = s.validate(ctx, grant)

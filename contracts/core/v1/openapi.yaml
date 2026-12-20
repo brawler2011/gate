@@ -9489,7 +9489,7 @@ components:
         - contests:moderate
         - submissions:read
         - problems:read
-        - workshop:write
+        - problems:write
         - organizations:read
 
     APIKeyModel:
