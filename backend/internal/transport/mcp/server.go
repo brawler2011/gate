@@ -26,6 +26,7 @@ import (
 
 type Drafts interface {
 	CreateProblem(context.Context, *model.CreateProblemInput) (uuid.UUID, error)
+	GetStatement(context.Context, uuid.UUID, string) (model.SavedStatement, error)
 	GetDraft(context.Context, uuid.UUID) (model.Draft, error)
 	SaveDraft(context.Context, uuid.UUID, int64, model.Draft) (model.Draft, error)
 	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (model.StatementPreview, error)
@@ -73,7 +74,7 @@ func NewHandler(s Services) http.Handler {
 
 type result = map[string]any
 
-const workshop = identity.APIKeyScopeWorkshopWrite
+const problemsWrite = identity.APIKeyScopeProblemsWrite
 
 func tool[T any](server *sdk.Server, scope identity.APIKeyScope, name, description string, run func(context.Context, T) (result, error)) {
 	schema, err := jsonschema.For[T](&jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{

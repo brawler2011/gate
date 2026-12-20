@@ -44,6 +44,7 @@ func Fail(code *pkg.Error, path, value, format string, args ...any) error {
 
 // Paths are slash-separated relative to the package root; names may repeat.
 type Problem struct {
+	Metadata
 	Title   string
 	Type    string // one of ProblemTypes
 	Grading string // one of Gradings
@@ -145,7 +146,7 @@ type Statement struct {
 	// Fragments hold the HTML of each section that the reader takes out of a file of another kind, such as ejudge XML.
 	Fragments map[string]string
 	// PDF names an asset holding the whole statement.
-	PDF      string
+	PDF string
 	// Sections maps a section to a LaTeX or Markdown file, told apart by extension.
 	Sections map[string]string
 	// Tutorial is a LaTeX or Markdown file, told apart by extension.

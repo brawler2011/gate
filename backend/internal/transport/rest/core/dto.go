@@ -266,6 +266,7 @@ func ProblemsListItemDTO(p problemsmodel.Problem) corev1.ProblemsListItemModel {
 	title := p.Title
 
 	return corev1.ProblemsListItemModel{
+		Tags: p.Tags, Difficulty: ratingDTO(p.Difficulty), Origin: originDTO(p.Origin),
 		ID:                p.ID,
 		OrganizationID:    p.OrganizationID,
 		OrganizationLogin: p.OrganizationLogin,

@@ -34,6 +34,11 @@ export const ProblemsTable = ({problems}: {problems: ProblemsListItemModel[]}): 
                 <Text className={classes.titleCell} lineClamp={1}>
                   {problem.title}
                 </Text>
+                {(problem.difficulty || Boolean(problem.tags?.length) || problem.origin) && (
+                  <Text size="xs" c="dimmed" lineClamp={2}>
+                    {[problem.difficulty, ...problem.tags ?? [], problem.origin?.name, problem.origin?.id].filter(Boolean).join(" · ")}
+                  </Text>
+                )}
               </Table.Td>
               <Table.Td>
                 <Text className={classes.metaCell}>{timeLimit(problem.time_limit)}</Text>

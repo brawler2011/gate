@@ -166,7 +166,16 @@ jobs:
           OUTPUT: ${{ matrix.output }}
 
   backend-image:
-    name: Backend Image
+    name: Image (${{ matrix.component }})
+    strategy:
+      matrix:
+        include:
+          - component: backend
+            context: .
+            tree: "HEAD^{tree}"
+          - component: encoder
+            context: encoder
+            tree: "HEAD:encoder"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -177,7 +186,7 @@ jobs:
 
       - name: Compute image tag
         id: tag
-        run: echo "image=ghcr.io/brawler2011/gate-backend:$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/brawler2011/gate-${{ matrix.component }}:$(git rev-parse '${{ matrix.tree }}')" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         if: env.PUSH_IMAGES == 'true'
@@ -208,17 +217,16 @@ jobs:
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
-      - name: Build backend image
+      - name: Build image
         if: steps.existing.outputs.found != 'true'
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: Dockerfile
+          context: ${{ matrix.context }}
           tags: ${{ steps.tag.outputs.image }}
           push: ${{ env.PUSH_IMAGES == 'true' }}
           provenance: false
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,scope=backend,mode=max
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,scope=${{ matrix.component }},mode=max
 
   backend-integration-tests:
     name: Backend Integration Tests

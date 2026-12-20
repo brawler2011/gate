@@ -39,6 +39,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/calibration"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
 	"github.com/brawler2011/gate/backend/pkg/email"
+	"github.com/brawler2011/gate/backend/pkg/encoder"
 	"github.com/brawler2011/gate/backend/pkg/hostcheck"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/storage"
@@ -386,6 +387,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	usersRepo := pgstore.NewUsersRepo(pool)
 	orgsRepo := pgstore.NewOrganizationsRepo(pool)
 	teamsRepo := pgstore.NewTeamsRepo(pool)
+	enc := encoder.New(cfg.EncoderURL)
 	problemsRepo := pgstore.NewProblemsRepo(pool)
 	contestsRepo := pgstore.NewContestsRepo(pool)
 	blogsRepo := pgstore.NewBlogsRepo(pool)
@@ -436,7 +438,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	draftUC := &problems.DraftUseCase{DraftQuotas: problemPolicy.Draft, Organizations: orgsRepo, Templates: packagesRepo, Repo: problemDrafts, Transactor: pgstore.NewProblemDraftTransactions(pool, problemPolicy.Draft), Problems: problemsRepo, Access: accessLoader, Store: objectStore, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, UploadTTL: problemPolicy.UploadTTL, BuildOptions: buildOptions, Languages: languages, Typeset: d.typeset}
 	packageContent := &problems.PackageContent{Repo: problemDrafts, Store: objectStore, Bucket: defaultS3ObjectBucket}
 	draftUC.PackageContent = packageContent
-	problemsUC := problems.NewProblemsUseCase(problemsRepo, pgstore.NewProblemTransactions(pool), orgsRepo, accessLoader, packagesRepo)
+	problemsUC := problems.NewProblemsUseCase(problemsRepo, pgstore.NewProblemTransactions(pool), orgsRepo, accessLoader, packagesRepo, enc.Embed)
 	packagesUC := &problems.PackageUseCase{Repo: packagesRepo, Content: packageContent, Access: accessLoader}
 	contestDetails := contests.NewDetailsReader(contestsRepo, packageContent, accessLoader)
 	booklets := &contests.Booklets{Store: pgstore.NewBookletsRepo(pool), Files: objectStore, Bucket: defaultS3ObjectBucket, Access: accessLoader}
@@ -523,6 +525,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	}
 
 	services := []appService{
+		newService("problem embeddings", problemsUC.RunIndexer, func(context.Context) error { return nil }),
 		newService("observer access listener", func(ctx context.Context) error {
 			return pgstore.ListenAccess(ctx, pool,
 				func(ready bool) {

@@ -16,14 +16,15 @@ import (
 )
 
 type Config struct {
-	Valkey   Valkey        `yaml:"valkey"`
-	HTTP     HTTP          `yaml:"http"`
-	GoJudge  GoJudge       `yaml:"go_judge"`
-	Typeset  Typeset       `yaml:"typeset"`
-	Storage  Storage       `yaml:"storage"`
-	Email    Email         `yaml:"email"`
-	Judge    Judge         `yaml:"judge"`
-	Problems ProblemPolicy `yaml:"problems"`
+	EncoderURL string        `yaml:"encoder_url"`
+	Valkey     Valkey        `yaml:"valkey"`
+	HTTP       HTTP          `yaml:"http"`
+	GoJudge    GoJudge       `yaml:"go_judge"`
+	Typeset    Typeset       `yaml:"typeset"`
+	Storage    Storage       `yaml:"storage"`
+	Email      Email         `yaml:"email"`
+	Judge      Judge         `yaml:"judge"`
+	Problems   ProblemPolicy `yaml:"problems"`
 
 	Secrets Secrets `yaml:"-"`
 }
@@ -203,6 +204,7 @@ func (c Config) Validate(mode Mode) error {
 	var v validator
 	v.required("http.address", c.HTTP.Address)
 	if mode.API() {
+		v.url("encoder_url", c.EncoderURL)
 		v.required("valkey.address", c.Valkey.Address)
 		v.required("VALKEY_PASSWORD", c.Secrets.ValkeyPassword)
 	}

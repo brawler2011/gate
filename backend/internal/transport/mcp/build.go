@@ -19,19 +19,19 @@ type buildID struct {
 }
 
 func (s Services) builds(server *sdk.Server) {
-	tool(server, workshop, "build_problem", "Build a revision and wait by default. A wait timeout leaves the build running.", s.build)
-	tool(server, workshop, "get_build_status", "Read the current state and result counts.", func(ctx context.Context, in buildID) (result, error) {
+	tool(server, problemsWrite, "build_problem", "Build a revision and wait by default. A wait timeout leaves the build running.", s.build)
+	tool(server, problemsWrite, "get_build_status", "Read the current state and result counts.", func(ctx context.Context, in buildID) (result, error) {
 		b, err := s.Drafts.GetBuild(ctx, in.Problem, in.Build)
 		return status(b), err
 	})
-	tool(server, workshop, "get_build_diagnostics", "Get bounded failure details and expectation mismatches.", func(ctx context.Context, in buildID) (result, error) {
+	tool(server, problemsWrite, "get_build_diagnostics", "Get bounded failure details and expectation mismatches.", func(ctx context.Context, in buildID) (result, error) {
 		b, err := s.Drafts.GetBuild(ctx, in.Problem, in.Build)
 		if err != nil {
 			return nil, err
 		}
 		return diagnostics(b), nil
 	})
-	tool(server, workshop, "cancel_build", "Cancel an active build.", func(ctx context.Context, in buildID) (result, error) {
+	tool(server, problemsWrite, "cancel_build", "Cancel an active build.", func(ctx context.Context, in buildID) (result, error) {
 		err := s.Drafts.CancelBuild(ctx, in.Problem, in.Build)
 		return result{"build_id": in.Build, "cancel_requested": true}, err
 	})

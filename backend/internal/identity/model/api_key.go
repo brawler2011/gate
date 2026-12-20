@@ -18,7 +18,7 @@ const (
 	APIKeyScopeContestsModerate  APIKeyScope = "contests:moderate"
 	APIKeyScopeSubmissionsRead   APIKeyScope = "submissions:read"
 	APIKeyScopeProblemsRead      APIKeyScope = "problems:read"
-	APIKeyScopeWorkshopWrite     APIKeyScope = "workshop:write"
+	APIKeyScopeProblemsWrite     APIKeyScope = "problems:write"
 	APIKeyScopeOrganizationsRead APIKeyScope = "organizations:read"
 )
 
@@ -34,7 +34,7 @@ func ValidAPIKeyScope(scope APIKeyScope) bool {
 		APIKeyScopeContestsModerate,
 		APIKeyScopeSubmissionsRead,
 		APIKeyScopeProblemsRead,
-		APIKeyScopeWorkshopWrite,
+		APIKeyScopeProblemsWrite,
 		APIKeyScopeOrganizationsRead:
 		return true
 	default:

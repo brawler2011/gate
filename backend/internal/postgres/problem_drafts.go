@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -172,10 +174,19 @@ func writeDraft(ctx context.Context, q *sqlc.Queries, d model.Draft, known []uui
 	if err != nil {
 		return dbError("encode draft content", err)
 	}
+	var titles, body []string
+	if o := d.Origin; o != nil {
+		titles = append(titles, o.Name, o.ID)
+	}
+	for _, st := range d.Statements {
+		titles = append(titles, st.Title)
+		body = append(body, st.Legend, st.Input, st.Output, st.Notes, st.Interaction, st.Scoring)
+	}
 	if err := q.UpdateProblemDraftRow(ctx, sqlc.UpdateProblemDraftRowParams{
 		ProblemID: d.ProblemID, Revision: d.Revision, Title: d.Title, Type: d.Type, Grading: d.Grading,
 		TimeLimitMs: narrow(d.TimeLimitMs), MemoryLimitMb: int32(d.MemoryLimitMb), MaxScore: d.MaxScore, //nolint:gosec // validated against quotas
 		Content: content, ObjectIds: objects,
+		SearchTitles: strings.Join(titles, " "), SearchBody: strings.Join(body, " "), SearchTags: spec.SearchTags(d.Tags),
 	}); err != nil {
 		return dbError("update draft", err)
 	}

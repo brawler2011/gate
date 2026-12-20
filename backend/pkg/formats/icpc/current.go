@@ -20,9 +20,11 @@ import (
 
 // CurrentProblem is the problem.yaml of version 2025-09; other keys describe the problem without changing how it is judged.
 type CurrentProblem struct {
-	Type   list  `yaml:"type"`
-	Name   names `yaml:"name"`
-	Limits struct {
+	Keywords list  `yaml:"keywords"`
+	Tags     list  `yaml:"tags"`
+	Type     list  `yaml:"type"`
+	Name     names `yaml:"name"`
+	Limits   struct {
 		TimeLimit       float64 `yaml:"time_limit"`      // in seconds
 		TimeResolution  float64 `yaml:"time_resolution"` // in seconds
 		TimeMultipliers struct {
@@ -170,6 +172,7 @@ func readCurrent(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	adapterArgs(output, &p.Testset, false)
 	p.Statements = statements(fsys, p)
 	prob.Name.title(p)
+	p.Tags = spec.ExternalTags(append(prob.Keywords, prob.Tags...))
 	p.Attachments, err = attachments(fsys)
 	return p, err
 }

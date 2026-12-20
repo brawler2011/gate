@@ -9,6 +9,7 @@ import (
 )
 
 type Problem struct {
+	spec.Metadata `yaml:",inline"`
 	FormatVersion string `yaml:"format_version" json:"format_version"`
 	Title         string `yaml:"title" json:"title"`
 	Type          string `yaml:"type" json:"type"`       // one of spec.ProblemTypes
@@ -86,7 +87,7 @@ type Test struct {
 	Answer       string `yaml:"answer,omitempty" json:"answer,omitempty"`
 	// AnswerSolution names the solutions/ file whose output is the answer.
 	AnswerSolution string `yaml:"answer_solution,omitempty" json:"answer_solution,omitempty"`
-	Sample   bool   `yaml:"sample,omitempty" json:"sample,omitempty"`
+	Sample         bool   `yaml:"sample,omitempty" json:"sample,omitempty"`
 	// Pretest tests judge contest submissions until the contest ends.
 	Pretest bool `yaml:"pretest,omitempty" json:"pretest,omitempty"`
 	// StatementInput and StatementOutput name files under tests/ that the statement shows instead of the sample's own.

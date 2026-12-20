@@ -32,9 +32,10 @@ type listInput struct {
 
 func (s Services) catalog(server *sdk.Server) {
 	tool(server, identity.APIKeyScopeProblemsRead, "get_workshop_capabilities", "List installed languages, templates, standard checkers, scoring options and quotas.", s.capabilities)
-	tool(server, identity.APIKeyScopeProblemsRead, "list_problems", "List visible problems, optionally by organization and visibility.", s.listProblems)
+	tool(server, identity.APIKeyScopeProblemsRead, "list_problems", "Search visible problems by title, algorithm or statement. Use canonical tags from get_workshop_capabilities.", s.listProblems)
+	tool(server, identity.APIKeyScopeProblemsRead, "get_problem_statement", "Read a search result's saved draft statement, limits and examples. Requires bank access to the problem. Public visibility or contest participation alone is insufficient. PDF-only statements return the asset name.", s.getStatement)
 	tool(server, identity.APIKeyScopeOrganizationsRead, "list_organizations", "Find organization IDs and logins for problem and contest creation.", s.listOrganizations)
-	tool(server, workshop, "create_problem", "Create a problem from a template (default builtin:empty).", s.createProblem)
+	tool(server, problemsWrite, "create_problem", "Create a problem from a template (default builtin:empty).", s.createProblem)
 	tool(server, identity.APIKeyScopeContestsRead, "list_contests", "List visible contests and their logins.", s.listContests)
 	tool(server, identity.APIKeyScopeContestsRead, "list_contest_problems", "List visible problems using the two logins from list_contests.", s.contestProblems)
 	tool(server, identity.APIKeyScopeContestsWrite, "create_contest", "Create a private contest. Omit login to derive it from the title.", s.createContest)
@@ -57,24 +58,30 @@ func (s Services) capabilities(context.Context, struct{}) (result, error) {
 	}
 	q := s.Quotas
 	return result{"languages": languages, "statement_languages": statement.Languages, "standard_checkers": checkers, "system_files": headers,
-		"templates": templates.ListBuiltinTemplates(), "problem_types": spec.ProblemTypes, "grading": spec.Gradings, "aggregations": spec.Aggregations, "feedback": spec.FeedbackPolicies, "verdicts": model.SolutionVerdicts,
+		"templates": templates.ListBuiltinTemplates(), "problem_types": spec.ProblemTypes, "algorithm_tags": spec.Tags, "grading": spec.Gradings, "aggregations": spec.Aggregations, "feedback": spec.FeedbackPolicies, "verdicts": model.SolutionVerdicts,
 		"limits": result{"request_bytes": s.RequestBytes, "file_bytes": int64(q.FileBytes), "text_bytes": int64(q.TextBytes), "files": q.Files, "tests": q.Tests, "groups": q.Groups, "components": q.Components, "generator_steps": model.MaxSteps}}, nil
 }
 
 func (s Services) listProblems(ctx context.Context, in struct {
+	model.BankFilter
+	Search string `json:"search,omitempty"`
 	listInput
 	IncludeShared bool  `json:"include_shared,omitempty"`
 	IsTemplate    *bool `json:"is_template,omitempty"`
 }) (result, error) {
-	list, err := s.Problems.ListProblems(ctx, &model.ProblemsFilter{Page: in.Page, PageSize: in.Size, OrganizationID: in.Organization, Visibility: in.Visibility, IncludeShared: in.IncludeShared, IsTemplate: in.IsTemplate})
+	list, err := s.Problems.ListProblems(ctx, &model.ProblemsFilter{
+		BankFilter: in.BankFilter, Search: in.Search,
+		Page: in.Page, PageSize: in.Size, OrganizationID: in.Organization, Visibility: in.Visibility,
+		IncludeShared: in.IncludeShared, IsTemplate: in.IsTemplate,
+	})
 	if err != nil {
 		return nil, err
 	}
 	items := []result{}
 	for _, p := range list.Problems {
-		items = append(items, result{"problem_id": p.ID, "organization_id": p.OrganizationID, "organization_login": p.OrganizationLogin, "title": p.Title, "visibility": p.Visibility, "is_template": p.IsTemplate})
+		items = append(items, result{"problem_id": p.ID, "tags": p.Tags, "difficulty": p.Difficulty, "origin": p.Origin, "organization_id": p.OrganizationID, "organization_login": p.OrganizationLogin, "title": p.Title, "visibility": p.Visibility, "is_template": p.IsTemplate})
 	}
-	return result{"problems": items, "pagination": list.Pagination}, nil
+	return result{"semantic": list.Semantic, "problems": items, "pagination": list.Pagination}, nil
 }
 
 func (s Services) listOrganizations(ctx context.Context, in pagination) (result, error) {

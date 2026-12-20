@@ -172,4 +172,4 @@ FROM problem_builds WHERE id=$1;
 
 -- name: UpdateProblemDraftRow :exec
 UPDATE problem_drafts SET updated_at=clock_timestamp(),revision=$2,title=$3,type=$4,grading=$5,time_limit_ms=$6,memory_limit_mb=$7,max_score=$8,
- content=$9,object_ids=$10 WHERE problem_id=$1;
+ content=$9,object_ids=$10,search_titles=$11,search_body=$12,search_tags=$13 WHERE problem_id=$1;

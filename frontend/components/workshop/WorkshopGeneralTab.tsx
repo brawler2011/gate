@@ -1,11 +1,13 @@
-import {Divider, Grid, NumberInput, Select, Stack, Switch, TextInput} from "@mantine/core";
+import {MultiSelect, Divider, Grid, NumberInput, Select, Stack, Switch, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState, useTransition} from "react";
 
+import {useTagOptions} from "@/components/problems/BankFilters";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap} from "@/lib/api";
+import {rating, ratingHint, validRating} from "@/lib/bankSearch";
 import {problemMessage} from "@/lib/problemText";
 
 import {DraftGate} from "./draft/DraftGate";
@@ -37,6 +39,11 @@ type DraftFormProps = {draft: ProblemDraft; problemId: string; onReset: () => vo
 const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   const {save, isSaving} = useSaveDraft(problemId);
   const [title, setTitle] = useState(draft.title);
+  const tagOptions = useTagOptions();
+  const [tags, setTags] = useState(draft.tags ?? []);
+  const [difficulty, setDifficulty] = useState(draft.difficulty);
+  const invalidRating = difficulty !== undefined && !validRating(difficulty);
+  const [origin, setOrigin] = useState(draft.origin ?? {name: ""});
   const [type, setType] = useState<ProblemDraft["type"]>(draft.type);
   const [grading, setGrading] = useState<ProblemDraft["grading"]>(draft.grading);
   const [timeLimit, setTimeLimit] = useState<number | null>(draft.time_limit_ms);
@@ -55,6 +62,11 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
 
   const changed =
     title !== draft.title ||
+    tags.join() !== (draft.tags ?? []).join() ||
+    difficulty !== draft.difficulty ||
+    origin.name !== (draft.origin?.name ?? "") ||
+    origin.id !== draft.origin?.id ||
+    origin.url !== draft.origin?.url ||
     type !== draft.type ||
     grading !== draft.grading ||
     timeLimit !== draft.time_limit_ms ||
@@ -72,6 +84,9 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
     const ok = await save((current) => ({
       ...current,
       title: title.trim(),
+      tags,
+      difficulty,
+      origin: origin.name.trim() ? origin : undefined,
       type,
       grading,
       time_limit_ms: timeLimit,
@@ -91,12 +106,30 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   return (
     <SectionPaper
       title="Черновик задачи"
-      actions={<SaveActions dirty={changed} saving={isSaving} onSave={() => void handleSave()} onReset={onReset} />}
+      actions={<SaveActions disabled={invalidRating} dirty={changed} saving={isSaving}
+        onSave={() => void handleSave()} onReset={onReset} />}
     >
       <Stack gap="md">
         <Grid gutter="md">
           <Grid.Col span={12}>
             <TextInput label="Название" value={title} onChange={(e) => setTitle(e.currentTarget.value)} required />
+          </Grid.Col>
+          <Grid.Col span={{base: 12, sm: 8}}>
+            <MultiSelect searchable clearable label="Алгоритмы" description="Укажите основные идеи решения, включая альтернативные."
+              {...tagOptions} value={tags} onChange={setTags} />
+          </Grid.Col>
+          <Grid.Col span={{base: 12, sm: 4}}>
+            <NumberInput label="Сложность" description={ratingHint} {...rating} error={invalidRating && "Некорректная сложность"}
+              value={difficulty ?? ""} onChange={(n) => setDifficulty(typeof n === "number" ? n : undefined)} />
+          </Grid.Col>
+          <Grid.Col span={{base: 12, sm: 4}}>
+            <TextInput label="Источник" description={draft.origin && !origin.name.trim() ? "При сохранении источник, номер и ссылка будут удалены" : undefined} value={origin.name} onChange={(e) => setOrigin({...origin, name: e.currentTarget.value})} />
+          </Grid.Col>
+          <Grid.Col span={{base: 12, sm: 3}}>
+            <TextInput label="Номер задачи" disabled={!origin.name.trim()} value={origin.id ?? ""} onChange={(e) => setOrigin({...origin, id: e.currentTarget.value})} />
+          </Grid.Col>
+          <Grid.Col span={{base: 12, sm: 5}}>
+            <TextInput label="Ссылка на источник" disabled={!origin.name.trim()} value={origin.url ?? ""} onChange={(e) => setOrigin({...origin, url: e.currentTarget.value})} />
           </Grid.Col>
           <Grid.Col span={{base: 12, sm: 6}}>
             <Select

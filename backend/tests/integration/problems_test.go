@@ -4,6 +4,7 @@
 package integration
 
 import (
+	"errors"
 	"net/http"
 	"uuid"
 
@@ -221,4 +222,86 @@ func (s *IntegrationTestSuite) TestProblemTemplates() {
 		s.Equal("Problem B", getResp.Problem.Title)
 		s.False(getResp.Problem.IsTemplate)
 	})
+}
+
+func (s *IntegrationTestSuite) TestBankSearch() {
+	owner := s.createUser("teacher_search", accessmodel.UserRoleUser)
+	org := s.createOrganization("bank", "Search bank", owner.Id)
+	ctx := withTestUser(s.ctx, owner.Id)
+	create := func(title string) *corev1.ProblemDraft {
+		problem, err := s.client.CreateProblem(ctx, corev1.CreateProblemParams{Title: title, OrganizationID: corev1.NewOptUUID(org.ID), TemplateID: "builtin:a-plus-b"})
+		s.Require().NoError(err)
+		draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem.ID})
+		s.Require().NoError(err)
+		return draft
+	}
+	d := create("Graphs 2")
+	d.Tags = []string{"dijkstra"}
+	d.Difficulty = corev1.NewOptInt32(1400)
+	d.Origin = corev1.NewOptProblemOrigin(corev1.ProblemOrigin{Name: "Regional", ID: corev1.NewOptString("101")})
+	d.Statements[0].Legend = "Count the lanterns. Comptez les étoiles."
+	saved, err := s.client.SaveProblemDraft(ctx, d, corev1.SaveProblemDraftParams{ID: d.ProblemID, ExpectedRevision: d.Revision})
+	s.Require().NoError(err)
+	s.Require().Equal(d.Tags, saved.Tags)
+	s.Require().Equal(d.Origin, saved.Origin)
+	s.Require().NoError(s.client.UpdateProblem(ctx, &corev1.UpdateProblemRequestModel{Visibility: corev1.NewOptString("public")}, corev1.UpdateProblemParams{ID: d.ProblemID}))
+	create("Алгоритм Дейкстра")
+	for _, q := range []string{"дейкстра", "графы", "lanterns", "count glowing lanterns", "COMPTEZ mille étoiles", "Regional 101"} {
+		params := corev1.ListProblemsParams{Search: corev1.NewOptString(q), OrganizationID: corev1.NewOptUUID(org.ID)}
+		res, err := s.client.ListProblems(ctx, params)
+		s.Require().NoError(err)
+		s.Require().NotEmpty(res.Problems, q)
+		s.Equal(d.ProblemID, res.Problems[0].ID, q)
+		s.Equal(d.Tags, res.Problems[0].Tags)
+		public, err := s.client.ListProblems(s.ctx, params)
+		s.Require().NoError(err)
+		s.Empty(public.Problems, q)
+	}
+	// A common word alone must not match an unrelated statement.
+	for _, q := range []string{"the telescope", "les les télescopes"} {
+		unrelated, err := s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString(q)})
+		s.Require().NoError(err)
+		s.Empty(unrelated.Problems, q)
+	}
+	params := corev1.ListProblemsParams{Tags: []string{"graphs", "shortest-paths"}, DifficultyMin: corev1.NewOptInt32(1400)}
+	res, err := s.client.ListProblems(ctx, params)
+	s.Require().NoError(err)
+	s.Require().Len(res.Problems, 1)
+	params.ExcludeTags = []string{"dijkstra"}
+	res, err = s.client.ListProblems(ctx, params)
+	s.Require().NoError(err)
+	s.Empty(res.Problems)
+
+	// Direct tags outrank inherited ones even when the latter also match the title.
+	direct := create("Connectivity")
+	direct.Tags = []string{"graphs"}
+	_, err = s.client.SaveProblemDraft(ctx, direct, corev1.SaveProblemDraftParams{ID: direct.ProblemID, ExpectedRevision: direct.Revision})
+	s.Require().NoError(err)
+	res, err = s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString("graphs"), OrganizationID: corev1.NewOptUUID(org.ID)})
+	s.Require().NoError(err)
+	s.Require().Len(res.Problems, 2)
+	s.Equal(direct.ProblemID, res.Problems[0].ID)
+	s.Equal(d.ProblemID, res.Problems[1].ID)
+
+	// An algorithm word inside a misspelled title should not bury the title.
+	target := create("Graphs and Bridges in Winter")
+	res, err = s.client.ListProblems(ctx, corev1.ListProblemsParams{Search: corev1.NewOptString("Graphs and Bridges in Winetr"), OrganizationID: corev1.NewOptUUID(org.ID)})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(res.Problems)
+	s.Equal(target.ProblemID, res.Problems[0].ID)
+
+	s.encoderErr = errors.New("encoder offline")
+	params = corev1.ListProblemsParams{Semantic: corev1.NewOptBool(true), Search: corev1.NewOptString("Graphs and Bridges in Winter"), OrganizationID: corev1.NewOptUUID(org.ID)}
+	res, err = s.client.ListProblems(ctx, params)
+	s.Require().NoError(err)
+	s.False(res.Semantic.Or(true))
+	s.Require().NotEmpty(res.Problems)
+	s.Equal(target.ProblemID, res.Problems[0].ID)
+	dictionary, err := s.client.ListProblemTags(ctx)
+	s.Require().NoError(err)
+	s.Require().NotEmpty(dictionary)
+	params.Search = corev1.NewOptString("графы")
+	res, err = s.client.ListProblems(ctx, params)
+	s.Require().NoError(err)
+	s.Require().NotEmpty(res.Problems)
 }

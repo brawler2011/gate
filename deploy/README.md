@@ -20,6 +20,16 @@ On each release, GitHub Actions uploads `prod/compose.yaml`, `prod/config.yaml`,
 
 See [schema reset behavior](../backend/migrations/README.md) before changing the schema. If migration fails, `docker compose up` does not run. To roll back, run Deploy Production with an earlier commit SHA.
 
+## Problem search
+
+Both stacks use ParadeDB with pgvector. Text and tag searches work as soon as the draft is saved. Similarity recommendations require a signed-in reader and indexed drafts. On first start the encoder downloads the pinned EmbeddingGemma files from Hugging Face and verifies their hashes before using the persistent `encoder-weights` volume.
+
+The API starts independently. While the encoder is unavailable, recommendation requests fall back to text search and return `semantic: false`. Indexing resumes automatically. After changing the model or input format, stop the old workers and run the following against the Gate database to invalidate existing vectors and queue a rebuild.
+
+```sql
+UPDATE problem_embeddings SET embedding = NULL, generation = uuidv7(), available_at = now();
+```
+
 ## Disk space
 
 PostgreSQL, SeaweedFS, and container images share the host filesystem. SeaweedFS stops volume writes when free space drops below `-volume.minFreeSpace=5GiB` in `prod/compose.yaml`. Disk checks are periodic, so leave headroom for uploads and image pulls.

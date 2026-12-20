@@ -1,4 +1,5 @@
 import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
+import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
@@ -7,10 +8,11 @@ import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/components/contests/ReplaceProblemPackageModal";
+import {BankFilters, searchMode, useBankSearch} from "@/components/problems/BankFilters";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
-import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {api} from "@/lib/api";
+import {emptyBankSelection} from "@/lib/bankSearch";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -117,27 +119,24 @@ export const ProblemsSection = ({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const {
-    searchQuery,
-    setSearchQuery,
-    results: autocompleteData,
-    rawResults: searchResults,
-    searching,
-    selectedId: selectedProblemId,
-    selectOption: setSelectedProblemId,
-    reset: resetProblemSearch,
-  } = useEntitySearch<corev1.ProblemsListItemModel>({
-    searchFn: async (query) => {
-      const {data: response, error} = await api.GET("/problems", {
-        params: {query: {page: 1, pageSize: 10, search: query}},
-      });
-      if (error) {
-        return [];
-      }
-      return response?.problems ?? [];
-    },
-    mapToItem: (p) => ({value: p.id, label: p.title}),
-  });
+  const [filters, setFilters] = useState(emptyBankSelection);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
+  const {params, error, suggestions, renderOption} = useBankSearch(selectedProblemId ? "" : searchQuery, filters);
+  const [query] = useDebouncedValue(searchQuery, 250);
+  const hasFilters = filters.tags.length || filters.exclude_tags.length ||
+    filters.difficulty_min || filters.difficulty_max;
+  const {data: matches, isFetching: searching, error: searchError} = api.useQuery("get", "/problems", {params: {query: {
+    ...params, ready_only: true, exclude_contest_ids: [contestId], pageSize: 20,
+  }}}, {enabled: !selectedProblemId && !error && query === searchQuery && Boolean(query.trim() || hasFilters)});
+  const searchResults = matches?.problems ?? [];
+  const autocompleteData = searchResults.map((p) => ({
+    value: p.id, label: [p.title, p.difficulty, ...p.tags ?? []].filter(Boolean).join(" · "),
+  }));
+  const resetProblemSearch = () => {
+    setSearchQuery("");
+    setSelectedProblemId(null);
+  };
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -345,19 +344,29 @@ export const ProblemsSection = ({
           <Text size="sm" fw={500}>
             Добавить задачу
           </Text>
+          <BankFilters value={filters} onChange={(value) => {
+            setFilters(value);
+            if (selectedProblemId) {
+              resetProblemSearch();
+            }
+          }} />
+          {matches && params.search && !selectedProblemId && !error && (
+            <Text size="sm" c="dimmed">{searchMode(Boolean(matches.semantic), params.semantic)}</Text>
+          )}
           <Group gap="sm">
             <Autocomplete
-              placeholder="Поиск среди ваших задач..."
+              filter={({options}) => options}
+              placeholder="Алгоритм, название или условие"
+              description="tag:graphs  -tag:dp  difficulty:1400..1800"
+              error={error ?? (searchError ? problemMessage(searchError) : undefined)}
               value={searchQuery}
               onChange={setSearchQuery}
+              onInput={() => setSelectedProblemId(null)}
               onOptionSubmit={(value) => {
-                setSelectedProblemId(value);
-                const selected = searchResults.find((p) => p.id === value);
-                if (selected) {
-                  setSearchQuery(selected.title);
-                }
+                setSelectedProblemId(autocompleteData.some((p) => p.value === value) ? value : null);
               }}
-              data={autocompleteData}
+              renderOption={renderOption}
+              data={error ? suggestions : [...suggestions, ...autocompleteData]}
               rightSection={searching && <Loader size="xs" />}
               style={{flex: 1}}
             />

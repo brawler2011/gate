@@ -2,6 +2,8 @@
 
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS pg_search;
+CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TYPE auth_token_type AS ENUM (
     'email_verification',
@@ -339,6 +341,9 @@ CREATE INDEX problem_imports_user_id_idx ON problem_imports USING btree (user_id
 
 
 CREATE TABLE problem_drafts (
+    search_titles text NOT NULL DEFAULT '',
+    search_body text NOT NULL DEFAULT '',
+    search_tags text[] NOT NULL DEFAULT '{}',
     problem_id uuid NOT NULL,
     organization_id uuid NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
@@ -368,6 +373,43 @@ CREATE TABLE problem_drafts (
     CONSTRAINT problem_drafts_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
 );
 CREATE INDEX problem_drafts_title_trgm ON problem_drafts USING gin (title gin_trgm_ops);
+
+CREATE INDEX problem_text_search ON problem_drafts
+USING paradedb (problem_id, title, search_titles, search_body);
+
+-- Use the index tokenizer and BM25 document frequencies across languages.
+-- A single common word must never suffice for a partial match.
+CREATE FUNCTION partial_statement_query(query_text text) RETURNS paradedb.searchqueryinput
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT paradedb.boolean(
+        should => ARRAY(SELECT paradedb.term('search_body', token)
+                        FROM (SELECT DISTINCT token FROM paradedb.tokenize(paradedb.tokenizer('default'), query_text)) words),
+        minimum_should_match => 2
+    )
+$$;
+
+-- A null vector is a durable indexing request. Generation guards in-flight results.
+CREATE TABLE problem_embeddings (
+    problem_id uuid PRIMARY KEY REFERENCES problem_drafts(problem_id) ON DELETE CASCADE,
+    generation uuid NOT NULL DEFAULT uuidv7(),
+    available_at timestamptz NOT NULL DEFAULT now(),
+    embedding vector(768)
+);
+CREATE INDEX problem_embeddings_pending ON problem_embeddings(available_at, generation) WHERE embedding IS NULL;
+
+-- +goose StatementBegin
+CREATE FUNCTION queue_problem_embedding() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'INSERT' OR OLD.title IS DISTINCT FROM NEW.title OR OLD.search_body IS DISTINCT FROM NEW.search_body THEN
+        INSERT INTO problem_embeddings(problem_id) VALUES (NEW.problem_id)
+        ON CONFLICT (problem_id) DO UPDATE SET embedding = NULL, generation = excluded.generation, available_at = excluded.available_at;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER queue_problem_embedding AFTER INSERT OR UPDATE OF title, search_body ON problem_drafts
+FOR EACH ROW EXECUTE FUNCTION queue_problem_embedding();
 
 CREATE VIEW problem_catalog AS
  SELECT p.id,

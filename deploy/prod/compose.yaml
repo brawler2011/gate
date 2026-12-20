@@ -1,4 +1,10 @@
 services:
+  encoder:
+    image: ghcr.io/brawler2011/gate-encoder:${IMAGE_TAG:?}
+    restart: unless-stopped
+    volumes:
+      - encoder-weights:/weights
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -17,7 +23,7 @@ services:
       - backend
 
   postgres:
-    image: postgres:18-alpine
+    image: paradedb/paradedb:0.28.2-pg18
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -152,6 +158,7 @@ networks:
           ip_range: 172.30.250.8/29
 
 volumes:
+  encoder-weights:
   caddy-data:
   caddy-config:
   postgres-data:

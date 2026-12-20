@@ -44,6 +44,29 @@ func groupSummary(g model.DraftGroup) result {
 	}
 }
 
+func (s Services) getStatement(ctx context.Context, in struct {
+	Problem  uuid.UUID `json:"problem_id"`
+	Language string    `json:"language,omitempty" jsonschema:"Language code, defaults to the first saved language"`
+}) (result, error) {
+	st, err := s.Drafts.GetStatement(ctx, in.Problem, in.Language)
+	if err != nil {
+		return nil, err
+	}
+	out := result{
+		"problem_id": in.Problem, "revision": st.Revision, "title": st.Title, "language": st.Language,
+		"time_limit_ms": st.TimeLimitMs, "memory_limit_mb": st.MemoryLimitMb, "input_file": st.InputFile, "output_file": st.OutputFile,
+		"samples": st.Samples, "pending_samples": st.PendingSamples,
+	}
+	if st.PDF != "" {
+		out["pdf"] = st.PDF
+	} else {
+		for _, section := range st.Sections() {
+			out[section.Name] = section.Text
+		}
+	}
+	return out, nil
+}
+
 func (s Services) draft(ctx context.Context, in struct {
 	Problem uuid.UUID `json:"problem_id"`
 	Offset  int       `json:"test_offset,omitempty" jsonschema:"Number of tests to skip (20 per page)"`
@@ -87,7 +110,7 @@ func (s Services) draft(ctx context.Context, in struct {
 	for _, t := range d.Tests[in.Offset:min(in.Offset+20, len(d.Tests))] {
 		tests = append(tests, result{"ordinal": t.Ordinal, "group_id": t.GroupID, "sample": t.Sample, "pretest": t.Pretest, "points": t.Points, "input": t.Input.Mode, "input_id": t.Input.ObjectID, "answer": t.Answer, "steps": len(t.Input.Steps)})
 	}
-	return result{"problem_id": d.ProblemID, "revision": d.Revision, "title": d.Title, "type": d.Type, "grading": d.Grading, "time_limit_ms": d.TimeLimitMs, "time_rule": d.TimeRule, "memory_limit_mb": d.MemoryLimitMb, "max_score": d.MaxScore,
+	return result{"problem_id": d.ProblemID, "revision": d.Revision, "title": d.Title, "tags": d.Tags, "difficulty": d.Difficulty, "origin": d.Origin, "type": d.Type, "grading": d.Grading, "time_limit_ms": d.TimeLimitMs, "time_rule": d.TimeRule, "memory_limit_mb": d.MemoryLimitMb, "max_score": d.MaxScore,
 		"input_file": d.InputFile, "output_file": d.OutputFile, "either_streams": d.EitherStreams, "passes": d.Passes, "processes": d.Processes,
 		"statements": statements, "checker": checker, "interactor": interactor,
 		"validators": validators, "generators": generators, "solutions": solutions,

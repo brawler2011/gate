@@ -14,6 +14,23 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string"},
+      "description": "Canonical algorithm IDs from gate problem tags."
+    },
+    "difficulty": {"type": "integer", "minimum": 100, "maximum": 3500, "multipleOf": 100},
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "id": {"type": "string"},
+        "url": {"type": "string"}
+      }
+    },
     "format_version": {
       "type": "string",
       "const": "1.0",

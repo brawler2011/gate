@@ -40,6 +40,7 @@ type Draft struct {
 
 // DraftContent is stored as one document; catalog-query fields remain separate columns.
 type DraftContent struct {
+	spec.Metadata
 	// TimeRule makes the build check the time limit against the solutions' run times, or derive a missing one.
 	TimeRule     *spec.TimeRule      `json:"time_rule"`
 	Checker      *DraftChecker       `json:"checker"`
@@ -756,6 +757,9 @@ func (d *Draft) validate(v *validation, q DraftQuotas) {
 		v.fail("/revision", pkg.ErrRange, positive(), "revision must be positive")
 	}
 	v.title("/title", d.Title)
+	if err := d.Metadata.Validate(); err != nil {
+		v.fail("/", pkg.ErrInvalid, nil, "%s", err)
+	}
 	if !slices.Contains(spec.ProblemTypes, d.Type) {
 		v.fail("/type", pkg.ErrUnknown, value(d.Type), "invalid problem type %q", d.Type)
 	}

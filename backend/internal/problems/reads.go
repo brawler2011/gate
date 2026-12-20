@@ -3,6 +3,9 @@ package problems
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
+	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
@@ -11,6 +14,7 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 )
 
 type Template struct {
@@ -23,12 +27,45 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 		return nil, pkg.ErrInvalid
 	}
 	copy := *filter
+	if len(copy.Excluded) > 100 || len(copy.Search) > 1024 ||
+		(copy.MinRating != 0 && !spec.ValidDifficulty(int(copy.MinRating))) ||
+		(copy.MaxRating != 0 && !spec.ValidDifficulty(int(copy.MaxRating))) ||
+		(copy.MaxRating > 0 && copy.MinRating > copy.MaxRating) {
+		return nil, pkg.ErrInvalid
+	}
+	for _, ids := range [][]string{copy.Tags, copy.ExcludeTags} {
+		if err := (spec.Metadata{Tags: ids}).Validate(); err != nil {
+			return nil, pkg.Wrap(pkg.ErrInvalid, err, "invalid tags")
+		}
+	}
+	for _, id := range copy.Excluded {
+		if _, err := access.Contest(ctx, uc.access, id, accessmodel.ContestManage); err != nil {
+			return nil, err
+		}
+	}
 	var err error
 	copy.Page, copy.PageSize, err = paging.Normalize(copy.Page, copy.PageSize, 50)
 	if err != nil {
 		return nil, err
 	}
-	return uc.repo.ListProblems(ctx, &copy)
+	copy.Search = strings.TrimSpace(copy.Search)
+	if copy.Semantic && copy.Search != "" && accessmodel.UserFromContext(ctx).Id != uuid.Nil() {
+		queryCtx, cancel := context.WithTimeout(ctx, time.Second)
+		vector, err := uc.encode(queryCtx, "task: search result | query: "+copy.Search)
+		cancel()
+		if err != nil {
+			slog.WarnContext(ctx, "semantic search unavailable, using text search", "error", err)
+		} else {
+			copy.QueryVector = vector
+			copy.Search = ""
+		}
+	}
+	result, err := uc.repo.ListProblems(ctx, &copy)
+	if err != nil {
+		return nil, err
+	}
+	result.Semantic = copy.QueryVector != nil
+	return result, nil
 }
 
 func (uc *ProblemsUseCase) ListProblemMembers(ctx context.Context, id uuid.UUID, request paging.Request) (*paging.List[problemsmodel.ProblemMember], error) {

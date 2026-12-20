@@ -76,7 +76,7 @@ func testDSN(t *testing.T) string {
 
 func startTemplate(ctx context.Context) (string, error) {
 	container, err := tcpostgres.Run(ctx,
-		"postgres:18-alpine",
+		"paradedb/paradedb:0.28.2-pg18",
 		tcpostgres.WithDatabase(templateDatabase),
 		tcpostgres.WithUsername("postgres"),
 		tcpostgres.WithPassword("postgres"),

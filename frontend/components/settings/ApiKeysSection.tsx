@@ -74,8 +74,8 @@ const SCOPE_OPTIONS: readonly ScopeOption[] = [
     description: "Просмотр банка задач, пакетов, языков и системных библиотек",
   },
   {
-    value: "workshop:write",
-    label: "workshop:write",
+    value: "problems:write",
+    label: "problems:write",
     description: "Разработка задач в мастерской (CLI, MCP, черновики, сборки, /ws/imports)",
   },
   {

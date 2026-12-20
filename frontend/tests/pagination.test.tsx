@@ -103,6 +103,9 @@ describe("List pagination through production components", () => {
     let secondAttempts = 0;
     let submitted: string | null = null;
     mockApi((url, init) => {
+      if (url.pathname.endsWith("/problems/tags")) {
+        return Response.json([]);
+      }
       if (url.pathname.endsWith("/packages")) {
         const page = Number(url.searchParams.get("page"));
         if (page === 2 && secondAttempts++ === 0) {

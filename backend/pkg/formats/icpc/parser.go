@@ -185,6 +185,7 @@ func readLegacy(fsys fs.FS, data []byte) (*spec.Problem, error) {
 	}
 	p.Statements = statements(fsys, p)
 	prob.Name.title(p)
+	p.Tags = spec.ExternalTags(append(prob.Keywords, prob.Tags...))
 	p.Attachments, err = attachments(fsys)
 	return p, err
 }

@@ -18,7 +18,7 @@ tasks:
     deps: [be:dev, fe:dev]
 
   infra:up:
-    desc: Start local Docker Compose services (PostgreSQL, Valkey, SeaweedFS, go-judge, typeset)
+    desc: Start local Docker Compose services (PostgreSQL, Valkey, SeaweedFS, go-judge, typeset, encoder)
     deps: [judge:image, typeset:image]
     vars:
       JUDGE_IMAGE:
@@ -29,7 +29,7 @@ tasks:
       - mkdir -p backend/data/problem-work
       - >-
         JUDGE_IMAGE={{.JUDGE_IMAGE}} TYPESET_IMAGE={{.TYPESET_IMAGE}}
-        docker compose -f deploy/local/compose.yaml --env-file deploy/local/.env up -d --wait
+        docker compose -f deploy/local/compose.yaml --env-file deploy/local/.env up -d --build --wait
 
   infra:down:
     desc: Stop local services, keeping volumes (pass -- -v to wipe data)

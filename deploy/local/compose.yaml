@@ -1,6 +1,13 @@
 services:
+  encoder:
+    build: ../../encoder
+    ports: ["127.0.0.1:8090:8090"]
+    restart: unless-stopped
+    volumes:
+      - encoder-weights:/weights
+
   postgres:
-    image: postgres:18-alpine
+    image: paradedb/paradedb:0.28.2-pg18
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: gate
@@ -81,6 +88,7 @@ services:
       - typeset-data:/data
 
 volumes:
+  encoder-weights:
   postgres-data:
   valkey-data:
   seaweedfs-data:

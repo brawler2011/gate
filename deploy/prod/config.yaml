@@ -9,6 +9,7 @@ go_judge:
   http_url: http://go-judge:5050
   work_dir: /problem-work
   parallelism: 0
+encoder_url: http://encoder:8090
 typeset:
   http_url: http://typeset:5050
 storage:
