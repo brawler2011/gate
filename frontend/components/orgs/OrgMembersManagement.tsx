@@ -1,4 +1,4 @@
-import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
+import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Select, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconMail, IconSend, IconTrash, IconUserCheck, IconUserPlus, IconUsers, IconX} from "@tabler/icons-react";
@@ -8,7 +8,6 @@ import {useRevalidator} from "react-router-dom";
 import {BatchCreateUsersModal} from "@/components/orgs/BatchCreateUsersModal";
 import {DirectAccessButton} from "@/components/orgs/DirectAccessButton";
 import {ApproveJoinRequestModal, InviteOrgMemberModal} from "@/components/orgs/OrgMemberModals";
-import {ChangeRoleModal} from "@/components/shared/ChangeRoleModal";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
@@ -37,7 +36,6 @@ type Props = { orgLogin: string; canManageMembers: boolean; owner?: boolean };
 
 export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props): ReactNode => {
   const {revalidate} = useRevalidator();
-  const [editing, setEditing] = useState<OrganizationMemberModel | null>(null);
   const inviteRoles = canManageMembers
     ? ROLE_OPTIONS
     : ROLE_OPTIONS.filter((r) => MAINTAINER_INVITE_ROLES.has(r.value));
@@ -66,6 +64,12 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
     ["org-members", orgLogin],
     (page, pageSize) => unwrap(api.GET("/organizations/{login}/members", {params: {path: {login: orgLogin}, query: {page, pageSize}}})),
   );
+  const changeRole = api.useMutation("patch", "/organizations/{login}/members", {
+    onSuccess: async () => {
+      await Promise.all([loadMembers(), revalidate()]);
+    },
+    onError: (error) => notifications.show({color: "red", message: problemMessage(error)}),
+  });
   const members = membersData?.members ?? [];
 
   const fetchInvitations = useCallback(async () => {
@@ -297,8 +301,24 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
                           </Table.Td>
                           <Table.Td>
                             {canManageMembers && m.permissions.change_role ? (
-                              <Button size="xs" variant="light" color={role.color} onClick={() => setEditing(m)}
-                                aria-label={`Изменить роль @${m.username}: ${role.label}`}>{role.label} · Изменить</Button>
+                              <Select
+                                aria-label={`Роль @${m.username}`}
+                                size="xs"
+                                w={180}
+                                value={m.role}
+                                allowDeselect={false}
+                                disabled={changeRole.isPending}
+                                data={ROLE_OPTIONS.filter(({value}) =>
+                                  owner || value === m.role || value === "member" || value === "maintainer")}
+                                onChange={(value) => {
+                                  if (value && value !== m.role) {
+                                    changeRole.mutate({params: {
+                                      path: {login: orgLogin},
+                                      query: {user_id: m.user_id, role: value as OrganizationMemberModel["role"]},
+                                    }});
+                                  }
+                                }}
+                              />
                             ) : <Badge color={role.color} tt="none">{role.label}</Badge>}
                           </Table.Td>
                           <Table.Td>
@@ -494,18 +514,6 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
         </Tabs>
       </Stack>
 
-      {editing && <ChangeRoleModal opened onClose={() => setEditing(null)} participant={editing}
-        currentRole={editing.role} roleOptions={owner ? ROLE_OPTIONS : ROLE_OPTIONS.slice(2)}
-        onSubmit={async (role) => {
-          const {error} = await api.PATCH("/organizations/{login}/members", {
-            params: {path: {login: orgLogin}, query: {user_id: editing.user_id, role: role as OrganizationMemberModel["role"]}},
-          });
-          if (error) {
-            notifications.show({color: "red", message: problemMessage(error)});
-            throw error;
-          }
-          await Promise.all([loadMembers(), revalidate()]);
-        }} />}
       <InviteOrgMemberModal
         opened={inviteModalOpened}
         onClose={closeInviteModal}
