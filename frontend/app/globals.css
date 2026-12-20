@@ -230,7 +230,7 @@ body {
   transition: background-color 100ms ease;
 }
 
-/* Badges: colored 6px dot + calm text, no box or border */
+/* Badges */
 .mantine-Badge-root:not([data-circle]) {
   border-radius: var(--gate-radius-sm);
 }
@@ -246,16 +246,6 @@ body {
   gap: 6px;
   height: auto;
   line-height: 1.4;
-}
-
-.mantine-Badge-root[data-variant="light"]:not([data-circle], :has(.mantine-Badge-section[data-position="left"]))::before,
-.mantine-Badge-root[data-variant="outline"]:not([data-circle], :has(.mantine-Badge-section[data-position="left"]))::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--badge-color, var(--gate-text-muted));
-  flex-shrink: 0;
 }
 
 .mantine-Badge-root[data-variant="light"]:not([data-circle]) .mantine-Badge-section[data-position="left"],
