@@ -392,16 +392,17 @@ $$;
 CREATE TABLE problem_embeddings (
     problem_id uuid PRIMARY KEY REFERENCES problem_drafts(problem_id) ON DELETE CASCADE,
     generation uuid NOT NULL DEFAULT uuidv7(),
+    available_at timestamptz NOT NULL DEFAULT now(),
     embedding vector(768)
 );
-CREATE INDEX problem_embeddings_pending ON problem_embeddings(generation) WHERE embedding IS NULL;
+CREATE INDEX problem_embeddings_pending ON problem_embeddings(available_at, generation) WHERE embedding IS NULL;
 
 -- +goose StatementBegin
 CREATE FUNCTION queue_problem_embedding() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'INSERT' OR OLD.title IS DISTINCT FROM NEW.title OR OLD.search_body IS DISTINCT FROM NEW.search_body THEN
         INSERT INTO problem_embeddings(problem_id) VALUES (NEW.problem_id)
-        ON CONFLICT (problem_id) DO UPDATE SET embedding = NULL, generation = excluded.generation;
+        ON CONFLICT (problem_id) DO UPDATE SET embedding = NULL, generation = excluded.generation, available_at = excluded.available_at;
     END IF;
     RETURN NEW;
 END;

@@ -11,29 +11,27 @@ import (
 type Code string
 
 const (
-	CodeInvalid           Code = "invalid"
-	CodeUnauthenticated   Code = "unauthenticated"
-	CodeForbidden         Code = "forbidden"
-	CodeNotFound          Code = "not_found"
-	CodeConflict          Code = "conflict"
-	CodePayloadTooLarge   Code = "payload_too_large"
-	CodeRateLimited       Code = "rate_limited"
-	CodeInternal          Code = "internal"
-	CodeSearchUnavailable Code = "search_unavailable"
-	CodeNotImplemented    Code = "not_implemented"
+	CodeInvalid         Code = "invalid"
+	CodeUnauthenticated Code = "unauthenticated"
+	CodeForbidden       Code = "forbidden"
+	CodeNotFound        Code = "not_found"
+	CodeConflict        Code = "conflict"
+	CodePayloadTooLarge Code = "payload_too_large"
+	CodeRateLimited     Code = "rate_limited"
+	CodeInternal        Code = "internal"
+	CodeNotImplemented  Code = "not_implemented"
 )
 
 var statuses = map[Code]int{
-	CodeInvalid:           http.StatusBadRequest,
-	CodeUnauthenticated:   http.StatusUnauthorized,
-	CodeForbidden:         http.StatusForbidden,
-	CodeNotFound:          http.StatusNotFound,
-	CodeConflict:          http.StatusConflict,
-	CodePayloadTooLarge:   http.StatusRequestEntityTooLarge,
-	CodeRateLimited:       http.StatusTooManyRequests,
-	CodeInternal:          http.StatusInternalServerError,
-	CodeNotImplemented:    http.StatusNotImplemented,
-	CodeSearchUnavailable: http.StatusServiceUnavailable,
+	CodeInvalid:         http.StatusBadRequest,
+	CodeUnauthenticated: http.StatusUnauthorized,
+	CodeForbidden:       http.StatusForbidden,
+	CodeNotFound:        http.StatusNotFound,
+	CodeConflict:        http.StatusConflict,
+	CodePayloadTooLarge: http.StatusRequestEntityTooLarge,
+	CodeRateLimited:     http.StatusTooManyRequests,
+	CodeInternal:        http.StatusInternalServerError,
+	CodeNotImplemented:  http.StatusNotImplemented,
 }
 
 // kinds maps each specific code to the generic code that gives its status.
@@ -49,14 +47,13 @@ type Error struct {
 
 // Sentinels: errors.Is(err, ErrConflict) matches every error whose code is or specializes conflict.
 var (
-	ErrInvalid           = &Error{Code: CodeInvalid}
-	ErrUnauthenticated   = &Error{Code: CodeUnauthenticated}
-	ErrForbidden         = &Error{Code: CodeForbidden}
-	ErrNotFound          = &Error{Code: CodeNotFound}
-	ErrConflict          = &Error{Code: CodeConflict}
-	ErrPayloadTooLarge   = &Error{Code: CodePayloadTooLarge}
-	ErrInternal          = &Error{Code: CodeInternal}
-	ErrSearchUnavailable = &Error{Code: CodeSearchUnavailable}
+	ErrInvalid         = &Error{Code: CodeInvalid}
+	ErrUnauthenticated = &Error{Code: CodeUnauthenticated}
+	ErrForbidden       = &Error{Code: CodeForbidden}
+	ErrNotFound        = &Error{Code: CodeNotFound}
+	ErrConflict        = &Error{Code: CodeConflict}
+	ErrPayloadTooLarge = &Error{Code: CodePayloadTooLarge}
+	ErrInternal        = &Error{Code: CodeInternal}
 )
 
 // Specific codes; each must also be listed in the OpenAPI ErrorCode enum.

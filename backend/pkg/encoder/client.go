@@ -16,16 +16,12 @@ type Client struct {
 	client   *http.Client
 }
 
-func Open(ctx context.Context, url string) (*Client, error) {
-	c := &Client{endpoint: strings.TrimRight(url, "/") + "/embed", client: &http.Client{
+func New(url string) *Client {
+	return &Client{endpoint: strings.TrimRight(url, "/") + "/embed", client: &http.Client{
 		Timeout:       15 * time.Second,
 		Transport:     &http.Transport{MaxConnsPerHost: 2, IdleConnTimeout: 30 * time.Second},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
-	if _, err := c.Embed(ctx, "task: search result | query: readiness"); err != nil {
-		return nil, fmt.Errorf("encoder readiness: %w", err)
-	}
-	return c, nil
 }
 
 func (e *Client) Embed(ctx context.Context, text string) ([]float32, error) {

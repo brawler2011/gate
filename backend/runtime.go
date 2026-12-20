@@ -387,10 +387,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	usersRepo := pgstore.NewUsersRepo(pool)
 	orgsRepo := pgstore.NewOrganizationsRepo(pool)
 	teamsRepo := pgstore.NewTeamsRepo(pool)
-	enc, err := encoder.Open(context.Background(), cfg.EncoderURL)
-	if err != nil {
-		return nil, fmt.Errorf("start problem search: %w", err)
-	}
+	enc := encoder.New(cfg.EncoderURL)
 	problemsRepo := pgstore.NewProblemsRepo(pool)
 	contestsRepo := pgstore.NewContestsRepo(pool)
 	blogsRepo := pgstore.NewBlogsRepo(pool)

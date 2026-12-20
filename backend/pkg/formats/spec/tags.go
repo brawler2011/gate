@@ -118,7 +118,7 @@ var Tags = []Tag{
 }
 
 func (m Metadata) Validate() error {
-	if d := m.Difficulty; d != nil && (*d < 100 || *d > 3500 || *d%100 != 0) {
+	if d := m.Difficulty; d != nil && !ValidDifficulty(*d) {
 		return fmt.Errorf("difficulty must be 100..3500 in steps of 100")
 	}
 	if m.Origin != nil && strings.TrimSpace(m.Origin.Name) == "" {
@@ -139,29 +139,46 @@ func words(s string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
 }
 
-func TagIDs(query string, exact bool) []string {
-	if query == "" {
-		return nil
-	}
-	q := " " + words(query) + " "
-	var ids []string
-	for _, t := range Tags {
-		for _, a := range append([]string{t.ID, t.Name}, t.Aliases...) {
-			key := " " + words(a) + " "
-			if q == key || (!exact && strings.Contains(q, key)) {
-				ids = append(ids, t.ID)
-				break
-			}
+func ValidDifficulty(d int) bool { return d >= 100 && d <= 3500 && d%100 == 0 }
+
+var tagNames = func() [][]string {
+	names := make([][]string, len(Tags))
+	for i, t := range Tags {
+		for _, name := range append([]string{t.ID, t.Name}, t.Aliases...) {
+			names[i] = append(names[i], " "+words(name)+" ")
 		}
 	}
-	return ids
+	return names
+}()
+
+func MatchTags(query string) (ids, exact []string) {
+	if query == "" {
+		return nil, nil
+	}
+	q := " " + words(query) + " "
+	for i, names := range tagNames {
+		matched := false
+		for _, name := range names {
+			if q == name {
+				exact = append(exact, Tags[i].ID)
+				matched = true
+				break
+			}
+			matched = matched || strings.Contains(q, name)
+		}
+		if matched {
+			ids = append(ids, Tags[i].ID)
+		}
+	}
+	return ids, exact
 }
 
 func ExternalTags(values []string) []string {
 	var ids []string
 	for _, v := range values {
 		for _, s := range strings.Split(v, ",") {
-			for _, id := range TagIDs(s, true) {
+			_, exact := MatchTags(s)
+			for _, id := range exact {
 				if !slices.Contains(ids, id) {
 					ids = append(ids, id)
 				}

@@ -7,6 +7,7 @@ import {useTagOptions} from "@/components/problems/BankFilters";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap} from "@/lib/api";
+import {rating, ratingHint, validRating} from "@/lib/bankSearch";
 import {problemMessage} from "@/lib/problemText";
 
 import {DraftGate} from "./draft/DraftGate";
@@ -41,6 +42,7 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   const tagOptions = useTagOptions();
   const [tags, setTags] = useState(draft.tags ?? []);
   const [difficulty, setDifficulty] = useState(draft.difficulty);
+  const invalidRating = difficulty !== undefined && !validRating(difficulty);
   const [origin, setOrigin] = useState(draft.origin ?? {name: ""});
   const [type, setType] = useState<ProblemDraft["type"]>(draft.type);
   const [grading, setGrading] = useState<ProblemDraft["grading"]>(draft.grading);
@@ -104,7 +106,8 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
   return (
     <SectionPaper
       title="Черновик задачи"
-      actions={<SaveActions dirty={changed} saving={isSaving} onSave={() => void handleSave()} onReset={onReset} />}
+      actions={<SaveActions disabled={invalidRating} dirty={changed} saving={isSaving}
+        onSave={() => void handleSave()} onReset={onReset} />}
     >
       <Stack gap="md">
         <Grid gutter="md">
@@ -113,14 +116,14 @@ const DraftForm = ({draft, problemId, onReset}: DraftFormProps): ReactNode => {
           </Grid.Col>
           <Grid.Col span={{base: 12, sm: 8}}>
             <MultiSelect searchable clearable label="Алгоритмы" description="Укажите основные идеи решения, включая альтернативные."
-              data={tagOptions} value={tags} onChange={setTags} />
+              {...tagOptions} value={tags} onChange={setTags} />
           </Grid.Col>
           <Grid.Col span={{base: 12, sm: 4}}>
-            <NumberInput label="Сложность" description="100–3500 с шагом 100" min={100} max={3500} step={100}
+            <NumberInput label="Сложность" description={ratingHint} {...rating} error={invalidRating && "Некорректная сложность"}
               value={difficulty ?? ""} onChange={(n) => setDifficulty(typeof n === "number" ? n : undefined)} />
           </Grid.Col>
           <Grid.Col span={{base: 12, sm: 4}}>
-            <TextInput label="Источник" value={origin.name} onChange={(e) => setOrigin({...origin, name: e.currentTarget.value})} />
+            <TextInput label="Источник" description={draft.origin && !origin.name.trim() ? "При сохранении источник, номер и ссылка будут удалены" : undefined} value={origin.name} onChange={(e) => setOrigin({...origin, name: e.currentTarget.value})} />
           </Grid.Col>
           <Grid.Col span={{base: 12, sm: 3}}>
             <TextInput label="Номер задачи" disabled={!origin.name.trim()} value={origin.id ?? ""} onChange={(e) => setOrigin({...origin, id: e.currentTarget.value})} />

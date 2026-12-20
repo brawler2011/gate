@@ -3,35 +3,32 @@ import {IconPlus, IconSearch} from "@tabler/icons-react";
 import {useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 
-import {BankFilters, useBankSearch} from "@/components/problems/BankFilters";
+import {BankFilters, searchMode, useBankSearch} from "@/components/problems/BankFilters";
 import {ProblemsTable} from "@/components/problems/ProblemsTable";
 import {RoutePagination} from "@/components/shared/Pagination";
-import {type BankSelection, emptyBankSelection} from "@/lib/bankSearch";
+import {type bankParams, type BankSelection, emptyBankSelection} from "@/lib/bankSearch";
 
 import type {OrganizationModel, PaginationModel, ProblemsListItemModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 type Props = {
+  applied: ReturnType<typeof bankParams>;
+  semantic: boolean;
   problems: ProblemsListItemModel[];
   pagination: PaginationModel;
   org: OrganizationModel;
 };
 
 export const OrgProblemsTab = ({
-  problems,
+  applied, semantic, problems,
   pagination,
   org,
 }: Props): ReactNode => {
   const [params, setParams] = useSearchParams();
-  const [searchValue, setSearchValue] = useState(params.get("search") ?? "");
-  const [ready, setReady] = useState(params.get("ready_only") === "true");
-  const [filters, setFilters] = useState<BankSelection>({
-    tags: params.get("tags")?.split(",") ?? [],
-    exclude_tags: params.get("exclude_tags")?.split(",") ?? [],
-    any_tag: params.get("any_tag") === "true",
-    difficulty_min: Number(params.get("difficulty_min")) || undefined,
-    difficulty_max: Number(params.get("difficulty_max")) || undefined,
-  });
+  const {search: text, ready_only: readyOnly, ...selection} = applied;
+  const [searchValue, setSearchValue] = useState(text);
+  const [ready, setReady] = useState(readyOnly);
+  const [filters, setFilters] = useState<BankSelection>(selection);
 
   const query = useBankSearch(searchValue, filters);
   const search = () => {
@@ -90,7 +87,7 @@ export const OrgProblemsTab = ({
           setFilters(emptyBankSelection);
           setParams({});
         }}>Сбросить</Button>
-        <Text size="sm" c="dimmed">Найдено {pagination.total_items}</Text>
+        <Text size="sm" c="dimmed">{text && searchMode(semantic, applied.semantic) + " · "}{semantic ? "Рекомендаций" : "Найдено"} {pagination.total_items}</Text>
       </Group>
       {problems.length === 0 ? (
         <Center py="xl">

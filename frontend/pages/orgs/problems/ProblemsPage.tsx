@@ -4,6 +4,7 @@ import {useLoaderData, redirect} from "react-router-dom";
 import {OrgProblemsTab} from "@/components/orgs/OrgProblemsTab";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {api, unwrap} from "@/lib/api";
+import {bankParams} from "@/lib/bankSearch";
 import {parsePage} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -31,6 +32,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
     }),
   );
 
+  const applied = bankParams(searchParams);
   const {data: problemsData, error: problemsErr, response: problemsResponse} = await api.GET("/problems", {
     params: {
       query: {
@@ -38,13 +40,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
         pageSize: 20,
         organization_id: orgData.organization.id,
         include_shared: true,
-        search: searchParams.search,
-        tags: searchParams.tags?.split(","),
-        exclude_tags: searchParams.exclude_tags?.split(","),
-        any_tag: searchParams.any_tag === "true",
-        ready_only: searchParams.ready_only === "true",
-        difficulty_min: Number(searchParams.difficulty_min) || undefined,
-        difficulty_max: Number(searchParams.difficulty_max) || undefined,
+        ...applied,
       },
     },
   });
@@ -54,12 +50,12 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
       message: problemMessage(problemsErr),
     }
     : null;
-  return {orgData, problemsError, problemsData, searchParamsForPage: searchParams};
+  return {orgData, problemsError, problemsData, applied};
 }) satisfies LoaderFunction;
 
 const OrgProblemsPage = (): ReactNode => {
   const data = useLoaderData<typeof loader>();
-  const {orgData, problemsError, problemsData, searchParamsForPage} = data;
+  const {orgData, problemsError, problemsData, applied} = data;
   const org = orgData.organization;
   const problems = problemsData?.problems ?? [];
   const problemsPagination = problemsData?.pagination ?? {page_size: 50, total_items: 0, page: 1, total_pages: 0};
@@ -70,7 +66,9 @@ const OrgProblemsPage = (): ReactNode => {
         <ErrorDisplay error={problemsError} />
       ) : (
         <OrgProblemsTab
-          key={JSON.stringify(searchParamsForPage)}
+          key={JSON.stringify(applied)}
+          applied={applied}
+          semantic={Boolean(problemsData?.semantic)}
           problems={problems}
           pagination={problemsPagination}
           org={org}

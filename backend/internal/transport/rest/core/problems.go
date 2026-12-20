@@ -21,7 +21,8 @@ func (h *CoreServer) ListProblems(ctx context.Context, params corev1.ListProblem
 
 	filter := &problemsmodel.ProblemsFilter{
 		BankFilter: problemsmodel.BankFilter{
-			Tags: params.Tags, ExcludeTags: params.ExcludeTags, AnyTag: params.AnyTag.Or(false),
+			Semantic: params.Semantic.Or(false),
+			Tags:     params.Tags, ExcludeTags: params.ExcludeTags, AnyTag: params.AnyTag.Or(false),
 			MinRating: params.DifficultyMin.Or(0), MaxRating: params.DifficultyMax.Or(0),
 			MissingTags: params.MissingTags.Or(false), MissingDifficulty: params.MissingDifficulty.Or(false),
 			ReadyOnly: params.ReadyOnly.Or(false), Excluded: params.ExcludeContestIds,
@@ -56,19 +57,23 @@ func (h *CoreServer) ListProblems(ctx context.Context, params corev1.ListProblem
 	}
 
 	resp := corev1.ListProblemsResponseModel{
+		Semantic:   corev1.NewOptBool(problemsList.Semantic),
 		Problems:   make([]corev1.ProblemsListItemModel, len(problemsList.Problems)),
 		Pagination: PaginationDTO(problemsList.Pagination),
 	}
 
-	if params.IncludeTaxonomy.Or(false) {
-		for _, t := range spec.Tags {
-			resp.Taxonomy = append(resp.Taxonomy, corev1.AlgorithmTag{ID: t.ID, Name: t.Name, Aliases: t.Aliases, Parents: t.Parents})
-		}
-	}
 	for i, problem := range problemsList.Problems {
 		resp.Problems[i] = ProblemsListItemDTO(problem)
 	}
 	return projectResponse(h, ctx, &resp)
+}
+
+func (h *CoreServer) ListProblemTags(context.Context) ([]corev1.AlgorithmTag, error) {
+	tags := make([]corev1.AlgorithmTag, len(spec.Tags))
+	for i, t := range spec.Tags {
+		tags[i] = corev1.AlgorithmTag{ID: t.ID, Name: t.Name, Aliases: t.Aliases, Parents: t.Parents}
+	}
+	return tags, nil
 }
 
 func (h *CoreServer) ListProblemTemplates(ctx context.Context, params corev1.ListProblemTemplatesParams) ([]corev1.ProblemTemplateModel, error) {

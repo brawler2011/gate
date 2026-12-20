@@ -168,6 +168,7 @@ type CreateProblemParams struct {
 }
 
 type BankFilter struct {
+	Semantic          bool        `json:"semantic,omitempty"`
 	Tags              []string    `json:"tags,omitempty"`
 	ExcludeTags       []string    `json:"exclude_tags,omitempty"`
 	AnyTag            bool        `json:"any_tag,omitempty"`
@@ -199,6 +200,7 @@ type ProblemsFilter struct {
 }
 
 type ProblemsList struct {
+	Semantic   bool              `json:"semantic"`
 	Problems   []Problem         `json:"problems"`
 	Pagination paging.Pagination `json:"pagination"`
 }

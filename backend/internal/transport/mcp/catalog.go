@@ -81,7 +81,7 @@ func (s Services) listProblems(ctx context.Context, in struct {
 	for _, p := range list.Problems {
 		items = append(items, result{"problem_id": p.ID, "tags": p.Tags, "difficulty": p.Difficulty, "origin": p.Origin, "organization_id": p.OrganizationID, "organization_login": p.OrganizationLogin, "title": p.Title, "visibility": p.Visibility, "is_template": p.IsTemplate})
 	}
-	return result{"problems": items, "pagination": list.Pagination}, nil
+	return result{"semantic": list.Semantic, "problems": items, "pagination": list.Pagination}, nil
 }
 
 func (s Services) listOrganizations(ctx context.Context, in pagination) (result, error) {

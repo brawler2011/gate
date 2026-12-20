@@ -1,6 +1,6 @@
 # Gate workshop
 
-Use list_problems to search the bank. Use get_problem_statement for candidates you have bank access to. Pass canonical algorithm IDs in tags and rating bounds in difficulty_min and difficulty_max. Keep only the description in search.
+Use list_problems to search the bank. Use get_problem_statement for candidates you have bank access to. Pass canonical algorithm IDs in tags and rating bounds in difficulty_min and difficulty_max. Keep only the description in search. Set semantic=true for similar indexed tasks. A false semantic flag in the result means Gate used text and tags.
 
 1. Call get_workshop_capabilities for installed language IDs, grading modes and limits. Use list_organizations to find the teacher's organization. Create a problem, then inspect get_problem_draft. Gate imports and exports gfmt packages. Edit the working draft by component (set canonical tags for essential algorithms including alternatives, omit incidental operations, estimate difficulty 100..3500 by 100 and preserve origin when known) and let the build assign package paths.
 2. Pass the last revision as expected_revision with each edit. On a conflict, reread the draft and the affected file before retrying. Write LaTeX sections with upsert_statement and check preview_statement.

@@ -90,7 +90,6 @@ const texts: Record<ErrorCode, string | ((params: Params) => string)> = {
   payload_too_large: "Слишком большой запрос или файл",
   rate_limited: "Слишком много запросов. Попробуйте позже",
   internal: "Ошибка сервера. Попробуйте позже",
-  search_unavailable: "Поиск по смыслу временно недоступен. Повторите запрос позже.",
   not_implemented: "Действие не поддерживается",
   concurrent_update: "Данные одновременно изменили. Повторите действие",
   in_use: "Объект используется и не может быть удалён",

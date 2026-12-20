@@ -47,19 +47,20 @@ FROM problem_catalog p
     AND (sqlc.arg('visibility')::text = '' OR p.visibility::text = sqlc.arg('visibility')::text)
     AND (sqlc.narg('owner_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM problem_members own WHERE own.problem_id = p.id AND own.user_id = sqlc.narg('owner_id')::uuid AND own.role = 'owner'))
     AND (sqlc.narg('is_template')::boolean IS NULL OR p.is_template = sqlc.narg('is_template')::boolean)
-), ranked AS (
- SELECT matches.*, row_number() OVER (ORDER BY distance, pid) AS position
- FROM matches WHERE lexical OR distance IS NOT NULL
 )
 SELECT sqlc.embed(p), o.login AS org_login, count(*) OVER () AS total_items,
  CASE WHEN m.can_read THEN
  jsonb_build_object('tags',d.content->'tags','difficulty',d.content->'difficulty','origin',d.content->'origin')
  ELSE '{}'::jsonb END::jsonb AS metadata
-FROM ranked m JOIN problem_catalog p ON p.id=m.pid
+FROM (
+ SELECT * FROM matches
+ WHERE CASE WHEN sqlc.narg(query_vector)::text IS NULL THEN lexical ELSE distance IS NOT NULL END
+ ORDER BY distance, pid
+ LIMIT CASE WHEN sqlc.narg(query_vector)::text IS NOT NULL THEN 50 END
+) m JOIN problem_catalog p ON p.id=m.pid
  JOIN organizations o ON o.id=p.organization_id
  JOIN problem_drafts d ON d.problem_id=p.id
-WHERE m.lexical OR (m.distance IS NOT NULL AND m.position <= 50)
-ORDER BY (sqlc.arg(search)::text <> '' AND (
+ORDER BY m.distance ASC NULLS LAST, (sqlc.arg(search)::text <> '' AND (
       lower(p.title)=lower(sqlc.arg(search)) OR
       ((m.can_read)
        AND lower(concat_ws(' ', d.content->'origin'->>'name', d.content->'origin'->>'id'))=lower(sqlc.arg(search)))
@@ -73,10 +74,8 @@ ORDER BY (sqlc.arg(search)::text <> '' AND (
     CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (m.can_read) THEN
       (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE (d.content->'tags') ? tag.id) ELSE 0 END DESC,
     (strpos(lower(p.title),lower(sqlc.arg(search)))>0) DESC,
-    CASE WHEN sqlc.narg(query_vector)::text IS NULL AND sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
+    CASE WHEN sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
       THEN similarity(p.title, sqlc.arg(search)) ELSE 0 END DESC,
-    (sqlc.narg(query_vector)::text IS NOT NULL AND p.title % sqlc.arg(search)) DESC,
-    m.distance ASC NULLS LAST,
     CASE WHEN m.can_read THEN coalesce(m.score,0) ELSE 0 END DESC,
     CASE WHEN sqlc.arg('descending')::boolean THEN p.created_at END DESC,
     CASE WHEN NOT sqlc.arg('descending')::boolean THEN p.created_at END ASC,

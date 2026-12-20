@@ -56,6 +56,7 @@ var apiKeyOperationScopes = map[corev1.OperationName]identitymodel.APIKeyScope{
 	corev1.UpdateContestMemberOperation:          identitymodel.APIKeyScopeContestsModerate,
 
 	// problems:read
+	corev1.ListProblemTagsOperation:             identitymodel.APIKeyScopeProblemsRead,
 	corev1.ListProblemsOperation:                identitymodel.APIKeyScopeProblemsRead,
 	corev1.GetProblemOperation:                  identitymodel.APIKeyScopeProblemsRead,
 	corev1.ListProblemPackagesOperation:         identitymodel.APIKeyScopeProblemsRead,

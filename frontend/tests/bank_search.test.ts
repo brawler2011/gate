@@ -38,3 +38,16 @@ it("offers only valid upper bounds and refuses to silently override form filters
   expect(values).toEqual(["difficulty:1800..1800", "difficulty:1800..1900"]);
   expect(bankQuery("difficulty:1500", {...emptyBankSelection, difficulty_min: 1000}, taxonomy).error).toBeTruthy();
 });
+
+it("keeps quoted tag names out of the semantic query", () => {
+  const {params, error} = bankQuery('мосты -tag:"Динамическое программирование" в городе',
+    {...emptyBankSelection, semantic: true}, taxonomy);
+  expect(error).toBeUndefined();
+  expect(bankQuery('tag:"dynamic programming"', emptyBankSelection, taxonomy).params.tags).toEqual(["dynamic-programming"]);
+  expect(params).toMatchObject({semantic: true, exclude_tags: ["dynamic-programming"], search: "мосты в городе"});
+});
+
+it("validates rating bounds entered in the form too", () => {
+  expect(bankQuery("", {...emptyBankSelection, difficulty_min: 1050}, taxonomy).error).toBeTruthy();
+  expect(bankQuery("", {...emptyBankSelection, difficulty_min: 2000, difficulty_max: 1000}, taxonomy).error).toBeTruthy();
+});

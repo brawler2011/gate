@@ -8,7 +8,7 @@ import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/components/contests/ReplaceProblemPackageModal";
-import {BankFilters, useBankSearch} from "@/components/problems/BankFilters";
+import {BankFilters, searchMode, useBankSearch} from "@/components/problems/BankFilters";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {api} from "@/lib/api";
@@ -350,6 +350,9 @@ export const ProblemsSection = ({
               resetProblemSearch();
             }
           }} />
+          {matches && params.search && !selectedProblemId && !error && (
+            <Text size="sm" c="dimmed">{searchMode(Boolean(matches.semantic), params.semantic)}</Text>
+          )}
           <Group gap="sm">
             <Autocomplete
               filter={({options}) => options}

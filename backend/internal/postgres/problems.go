@@ -64,9 +64,10 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 	if err != nil {
 		return nil, err
 	}
+	tags, exact := spec.MatchTags(filter.Search)
 	params := sqlc.ScopeProblemsParams{
-		ExactTag:  len(spec.TagIDs(filter.Search, true)) > 0,
-		QueryTags: spec.TagIDs(filter.Search, false), Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
+		ExactTag:  len(exact) > 0,
+		QueryTags: tags, Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
 		MinRating: filter.MinRating, MaxRating: filter.MaxRating, MissingTags: filter.MissingTags, MissingDifficulty: filter.MissingDifficulty, ReadyOnly: filter.ReadyOnly, Excluded: filter.Excluded,
 		FilterMetadata: len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty,
 		ViewerID:       viewer, All: all, OrganizationID: filter.OrganizationID,
