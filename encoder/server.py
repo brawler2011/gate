@@ -86,7 +86,8 @@ if __name__ == "__main__":
     tokenizer = Tokenizer.from_file("/weights/tokenizer.json")
     tokenizer.enable_truncation(max_length=128)
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 6
+    options.intra_op_num_threads = 1
+    options.enable_cpu_mem_arena = False
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     model = ort.InferenceSession("/weights/model_quantized.onnx", options, providers=["CPUExecutionProvider"])
     encode("title: warmup | text: " + "word " * 128)
