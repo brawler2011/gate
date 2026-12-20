@@ -16,14 +16,15 @@ import (
 )
 
 type Config struct {
-	Valkey   Valkey        `yaml:"valkey"`
-	HTTP     HTTP          `yaml:"http"`
-	GoJudge  GoJudge       `yaml:"go_judge"`
-	Typeset  Typeset       `yaml:"typeset"`
-	Storage  Storage       `yaml:"storage"`
-	Email    Email         `yaml:"email"`
-	Judge    Judge         `yaml:"judge"`
-	Problems ProblemPolicy `yaml:"problems"`
+	EncoderURL string        `yaml:"encoder_url"`
+	Valkey     Valkey        `yaml:"valkey"`
+	HTTP       HTTP          `yaml:"http"`
+	GoJudge    GoJudge       `yaml:"go_judge"`
+	Typeset    Typeset       `yaml:"typeset"`
+	Storage    Storage       `yaml:"storage"`
+	Email      Email         `yaml:"email"`
+	Judge      Judge         `yaml:"judge"`
+	Problems   ProblemPolicy `yaml:"problems"`
 
 	Secrets Secrets `yaml:"-"`
 }
@@ -224,6 +225,9 @@ func (c Config) Validate(mode Mode) error {
 	}
 	if mode == ModeAPI {
 		v.required("judge.manifest_dir", c.Judge.ManifestDir)
+	}
+	if c.EncoderURL != "" {
+		v.url("encoder_url", c.EncoderURL)
 	}
 	v.url("typeset.http_url", c.Typeset.HTTPURL)
 	v.url("storage.s3_endpoint", c.Storage.S3Endpoint)

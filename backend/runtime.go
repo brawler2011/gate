@@ -582,6 +582,10 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		}, func(context.Context) error { return nil }),
 		newHTTPService("public server", publicServer),
 	}
+	if cfg.EncoderURL != "" {
+		problemsRepo.Encoder = pgstore.NewEncoder(cfg.EncoderURL)
+		services = append(services, newService("problem embeddings", problemsRepo.RunIndexer, func(context.Context) error { return nil }))
+	}
 	return services, nil
 }
 

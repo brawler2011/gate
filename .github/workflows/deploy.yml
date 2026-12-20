@@ -56,6 +56,7 @@ jobs:
           commit="$(git rev-parse HEAD)"
           tag="release-$commit"
           backend="ghcr.io/brawler2011/gate-backend:$(git rev-parse 'HEAD^{tree}')"
+          encoder="ghcr.io/brawler2011/gate-encoder:$(git rev-parse 'HEAD:encoder')"
           judge="$(go run ./tools/judgeimage)"
           full="$(go run ./tools/judgeimage full)"
           typeset="$(go run ./tools/judgeimage typeset)"
@@ -79,6 +80,7 @@ jobs:
             echo "$release = $tested"
           }
           promote "$backend"
+          promote "$encoder"
           promote "$judge"
           promote "$full"
           promote "$typeset"

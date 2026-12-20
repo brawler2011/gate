@@ -3,6 +3,7 @@
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 CREATE EXTENSION IF NOT EXISTS pg_search;
+CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TYPE auth_token_type AS ENUM (
     'email_verification',
@@ -375,6 +376,28 @@ CREATE INDEX problem_drafts_title_trgm ON problem_drafts USING gin (title gin_tr
 
 CREATE INDEX problem_text_search ON problem_drafts
 USING paradedb (problem_id, title, search_titles, search_body);
+
+-- A null vector is a durable indexing request. Generation guards in-flight results.
+CREATE TABLE problem_embeddings (
+    problem_id uuid PRIMARY KEY REFERENCES problem_drafts(problem_id) ON DELETE CASCADE,
+    generation uuid NOT NULL DEFAULT uuidv7(),
+    embedding vector(768)
+);
+CREATE INDEX problem_embeddings_pending ON problem_embeddings(generation) WHERE embedding IS NULL;
+
+-- +goose StatementBegin
+CREATE FUNCTION queue_problem_embedding() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'INSERT' OR OLD.title IS DISTINCT FROM NEW.title OR OLD.search_body IS DISTINCT FROM NEW.search_body THEN
+        INSERT INTO problem_embeddings(problem_id) VALUES (NEW.problem_id)
+        ON CONFLICT (problem_id) DO UPDATE SET embedding = NULL, generation = excluded.generation;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER queue_problem_embedding AFTER INSERT OR UPDATE OF title, search_body ON problem_drafts
+FOR EACH ROW EXECUTE FUNCTION queue_problem_embedding();
 
 CREATE VIEW problem_catalog AS
  SELECT p.id,

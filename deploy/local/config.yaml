@@ -9,6 +9,7 @@ go_judge:
   http_url: http://localhost:5050
   work_dir: /problem-work
   parallelism: 0
+encoder_url: http://127.0.0.1:8090
 typeset:
   http_url: http://localhost:5051
 storage:

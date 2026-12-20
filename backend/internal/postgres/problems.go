@@ -16,6 +16,7 @@ import (
 )
 
 type ProblemsRepo struct {
+	Encoder *Encoder
 	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
@@ -75,6 +76,9 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		IncludeShared: filter.IncludeShared,
 		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
 		IsTemplate: filter.IsTemplate, Descending: descending,
+	}
+	if viewer != uuid.Nil() && r.Encoder != nil && len(params.QueryTags) == 0 && len(strings.Fields(filter.Search)) >= 3 {
+		params.QueryVector = r.Encoder.query(ctx, filter.Search)
 	}
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]problemsmodel.Problem, int64, error) {
 		params.PageOffset, params.PageSize = offset, size

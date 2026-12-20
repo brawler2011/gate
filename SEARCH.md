@@ -1,9 +1,9 @@
 # Problem bank and search
 
 The catalog serves authors assembling contests. Edits through the workshop and
-MCP use the same draft revision and permissions. Search reflects saved drafts
-immediately. A pinned contest package stays immutable. No enrichment worker,
-annotation overlay or inference provider runs in Gate.
+MCP use the same draft revision and permissions. Lexical search reflects
+saved drafts immediately. Semantic search catches up asynchronously. A pinned
+contest package stays immutable. The API never generates tags or solutions.
 
 ## Plan and acceptance criteria
 
@@ -32,7 +32,7 @@ annotation overlay or inference provider runs in Gate.
    Measure nDCG@10, recall@10, p95 and permission leaks on the same snapshot.
    Compare lexical retrieval with and without tags. Embeddings can retrieve
    paraphrases outside the dictionary, but require a compatible encoder for
-   each new query. Keep this experiment outside the default request path.
+   each new query. Keep the lexical path available during encoder outages.
 
 No runtime taxonomy editor, automatic deduplication or learning history.
 
@@ -60,6 +60,38 @@ append `--organization ORG_UUID --port 8080`. It prompts for the local API key,
 submits each zip to POST /api/problem-imports and reports each job as JSONL.
 Repeated imports create new drafts. Review then build a selection before
 testing the contest picker. No task packages or credentials belong in Git.
+
+## Semantic search
+
+Both Compose stacks run a CPU-only ONNX service. Local `task infra:up`
+builds it and publishes it on loopback port 8090. The production container
+has no published port. On first start the service fetches the pinned
+[EmbeddingGemma export](https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX)
+from Hugging Face, checks the SHA-256 digests and warms up. Allow about
+315 MiB for the `encoder-weights` volume and 2 GiB of RAM for the service.
+Subsequent starts use the volume offline. Only the local encoder receives
+queries and draft text. See the model card for the applicable terms.
+
+The API's background loop takes one pending document at a time. A trigger
+clears the old vector in the same transaction as a title or statement
+change. The loop reads the title and first 4,096 statement characters,
+then the encoder truncates to 128 tokens including the prompt. A generation
+check discards results for replaced drafts. No database lock is held during
+inference. Pending rows survive restarts. Failures retry after 15 seconds.
+Check progress with `SELECT count(*) FROM problem_embeddings WHERE embedding IS NULL`.
+When changing models or document prompts, requeue all drafts with
+`UPDATE problem_embeddings SET embedding = NULL, generation = uuidv7()`
+after replacing the encoder and stopping old workers.
+
+Authenticated searches with at least three whitespace-separated words and
+no recognized algorithm use the encoder. On timeout (one second), invalid
+response or connection failure, Gate keeps the lexical results. Omit
+`encoder_url` to disable both encoding and the indexing loop. The SQL query
+applies visibility and list filters before choosing up to 50 nearest
+documents by cosine distance. Only readers of a draft can match its vector.
+Exact references, matching titles and tags retain priority. Lexical matches
+remain eligible while indexing is incomplete. Nearest neighbors are ranked
+without a minimum similarity threshold, so check the tail of broad searches.
 
 ## Interfaces
 
@@ -140,8 +172,7 @@ rankings via reciprocal rank fusion (k=60, depth 50) retrieved 20 and 28
 but reduced precision on multi-tag queries to 60%. Using vectors only on
 empty results also retrieved 20 and 28 and preserved the tag results.
 This experiment ran offline without access filtering on the vector side.
-Keep inference outside Gate. Any future fallback must enforce the same
-visibility and metadata filters before returning candidates.
+The integrated query applies visibility and metadata filters before ranking.
 
 ## Title typo evaluation
 
