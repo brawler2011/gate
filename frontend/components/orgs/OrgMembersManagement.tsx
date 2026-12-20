@@ -448,7 +448,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
                       <Table.Th>Пользователь</Table.Th>
                       <Table.Th>Комментарий</Table.Th>
                       <Table.Th>Дата заявки</Table.Th>
-                      <Table.Th style={{width: 180}}>Решение</Table.Th>
+                      <Table.Th style={{width: 100}}>Решение</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody className={tableClasses.tbody}>
@@ -477,31 +477,33 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
                           </Text>
                         </Table.Td>
                         <Table.Td>
-                          <Group gap="xs">
-                            <Button
-                              size="xs"
-                              color="green"
-                              variant="filled"
-                              leftSection={<IconCheck size={14} />}
-                              onClick={() => {
-                                setSelectedRequest(req);
-                                setApproveRole("member");
-                                openApproveModal();
-                              }}
-                              loading={processingRequestId === req.id}
-                            >
-                            Одобрить
-                            </Button>
-                            <Button
-                              size="xs"
-                              color="red"
-                              variant="light"
-                              leftSection={<IconX size={14} />}
-                              onClick={() => handleRejectRequest(req.id, req.username)}
-                              loading={processingRequestId === req.id}
-                            >
-                            Отклонить
-                            </Button>
+                          <Group gap={4} wrap="nowrap">
+                            <Tooltip label="Одобрить">
+                              <ActionIcon
+                                aria-label="Одобрить"
+                                color="green"
+                                variant="subtle"
+                                onClick={() => {
+                                  setSelectedRequest(req);
+                                  setApproveRole("member");
+                                  openApproveModal();
+                                }}
+                                loading={processingRequestId === req.id}
+                              >
+                                <IconCheck size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label="Отклонить">
+                              <ActionIcon
+                                aria-label="Отклонить"
+                                color="red"
+                                variant="subtle"
+                                onClick={() => handleRejectRequest(req.id, req.username)}
+                                loading={processingRequestId === req.id}
+                              >
+                                <IconX size={16} />
+                              </ActionIcon>
+                            </Tooltip>
                           </Group>
                         </Table.Td>
                       </Table.Tr>
