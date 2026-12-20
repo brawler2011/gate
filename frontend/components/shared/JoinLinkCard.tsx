@@ -1,4 +1,4 @@
-import {Badge, Button, CopyButton, Group, Stack, Text, TextInput} from "@mantine/core";
+import {Button, CopyButton, Group, Stack, Switch, Text, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 
@@ -27,18 +27,29 @@ export const JoinLinkCard = ({queryKey, load, reset, disable, description}: Prop
     onSuccess: () => queryClient.setQueryData(queryKey, {}),
     onError,
   });
+  const updating = resetLink.isPending || disableLink.isPending;
   const token = link.data?.token;
   const url = token ? `${window.location.origin}/join/${token}` : "";
 
   return (
     <Stack gap="sm">
-      <Group justify="space-between">
-        <Text fw={600}>Ссылка для вступления</Text>
-        <Badge color={token ? "green" : "gray"} variant="light">{token ? "Включена" : "Выключена"}</Badge>
-      </Group>
-      <Text size="sm" c="dimmed">{description}</Text>
-      {token ? (
+      <Switch
+        label="Ссылка для вступления"
+        aria-description={description}
+        checked={Boolean(token)}
+        disabled={!link.data || updating}
+        onChange={(event) => {
+          if (event.currentTarget.checked) {
+            resetLink.mutate();
+          } else {
+            disableLink.mutate();
+          }
+        }}
+      />
+      {link.isError && <Text size="sm" c="red">{link.error.message}</Text>}
+      {token && (
         <>
+          <Text size="sm" c="dimmed">{description}</Text>
           <Group gap="xs" wrap="nowrap">
             <TextInput value={url} readOnly style={{flex: 1}} aria-label="Ссылка для вступления" />
             <CopyButton value={url}>
@@ -49,22 +60,11 @@ export const JoinLinkCard = ({queryKey, load, reset, disable, description}: Prop
               )}
             </CopyButton>
           </Group>
-          <Group gap="xs">
-            <Button variant="subtle" size="xs" onClick={() => resetLink.mutate()} loading={resetLink.isPending}>
-              Заменить ссылку
-            </Button>
-            <Button variant="subtle" size="xs" color="red" onClick={() => disableLink.mutate()} loading={disableLink.isPending}>
-              Выключить
-            </Button>
-          </Group>
-          <Text size="xs" c="dimmed">Если ссылка попала не туда, замените её: старая перестанет работать.</Text>
-        </>
-      ) : (
-        <Group>
-          <Button onClick={() => resetLink.mutate()} loading={resetLink.isPending} disabled={link.isPending}>
-            Включить ссылку
+          <Button variant="subtle" size="xs" w="fit-content" onClick={() => resetLink.mutate()}
+            loading={resetLink.isPending} disabled={disableLink.isPending}>
+            Заменить ссылку
           </Button>
-        </Group>
+        </>
       )}
     </Stack>
   );
