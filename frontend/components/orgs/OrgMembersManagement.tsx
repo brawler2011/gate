@@ -1,10 +1,12 @@
-import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
+import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Select, Stack, Table, Tabs, Text, Tooltip} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconMail, IconSend, IconTrash, IconUserCheck, IconUserPlus, IconUsers, IconX} from "@tabler/icons-react";
 import {useCallback, useState, type ReactNode} from "react";
+import {useRevalidator} from "react-router-dom";
 
 import {BatchCreateUsersModal} from "@/components/orgs/BatchCreateUsersModal";
+import {DirectAccessButton} from "@/components/orgs/DirectAccessButton";
 import {ApproveJoinRequestModal, InviteOrgMemberModal} from "@/components/orgs/OrgMemberModals";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
@@ -13,7 +15,7 @@ import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import type {ResolveOrganizationJoinRequestModel, OrganizationJoinRequestModel} from "@/contracts/core/v1/schema";
+import type {OrganizationMemberModel, ResolveOrganizationJoinRequestModel, OrganizationJoinRequestModel} from "@/contracts/core/v1/schema";
 
 const ROLE_OPTIONS = [
   {label: "Владелец", value: "owner", color: "red"},
@@ -30,9 +32,10 @@ const getRoleDisplay = (role: string) => {
   );
 };
 
-type Props = { orgLogin: string; canManageMembers: boolean };
+type Props = { orgLogin: string; canManageMembers: boolean; owner?: boolean };
 
-export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): ReactNode => {
+export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props): ReactNode => {
+  const {revalidate} = useRevalidator();
   const inviteRoles = canManageMembers
     ? ROLE_OPTIONS
     : ROLE_OPTIONS.filter((r) => MAINTAINER_INVITE_ROLES.has(r.value));
@@ -61,6 +64,12 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
     ["org-members", orgLogin],
     (page, pageSize) => unwrap(api.GET("/organizations/{login}/members", {params: {path: {login: orgLogin}, query: {page, pageSize}}})),
   );
+  const changeRole = api.useMutation("patch", "/organizations/{login}/members", {
+    onSuccess: async () => {
+      await Promise.all([loadMembers(), revalidate()]);
+    },
+    onError: (error) => notifications.show({color: "red", message: problemMessage(error)}),
+  });
   const members = membersData?.members ?? [];
 
   const fetchInvitations = useCallback(async () => {
@@ -277,7 +286,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
                       <Table.Th>Пользователь</Table.Th>
                       <Table.Th>Роль</Table.Th>
                       <Table.Th>Добавлен</Table.Th>
-                      <Table.Th style={{width: 60}}>Действия</Table.Th>
+                      <Table.Th>Действия</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody className={tableClasses.tbody}>
@@ -291,9 +300,26 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
                             </Text>
                           </Table.Td>
                           <Table.Td>
-                            <Badge color={role.color} variant="filled" size="md" tt="none">
-                              {role.label}
-                            </Badge>
+                            {canManageMembers && m.permissions.change_role ? (
+                              <Select
+                                aria-label={`Роль @${m.username}`}
+                                size="xs"
+                                w={180}
+                                value={m.role}
+                                allowDeselect={false}
+                                disabled={changeRole.isPending}
+                                data={ROLE_OPTIONS.filter(({value}) =>
+                                  owner || value === m.role || value === "member" || value === "maintainer")}
+                                onChange={(value) => {
+                                  if (value && value !== m.role) {
+                                    changeRole.mutate({params: {
+                                      path: {login: orgLogin},
+                                      query: {user_id: m.user_id, role: value as OrganizationMemberModel["role"]},
+                                    }});
+                                  }
+                                }}
+                              />
+                            ) : <Badge color={role.color} tt="none">{role.label}</Badge>}
                           </Table.Td>
                           <Table.Td>
                             <Text size="sm" c="dimmed">
@@ -301,11 +327,13 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
                             </Text>
                           </Table.Td>
                           <Table.Td>
+                            {canManageMembers && <DirectAccessButton login={orgLogin} target={m.user_id} name={`@${m.username}`} />}
                             {m.permissions.remove && (
                               <Tooltip label="Удалить из организации">
                                 <ActionIcon
                                   color="red"
                                   variant="subtle"
+                                  aria-label="Удалить из организации"
                                   onClick={() => handleRemoveMember(m.user_id)}
                                   loading={deletingMemberId === m.user_id}
                                 >
@@ -420,7 +448,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
                       <Table.Th>Пользователь</Table.Th>
                       <Table.Th>Комментарий</Table.Th>
                       <Table.Th>Дата заявки</Table.Th>
-                      <Table.Th style={{width: 180}}>Решение</Table.Th>
+                      <Table.Th style={{width: 100}}>Решение</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody className={tableClasses.tbody}>
@@ -449,31 +477,33 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers}: Props): React
                           </Text>
                         </Table.Td>
                         <Table.Td>
-                          <Group gap="xs">
-                            <Button
-                              size="xs"
-                              color="green"
-                              variant="filled"
-                              leftSection={<IconCheck size={14} />}
-                              onClick={() => {
-                                setSelectedRequest(req);
-                                setApproveRole("member");
-                                openApproveModal();
-                              }}
-                              loading={processingRequestId === req.id}
-                            >
-                            Одобрить
-                            </Button>
-                            <Button
-                              size="xs"
-                              color="red"
-                              variant="light"
-                              leftSection={<IconX size={14} />}
-                              onClick={() => handleRejectRequest(req.id, req.username)}
-                              loading={processingRequestId === req.id}
-                            >
-                            Отклонить
-                            </Button>
+                          <Group gap={4} wrap="nowrap">
+                            <Tooltip label="Одобрить">
+                              <ActionIcon
+                                aria-label="Одобрить"
+                                color="green"
+                                variant="subtle"
+                                onClick={() => {
+                                  setSelectedRequest(req);
+                                  setApproveRole("member");
+                                  openApproveModal();
+                                }}
+                                loading={processingRequestId === req.id}
+                              >
+                                <IconCheck size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label="Отклонить">
+                              <ActionIcon
+                                aria-label="Отклонить"
+                                color="red"
+                                variant="subtle"
+                                onClick={() => handleRejectRequest(req.id, req.username)}
+                                loading={processingRequestId === req.id}
+                              >
+                                <IconX size={16} />
+                              </ActionIcon>
+                            </Tooltip>
                           </Group>
                         </Table.Td>
                       </Table.Tr>

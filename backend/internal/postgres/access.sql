@@ -1,12 +1,18 @@
 -- An expired account reads as missing.
 -- name: GetAccessActor :one
-SELECT id, role, expires_at FROM users
+SELECT id, username, role, expires_at FROM users
 WHERE id = $1 AND (expires_at IS NULL OR expires_at > now());
 
 -- Commands hold the account row so expiry or demotion waits for them or aborts them.
 -- name: LockAccessActor :one
-SELECT id, role, expires_at FROM users
+SELECT id, username, role, expires_at FROM users
 WHERE id = $1 AND (expires_at IS NULL OR expires_at > now())
+FOR SHARE;
+
+-- name: LockOrganizationKey :one
+SELECT id FROM api_keys
+WHERE id = @id::uuid AND organization_id = @organization_id::uuid
+  AND revoked_at IS NULL AND expires_at > now()
 FOR SHARE;
 
 -- name: LoadOrganizationAccess :many

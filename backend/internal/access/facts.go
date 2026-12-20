@@ -45,7 +45,7 @@ type ContestFacts struct {
 
 // Loader reads facts the same way over the pool and inside transactions; missing ids are absent from the map.
 type Loader interface {
-	Actor(ctx context.Context, id uuid.UUID) (m.User, error)
+	Actor(ctx context.Context) (m.User, error)
 	OrganizationFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]OrganizationFacts, error)
 	TeamFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]TeamFacts, error)
 	ProblemFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]ProblemFacts, error)

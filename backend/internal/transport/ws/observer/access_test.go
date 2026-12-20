@@ -49,7 +49,7 @@ func (m *accessStub) ValidateSession(context.Context, uuid.UUID) (accessmodel.Us
 	return m.user, m.expires, m.validationErr
 }
 
-func (m *accessStub) Actor(context.Context, uuid.UUID) (accessmodel.User, error) {
+func (m *accessStub) Actor(context.Context) (accessmodel.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.user, nil

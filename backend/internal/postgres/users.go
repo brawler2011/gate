@@ -63,7 +63,6 @@ func mapUserToModel(user sqlc.User) accessmodel.User {
 		AvatarUrl:       user.AvatarUrl,
 		ExpiresAt:       user.ExpiresAt,
 		IsEmailVerified: user.IsEmailVerified,
-		IsBot:           user.IsBot,
 		ClaimedByUserID: user.ClaimedByUserID,
 		ClaimedAt:       user.ClaimedAt,
 		CreatedAt:       user.CreatedAt,

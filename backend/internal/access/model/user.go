@@ -22,6 +22,13 @@ func UserRoleValidate(r UserRole) error {
 	return errors.New("role must be one of 'admin' or 'user'")
 }
 
+// OrganizationKey is an authenticated caller without a user ID, role or membership.
+type OrganizationKey struct {
+	ID, OrganizationID                                       uuid.UUID
+	ProblemsRead, ProblemsWrite, ContestsRead, ContestsWrite bool
+	Moderate, SubmissionsRead, OrganizationsRead             bool
+}
+
 type User struct {
 	Id              uuid.UUID
 	Username        string
@@ -31,7 +38,7 @@ type User struct {
 	AvatarUrl       *string
 	ExpiresAt       *time.Time
 	IsEmailVerified bool
-	IsBot           bool
+	OrganizationKey *OrganizationKey
 	ClaimedByUserID *uuid.UUID
 	ClaimedAt       *time.Time
 	CreatedAt       time.Time
@@ -65,4 +72,11 @@ func (u User) IsTemporary() bool {
 
 func (u User) IsClaimed() bool {
 	return u.ClaimedByUserID != nil
+}
+
+func (u User) UserID() *uuid.UUID {
+	if u.Id == uuid.Nil() {
+		return nil
+	}
+	return &u.Id
 }

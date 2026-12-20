@@ -13,12 +13,14 @@ SELECT * FROM organizations WHERE LOWER(login) = LOWER($1);
 -- name: ListOrganizations :many
 SELECT * FROM organizations
 WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%')
+  AND (sqlc.narg('org_id')::uuid IS NULL OR id = sqlc.narg('org_id'))
 ORDER BY created_at DESC, id DESC
 LIMIT $2 OFFSET $3;
 
 -- name: CountOrganizations :one
 SELECT COUNT(*) FROM organizations
-WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%');
+WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%')
+  AND (sqlc.narg('org_id')::uuid IS NULL OR id = sqlc.narg('org_id'));
 
 -- name: UpdateOrganization :exec
 UPDATE organizations
@@ -50,15 +52,12 @@ SELECT om.organization_id, om.user_id, om.role, om.created_at,
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1
-  AND NOT u.is_bot
 ORDER BY om.created_at;
 
 -- name: ListOrganizationAdminUserIDs :many
 SELECT om.user_id
 FROM organization_members om
-JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1 AND om.role IN ('owner', 'admin')
-  AND NOT u.is_bot
 ORDER BY om.created_at, om.user_id;
 
 -- name: UpdateOrganizationMemberRole :exec
@@ -119,7 +118,6 @@ SELECT om.organization_id, om.user_id, om.role, om.created_at,
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1
-  AND NOT u.is_bot
 ORDER BY om.created_at, om.user_id
 LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
 

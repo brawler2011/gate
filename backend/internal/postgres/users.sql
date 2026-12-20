@@ -20,24 +20,6 @@ VALUES (
         @is_email_verified
     );
 
--- name: CreateBotUser :exec
-INSERT INTO users (
-        id,
-        username,
-        role,
-        password_hash,
-        is_email_verified,
-        is_bot
-    )
-VALUES (
-        @id::uuid,
-        @username,
-        'user'::user_role,
-        '',
-        false,
-        true
-    );
-
 -- name: GetUserById :one
 SELECT *
 FROM users
@@ -47,22 +29,19 @@ LIMIT 1;
 -- name: GetUserByUsernameOrEmail :one
 SELECT *
 FROM users
-WHERE NOT is_bot
-  AND (LOWER(username) = LOWER(@identifier) OR (email IS NOT NULL AND LOWER(email) = LOWER(@identifier)))
+WHERE (LOWER(username) = LOWER(@identifier) OR (email IS NOT NULL AND LOWER(email) = LOWER(@identifier)))
 LIMIT 1;
 
 -- name: GetUserByUsername :one
 SELECT *
 FROM users
-WHERE NOT is_bot
-  AND LOWER(username) = LOWER(@username)
+WHERE LOWER(username) = LOWER(@username)
 LIMIT 1;
 
 -- name: ListUsers :many
 SELECT id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
 FROM users
-WHERE NOT is_bot
-    AND (
+WHERE (
         @search::text = ''
         OR word_similarity(LOWER(username), LOWER(@search)) > 0.1
     )
@@ -79,8 +58,7 @@ LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 -- name: CountUsers :one
 SELECT COUNT(*)::int4
 FROM users
-WHERE NOT is_bot
-    AND (
+WHERE (
         @search::text = ''
         OR word_similarity(LOWER(username), LOWER(@search)) > 0.1
     )
@@ -149,7 +127,7 @@ SELECT id FROM users WHERE id = @id::uuid FOR UPDATE;
 
 -- name: GetUserProfileByUsername :one
 SELECT id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
-FROM users WHERE NOT is_bot AND LOWER(username)=LOWER(@username) LIMIT 1;
+FROM users WHERE LOWER(username)=LOWER(@username) LIMIT 1;
 
 -- name: GetUserProfileByID :one
 SELECT id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at

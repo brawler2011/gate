@@ -1,15 +1,15 @@
 -- name: CreateInvitation :one
-INSERT INTO invitations (organization_id, contest_id, role, user_id, inviter_id)
-VALUES (sqlc.narg('organization_id'), sqlc.narg('contest_id'), $1, $2, $3)
+INSERT INTO invitations (organization_id, contest_id, role, user_id, inviter_id, inviter_key_id)
+VALUES (sqlc.narg('organization_id'), sqlc.narg('contest_id'), $1, $2, sqlc.narg('inviter_id'), sqlc.narg('inviter_key_id'))
 RETURNING id;
 
 -- name: GetInvitation :one
 SELECT i.id, i.organization_id, i.team_id, i.contest_id, i.role, i.user_id, i.created_at,
-    u.username, inv.username AS inviter_username,
+    u.username, COALESCE(inv.username, '')::text AS inviter_username,
     o.id AS target_organization_id, o.login AS organization_login, o.name AS organization_name,
     c.login AS contest_login, c.title AS contest_title
 FROM invitations i
-JOIN users inv ON inv.id = i.inviter_id
+LEFT JOIN users inv ON inv.id = i.inviter_id
 LEFT JOIN users u ON u.id = i.user_id
 LEFT JOIN teams t ON t.id = i.team_id
 LEFT JOIN contests c ON c.id = i.contest_id
@@ -17,10 +17,10 @@ JOIN organizations o ON o.id = COALESCE(i.organization_id, t.organization_id, c.
 WHERE i.id = $1;
 
 -- name: ListInvitations :many
-SELECT i.id, i.role, i.user_id, i.created_at, u.username, inv.username AS inviter_username
+SELECT i.id, i.role, i.user_id, i.created_at, u.username, COALESCE(inv.username, '')::text AS inviter_username
 FROM invitations i
 JOIN users u ON u.id = i.user_id
-JOIN users inv ON inv.id = i.inviter_id
+LEFT JOIN users inv ON inv.id = i.inviter_id
 WHERE (i.organization_id = sqlc.narg('organization_id') OR i.contest_id = sqlc.narg('contest_id'))
 ORDER BY i.created_at DESC;
 
@@ -32,10 +32,10 @@ SELECT token FROM invitations
 WHERE (team_id = sqlc.narg('team_id') OR contest_id = sqlc.narg('contest_id')) AND user_id IS NULL;
 
 -- name: SetJoinLink :exec
-INSERT INTO invitations (team_id, contest_id, role, token, inviter_id)
-VALUES (sqlc.narg('team_id'), sqlc.narg('contest_id'), $1, sqlc.arg('token')::text, $2)
+INSERT INTO invitations (team_id, contest_id, role, token, inviter_id, inviter_key_id)
+VALUES (sqlc.narg('team_id'), sqlc.narg('contest_id'), $1, sqlc.arg('token')::text, sqlc.narg('inviter_id'), sqlc.narg('inviter_key_id'))
 ON CONFLICT (organization_id, team_id, contest_id, user_id)
-DO UPDATE SET token = EXCLUDED.token, inviter_id = EXCLUDED.inviter_id, created_at = now();
+DO UPDATE SET token = EXCLUDED.token, inviter_id = EXCLUDED.inviter_id, inviter_key_id = EXCLUDED.inviter_key_id, created_at = now();
 
 -- name: DeleteJoinLink :exec
 DELETE FROM invitations

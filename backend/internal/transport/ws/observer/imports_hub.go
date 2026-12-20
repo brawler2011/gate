@@ -84,6 +84,10 @@ func (h *ImportsHub) closeAll(reason string) {
 
 func (s *Observer) HandleImports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if key, ok := middleware.GetAPIKey(ctx); ok && key.OrganizationID != nil {
+		subscriptionError(w, r, pkg.ErrForbidden)
+		return
+	}
 	values := r.URL.Query()["importId"]
 	var id uuid.UUID
 	var err error

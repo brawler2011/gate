@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"github.com/brawler2011/gate/backend/pkg"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -74,6 +75,14 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		IncludeShared: filter.IncludeShared,
 		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
 		IsTemplate: filter.IsTemplate, Descending: descending,
+	}
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		if !k.ProblemsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
+			return nil, pkg.ErrForbidden
+		}
+		params.OrganizationID = &k.OrganizationID
+		params.All = true
+		params.IncludeShared = false
 	}
 	if filter.QueryVector != nil {
 		vector := pgvector.NewVector(filter.QueryVector).String()

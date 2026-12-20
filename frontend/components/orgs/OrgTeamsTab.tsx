@@ -70,11 +70,11 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.currentTarget.value)}
           radius="sm"
-          size="md"
+          size="sm"
           style={{flex: 1, minWidth: 200}}
         />
         <SegmentedControl
-          size="md"
+          size="sm"
           value={archiveFilter}
           onChange={(v) => setArchiveFilter(v as ArchiveFilter)}
           data={[

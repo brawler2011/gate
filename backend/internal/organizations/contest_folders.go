@@ -21,7 +21,7 @@ func (uc *OrganizationsUseCase) ListContestFolders(ctx context.Context, orgLogin
 	if err != nil {
 		return nil, err
 	}
-	return uc.repo.ListContestFolders(ctx, org.ID, a.Can(accessmodel.OrganizationCreate))
+	return uc.repo.ListContestFolders(ctx, org.ID, a.Can(accessmodel.OrganizationCreate) || a.Actor.OrganizationKey != nil)
 }
 
 func (uc *OrganizationsUseCase) CreateContestFolder(ctx context.Context, orgLogin string, input organizationsmodel.CreateContestFolderInput) (uuid.UUID, error) {

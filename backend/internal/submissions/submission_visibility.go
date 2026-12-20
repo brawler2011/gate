@@ -22,7 +22,7 @@ func SubmissionView(a access.ContestAccess, author *uuid.UUID, createdAt time.Ti
 	relation := a.SubmissionRelation(author)
 	view := VisibilityFromGrant(a.Submission(relation, kind == submissionsmodel.KindVirtual))
 	contest := a.Facts.Contest
-	if relation != access.SubmissionOwn && !a.Can(accessmodel.ContestManage) && contest.IsFrozenAt(a.Facts.Now) {
+	if relation != access.SubmissionOwn && !a.Can(accessmodel.ContestManage) && a.Actor.OrganizationKey == nil && contest.IsFrozenAt(a.Facts.Now) {
 		if boundary := contest.GetFreezeTime(); boundary == nil || !createdAt.Before(*boundary) {
 			view.Hide()
 		}

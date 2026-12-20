@@ -499,7 +499,7 @@ export const ParticipantsSection = ({
                         <Text size="sm" fw={500}>@{inv.username}</Text>
                       </Table.Td>
                       <Table.Td>
-                        <Text size="sm" c="dimmed">@{inv.inviter_username}</Text>
+                        <Text size="sm" c="dimmed">{inv.inviter_username ? `@${inv.inviter_username}` : "API организации"}</Text>
                       </Table.Td>
                       <Table.Td>
                         <Text size="sm" c="dimmed">{new Date(inv.created_at).toLocaleDateString("ru-RU")}</Text>

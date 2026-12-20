@@ -146,9 +146,9 @@ export const OrgJoinButton = ({
   if (org.join_policy === "open") {
     return (
       <Button
-        size="md"
+        size="sm"
         color="blue"
-        leftSection={<IconUserPlus size={18} />}
+        leftSection={<IconUserPlus size={16} />}
         onClick={handleJoinOpen}
         loading={actionLoading}
       >
@@ -160,10 +160,10 @@ export const OrgJoinButton = ({
   return (
     <>
       <Button
-        size="md"
+        size="sm"
         color="blue"
         variant="light"
-        leftSection={<IconUserPlus size={18} />}
+        leftSection={<IconUserPlus size={16} />}
         onClick={openModal}
         loading={loading}
       >

@@ -49,7 +49,7 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 		return nil, err
 	}
 	copy.Search = strings.TrimSpace(copy.Search)
-	if copy.Semantic && copy.Search != "" && accessmodel.UserFromContext(ctx).Id != uuid.Nil() {
+	if copy.Semantic && copy.Search != "" && !accessmodel.UserFromContext(ctx).IsGuest() {
 		queryCtx, cancel := context.WithTimeout(ctx, time.Second)
 		vector, err := uc.encode(queryCtx, "task: search result | query: "+copy.Search)
 		cancel()
@@ -69,7 +69,7 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 }
 
 func (uc *ProblemsUseCase) ListProblemMembers(ctx context.Context, id uuid.UUID, request paging.Request) (*paging.List[problemsmodel.ProblemMember], error) {
-	if _, err := access.Problem(ctx, uc.access, id, accessmodel.ProblemManage); err != nil {
+	if _, err := access.Problem(ctx, uc.access, id, accessmodel.ProblemListMembers); err != nil {
 		return nil, err
 	}
 	request, err := request.Normalize()
@@ -87,6 +87,9 @@ func (uc *ProblemsUseCase) ListTemplates(ctx context.Context, orgID uuid.UUID) (
 	user, err := accessmodel.RequireUser(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if orgID == uuid.Nil() && user.OrganizationKey != nil {
+		orgID = user.OrganizationKey.OrganizationID
 	}
 	if orgID == uuid.Nil() {
 		organizations, err := uc.organizations.GetUserOrganizations(ctx, user.Id)

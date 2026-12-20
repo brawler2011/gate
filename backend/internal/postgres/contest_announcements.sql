@@ -4,6 +4,7 @@ INSERT INTO contest_announcements (
     contest_id,
     problem_id,
     author_id,
+    author_key_id,
     title,
     body,
     created_at,
@@ -12,9 +13,10 @@ INSERT INTO contest_announcements (
     $1,
     $2,
     $3,
+    sqlc.narg('author_id'),
+    sqlc.narg('author_key_id'),
     $4,
     $5,
-    $6,
     NOW(),
     NOW()
 ) RETURNING *;
@@ -22,11 +24,11 @@ INSERT INTO contest_announcements (
 -- name: GetContestAnnouncementByID :one
 SELECT 
     ca.*,
-    u.username AS author_username,
+    COALESCE(u.username, 'API')::text AS author_username,
     p.title AS problem_title,
     cp.ordinal AS problem_ordinal
 FROM contest_announcements ca
-JOIN users u ON ca.author_id = u.id
+LEFT JOIN users u ON ca.author_id = u.id
 LEFT JOIN problem_catalog p ON ca.problem_id = p.id
 LEFT JOIN contest_problems cp ON cp.contest_id = ca.contest_id AND cp.problem_id = ca.problem_id
 WHERE ca.id = $1;
@@ -34,11 +36,11 @@ WHERE ca.id = $1;
 -- name: ListContestAnnouncements :many
 SELECT 
     ca.*,
-    u.username AS author_username,
+    COALESCE(u.username, 'API')::text AS author_username,
     p.title AS problem_title,
     cp.ordinal AS problem_ordinal
 FROM contest_announcements ca
-JOIN users u ON ca.author_id = u.id
+LEFT JOIN users u ON ca.author_id = u.id
 LEFT JOIN problem_catalog p ON ca.problem_id = p.id
 LEFT JOIN contest_problems cp ON cp.contest_id = ca.contest_id AND cp.problem_id = ca.problem_id
 WHERE ca.contest_id = $1

@@ -41,7 +41,8 @@ func (f *outputFixture) Within(_ context.Context, fn func(SubmissionTxStore) err
 	return fn(f)
 }
 
-func (f *outputFixture) Actor(_ context.Context, id uuid.UUID) (accessmodel.User, error) {
+func (f *outputFixture) Actor(ctx context.Context) (accessmodel.User, error) {
+	id := accessmodel.UserFromContext(ctx).Id
 	return accessmodel.User{Id: id, Role: accessmodel.UserRoleUser}, nil
 }
 

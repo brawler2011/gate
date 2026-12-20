@@ -349,11 +349,12 @@ export const NotificationsClient = (): ReactNode => {
           <Stack gap="sm">
             {items.map((notif) => {
               const data = notif.data as Record<string, unknown> | undefined;
-              const hasOrgInviteAction =
+              const resolved = data?.resolved === true;
+              const hasOrgInviteAction = !resolved &&
                 (notif.type === "org_invitation" || notif.type === "contest_invitation") && Boolean(data?.invitation_id);
-              const hasOrgRequestAction =
+              const hasOrgRequestAction = !resolved &&
                 notif.type === "org_join_request" && Boolean(data?.request_id) && Boolean(data?.organization_login);
-              const hasContestRequestAction =
+              const hasContestRequestAction = !resolved &&
                 notif.type === "contest_join_request" &&
                 Boolean(data?.request_id) &&
                 Boolean(data?.organization_login) &&
@@ -409,6 +410,7 @@ export const NotificationsClient = (): ReactNode => {
                         </Text>
 
                         <Group gap="xs" mt="xs" wrap="wrap">
+                          {resolved && <Badge color="gray" variant="light">Обработано</Badge>}
                           {hasOrgInviteAction && (
                             <>
                               <Button
@@ -487,7 +489,8 @@ export const NotificationsClient = (): ReactNode => {
                           {notif.link && (
                             <Button
                               component={Link}
-                              to={notif.link}
+                              to={notif.type === "org_join_request" && typeof data?.organization_login === "string"
+                                ? `/${data.organization_login}/members` : notif.link}
                               size="xs"
                               variant="subtle"
                               color="blue"

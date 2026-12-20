@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"github.com/brawler2011/gate/backend/pkg"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
@@ -96,6 +97,13 @@ func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.Te
 		return []organizationsmodel.Team{}, 0, nil
 	}
 	params := sqlc.ScopeTeamsParams{OrganizationID: filter.OrganizationID, Search: filter.Search, Archived: filter.Archived}
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		if !k.OrganizationsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
+			return nil, 0, pkg.ErrForbidden
+		}
+		params.OrganizationID = &k.OrganizationID
+
+	}
 	return visiblePage(ctx, r.pool, r.q, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]organizationsmodel.Team, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeTeams(ctx, params)

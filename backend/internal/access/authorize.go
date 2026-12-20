@@ -11,11 +11,11 @@ import (
 
 // Actor reloads the caller so role and expiry changes apply to the next request; guests stay guests.
 func Actor(ctx context.Context, l Loader) (m.User, error) {
-	id := m.UserFromContext(ctx).Id
-	if id == uuid.Nil() {
+	caller := m.UserFromContext(ctx)
+	if caller.OrganizationKey == nil && caller.Id == uuid.Nil() {
 		return m.Guest, nil
 	}
-	actor, err := l.Actor(ctx, id)
+	actor, err := l.Actor(ctx)
 	if err != nil {
 		return m.User{}, pkg.OnNotFound(err, pkg.ErrUnauthenticated, "")
 	}
@@ -197,11 +197,23 @@ func (a ProblemAccess) ChangeMember(target uuid.UUID, current, next m.ProblemRol
 }
 
 func (a ContestAccess) ChangeMember(target uuid.UUID, current, next m.ContestRole) error {
+	if a.Actor.OrganizationKey != nil {
+		if (a.Can(m.ContestManage) && current == "" && next == m.ContestParticipant) || (a.Can(m.ContestModerate) && current == m.ContestParticipant && next == "") {
+			return nil
+		}
+		return pkg.ErrForbidden
+	}
 	return changeMember(a.Actor, target, a.Can(m.ContestManage), a.Facts.Role, current, next)
 }
 
 // ChangeTeam authorizes a team grant on the contest; a team is never the caller.
 func (a ContestAccess) ChangeTeam(current, next m.ContestRole) error {
+	if a.Actor.OrganizationKey != nil {
+		if a.Can(m.ContestManage) && ((current == "" && next == m.ContestParticipant) || (current == m.ContestParticipant && next == "")) {
+			return nil
+		}
+		return pkg.ErrForbidden
+	}
 	return changeMember(a.Actor, uuid.Nil(), a.Can(m.ContestManage), a.Facts.Role, current, next)
 }
 

@@ -1,10 +1,9 @@
-import {Pagination, ActionIcon, Autocomplete, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
+import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
-import {IconEdit, IconPlus, IconTrash, IconUsers} from "@tabler/icons-react";
-import {useEffect, useState} from "react";
+import {IconPlus, IconTrash, IconUsers} from "@tabler/icons-react";
+import {useState} from "react";
 
-import {ChangeRoleModal} from "@/components/contests/ChangeRoleModal";
 import {LinkAnchor} from "@/components/shared";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
@@ -13,14 +12,13 @@ import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import type {TeamMemberModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 type Props = { teamId: string };
 
 const TEAM_ROLE_OPTIONS = [
-  {label: "Участник (member)", value: "member", color: "gray"},
-  {label: "Организатор (maintainer)", value: "maintainer", color: "blue"},
+  {label: "Участник", value: "member", color: "gray"},
+  {label: "Организатор", value: "maintainer", color: "blue"},
 ];
 
 const getRoleDisplay = (role: string) => {
@@ -31,42 +29,21 @@ const getRoleDisplay = (role: string) => {
 export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
-  const [searchResults, setSearchResults] = useState<{ value: string; label: string }[]>([]);
-  const [searching, setSearching] = useState(false);
+  const {data: users, isFetching: searching} = api.useQuery("get", "/users", {
+    params: {query: {page: 1, pageSize: 10, search: debouncedQuery}},
+  }, {enabled: debouncedQuery.length >= 2});
+  const searchResults = (users?.users ?? []).map((u) => ({value: u.id, label: u.username}));
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>("member");
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const [editingMember, setEditingMember] = useState<{
-    username: string;
-    userId: string;
-    currentRole: string;
-  } | null>(null);
-  const [modalOpened, setModalOpened] = useState(false);
-
   const {data, isPending: loading, error, refetch: load, page, setPage} = usePagedQuery(
     ["team-members", teamId],
     (page, pageSize) => unwrap(api.GET("/teams/{id}/members", {params: {path: {id: teamId}, query: {page, pageSize}}})),
   );
   const members = data?.members ?? [];
-
-  useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-    setSearching(true);
-    api.GET("/users", {
-      params: {
-        query: {page: 1, pageSize: 10, search: debouncedQuery},
-      },
-    }).then(({data}) => {
-      setSearching(false);
-      setSearchResults((data?.users ?? []).map((u) => ({value: u.id, label: u.username})));
-    });
-  }, [debouncedQuery]);
 
   const handleAdd = async () => {
     if (!selectedUserId) {
@@ -114,58 +91,25 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
     await load();
   };
 
-  const handleEditRole = (member: TeamMemberModel) => {
-    setEditingMember({
-      username: member.username,
-      userId: member.user_id,
-      currentRole: member.role || "member",
-    });
-    setModalOpened(true);
-  };
-
-  const handleChangeRole = async (newRole: string) => {
-    if (!editingMember) {
-      return;
-    }
-
-    const {error} = await api.PATCH("/teams/{id}/members", {
-      params: {
-        path: {id: teamId},
-        query: {
-          user_id: editingMember.userId,
-          role: newRole as "maintainer" | "member",
-        },
-      },
-    });
-
-    setModalOpened(false);
-
-    if (error) {
-      const msg = problemMessage(error, "Не удалось добавить участника");
-      notifications.show({title: "Ошибка", message: msg, color: "red"});
-      setStatus({type: "error", message: msg});
-      return;
-    }
-
-    setStatus({type: "success", message: "Роль обновлена"});
-    await load();
-  };
+  const changeRole = api.useMutation("patch", "/teams/{id}/members", {
+    onSuccess: async () => {
+      await load();
+    },
+    onError: (error) => notifications.show({color: "red", message: problemMessage(error, "Не удалось изменить роль")}),
+  });
 
   return (
     <>
       <Stack gap="md">
         <Group gap="sm">
-          <Autocomplete
+          <Select
+            searchable
+            clearable
             placeholder="Поиск пользователя..."
-            value={searchQuery}
-            onChange={(v) => {
-              setSearchQuery(v);
-              setSelectedUserId(null);
-            }}
-            onOptionSubmit={(v) => {
-              setSelectedUserId(v);
-              setSearchQuery(searchResults.find((r) => r.value === v)?.label ?? v);
-            }}
+            value={selectedUserId}
+            onChange={setSelectedUserId}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
             data={searchResults}
             rightSection={searching ? <Loader size="xs" /> : null}
             style={{flex: 1}}
@@ -173,10 +117,7 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
           <Select
             value={selectedRole}
             onChange={(v) => setSelectedRole(v || "member")}
-            data={[
-              {label: "Участник", value: "member"},
-              {label: "Организатор", value: "maintainer"},
-            ]}
+            data={TEAM_ROLE_OPTIONS}
             style={{width: 150}}
           />
           <Button
@@ -227,14 +168,25 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
                       </LinkAnchor>
                     </Table.Td>
                     <Table.Td style={{textAlign: "center"}}>
-                      <Badge
-                        variant="filled"
-                        color={getRoleDisplay(m.role).color}
-                        tt="none"
-                        size="md"
-                      >
-                        {getRoleDisplay(m.role).label}
-                      </Badge>
+                      {m.permissions.change_role ? (
+                        <Select
+                          aria-label={`Роль @${m.username}`}
+                          size="xs"
+                          w={160}
+                          mx="auto"
+                          data={TEAM_ROLE_OPTIONS}
+                          value={m.role}
+                          allowDeselect={false}
+                          disabled={changeRole.isPending}
+                          onChange={(role) => {
+                            if ((role === "member" || role === "maintainer") && role !== m.role) {
+                              changeRole.mutate({params: {path: {id: teamId}, query: {user_id: m.user_id, role}}});
+                            }
+                          }}
+                        />
+                      ) : (
+                        <Badge color={getRoleDisplay(m.role).color} tt="none">{getRoleDisplay(m.role).label}</Badge>
+                      )}
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="dimmed">
@@ -242,25 +194,16 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      <Group gap="xs" wrap="nowrap">
-                        <ActionIcon
-                          disabled={!m.permissions.change_role}
-                          color="blue"
-                          variant="subtle"
-                          onClick={() => handleEditRole(m)}
-                        >
-                          <IconEdit size={16} />
-                        </ActionIcon>
-                        <ActionIcon
-                          disabled={!m.permissions.remove}
-                          color="red"
-                          variant="subtle"
-                          onClick={() => handleRemove(m.user_id)}
-                          loading={deletingId === m.user_id}
-                        >
-                          <IconTrash size={16} />
-                        </ActionIcon>
-                      </Group>
+                      <ActionIcon
+                        aria-label={`Удалить @${m.username} из команды`}
+                        disabled={!m.permissions.remove}
+                        color="red"
+                        variant="subtle"
+                        onClick={() => handleRemove(m.user_id)}
+                        loading={deletingId === m.user_id}
+                      >
+                        <IconTrash size={16} />
+                      </ActionIcon>
                     </Table.Td>
                   </Table.Tr>
                 ))}
@@ -272,19 +215,6 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
           <Pagination value={page} onChange={setPage} total={data.pagination.total_pages} />
         )}
       </Stack>
-
-      {editingMember && (
-        <ChangeRoleModal
-          opened={modalOpened}
-          onClose={() => setModalOpened(false)}
-          participant={{
-            username: editingMember.username,
-            userId: editingMember.userId,
-          }}
-          currentRole={editingMember.currentRole}
-          onSubmit={handleChangeRole}
-        />
-      )}
 
       <StatusMessage
         type={status?.type ?? "success"}

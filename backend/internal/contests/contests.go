@@ -254,12 +254,12 @@ func (uc *ContestsUseCase) DeleteContestTeam(
 }
 
 func (uc *ContestsUseCase) BlockProblemForUser(ctx context.Context, contestID, userID, problemID uuid.UUID, reason *string) error {
-	operatorID := accessmodel.UserFromContext(ctx).Id
-	return access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestManage, func(tx CommandTxStore, a access.ContestAccess) error {
+	operatorID := accessmodel.UserFromContext(ctx).UserID()
+	return access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestModerate, func(tx CommandTxStore, a access.ContestAccess) error {
 		if err := tx.LockSubmissionTuple(ctx, contestID, userID, problemID); err != nil {
 			return err
 		}
-		if err := tx.CreateContestUserProblemBlock(ctx, &contestsmodel.CreateContestUserProblemBlockParams{ContestID: contestID, UserID: userID, ProblemID: problemID, Reason: reason, CreatedBy: &operatorID}); err != nil {
+		if err := tx.CreateContestUserProblemBlock(ctx, &contestsmodel.CreateContestUserProblemBlockParams{ContestID: contestID, UserID: userID, ProblemID: problemID, Reason: reason, CreatedBy: operatorID}); err != nil {
 			return err
 		}
 		changed, err := tx.BlockUserProblemSubmissions(ctx, contestID, userID, problemID, reason)
@@ -276,7 +276,7 @@ func (uc *ContestsUseCase) BlockProblemForUser(ctx context.Context, contestID, u
 }
 
 func (uc *ContestsUseCase) UnblockProblemForUser(ctx context.Context, contestID, userID, problemID uuid.UUID, rejudgeSubmissions bool) error {
-	return access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestManage, func(tx CommandTxStore, a access.ContestAccess) error {
+	return access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestModerate, func(tx CommandTxStore, a access.ContestAccess) error {
 		if err := tx.LockSubmissionTuple(ctx, contestID, userID, problemID); err != nil {
 			return err
 		}
@@ -309,7 +309,7 @@ func (uc *ContestsUseCase) GetProblemBlockStatusForUser(
 	if err != nil {
 		return nil, err
 	}
-	if a.Actor.Id != userID && !a.Can(accessmodel.ContestManage) {
+	if a.Actor.Id != userID && !a.Can(accessmodel.ContestModerate) {
 		return nil, pkg.ErrForbidden
 	}
 	block, err := uc.contestRepo.GetContestUserProblemBlock(ctx, contestID, userID, problemID)
@@ -459,7 +459,7 @@ func (uc *ContestsUseCase) approveJoinRequest(
 	requestID uuid.UUID,
 ) error {
 
-	reviewerID := accessmodel.UserFromContext(ctx).Id
+	reviewerID := accessmodel.UserFromContext(ctx).UserID()
 
 	var pendingNotifications []notificationsmodel.Notification
 	err := access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestManage, func(tx CommandTxStore, a access.ContestAccess) error {
@@ -478,7 +478,7 @@ func (uc *ContestsUseCase) approveJoinRequest(
 			return err
 		}
 
-		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusApproved, &reviewerID); err != nil {
+		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusApproved, reviewerID); err != nil {
 			return fmt.Errorf("update join request status: %w", err)
 		}
 
@@ -532,7 +532,7 @@ func (uc *ContestsUseCase) rejectJoinRequest(
 	requestID uuid.UUID,
 ) error {
 
-	reviewerID := accessmodel.UserFromContext(ctx).Id
+	reviewerID := accessmodel.UserFromContext(ctx).UserID()
 
 	var pendingNotifications []notificationsmodel.Notification
 	if err := access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestManage, func(tx CommandTxStore, a access.ContestAccess) error {
@@ -548,7 +548,7 @@ func (uc *ContestsUseCase) rejectJoinRequest(
 			return pkg.Wrap(pkg.ErrRequestResolved, nil, "the request is already resolved")
 		}
 
-		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusRejected, &reviewerID); err != nil {
+		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusRejected, reviewerID); err != nil {
 			return err
 		}
 

@@ -41,7 +41,7 @@ func (uc *ClarificationsUseCase) ListClarifications(ctx context.Context, contest
 	if err != nil {
 		return nil, err
 	}
-	if a.Can(accessmodel.ContestManage) {
+	if a.Can(accessmodel.ContestManage) || (user.OrganizationKey != nil && user.OrganizationKey.ContestsRead) {
 		return uc.reads.ListClarificationsForModerator(ctx, contest, filter)
 	}
 	return uc.reads.ListClarificationsForUser(ctx, contest, user.Id, filter.Page, filter.PageSize)

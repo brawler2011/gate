@@ -23,10 +23,19 @@ INSERT INTO notifications (
 ) RETURNING *;
 
 -- name: ListNotificationsByUserID :many
-SELECT * FROM notifications
-WHERE user_id = $1
+SELECT n.*, CASE n.type
+  WHEN 'org_join_request' THEN EXISTS (SELECT FROM organization_join_requests r WHERE r.id = (n.data->>'request_id')::uuid AND r.status = 'pending')
+  WHEN 'contest_join_request' THEN EXISTS (SELECT FROM contest_join_requests r WHERE r.id = (n.data->>'request_id')::uuid AND r.status = 'pending')
+  WHEN 'org_invitation' THEN EXISTS (SELECT FROM invitations i WHERE i.id = (n.data->>'invitation_id')::uuid AND i.user_id = n.user_id)
+  WHEN 'contest_invitation' THEN EXISTS (SELECT FROM invitations i WHERE i.id = (n.data->>'invitation_id')::uuid AND i.user_id = n.user_id)
+  ELSE true END::boolean AS actionable,
+  CASE WHEN n.type = 'org_join_request' AND n.data->>'applicant_username' = ''
+    THEN COALESCE((SELECT username FROM users u WHERE u.id = (n.data->>'applicant_id')::uuid), '')
+    ELSE '' END::text AS missing_username
+FROM notifications n
+WHERE n.user_id = $1
   AND (sqlc.narg('unread_only')::boolean IS NOT TRUE OR is_read = FALSE)
-ORDER BY created_at DESC, id DESC
+ORDER BY n.created_at DESC, n.id DESC
 LIMIT $2 OFFSET $3;
 
 -- name: CountNotificationsByUserID :one

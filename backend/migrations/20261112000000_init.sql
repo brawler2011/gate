@@ -112,7 +112,6 @@ CREATE TABLE users (
     claimed_by_user_id uuid,
     claimed_at timestamptz,
     is_email_verified boolean DEFAULT false NOT NULL,
-    is_bot boolean DEFAULT false NOT NULL,
     CONSTRAINT users_username_check CHECK ((length((username)::text) > 0)),
     CONSTRAINT users_avatar_url_check CHECK ((avatar_url IS NULL OR avatar_url <> ''::text)),
     CONSTRAINT users_pkey PRIMARY KEY (id),
@@ -121,7 +120,6 @@ CREATE TABLE users (
 CREATE INDEX users_claimed_by_user_id_idx ON users USING btree (claimed_by_user_id);
 CREATE UNIQUE INDEX users_email_idx ON users USING btree (email) WHERE (email IS NOT NULL);
 CREATE INDEX users_expires_at_idx ON users USING btree (expires_at);
-CREATE INDEX users_is_bot_idx ON users USING btree (is_bot) WHERE (is_bot = true);
 CREATE INDEX users_role_idx ON users USING btree (role);
 CREATE UNIQUE INDEX users_username_lower_idx ON users USING btree (lower((username)::text));
 CREATE INDEX users_username_trgm_idx ON users USING gin (lower((username)::text) gin_trgm_ops);
@@ -175,7 +173,8 @@ CREATE INDEX organizations_name_trgm_idx ON organizations USING gin (name gin_tr
 
 CREATE TABLE api_keys (
     id uuid NOT NULL,
-    user_id uuid NOT NULL,
+    user_id uuid,
+    CONSTRAINT api_keys_principal_check CHECK (num_nonnulls(user_id, organization_id) = 1),
     organization_id uuid,
     created_by_user_id uuid,
     name varchar(100) NOT NULL,
@@ -305,6 +304,16 @@ CREATE INDEX problems_created_at_idx ON problems USING btree (created_at DESC);
 CREATE INDEX problems_organization_id_idx ON problems USING btree (organization_id);
 CREATE INDEX problems_visibility_idx ON problems USING btree (visibility);
 CREATE INDEX problems_forked_from_id_idx ON problems USING btree (forked_from_id) WHERE (forked_from_id IS NOT NULL);
+
+CREATE TABLE problem_teams (
+    problem_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    PRIMARY KEY (problem_id, team_id),
+    FOREIGN KEY (problem_id, organization_id) REFERENCES problems(id, organization_id) ON DELETE CASCADE,
+    FOREIGN KEY (team_id, organization_id) REFERENCES teams(id, organization_id) ON DELETE CASCADE
+);
+CREATE INDEX problem_teams_team_id_idx ON problem_teams (team_id);
 
 CREATE TABLE problem_members (
     problem_id uuid NOT NULL,
@@ -748,7 +757,8 @@ CREATE TABLE invitations (
     role text NOT NULL,
     user_id uuid,
     token text,
-    inviter_id uuid NOT NULL,
+    inviter_id uuid,
+    inviter_key_id uuid REFERENCES api_keys(id) ON DELETE SET NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
     CONSTRAINT invitations_target_check CHECK ((num_nonnulls(organization_id, team_id, contest_id) = 1)),
     CONSTRAINT invitations_kind_check CHECK ((num_nonnulls(user_id, token) = 1)),
@@ -770,7 +780,8 @@ CREATE TABLE contest_announcements (
     id uuid DEFAULT uuidv7() NOT NULL,
     contest_id uuid NOT NULL,
     problem_id uuid,
-    author_id uuid NOT NULL,
+    author_id uuid,
+    author_key_id uuid REFERENCES api_keys(id) ON DELETE SET NULL,
     title text NOT NULL,
     body text NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
@@ -1012,6 +1023,9 @@ CREATE CONSTRAINT TRIGGER owner_required AFTER INSERT OR UPDATE OR DELETE ON con
 CREATE VIEW problem_access AS
 SELECT problem_id, user_id, max(role) AS role FROM (
     SELECT problem_id, user_id, role FROM problem_members
+    UNION ALL
+    SELECT pt.problem_id, tm.user_id, 'viewer'::problem_role
+    FROM problem_teams pt JOIN team_members tm ON tm.team_id = pt.team_id
     UNION ALL
     SELECT p.id, om.user_id, CASE om.role WHEN 'owner' THEN 'owner'::problem_role WHEN 'admin' THEN 'admin'::problem_role ELSE 'viewer'::problem_role END
     FROM problems p JOIN organization_members om ON om.organization_id = p.organization_id

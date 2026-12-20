@@ -7,14 +7,15 @@ import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 
-import type {ContestModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 interface TeamContestsTabProps {
   teamId: string;
 }
 
-const getContestStatus = (contest: ContestModel, now: number): string => {
+export const getContestStatus = (
+  contest: {start_time?: string | null; end_time?: string | null}, now: number,
+): string => {
   if (contest.end_time && new Date(contest.end_time).getTime() <= now) {
     return "Завершён";
   }

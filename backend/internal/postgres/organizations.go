@@ -107,7 +107,14 @@ func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organ
 		search = filter.Search
 	}
 
-	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{
+	var orgID *uuid.UUID
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		if !k.OrganizationsRead {
+			return nil, 0, pkg.ErrForbidden
+		}
+		orgID = &k.OrganizationID
+	}
+	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: orgID,
 		Column1: search,
 		Limit:   filter.PageSize,
 		Offset:  Offset(filter.Page, filter.PageSize),
@@ -116,7 +123,7 @@ func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organ
 		return nil, 0, dbError("list organizations", err)
 	}
 
-	count, err := r.q.CountOrganizations(ctx, search)
+	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: orgID, Column1: search})
 	if err != nil {
 		return nil, 0, dbError("count organizations", err)
 	}
@@ -525,6 +532,62 @@ func (r *OrganizationsRepo) RemoveProblemShare(ctx context.Context, ownerOrgID, 
 	}
 	if affected == 0 {
 		return pkg.Wrap(pkg.ErrNotFound, nil, "problem share not found")
+	}
+	return nil
+}
+
+func (r *OrganizationsRepo) ListDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, search string, skip int64) ([]organizationsmodel.DirectAccess, error) {
+	params := sqlc.ListDirectProblemAccessParams{IsTeam: t.Team, TargetID: t.ID, OrgID: t.OrganizationID, Search: search, SkipRows: skip}
+	var items []organizationsmodel.DirectAccess
+	if t.Contest {
+		rows, err := r.q.ListDirectContestAccess(ctx, sqlc.ListDirectContestAccessParams(params))
+		if err != nil {
+			return nil, dbError("list contest grants", err)
+		}
+		for _, v := range rows {
+			items = append(items, organizationsmodel.DirectAccess{
+				ID: v.ID, Title: v.Title, Role: v.DirectRole, ContestLogin: v.Login,
+				Visibility: string(v.Visibility), StartTime: v.StartTime, EndTime: v.EndTime,
+			})
+		}
+	} else {
+		rows, err := r.q.ListDirectProblemAccess(ctx, params)
+		if err != nil {
+			return nil, dbError("list problem grants", err)
+		}
+		for _, v := range rows {
+			items = append(items, organizationsmodel.DirectAccess{ID: v.ID, Title: v.Title, Role: v.DirectRole})
+		}
+	}
+	return items, nil
+}
+
+func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, id uuid.UUID, grant bool) error {
+	var n int64
+	var err error
+	switch {
+	case t.Contest && t.Team && grant:
+		n, err = r.q.GrantContestTeamAccess(ctx, sqlc.GrantContestTeamAccessParams{ID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Contest && t.Team:
+		n, err = r.q.RevokeContestTeamAccess(ctx, sqlc.RevokeContestTeamAccessParams{ContestID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Contest && grant:
+		n, err = r.q.GrantContestUserAccess(ctx, sqlc.GrantContestUserAccessParams{ID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Contest:
+		n, err = r.q.RevokeContestUserAccess(ctx, sqlc.RevokeContestUserAccessParams{ContestID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Team && grant:
+		n, err = r.q.GrantProblemTeamAccess(ctx, sqlc.GrantProblemTeamAccessParams{ID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case t.Team:
+		n, err = r.q.RevokeProblemTeamAccess(ctx, sqlc.RevokeProblemTeamAccessParams{ProblemID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+	case grant:
+		n, err = r.q.GrantProblemUserAccess(ctx, sqlc.GrantProblemUserAccessParams{ID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	default:
+		n, err = r.q.RevokeProblemUserAccess(ctx, sqlc.RevokeProblemUserAccessParams{ProblemID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
+	}
+	if err != nil {
+		return dbError("change direct access", err)
+	}
+	if n == 0 {
+		return pkg.ErrConflict
 	}
 	return nil
 }

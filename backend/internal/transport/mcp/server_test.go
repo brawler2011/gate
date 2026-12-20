@@ -44,6 +44,9 @@ var quotas = model.DraftQuotas{FileBytes: 1 << 20, TextBytes: 2 << 20, Files: 10
 func (f *fixture) AuthenticateAPIKey(_ context.Context, token string) (identity.APIKey, access.User, error) {
 	scopes := []identity.APIKeyScope{identity.APIKeyScopeProblemsRead}
 	switch token {
+	case "gate_org":
+		key := identity.APIKey{ID: uuid.New(), OrganizationID: &f.contest.OrganizationID, Scopes: []identity.APIKeyScope{problemsWrite, identity.APIKeyScopeContestsWrite}}
+		return key, key.OrganizationActor(), nil
 	case "gate_read":
 	case "gate_write_only":
 		scopes = []identity.APIKeyScope{problemsWrite}
@@ -241,6 +244,14 @@ func TestAuthenticationAndScopes(t *testing.T) {
 	denied(t, c, "get_problem_draft", result{"problem_id": id}, "problems:write")
 	denied(t, c, "list_contests", result{}, "contests:read")
 	denied(t, c, "create_contest", result{"organization_id": id, "title": "Denied"}, "contests:write")
+}
+
+func TestOrganizationKeyCannotCreate(t *testing.T) {
+	url, id := endpoint(t)
+	c := connect(t, url, "gate_org", nil)
+	for _, tool := range []string{"create_problem", "create_contest"} {
+		denied(t, c, tool, result{"organization_id": id, "title": "Denied"}, "personal API key")
+	}
 }
 
 func TestWorkshop(t *testing.T) {

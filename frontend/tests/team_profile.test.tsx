@@ -89,6 +89,48 @@ describe("Team profile through the production page", () => {
     return view;
   };
 
+  it("manages direct grants in the team tabs and keeps contest links", async () => {
+    const grants = new Set<string>();
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/teams/team") {
+        return Response.json({team: {...team, permissions: {...team.permissions, manage: true}}});
+      }
+      if (url.pathname === "/api/organizations/school") {
+        return Response.json({organization: {permissions: {manage_members: true}}});
+      }
+      if (url.pathname === "/api/organizations/school/access/team" && url.searchParams.get("team") === "true") {
+        const contest = url.searchParams.get("contest") === "true";
+        const id = contest ? "contest" : "problem";
+        if (init?.method === "PATCH" && url.searchParams.get("resource_id") === id) {
+          if (url.searchParams.get("grant") === "true") {
+            grants.add(id);
+          } else {
+            grants.delete(id);
+          }
+          return new Response(null, {status: 200});
+        }
+        const grantedRole = contest ? "participant" : "viewer";
+        const role = grants.has(id) ? grantedRole : "";
+        return Response.json({more: false, items: [{id, role, title: id, contest_login: "round"}]});
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    }, {preconnect: () => {}}));
+    restoreFetch = () => fetch.mockRestore();
+    const view = renderRoute(<Page />, "/:slug/teams/:team_id", loader, "/school/teams/team#contests");
+    const toggle = async (id: string, href: string) => {
+      const control = await view.findByRole("switch", {name: `Доступ к «${id}»`}) as HTMLInputElement;
+      expect(view.getByRole("link", {name: id}).getAttribute("href")).toBe(href);
+      fireEvent.click(control);
+      await waitFor(() => expect(control.checked).toBe(true));
+      fireEvent.click(control);
+      await waitFor(() => expect(control.checked).toBe(false));
+    };
+    await toggle("contest", "/school/round");
+    fireEvent.click(view.getByRole("tab", {name: "Задачи"}));
+    await toggle("problem", "/school/problems/problem");
+  });
+
   it("shows active, past, upcoming and unscheduled contests with their destination links", async () => {
     mockApi({contests: [
       contest("Active", {start_time: "2000-01-01", end_time: "2999-01-01"}),

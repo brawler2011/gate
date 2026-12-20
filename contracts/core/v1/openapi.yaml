@@ -2975,6 +2975,19 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: Member added successfully
+    patch:
+      tags: [organizations]
+      operationId: UpdateOrganizationMemberRole
+      summary: Update organization member role
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - $ref: "#/components/parameters/UserIDQuery"
+        - $ref: "#/components/parameters/OrganizationRoleQuery"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Role updated successfully
     delete:
       tags: [organizations]
       operationId: RemoveOrganizationMember
@@ -2987,6 +3000,79 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: Member removed successfully
+  /organizations/{login}/access/{target_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationLoginPath"
+      - name: target_id
+        in: path
+        required: true
+        description: Organization member or team ID.
+        schema: {type: string, format: uuid}
+      - name: team
+        in: query
+        required: true
+        description: Whether the target is a team.
+        schema: {type: boolean}
+      - name: contest
+        in: query
+        required: true
+        description: Select contests instead of problems.
+        schema: {type: boolean}
+    get:
+      tags: [organizations]
+      operationId: ListDirectAccess
+      summary: List organization resources and direct roles for a member or team
+      parameters:
+        - $ref: "#/components/parameters/PageQuery"
+        - name: search
+          in: query
+          description: Filter by title.
+          schema: {type: string, maxLength: 200}
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Up to 50 resources with direct grants first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, more]
+                properties:
+                  more: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, role]
+                      properties:
+                        id: {type: string, format: uuid}
+                        title: {type: string}
+                        role: {type: string, description: Empty when no direct grant exists.}
+                        contest_login: {type: string, description: Contest slug for the detail page.}
+                        visibility: {type: string, description: Contest visibility.}
+                        start_time: {type: string, format: date-time}
+                        end_time: {type: string, format: date-time}
+    patch:
+      tags: [organizations]
+      operationId: SetDirectAccess
+      summary: Grant or revoke viewer or participant access
+      parameters:
+        - name: resource_id
+          in: query
+          required: true
+          description: Problem or contest ID.
+          schema: {type: string, format: uuid}
+        - name: grant
+          in: query
+          required: true
+          description: Grant access when true and revoke it otherwise.
+          schema: {type: boolean}
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Access updated
   /organizations/{login}/members/batch:
     post:
       tags: [organizations]
@@ -9298,7 +9384,6 @@ components:
       required:
         - id
         - contest_id
-        - author_id
         - author_username
         - title
         - body

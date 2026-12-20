@@ -34,7 +34,8 @@ func (l *Loader) Grant(resource, actor uuid.UUID, role string) {
 	l.Roles[resource][actor] = role
 }
 
-func (l Loader) Actor(ctx context.Context, id uuid.UUID) (m.User, error) {
+func (l Loader) Actor(ctx context.Context) (m.User, error) {
+	id := m.UserFromContext(ctx).Id
 	if l.Err != nil {
 		return m.User{}, l.Err
 	}

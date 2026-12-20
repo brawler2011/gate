@@ -16,7 +16,9 @@ func RateLimit(limiter *ratelimit.Limiter, trustedProxy netip.Addr, onError core
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			user := accessmodel.UserFromContext(r.Context())
 			key, limit := "api:user:"+user.Id.String(), 600
-			if user.IsGuest() {
+			if k := user.OrganizationKey; k != nil {
+				key = "api:key:" + k.ID.String()
+			} else if user.IsGuest() {
 				key, limit = "api:ip:"+rateLimitClientIP(r, trustedProxy), 300
 			}
 			err := limiter.Allow(r.Context(), key, ratelimit.Quota{Limit: limit, Window: time.Minute})

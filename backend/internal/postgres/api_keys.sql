@@ -12,7 +12,7 @@ INSERT INTO api_keys (
     )
 VALUES (
         @id::uuid,
-        @user_id::uuid,
+        sqlc.narg('user_id')::uuid,
         sqlc.narg('organization_id')::uuid,
         sqlc.narg('created_by_user_id')::uuid,
         @name,
@@ -24,17 +24,8 @@ VALUES (
 RETURNING *;
 
 -- name: GetAPIKeyByHash :one
-SELECT sqlc.embed(k), sqlc.embed(u)
-FROM api_keys k
-JOIN users u ON u.id = k.user_id
+SELECT k.* FROM api_keys k
 WHERE k.key_hash = @key_hash
-LIMIT 1;
-
--- name: GetAPIKeyByIDWithUser :one
-SELECT sqlc.embed(k), sqlc.embed(u)
-FROM api_keys k
-JOIN users u ON u.id = k.user_id
-WHERE k.id = @id::uuid
 LIMIT 1;
 
 -- name: GetAPIKeyByID :one

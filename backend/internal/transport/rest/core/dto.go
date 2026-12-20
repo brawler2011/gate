@@ -736,7 +736,7 @@ func ContestAnnouncementDTO(a *contestsmodel.ContestAnnouncement) *corev1.Contes
 		ProblemID:      uuidPtrToOptUUID(a.ProblemID),
 		ProblemTitle:   stringPtrToOptString(a.ProblemTitle),
 		ProblemLetter:  stringPtrToOptString(a.ProblemLetter),
-		AuthorID:       a.AuthorID,
+		AuthorID:       uuidPtrToOptUUID(a.AuthorID),
 		AuthorUsername: a.AuthorUsername,
 		Title:          a.Title,
 		Body:           a.Body,

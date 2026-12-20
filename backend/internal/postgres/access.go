@@ -25,19 +25,30 @@ func NewAccess(pool *pgxpool.Pool) Access { return Access{q: sqlc.New(pool)} }
 
 func commandAccess(q *sqlc.Queries) Access { return Access{q: q, lock: true} }
 
-func (a Access) Actor(ctx context.Context, id uuid.UUID) (accessmodel.User, error) {
+func (a Access) Actor(ctx context.Context) (accessmodel.User, error) {
+	caller := accessmodel.UserFromContext(ctx)
+	if k := caller.OrganizationKey; k != nil {
+		// Authentication loaded the immutable scopes. Serialize commands with revocation.
+		if a.lock {
+			if _, err := a.q.LockOrganizationKey(ctx, sqlc.LockOrganizationKeyParams{ID: k.ID, OrganizationID: k.OrganizationID}); err != nil {
+				return accessmodel.User{}, dbError("lock organization API key", err)
+			}
+		}
+		return caller, nil
+	}
+	id := caller.Id
 	if a.lock {
 		row, err := a.q.LockAccessActor(ctx, id)
 		if err != nil {
 			return accessmodel.User{}, dbError("lock access actor", err)
 		}
-		return accessmodel.User{Id: row.ID, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
+		return accessmodel.User{Id: row.ID, Username: row.Username, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
 	}
 	row, err := a.q.GetAccessActor(ctx, id)
 	if err != nil {
 		return accessmodel.User{}, dbError("get access actor", err)
 	}
-	return accessmodel.User{Id: row.ID, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
+	return accessmodel.User{Id: row.ID, Username: row.Username, Role: row.Role, ExpiresAt: row.ExpiresAt}, nil
 }
 
 func (a Access) OrganizationFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]access.OrganizationFacts, error) {

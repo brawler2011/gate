@@ -142,3 +142,16 @@ type UpdateContestFolderInput struct {
 	Archived     *bool
 	ArchiveTeams bool
 }
+
+type AccessTarget struct {
+	OrganizationID, ID uuid.UUID
+	Team, Contest      bool
+}
+type DirectAccess struct {
+	ID                       uuid.UUID
+	Title, Role              string
+	ContestLogin, Visibility string
+	StartTime, EndTime       *time.Time
+}
+
+const AccessPageSize = 50

@@ -66,7 +66,7 @@ const OrgProblemsPage = (): ReactNode => {
         <ErrorDisplay error={problemsError} />
       ) : (
         <OrgProblemsTab
-          key={JSON.stringify(applied)}
+          key={org.id}
           applied={applied}
           semantic={Boolean(problemsData?.semantic)}
           problems={problems}
