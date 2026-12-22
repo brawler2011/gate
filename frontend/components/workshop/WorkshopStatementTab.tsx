@@ -1,4 +1,4 @@
-import {ActionIcon, Alert, Anchor, Box, Button, FileInput, Grid, Group, Loader, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Tooltip} from "@mantine/core";
+import {ActionIcon, Alert, Anchor, Box, Button, FileInput, Grid, Group, Input, Loader, Select, SimpleGrid, Stack, Table, Text, TextInput, Tooltip} from "@mantine/core";
 import {useClipboard, useDebouncedValue} from "@mantine/hooks";
 import {IconCopy, IconDownload, IconPencil, IconTrash, IconUpload} from "@tabler/icons-react";
 import {keepPreviousData, useMutation, useQuery} from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap, type Problem} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
+import {CodeEditor} from "./draft/CodeEditor";
 import {DraftGate} from "./draft/DraftGate";
 import {emptyStatement, isInteractive, removeAsset, renameAsset, setStatement, STATEMENT_SECTIONS, type StatementSection} from "./draft/draftOps";
 import {objectUrl, useSaveDraft, useUploadToDraft} from "./draft/useDraft";
@@ -195,6 +196,12 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
     || (statement.pdf ?? "") !== (stored.pdf ?? "")
     || STATEMENT_SECTIONS.some((key) => statement[key] !== stored[key]);
   useWorkshopDirty(`statement:${language}`, changed);
+
+  const handleSave = () => {
+    if (changed && !isSaving) {
+      void save((current) => setStatement(current, statement));
+    }
+  };
   const pdfAssets = draft.assets.filter((a) => a.name.toLowerCase().endsWith(".pdf")).map((a) => a.name);
   const sections = statement.pdf
     ? (["tutorial"] as StatementSection[])
@@ -221,7 +228,7 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
             <SaveActions
               dirty={changed}
               saving={isSaving}
-              onSave={() => void save((current) => setStatement(current, statement))}
+              onSave={handleSave}
               onReset={() => setLocal(stored)}
             />
           }
@@ -251,16 +258,19 @@ const StatementWorkspace = ({draft, problemId, language, onLanguage}: LanguagePr
                 />
               )}
               {sections.map((key) => (
-                <Textarea
-                  key={key}
-                  label={SECTION_TITLES[key]}
-                  value={statement[key]}
-                  onChange={(e) => setLocal({...statement, [key]: e.currentTarget.value})}
-                  autosize
-                  minRows={key === "legend" ? 8 : 3}
-                  maxRows={30}
-                  styles={{input: {fontFamily: "var(--mantine-font-family-monospace)"}}}
-                />
+                <Stack key={key} gap={4}>
+                  <Input.Label labelElement="div">{SECTION_TITLES[key]}</Input.Label>
+                  <CodeEditor
+                    accessibleLabel={SECTION_TITLES[key]}
+                    language="latex"
+                    lineWrapping
+                    minHeight={key === "legend" ? 176 : 76}
+                    maxHeight={620}
+                    value={statement[key]}
+                    onChange={(value) => setLocal({...statement, [key]: value})}
+                    onSave={handleSave}
+                  />
+                </Stack>
               ))}
             </Stack>
             <Preview draft={draft} problemId={problemId} statement={statement} />

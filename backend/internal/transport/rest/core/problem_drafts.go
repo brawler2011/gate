@@ -26,7 +26,7 @@ type ProblemDraftUC interface {
 	Upload(context.Context, uuid.UUID, int64, model.UploadChange, map[string]io.Reader) (model.Draft, error)
 	StartImport(ctx context.Context, org uuid.UUID, title, name string, archive io.Reader) (model.ProblemImport, error)
 	GetImport(context.Context, uuid.UUID) (model.ProblemImport, error)
-	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, string, error)
+	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (reader io.ReadCloser, sha256, contentType string, err error)
 	Export(context.Context, uuid.UUID) (io.ReadCloser, error)
 	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (model.StatementPreview, error)
 	PreviewStatementPDF(context.Context, uuid.UUID, model.DraftStatement) ([]byte, error)
@@ -131,15 +131,18 @@ func (h *CoreServer) ImportProblemDraft(ctx context.Context, req *corev1.ImportP
 }
 
 func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProblemDraftObjectParams) (*corev1.GetProblemDraftObjectOKHeaders, error) {
-	reader, sha256, err := h.ProblemDrafts.DownloadObject(ctx, p.ID, p.ObjectId)
+	reader, sha256, contentType, err := h.ProblemDrafts.DownloadObject(ctx, p.ID, p.ObjectId)
 	if err != nil {
 		return nil, err
 	}
 	// An object's bytes never change under its id.
 	return &corev1.GetProblemDraftObjectOKHeaders{
-		CacheControl: corev1.NewOptString("private, max-age=31536000, immutable"),
-		ETag:         corev1.NewOptString(`"` + sha256 + `"`),
-		Response:     corev1.GetProblemDraftObjectOK{Data: reader},
+		CacheControl:          corev1.NewOptString("private, max-age=31536000, immutable"),
+		ETag:                  corev1.NewOptString(`"` + sha256 + `"`),
+		ContentSecurityPolicy: corev1.NewOptString(statementAssetPolicy),
+		XContentTypeOptions:   corev1.NewOptString("nosniff"),
+		ContentType:           contentType,
+		Response:              corev1.GetProblemDraftObjectOK{Data: reader},
 	}, nil
 }
 

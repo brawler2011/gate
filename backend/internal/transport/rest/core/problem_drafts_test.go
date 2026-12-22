@@ -1,10 +1,22 @@
 package core
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+	"uuid"
 
+	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
+	"github.com/brawler2011/gate/backend/internal/access"
+	"github.com/brawler2011/gate/backend/internal/access/accesstest"
+	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+	"github.com/brawler2011/gate/backend/internal/problems"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
+	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/stretchr/testify/require"
 )
 
@@ -65,4 +77,60 @@ func TestDraftSurvivesContractRoundTrip(t *testing.T) {
 	back, err := draftFromContract(contract)
 	require.NoError(t, err)
 	require.Equal(t, d, *back)
+}
+
+type draftObjectFixture struct {
+	problems.DraftRepository
+	problems.DraftObjectStore
+	draft model.Draft
+	body  string
+}
+
+func (f draftObjectFixture) GetProblemById(_ context.Context, id uuid.UUID) (model.Problem, error) {
+	return model.Problem{ID: id}, nil
+}
+
+func (f draftObjectFixture) GetDraft(context.Context, uuid.UUID) (model.Draft, error) {
+	return f.draft, nil
+}
+
+func (f draftObjectFixture) GetObject(context.Context, uuid.UUID) (model.StoredObject, error) {
+	return model.StoredObject{SHA256: "draft-object-hash"}, nil
+}
+
+func (f draftObjectFixture) DownloadFile(context.Context, string, string, *string) (io.ReadCloser, string, error) {
+	return io.NopCloser(strings.NewReader(f.body)), "application/octet-stream", nil
+}
+
+func TestDraftObjectMediaType(t *testing.T) {
+	id, objectID, actor := uuid.New(), uuid.New(), uuid.New()
+	loader := &accesstest.Loader{Problems: map[uuid.UUID]access.ProblemFacts{id: {ID: id}}}
+	loader.Grant(id, actor, string(accessmodel.ProblemOwner))
+
+	for _, tc := range []struct{ name, body, contentType string }{
+		{"polygon.SVG", `<svg xmlns="http://www.w3.org/2000/svg"/>`, "image/svg+xml"},
+		{"statement.pdf", "%PDF-1.7", "application/pdf"},
+		{"notes.html", "<html></html>", "application/octet-stream"},
+		{"", "1 2", "application/octet-stream"},
+	} {
+		t.Run(tc.contentType+"/"+tc.name, func(t *testing.T) {
+			f := &draftObjectFixture{body: tc.body}
+			if tc.name != "" {
+				f.draft.Assets = []model.DraftAsset{{Name: tc.name, ObjectID: objectID}}
+			} else {
+				f.draft.Tests = []model.DraftTest{{Input: model.DraftInput{ObjectID: &objectID}}}
+			}
+			uc := &problems.DraftUseCase{Repo: f, Store: f, Problems: f, Access: loader}
+			server, err := corev1.NewServer(NewCoreServer(Services{ProblemDrafts: uc}, false), middleware.NewSecurityHandler(DefaultRequestBodyLimit, nil, nil))
+			require.NoError(t, err)
+			req := httptest.NewRequest(http.MethodGet, "/problems/"+id.String()+"/draft/objects/"+objectID.String(), nil)
+			req = req.WithContext(accessmodel.WithUser(req.Context(), accessmodel.User{Id: actor, Role: accessmodel.UserRoleUser}))
+			res := httptest.NewRecorder()
+			server.ServeHTTP(res, req)
+			require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+			require.Equal(t, tc.contentType, res.Header().Get("Content-Type"))
+			require.Equal(t, statementAssetPolicy, res.Header().Get("Content-Security-Policy"))
+			require.Equal(t, tc.body, res.Body.String())
+		})
+	}
 }
