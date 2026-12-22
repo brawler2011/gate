@@ -6,7 +6,8 @@ import {javascript} from "@codemirror/lang-javascript";
 import {markdown} from "@codemirror/lang-markdown";
 import {python} from "@codemirror/lang-python";
 import {rust} from "@codemirror/lang-rust";
-import {bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting, type LanguageSupport} from "@codemirror/language";
+import {bracketMatching, HighlightStyle, indentOnInput, StreamLanguage, syntaxHighlighting, type Language, type LanguageSupport} from "@codemirror/language";
+import {stex} from "@codemirror/legacy-modes/mode/stex";
 import {openSearchPanel, searchKeymap} from "@codemirror/search";
 import {Annotation, Compartment, EditorState} from "@codemirror/state";
 import {drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder as cmPlaceholder} from "@codemirror/view";
@@ -17,6 +18,8 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   language?: string;
+  accessibleLabel?: string;
+  lineWrapping?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   minHeight?: number;
@@ -28,7 +31,9 @@ const isTestDom = (): boolean => typeof window !== "undefined" && "happyDOM" in 
 const externalSync = Annotation.define<boolean>();
 const normalizeEol = (s: string): string => s.replace(/\r\n?/g, "\n");
 
-const resolveLanguage = (lang?: string): LanguageSupport | null => {
+const latexLanguage = StreamLanguage.define(stex);
+
+const resolveLanguage = (lang?: string): Language | LanguageSupport | null => {
   const key = (lang ?? "").toLowerCase();
   if (!key) {
     return null;
@@ -51,7 +56,10 @@ const resolveLanguage = (lang?: string): LanguageSupport | null => {
   if (key.includes("js") || key.includes("ts") || key.includes("node")) {
     return javascript({typescript: key.includes("ts")});
   }
-  if (key.includes("md") || key.includes("markdown") || key.includes("tex") || key.includes("latex")) {
+  if (key === "tex" || key === "latex" || key.endsWith(".tex") || key.endsWith(".ltx")) {
+    return latexLanguage;
+  }
+  if (key.includes("md") || key.includes("markdown")) {
     return markdown();
   }
   return null;
@@ -60,11 +68,11 @@ const resolveLanguage = (lang?: string): LanguageSupport | null => {
 const gateHighlight = HighlightStyle.define([
   {tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--gate-syntax-comment)", fontStyle: "italic"},
   {tag: [tags.keyword, tags.operatorKeyword, tags.definitionKeyword], color: "var(--gate-syntax-keyword)"},
-  {tag: [tags.controlKeyword, tags.moduleKeyword], color: "var(--gate-syntax-control)"},
+  {tag: [tags.controlKeyword, tags.moduleKeyword, tags.tagName], color: "var(--gate-syntax-control)"},
   {tag: [tags.string, tags.special(tags.string)], color: "var(--gate-syntax-string)"},
   {tag: [tags.number, tags.bool, tags.null], color: "var(--gate-syntax-number)"},
   {tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--gate-syntax-function)"},
-  {tag: [tags.typeName, tags.className, tags.namespace], color: "var(--gate-syntax-type)"},
+  {tag: [tags.typeName, tags.className, tags.namespace, tags.atom], color: "var(--gate-syntax-type)"},
   {tag: [tags.variableName, tags.propertyName], color: "var(--gate-syntax-variable)"},
   {tag: [tags.punctuation, tags.bracket], color: "var(--gate-syntax-punctuation)"},
   {tag: [tags.heading], color: "var(--gate-syntax-keyword)", fontWeight: "600"},
@@ -139,6 +147,8 @@ export const CodeEditor = ({
   value,
   onChange,
   language,
+  accessibleLabel,
+  lineWrapping = false,
   readOnly = false,
   placeholder,
   minHeight = 320,
@@ -175,6 +185,8 @@ export const CodeEditor = ({
         bracketMatching(),
         syntaxHighlighting(gateHighlight),
         makeTheme(minHeight, maxHeight),
+        ...(lineWrapping ? [EditorView.lineWrapping] : []),
+        ...(accessibleLabel ? [EditorView.contentAttributes.of({"aria-label": accessibleLabel})] : []),
         langComp.current.of(langExt ? [langExt] : []),
         readOnlyComp.current.of(EditorState.readOnly.of(readOnly)),
         ...(placeholder ? [cmPlaceholder(placeholder)] : []),
@@ -232,7 +244,7 @@ export const CodeEditor = ({
     };
     // Re-create only when layout bounds change; doc/lang/readOnly update incrementally below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [testEnv, minHeight, maxHeight]);
+  }, [testEnv, minHeight, maxHeight, accessibleLabel, lineWrapping]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -269,6 +281,10 @@ export const CodeEditor = ({
   if (testEnv) {
     return (
       <textarea
+        aria-label={accessibleLabel}
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
         value={value}
         readOnly={readOnly}
         placeholder={placeholder}
