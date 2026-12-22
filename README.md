@@ -36,32 +36,6 @@ SHA-256 checksums in `checksums.txt`), extract `gate` to a directory on your
 For coding agents working on local `gfmt` problems, see
 [skills/gfmt/SKILL.md](skills/gfmt/SKILL.md).
 
-To build from source instead, run `task gen` and `go install ./cmd/gate` from a
-checkout. The Go API client is generated locally and not committed, so direct
-`go install github.com/brawler2011/gate/cmd/gate@latest` is not supported.
-
-```sh
-gate auth login --url https://gate.example.com   # Prompts for a gate_ API key
-gate problem pull "$problem_id" sum              # Set problem_id to an existing UUID
-cd sum
-gate problem validate --json
-gate problem preview --lang en --output ../sum.html
-gate problem push
-gate problem build
-```
-
-To start locally, run `gate problem init sum`. From that directory,
-`gate problem push --problem-id <problem-id>` replaces an existing draft and
-records the link in `.gate.yaml`. Later pushes check the saved revision.
-Save local edits before running `gate problem pull` in a linked directory.
-It replaces the local problem files. Use `gate problem push --force` only
-when you intend to overwrite the latest server draft.
-
-Preview uses local statement text with the server's samples and assets. Use
-`--format pdf --output ../sum.pdf` for PDF. Builds use the pushed draft and
-wait for completion by default. Pass `--watch=false` to print the build ID
-and exit.
-
 ## Running locally
 
 ```sh
