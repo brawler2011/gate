@@ -135,9 +135,9 @@ func (h *CoreServer) GetProblemDraftObject(ctx context.Context, p corev1.GetProb
 	if err != nil {
 		return nil, err
 	}
-	// Renaming an asset can change its media type at the same object URL.
+	// An object's bytes never change under its id.
 	return &corev1.GetProblemDraftObjectOKHeaders{
-		CacheControl:          corev1.NewOptString("private, no-cache"),
+		CacheControl:          corev1.NewOptString("private, max-age=31536000, immutable"),
 		ETag:                  corev1.NewOptString(`"` + sha256 + `"`),
 		ContentSecurityPolicy: corev1.NewOptString(statementAssetPolicy),
 		XContentTypeOptions:   corev1.NewOptString("nosniff"),
