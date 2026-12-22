@@ -65,13 +65,13 @@ func (f *fixture) ListProblems(ctx context.Context, filter *model.ProblemsFilter
 	return &model.ProblemsList{Problems: []model.Problem{{ID: f.draft.ProblemID, Title: f.draft.Title, Visibility: filter.Visibility}}}, nil
 }
 
-func (f *fixture) DownloadObject(_ context.Context, id, oid uuid.UUID) (io.ReadCloser, string, error) {
+func (f *fixture) DownloadObject(_ context.Context, id, oid uuid.UUID) (reader io.ReadCloser, sha256, contentType string, err error) {
 	for _, a := range f.draft.Assets {
 		if id == f.draft.ProblemID && a.ObjectID == oid {
-			return io.NopCloser(strings.NewReader(f.asset)), "", nil
+			return io.NopCloser(strings.NewReader(f.asset)), "", "application/octet-stream", nil
 		}
 	}
-	return nil, "", pkg.ErrNotFound
+	return nil, "", "", pkg.ErrNotFound
 }
 
 func (f *fixture) GetDraft(ctx context.Context, id uuid.UUID) (model.Draft, error) {

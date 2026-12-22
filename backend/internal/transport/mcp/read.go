@@ -137,7 +137,7 @@ func (s Services) file(ctx context.Context, in fileInput) (result, error) {
 		return nil, err
 	}
 	if oid != nil {
-		r, _, err := s.Drafts.DownloadObject(ctx, in.Problem, *oid)
+		r, _, _, err := s.Drafts.DownloadObject(ctx, in.Problem, *oid)
 		if err != nil {
 			return nil, err
 		}

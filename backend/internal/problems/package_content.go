@@ -28,6 +28,14 @@ type PackageContent struct {
 	Bucket string
 }
 
+func statementAssetMediaType(name string) string {
+	contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(name)))
+	if strings.HasPrefix(contentType, "image/") || contentType == "application/pdf" {
+		return contentType
+	}
+	return ""
+}
+
 // OpenImage exposes only statement assets, never tests or executables.
 func (c *PackageContent) OpenImage(ctx context.Context, id uuid.UUID, sha256 string) (io.ReadCloser, string, error) {
 	assets, err := c.Repo.FindPackageAssets(ctx, id, sha256)
@@ -35,9 +43,8 @@ func (c *PackageContent) OpenImage(ctx context.Context, id uuid.UUID, sha256 str
 		return nil, "", err
 	}
 	for _, a := range assets {
-		contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(a.Name)))
-		// Statements show PDF images as links.
-		if !strings.HasPrefix(contentType, "image/") && contentType != "application/pdf" {
+		contentType := statementAssetMediaType(a.Name)
+		if contentType == "" {
 			continue
 		}
 		r, _, err := c.Store.DownloadFile(ctx, c.Bucket, a.Key, nil)

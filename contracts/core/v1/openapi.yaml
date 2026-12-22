@@ -258,7 +258,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
         '200':
-          description: Success
+          description: Statement image, PDF, or generic binary for other draft objects
           headers:
             Cache-Control:
               schema:
@@ -266,8 +266,14 @@ paths:
             ETag:
               schema:
                 type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
           content:
-            application/octet-stream:
+            '*/*':
               schema:
                 type: string
                 format: binary

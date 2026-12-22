@@ -31,7 +31,7 @@ type Drafts interface {
 	SaveDraft(context.Context, uuid.UUID, int64, model.Draft) (model.Draft, error)
 	PreviewStatement(context.Context, uuid.UUID, model.DraftStatement) (model.StatementPreview, error)
 	Upload(context.Context, uuid.UUID, int64, model.UploadChange, map[string]io.Reader) (model.Draft, error)
-	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, string, error)
+	DownloadObject(context.Context, uuid.UUID, uuid.UUID) (reader io.ReadCloser, sha256, contentType string, err error)
 	RequestBuild(context.Context, uuid.UUID, int64) (uuid.UUID, error)
 	GetBuild(context.Context, uuid.UUID, uuid.UUID) (model.ProblemBuildReport, error)
 	CancelBuild(context.Context, uuid.UUID, uuid.UUID) error

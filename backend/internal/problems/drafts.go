@@ -323,18 +323,27 @@ func (uc *DraftUseCase) storeObject(ctx context.Context, id, org uuid.UUID, spec
 	}
 	return object, nil
 }
-func (uc *DraftUseCase) DownloadObject(ctx context.Context, id, oid uuid.UUID) (io.ReadCloser, string, error) {
+func (uc *DraftUseCase) DownloadObject(ctx context.Context, id, oid uuid.UUID) (reader io.ReadCloser, sha256, contentType string, err error) {
 	d, err := uc.GetDraft(ctx, id)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 	if !slices.Contains(d.InputObjects(), oid) {
-		return nil, "", pkg.ErrNotFound
+		return nil, "", "", pkg.ErrNotFound
 	}
 	o, err := uc.Repo.GetObject(ctx, oid)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 	r, _, err := uc.Store.DownloadFile(ctx, uc.Bucket, o.Key, nil)
-	return r, o.SHA256, err
+	contentType = "application/octet-stream"
+	for _, asset := range d.Assets {
+		if asset.ObjectID == oid {
+			if assetType := statementAssetMediaType(asset.Name); assetType != "" {
+				contentType = assetType
+				break
+			}
+		}
+	}
+	return r, o.SHA256, contentType, err
 }
