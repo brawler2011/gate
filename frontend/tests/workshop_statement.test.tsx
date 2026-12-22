@@ -41,7 +41,7 @@ describe("workshop statement tab", () => {
     });
     const view = renderWithProviders(<WorkshopStatementTab problemId="problem" />);
     const image = await waitFor(() => view.container.querySelector("img[alt='граф']") ?? Promise.reject(new Error("no image")));
-    expect(image.getAttribute("src")).toBe("/api/problems/problem/draft/objects/graph?asset=1");
+    expect(image.getAttribute("src")).toBe("/api/problems/problem/draft/objects/graph");
     expect(previewed).toEqual(draft.statements[0]);
   });
 });

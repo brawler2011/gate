@@ -43,9 +43,6 @@ const previewError = (error: unknown): string => {
   return problem.code === "format" && problem.detail ? problem.detail : problemMessage(error, "Не удалось построить предпросмотр");
 };
 
-// Bypass previously cached draft objects served as application/octet-stream.
-const draftAssetUrl = (problemId: string, objectId: string): string => `${objectUrl(problemId, objectId)}?asset=1`;
-
 const previewPath = (problemId: string, statement: ProblemDraftStatement) => ({
   params: {path: {id: problemId}},
   body: statement,
@@ -68,7 +65,7 @@ const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
   // Sections refer to assets by name, read as participants' statements read them.
   const assetUrl = (name: string): string | undefined => {
     const asset = draft.assets.find((a) => a.name === name);
-    return asset && draftAssetUrl(problemId, asset.object_id);
+    return asset && objectUrl(problemId, asset.object_id);
   };
   const section = (key: StatementSection): ReactNode => shown?.html[key] && (
     <Box key={key}>
@@ -346,7 +343,7 @@ const AssetsSection = ({draft, problemId}: {draft: ProblemDraft; problemId: stri
               {draft.assets.map((asset) => (
                 <Table.Tr key={asset.name}>
                   <Table.Td px={0} style={{wordBreak: "break-all"}}>
-                    <Anchor href={draftAssetUrl(problemId, asset.object_id)} target="_blank" rel="noreferrer" size="sm">
+                    <Anchor href={objectUrl(problemId, asset.object_id)} target="_blank" rel="noreferrer" size="sm">
                       {asset.name}
                     </Anchor>
                   </Table.Td>
