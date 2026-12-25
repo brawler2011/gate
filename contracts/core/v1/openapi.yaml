@@ -1899,7 +1899,11 @@ paths:
       summary: "Create submission"
       tags: [submissions]
       operationId: CreateSubmission
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
+        - $ref: "#/components/parameters/SubmissionAuthor"
         - $ref: "#/components/parameters/ProblemIDQuery"
         - name: contest_id
           description: "UUID of the contest."
@@ -1959,7 +1963,11 @@ paths:
       description: "Each file is the output of the test whose number ends its name, before or after the extension (01.out, output_1.txt); .zip files hold such files. Tests without an output get WA."
       tags: [submissions]
       operationId: CreateOutputsSubmission
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       parameters:
+        - $ref: "#/components/parameters/SubmissionAuthor"
         - $ref: "#/components/parameters/ProblemIDQuery"
         - name: contest_id
           description: "UUID of the contest."
@@ -4112,6 +4120,13 @@ components:
       description: UUID of the team.
       in: query
       required: true
+      schema:
+        type: string
+        format: uuid
+    SubmissionAuthor:
+      name: user_id
+      description: Required for organization keys with submissions:write. Forbidden for user sessions.
+      in: query
       schema:
         type: string
         format: uuid
@@ -9599,6 +9614,7 @@ components:
         - contests:write
         - contests:moderate
         - submissions:read
+        - submissions:write
         - problems:read
         - problems:write
         - organizations:read

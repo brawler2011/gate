@@ -870,6 +870,7 @@ CREATE TABLE submissions (
     contest_id uuid,
     problem_id uuid,
     owner_id uuid,
+    submitted_by_key_id uuid,
     kind submission_kind NOT NULL,
     source varchar(65536) NOT NULL,
     language text NOT NULL,

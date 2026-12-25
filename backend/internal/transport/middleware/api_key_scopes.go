@@ -41,6 +41,10 @@ var apiKeyOperationScopes = map[corev1.OperationName]identitymodel.APIKeyScope{
 	corev1.ListContestJoinRequestsOperation:    identitymodel.APIKeyScopeContestsWrite,
 	corev1.ResolveContestJoinRequestOperation:  identitymodel.APIKeyScopeContestsWrite,
 
+	// submissions:write
+	corev1.CreateSubmissionOperation:        identitymodel.APIKeyScopeSubmissionsWrite,
+	corev1.CreateOutputsSubmissionOperation: identitymodel.APIKeyScopeSubmissionsWrite,
+
 	// submissions:read
 	corev1.ListContestSubmissionsOperation:    identitymodel.APIKeyScopeSubmissionsRead,
 	corev1.GetSubmissionOperation:             identitymodel.APIKeyScopeSubmissionsRead,

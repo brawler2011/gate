@@ -17,6 +17,7 @@ const (
 	APIKeyScopeContestsRead      APIKeyScope = "contests:read"
 	APIKeyScopeContestsWrite     APIKeyScope = "contests:write"
 	APIKeyScopeContestsModerate  APIKeyScope = "contests:moderate"
+	APIKeyScopeSubmissionsWrite  APIKeyScope = "submissions:write"
 	APIKeyScopeSubmissionsRead   APIKeyScope = "submissions:read"
 	APIKeyScopeProblemsRead      APIKeyScope = "problems:read"
 	APIKeyScopeProblemsWrite     APIKeyScope = "problems:write"
@@ -33,7 +34,7 @@ func ValidAPIKeyScope(scope APIKeyScope) bool {
 	case APIKeyScopeContestsRead,
 		APIKeyScopeContestsWrite,
 		APIKeyScopeContestsModerate,
-		APIKeyScopeSubmissionsRead,
+		APIKeyScopeSubmissionsRead, APIKeyScopeSubmissionsWrite,
 		APIKeyScopeProblemsRead,
 		APIKeyScopeProblemsWrite,
 		APIKeyScopeOrganizationsRead:
@@ -68,6 +69,7 @@ func (k APIKey) OrganizationActor() accessmodel.User {
 		ProblemsRead: k.HasScope(APIKeyScopeProblemsRead), ProblemsWrite: k.HasScope(APIKeyScopeProblemsWrite),
 		ContestsRead: k.HasScope(APIKeyScopeContestsRead), ContestsWrite: k.HasScope(APIKeyScopeContestsWrite),
 		Moderate: k.HasScope(APIKeyScopeContestsModerate), SubmissionsRead: k.HasScope(APIKeyScopeSubmissionsRead),
+		SubmissionsWrite:  k.HasScope(APIKeyScopeSubmissionsWrite),
 		OrganizationsRead: k.HasScope(APIKeyScopeOrganizationsRead),
 	}}
 }

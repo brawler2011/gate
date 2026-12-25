@@ -13,8 +13,28 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
+func submissionAuthor(ctx context.Context, target corev1.OptUUID) (uuid.UUID, error) {
+	actor := accessmodel.UserFromContext(ctx)
+	if actor.OrganizationKey == nil {
+		if target.Set {
+			return uuid.Nil(), pkg.ErrForbidden
+		}
+		return actor.Id, nil
+	}
+	if !actor.OrganizationKey.SubmissionsWrite {
+		return uuid.Nil(), pkg.ErrForbidden
+	}
+	if !target.Set || target.Value == uuid.Nil() {
+		return uuid.Nil(), pkg.Invalid(pkg.ErrRequired, "user_id is required", nil)
+	}
+	return target.Value, nil
+}
+
 func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSubmissionRequestModel, params corev1.CreateSubmissionParams) (*corev1.CreationResponseModel, error) {
-	user := accessmodel.UserFromContext(ctx)
+	author, err := submissionAuthor(ctx, params.UserID)
+	if err != nil {
+		return nil, err
+	}
 
 	if req == nil {
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
@@ -41,7 +61,7 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 	}
 
 	solutionCreation := &submissionsmodel.SubmissionCreation{
-		UserId:    user.Id,
+		UserId:    author,
 		ProblemId: params.ProblemID,
 		ContestId: contest.ID,
 		Language:  params.Language,
@@ -57,6 +77,10 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 }
 
 func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.CreateOutputsSubmissionReq, params corev1.CreateOutputsSubmissionParams) (*corev1.CreationResponseModel, error) {
+	author, err := submissionAuthor(ctx, params.UserID)
+	if err != nil {
+		return nil, err
+	}
 	files := make([]outputs.File, len(req.Files))
 	for i, f := range req.Files {
 		files[i] = outputs.File{Name: f.Name, Data: f.File}
@@ -65,7 +89,7 @@ func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.Cr
 	if err != nil {
 		return nil, err //nolint:wrapcheck // validation errors point at the field
 	}
-	creation := &submissionsmodel.SubmissionCreation{UserId: accessmodel.UserFromContext(ctx).Id, ProblemId: params.ProblemID, ContestId: params.ContestID}
+	creation := &submissionsmodel.SubmissionCreation{UserId: author, ProblemId: params.ProblemID, ContestId: params.ContestID}
 	id, err := h.Submissions.CreateOutputsSubmission(ctx, creation, archive, sha)
 	if err != nil {
 		return nil, err

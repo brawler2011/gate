@@ -112,9 +112,8 @@ func TestAPIKeySecurityEnforcement(t *testing.T) {
 	_, err = sh.HandleBearerAuth(ctxWithKey, corev1.UpdateContestOperation, corev1.BearerAuth{Request: req})
 	require.ErrorIs(t, err, pkg.ErrForbidden)
 
-	// Cookie-only endpoints (submit, participant statement, delete, admin, key management) are always forbidden.
+	// Cookie-only endpoints (participant statement, delete, admin, key management) are always forbidden.
 	for _, op := range []corev1.OperationName{
-		corev1.CreateSubmissionOperation,
 		corev1.GetContestProblemOperation,
 		corev1.DeleteContestOperation,
 		corev1.DeleteProblemOperation,

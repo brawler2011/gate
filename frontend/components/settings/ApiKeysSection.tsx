@@ -66,6 +66,11 @@ const SCOPE_OPTIONS: readonly ScopeOption[] = [
     description: "Блокировка задач участникам, реджадж, модерация посылок и участников",
   },
   {
+    value: "submissions:write",
+    label: "submissions:write",
+    description: "Отправка посылок от имени участников в контесты организации",
+  },
+  {
     value: "submissions:read",
     label: "submissions:read",
     description: "Просмотр всех посылок контеста, выводов и /ws/submissions",
@@ -469,7 +474,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
               Права доступа (scopes)
             </Text>
             <Stack gap="xs">
-              {SCOPE_OPTIONS.map((opt) => (
+              {SCOPE_OPTIONS.filter((opt) => isOrg || opt.value !== "submissions:write").map((opt) => (
                 <Checkbox
                   key={opt.value}
                   checked={selectedScopes.includes(opt.value)}

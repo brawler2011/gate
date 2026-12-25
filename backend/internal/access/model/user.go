@@ -24,9 +24,9 @@ func UserRoleValidate(r UserRole) error {
 
 // OrganizationKey is an authenticated caller without a user ID, role or membership.
 type OrganizationKey struct {
-	ID, OrganizationID                                       uuid.UUID
-	ProblemsRead, ProblemsWrite, ContestsRead, ContestsWrite bool
-	Moderate, SubmissionsRead, OrganizationsRead             bool
+	ID, OrganizationID                                             uuid.UUID
+	ProblemsRead, ProblemsWrite, ContestsRead, ContestsWrite       bool
+	Moderate, SubmissionsRead, SubmissionsWrite, OrganizationsRead bool
 }
 
 type User struct {

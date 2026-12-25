@@ -4,7 +4,10 @@
 package integration
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"time"
 	"uuid"
 
@@ -12,7 +15,10 @@ import (
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/contests"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
+	"github.com/brawler2011/gate/backend/internal/identity"
+	im "github.com/brawler2011/gate/backend/internal/identity/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
+	"github.com/brawler2011/gate/backend/pkg"
 )
 
 func (s *IntegrationTestSuite) TestSubmissions() {
@@ -42,7 +48,7 @@ func (s *IntegrationTestSuite) TestSubmissions() {
 		Title:          "Submission Contest",
 		Login:          "submission-contest",
 		Description:    "A test contest for submissions",
-		Visibility:     contestsmodel.ContestVisibilityPublic,
+		Visibility:     contestsmodel.ContestVisibilityPrivate,
 	}, admin.Id)
 	s.Require().NoError(err)
 
@@ -72,6 +78,48 @@ func (s *IntegrationTestSuite) TestSubmissions() {
 	s.Require().NoError(err)
 
 	var submissionID uuid.UUID
+	s.Run("MirrorSubmission", func() {
+		ctx := accessmodel.WithUser(s.ctx, admin)
+		repo := pgstore.NewAPIKeysRepo(s.dbPool)
+		keys := identity.NewAPIKeysUseCase(repo, pgstore.NewAPIKeyTransactions(s.dbPool), pgstore.NewAccess(s.dbPool), repo)
+		input := im.CreateAPIKeyInput{Name: "gateway", TTLDays: 30, Scopes: []im.APIKeyScope{im.APIKeyScopeSubmissionsWrite}}
+		_, _, err := keys.CreatePersonalAPIKey(ctx, input)
+		s.Require().ErrorIs(err, pkg.ErrForbidden)
+		_, err = s.client.CreateSubmission(withTestUser(s.ctx, admin.Id), &corev1.CreateSubmissionRequestModel{Submission: "print(1)"}, corev1.CreateSubmissionParams{ContestID: contestID, ProblemID: problemID, Language: "python3", UserID: corev1.NewOptUUID(user.Id)})
+		s.Equal(http.StatusForbidden, s.getStatusCode(err))
+		submit := func(token, target string, want int) string {
+			path := "/submissions?contest_id=" + contestID.String() + "&problem_id=" + problemID.String() + "&language=python3"
+			if target != "" {
+				path += "&user_id=" + target
+			}
+			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"submission":"print(1)"}`))
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			s.handler.ServeHTTP(w, req)
+			s.Require().Equal(want, w.Code, w.Body.String())
+			return w.Body.String()
+		}
+		_, outside, err := keys.CreateOrganizationAPIKey(ctx, problemOrg.Login, input)
+		s.Require().NoError(err)
+		submit(outside, user.Id.String(), http.StatusNotFound)
+		key, token, err := keys.CreateOrganizationAPIKey(ctx, contestOrg.Login, input)
+		s.Require().NoError(err)
+		submit(token, "", http.StatusBadRequest)
+		outsider := s.createUser("mirror_outsider", accessmodel.UserRoleUser)
+		submit(token, outsider.Id.String(), http.StatusNotFound)
+		var created corev1.CreationResponseModel
+		s.Require().NoError(json.Unmarshal([]byte(submit(token, user.Id.String(), http.StatusOK)), &created))
+		var owner, bot uuid.UUID
+		s.Require().NoError(s.dbPool.QueryRow(ctx, "SELECT owner_id, submitted_by_key_id FROM submissions WHERE id=$1", created.ID).Scan(&owner, &bot))
+		s.Equal(user.Id, owner)
+		s.Equal(key.ID, bot)
+		s.Equal(1, s.judgeJobCount(created.ID))
+		input.Scopes = []im.APIKeyScope{im.APIKeyScopeContestsModerate}
+		_, moderator, err := keys.CreateOrganizationAPIKey(ctx, contestOrg.Login, input)
+		s.Require().NoError(err)
+		submit(moderator, user.Id.String(), http.StatusForbidden)
+	})
 
 	s.Run("CreateSubmission", func() {
 		resp, err := s.client.CreateSubmission(withTestUser(s.ctx, user.Id), &corev1.CreateSubmissionRequestModel{

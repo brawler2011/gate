@@ -100,7 +100,8 @@ type SubmissionUpdate struct {
 const OutputsLanguage = "output"
 
 type SubmissionCreation struct {
-	Solution string
+	SubmittedByKeyID *uuid.UUID
+	Solution         string
 	// Outputs is the SHA-256 of an output-only submission's outputs archive; Solution is then empty.
 	Outputs   *string
 	ProblemId uuid.UUID

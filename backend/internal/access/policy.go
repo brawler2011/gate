@@ -124,7 +124,7 @@ func newContestState(actor m.User, f ContestFacts) contestState {
 	if k := actor.OrganizationKey; k != nil {
 		s := contestStateFor(f, 0, false)
 		s.key = k
-		s.view = k.OrganizationID == f.Contest.OrganizationID && (k.ContestsRead || k.ContestsWrite || k.Moderate || k.SubmissionsRead)
+		s.view = k.OrganizationID == f.Contest.OrganizationID && (k.ContestsRead || k.ContestsWrite || k.Moderate || k.SubmissionsRead || k.SubmissionsWrite)
 		return s
 	}
 	return contestStateFor(f, rank(actor, f.Role), !actor.IsGuest())

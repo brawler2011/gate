@@ -68,7 +68,7 @@ func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creat
 	if err != nil {
 		return uuid.Nil(), err
 	}
-	if _, err := submissionKind(a, input.UserId); err != nil {
+	if _, err := submissionKind(ctx, uc.access, a, input.UserId); err != nil {
 		return uuid.Nil(), err
 	}
 	if err := checkSubmissionProblem(ctx, uc.problems, &input); err != nil {
@@ -128,7 +128,18 @@ func (v *contestViews) apply(ctx context.Context, sub submissionsmodel.Submissio
 	return SubmissionView(a, sub.CreatedBy, sub.CreatedAt, sub.Kind).Apply(sub), nil
 }
 
-func submissionKind(a access.ContestAccess, userID uuid.UUID) (submissionsmodel.Kind, error) {
+func submissionKind(ctx context.Context, loader access.Loader, a access.ContestAccess, userID uuid.UUID) (submissionsmodel.Kind, error) {
+	if key := a.Actor.OrganizationKey; key != nil {
+		if !key.SubmissionsWrite || userID == uuid.Nil() {
+			return "", pkg.ErrForbidden
+		}
+		// Resolve the participant's current account and contest membership without changing the caller of the write.
+		var err error
+		a, err = access.Contest(accessmodel.WithUser(ctx, accessmodel.User{Id: userID}), loader, a.Facts.Contest.ID, accessmodel.ContestView)
+		if err != nil {
+			return "", err
+		}
+	}
 	kind, err := a.Submit()
 	if err != nil {
 		return "", err
@@ -162,7 +173,7 @@ func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, 
 func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := access.WithinContest(ctx, uc.transactor, creation.ContestId, accessmodel.ContestView, func(tx SubmissionTxStore, a access.ContestAccess) error {
-		kind, err := submissionKind(a, creation.UserId)
+		kind, err := submissionKind(ctx, tx, a, creation.UserId)
 		if err != nil {
 			return err
 		}
@@ -174,6 +185,10 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 			return err
 		}
 		input := *creation
+		input.SubmittedByKeyID = nil
+		if key := a.Actor.OrganizationKey; key != nil {
+			input.SubmittedByKeyID = &key.ID
+		}
 		input.Kind = kind
 		settings := a.Facts.Contest.Settings
 		input.Penalty = settings.Penalty

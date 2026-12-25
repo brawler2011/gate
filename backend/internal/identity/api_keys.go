@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -139,6 +140,9 @@ func (uc *APIKeysUseCase) CreatePersonalAPIKey(ctx context.Context, input identi
 	}
 	if err := input.NormalizeAndValidate(); err != nil {
 		return identitymodel.APIKey{}, "", err
+	}
+	if slices.Contains(input.Scopes, identitymodel.APIKeyScopeSubmissionsWrite) {
+		return identitymodel.APIKey{}, "", pkg.Wrap(pkg.ErrForbidden, nil, "submissions:write requires an organization key")
 	}
 	prefix, secret, keyHash, err := generateAPIKeySecret()
 	if err != nil {

@@ -46,10 +46,11 @@ func TestPublicOpenAPIJSONFiltersCookieOnlyEndpoints(t *testing.T) {
 	assert.Contains(t, ops, "GetMe")
 	assert.Contains(t, ops, "GetContestScoreboard")
 	assert.Contains(t, ops, "ListContestSubmissions")
+	assert.Contains(t, ops, "CreateSubmission")
+	assert.Contains(t, ops, "CreateOutputsSubmission")
 	assert.Contains(t, ops, "GetProblemDraft")
 
 	// Excluded cookie-only operations.
-	assert.NotContains(t, ops, "CreateSubmission")
 	assert.NotContains(t, ops, "GetContestProblem")
 	assert.NotContains(t, ops, "DeleteContest")
 	assert.NotContains(t, ops, "DeleteProblem")
