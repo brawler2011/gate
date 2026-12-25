@@ -1,4 +1,4 @@
-import {ActionIcon, Box, Group, Table, Text, Tooltip} from "@mantine/core";
+import {ActionIcon, Badge, Box, Group, Table, Text, Tooltip} from "@mantine/core";
 import {IconEdit} from "@tabler/icons-react";
 import {useNavigate} from "react-router-dom";
 
@@ -82,9 +82,21 @@ export const ContestProblemsTable = ({
                     {numberToLetters(problem.position)}
                   </Table.Td>
                   <Table.Td>
-                    <Text className={classes.titleText}>
-                      {problem.title}
-                    </Text>
+                    <Group gap="xs" wrap="nowrap">
+                      <Text className={classes.titleText}>
+                        {problem.title}
+                      </Text>
+                      {problem.status === "hidden" && (
+                        <Badge size="xs" variant="light" color="gray">
+                          Скрыта
+                        </Badge>
+                      )}
+                      {problem.status === "closed" && (
+                        <Badge size="xs" variant="light" color="orange">
+                          Приём закрыт
+                        </Badge>
+                      )}
+                    </Group>
                     <Text className={classes.limitsText}>
                       {formatTimeLimit(problem.time_limit)} / {formatMemoryLimit(problem.memory_limit)}
                     </Text>

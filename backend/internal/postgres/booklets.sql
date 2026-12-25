@@ -8,13 +8,13 @@ JOIN organizations o ON o.id = c.organization_id
 CROSS JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_object('ordinal', cp.ordinal, 'problem_id', cp.problem_id, 'package_id', cp.package_id,
     'title', pp.title, 'time_limit_ms', pp.time_limit_ms, 'memory_limit_mb', pp.memory_limit_mb, 'input_file', pp.input_file, 'output_file', pp.output_file) ORDER BY cp.ordinal) AS problems
-  FROM contest_problems cp JOIN problem_packages pp ON pp.id = cp.package_id WHERE cp.contest_id = c.id
+  FROM contest_problems cp JOIN problem_packages pp ON pp.id = cp.package_id WHERE cp.contest_id = c.id AND cp.status <> 'hidden'
 ) ps
 JOIN LATERAL (
   SELECT DISTINCT (s->>'language')::text AS language
   FROM contest_problems cp JOIN problem_packages pp ON pp.id = cp.package_id
   CROSS JOIN LATERAL jsonb_array_elements(pp.statements) s
-  WHERE cp.contest_id = c.id
+  WHERE cp.contest_id = c.id AND cp.status <> 'hidden'
 ) l ON TRUE
 LEFT JOIN contest_booklets b ON b.contest_id = c.id AND b.language = l.language
 LEFT JOIN stored_objects so ON so.id = b.object_id

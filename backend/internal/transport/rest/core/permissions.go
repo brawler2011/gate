@@ -130,12 +130,12 @@ func permissionFills(response any, ids *access.PermissionIDs, parent ...uuid.UUI
 		addFill(&fills, dst, contestPermissionsDTO,
 			func(s *access.PermissionSet) (access.ContestPermissions, error) { return s.Contest(id) })
 	}
-	contestProblem := func(id, problemID uuid.UUID, disabled bool, dst *corev1.ContestProblemPermissionsModel) {
+	contestProblem := func(id, problemID uuid.UUID, status corev1.ContestProblemStatus, dst *corev1.ContestProblemPermissionsModel) {
 		ids.Contests = append(ids.Contests, id)
 		ids.Problems = append(ids.Problems, problemID)
 		addFill(&fills, dst, contestProblemPermissionsDTO, func(s *access.PermissionSet) (access.ContestProblemPermissions, error) {
 			p, err := s.ContestProblem(id, problemID)
-			p.Submit = p.Submit && !disabled
+			p.Submit = p.Submit && status == corev1.ContestProblemStatusOpen
 			return p, err
 		})
 	}
@@ -169,10 +169,10 @@ func permissionFills(response any, ids *access.PermissionIDs, parent ...uuid.UUI
 	case *corev1.GetContestResponseModel:
 		contest(r.Contest.ID, &r.Contest.Permissions)
 		for i := range r.Problems {
-			contestProblem(r.Contest.ID, r.Problems[i].ProblemID, r.Problems[i].Disabled, &r.Problems[i].Permissions)
+			contestProblem(r.Contest.ID, r.Problems[i].ProblemID, r.Problems[i].Status, &r.Problems[i].Permissions)
 		}
 	case *corev1.GetContestProblemResponseModel:
-		contestProblem(parentID, r.Problem.ProblemID, r.Problem.Disabled, &r.Problem.Permissions)
+		contestProblem(parentID, r.Problem.ProblemID, r.Problem.Status, &r.Problem.Permissions)
 	case *corev1.ListOrganizationMembersResponseModel:
 		for i := range r.Members {
 			v := &r.Members[i]

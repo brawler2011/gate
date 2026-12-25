@@ -59,9 +59,20 @@ func (r *DetailsReader) GetContestDetails(ctx context.Context, org, login string
 	}
 	result := &ContestDetails{Contest: a.Facts.Contest, Role: a.Role(), VirtualRun: a.Facts.Run}
 	if a.Can(accessmodel.ContestViewProblems) {
-		if result.Problems, err = r.contests.GetContestProblems(ctx, contest.ID); err != nil {
+		problems, err := r.contests.GetContestProblems(ctx, contest.ID)
+		if err != nil {
 			return nil, err
 		}
+		if !a.Can(accessmodel.ContestManage) {
+			visible := make([]contestsmodel.ContestProblem, 0, len(problems))
+			for _, p := range problems {
+				if p.Status != contestsmodel.ContestProblemStatusHidden {
+					visible = append(visible, p)
+				}
+			}
+			problems = visible
+		}
+		result.Problems = problems
 	}
 	if a.Actor.Id != uuid.Nil() {
 		if result.JoinRequest, err = r.contests.GetPendingContestJoinRequest(ctx, contest.ID, a.Actor.Id); err != nil {
@@ -81,7 +92,13 @@ func (r *DetailsReader) problemAccess(ctx context.Context, contestID, id uuid.UU
 		return contestsmodel.ContestProblem{}, a, err
 	}
 	link, err := r.contests.GetContestProblem(ctx, contestsmodel.ContestProblemGet{ContestId: a.Facts.Contest.ID, ProblemId: id})
-	return link, a, err
+	if err != nil {
+		return contestsmodel.ContestProblem{}, a, err
+	}
+	if link.Status == contestsmodel.ContestProblemStatusHidden && !a.Can(accessmodel.ContestManage) {
+		return contestsmodel.ContestProblem{}, a, pkg.Wrap(pkg.ErrNotFound, nil, "problem not found")
+	}
+	return link, a, nil
 }
 
 func (r *DetailsReader) GetContestProblemDetails(ctx context.Context, contestID, id uuid.UUID) (*ContestProblemDetails, error) {

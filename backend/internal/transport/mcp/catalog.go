@@ -135,7 +135,7 @@ func (s Services) contestProblems(ctx context.Context, in struct {
 	}
 	items := []result{}
 	for _, p := range d.Problems {
-		items = append(items, result{"problem_id": p.ProblemID, "title": p.Title, "position": p.Ordinal, "disabled": p.Disabled, "max_score": p.MaxScore})
+		items = append(items, result{"problem_id": p.ProblemID, "title": p.Title, "position": p.Ordinal, "status": p.Status, "max_score": p.MaxScore})
 	}
 	return result{"contest_id": d.Contest.ID, "problems": items}, nil
 }

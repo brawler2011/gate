@@ -140,3 +140,35 @@ func TestOpenEndedContestTieBreakWithoutStartTime(t *testing.T) {
 	require.Equal(t, "alice", resp.Items[1].Username)
 	require.EqualValues(t, 2, resp.Items[1].Rank)
 }
+
+func TestHiddenProblemsExcludedFromScoreboard(t *testing.T) {
+	openID, closedID, hiddenID := uuid.New(), uuid.New(), uuid.New()
+	aliceID := uuid.New()
+	t1 := time.Date(2026, 5, 1, 12, 10, 0, 0, time.UTC)
+
+	store := &stubStore{
+		problems: []contestsmodel.ContestProblem{
+			{ProblemID: openID, Title: "A", Ordinal: 1, Status: contestsmodel.ContestProblemStatusOpen},
+			{ProblemID: closedID, Title: "B", Ordinal: 2, Status: contestsmodel.ContestProblemStatusClosed},
+			{ProblemID: hiddenID, Title: "C", Ordinal: 3, Status: contestsmodel.ContestProblemStatusHidden},
+		},
+		participants: map[uuid.UUID]string{aliceID: "alice"},
+		submissions: []contestsmodel.ScoreboardSubmission{
+			{UserID: aliceID, ProblemID: openID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, CreatedAt: t1}},
+			{UserID: aliceID, ProblemID: closedID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, CreatedAt: t1}},
+			{UserID: aliceID, ProblemID: hiddenID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, CreatedAt: t1}},
+		},
+	}
+
+	contest := contestsmodel.Contest{
+		ID:       uuid.New(),
+		Settings: contestsmodel.ContestSettings{Penalty: 20, Ranking: contestsmodel.RankingICPC},
+	}
+	resp, err := scoreboard.NewService(store).Build(context.Background(), scoreboard.Request{Contest: contest, Now: t1.Add(time.Minute)})
+	require.NoError(t, err)
+	require.Len(t, resp.Problems, 2)
+	require.Equal(t, []uuid.UUID{openID, closedID}, []uuid.UUID{resp.Problems[0].ProblemID, resp.Problems[1].ProblemID})
+	require.Len(t, resp.Items, 1)
+	require.EqualValues(t, 2, resp.Items[0].ProblemsSolved)
+	require.Len(t, resp.Items[0].ProblemResults, 2)
+}

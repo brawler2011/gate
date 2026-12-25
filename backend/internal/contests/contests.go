@@ -135,7 +135,13 @@ func (uc *ContestsUseCase) UpdateContestProblemSettings(ctx context.Context, con
 		if patch.Points != nil && problem.Grading == spec.GradingPoints {
 			return pkg.Wrap(pkg.ErrInvalid, nil, "a points problem scores its package max score")
 		}
-		return tx.UpdateContestProblemSettings(ctx, contestID, problemID, patch)
+		if err := tx.UpdateContestProblemSettings(ctx, contestID, problemID, patch); err != nil {
+			return err
+		}
+		if patch.Status != nil && (*patch.Status == contestsmodel.ContestProblemStatusHidden) != (problem.Status == contestsmodel.ContestProblemStatusHidden) {
+			return tx.QueueBooklets(ctx, contestID)
+		}
+		return nil
 	})
 }
 

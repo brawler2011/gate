@@ -156,8 +156,9 @@ const Task = ({
                 ) : (
                   <CreateSubmissionForm languages={languages} onSubmit={onSubmit} disabled={!task.permissions.submit} />
                 )}
-                {task.disabled && <Text size="sm" c="dimmed" mt="xs">Приём посылок по этой задаче временно отключён</Text>}
-                {!task.disabled && !task.permissions.submit && !contest.enable_upsolving && ended && (
+                {task.status === "closed" && <Text size="sm" c="dimmed" mt="xs">Приём посылок по этой задаче временно отключён</Text>}
+                {task.status === "hidden" && <Text size="sm" c="dimmed" mt="xs">Задача скрыта от участников</Text>}
+                {task.status === "open" && !task.permissions.submit && !contest.enable_upsolving && ended && (
                   <Text size="sm" c="dimmed" mt="xs">Контест завершён, дорешивание отключено</Text>
                 )}
               </Box>

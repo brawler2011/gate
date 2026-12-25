@@ -160,7 +160,7 @@ func GetContestProblemResponseDTO(contestProblem contestsmodel.ContestProblem, p
 			Title:        title,
 			TimeLimit:    safeInt32(*problem.TimeLimitMs),
 			MemoryLimit:  safeInt32(problem.MemoryLimitMb),
-			Disabled:     contestProblem.Disabled,
+			Status:       corev1.ContestProblemStatus(contestProblem.Status),
 			InputFile:    contestProblem.InputFile,
 			OutputFile:   contestProblem.OutputFile,
 			Files:        contestProblem.Files,
@@ -252,7 +252,7 @@ func ContestDTO(c contestsmodel.Contest) corev1.ContestModel {
 }
 
 func ContestProblemsListItemDTO(t contestsmodel.ContestProblem) corev1.ContestProblemListItemModel {
-	return corev1.ContestProblemListItemModel{Type: corev1.ProblemType(t.Type), Grading: corev1.ProblemGrading(t.Grading), MaxScore: t.MaxScore.Float64(), Bonus: t.Bonus.Float64(), Disabled: t.Disabled, Languages: append([]string{}, t.Languages...), ProblemID: t.ProblemID, Position: safeInt32(t.Ordinal), Title: strings.TrimSpace(t.Title), MemoryLimit: safeInt32(t.MemoryLimitMb), TimeLimit: safeInt32(t.TimeLimitMs), CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
+	return corev1.ContestProblemListItemModel{Type: corev1.ProblemType(t.Type), Grading: corev1.ProblemGrading(t.Grading), MaxScore: t.MaxScore.Float64(), Bonus: t.Bonus.Float64(), Status: corev1.ContestProblemStatus(t.Status), Languages: append([]string{}, t.Languages...), ProblemID: t.ProblemID, Position: safeInt32(t.Ordinal), Title: strings.TrimSpace(t.Title), MemoryLimit: safeInt32(t.MemoryLimitMb), TimeLimit: safeInt32(t.TimeLimitMs), CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
 }
 func SamplesDTO(samples []problemsmodel.Sample) []corev1.ProblemSampleModel {
 	result := make([]corev1.ProblemSampleModel, len(samples))
