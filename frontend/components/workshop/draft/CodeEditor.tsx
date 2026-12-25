@@ -101,7 +101,6 @@ const makeTheme = (minHeight: number, maxHeight?: number) =>
       minHeight: `${minHeight}px`,
       ...(maxHeight ? {maxHeight: `${maxHeight}px`} : {}),
       overflow: "auto",
-      alignItems: "stretch !important",
     },
     ".cm-content": {
       padding: "8px 0",
@@ -118,7 +117,6 @@ const makeTheme = (minHeight: number, maxHeight?: number) =>
       userSelect: "none",
       minWidth: "40px",
       height: "auto",
-      minHeight: `${minHeight}px !important`,
       alignSelf: "stretch",
     },
     ".cm-lineNumbers .cm-gutterElement": {
@@ -132,7 +130,7 @@ const makeTheme = (minHeight: number, maxHeight?: number) =>
       backgroundColor: "var(--gate-bg-hover)",
       color: "var(--gate-text-primary)",
     },
-    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
+    ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
       backgroundColor: "color-mix(in srgb, var(--gate-accent) 26%, transparent)",
     },
     ".cm-cursor": {
