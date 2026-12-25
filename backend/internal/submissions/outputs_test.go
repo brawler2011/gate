@@ -42,8 +42,8 @@ func (f *outputFixture) Within(_ context.Context, fn func(SubmissionTxStore) err
 }
 
 func (f *outputFixture) Actor(ctx context.Context) (accessmodel.User, error) {
-	id := accessmodel.UserFromContext(ctx).Id
-	return accessmodel.User{Id: id, Role: accessmodel.UserRoleUser}, nil
+	actor := accessmodel.UserFromContext(ctx)
+	return actor, nil
 }
 
 func (f *outputFixture) ContestFacts(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]access.ContestFacts, error) {
@@ -94,11 +94,11 @@ func (*outputFixture) DownloadFile(context.Context, string, string, *string) (io
 func TestCreateOutputsSubmission(t *testing.T) {
 	user := accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}
 	ctx := accessmodel.WithUser(t.Context(), user)
-	input := submissionsmodel.SubmissionCreation{UserId: user.Id, ContestId: uuid.New(), ProblemId: uuid.New()}
+	input := submissionsmodel.SubmitRequest{ContestID: uuid.New(), ProblemID: uuid.New()}
 	const sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	submit := func(f *outputFixture) error {
 		uc := NewSubmissionsUseCase(nil, f, f, f, OutputsStore{Store: f})
-		_, err := uc.CreateOutputsSubmission(ctx, &input, []byte("archive"), sha)
+		_, err := uc.CreateOutputsSubmission(ctx, input, []byte("archive"), sha)
 		return err
 	}
 	fixture := func() *outputFixture {
@@ -108,10 +108,31 @@ func TestCreateOutputsSubmission(t *testing.T) {
 		f := fixture()
 		require.NoError(t, submit(f))
 		require.Equal(t, 2, f.writes)
+		require.Equal(t, user.Id, f.saved.UserId)
+		require.Nil(t, f.saved.SubmittedByKeyID)
 		require.Equal(t, []string{outputs.Key(sha)}, f.uploads)
 		require.False(t, f.uploadedInTx)
 		require.Equal(t, new(sha), f.saved.Outputs)
 		require.Equal(t, submissionsmodel.OutputsLanguage, f.saved.Language)
+	})
+	t.Run("explicit author requires a scoped organization key before upload", func(t *testing.T) {
+		f := fixture()
+		uc := NewSubmissionsUseCase(nil, f, f, f, OutputsStore{Store: f})
+		req := input
+		req.UserID = &user.Id
+		_, err := uc.CreateOutputsSubmission(ctx, req, []byte("archive"), sha)
+		require.ErrorIs(t, err, pkg.ErrForbidden)
+		key := &accessmodel.OrganizationKey{ID: uuid.New(), OrganizationID: uuid.New(), ContestsRead: true}
+		f.facts.Contest.OrganizationID = key.OrganizationID
+		bot := accessmodel.WithUser(t.Context(), accessmodel.User{OrganizationKey: key})
+		_, err = uc.CreateOutputsSubmission(bot, req, []byte("archive"), sha)
+		require.ErrorIs(t, err, pkg.ErrForbidden)
+		require.Empty(t, f.uploads)
+		key.SubmissionsWrite = true
+		_, err = uc.CreateOutputsSubmission(bot, req, []byte("archive"), sha)
+		require.NoError(t, err)
+		require.Equal(t, user.Id, f.saved.UserId)
+		require.Equal(t, &key.ID, f.saved.SubmittedByKeyID)
 	})
 	t.Run("upload failure", func(t *testing.T) {
 		f := fixture()

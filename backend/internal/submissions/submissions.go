@@ -61,17 +61,18 @@ func (uc *SubmissionsUseCase) OpenOutputs(ctx context.Context, id uuid.UUID) (io
 }
 
 // CreateOutputsSubmission submits outputs packed by outputs.Pack to an output-only problem.
-func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive []byte, sha string) (uuid.UUID, error) {
-	input := *creation
-	input.Solution, input.Language, input.Outputs = "", submissionsmodel.OutputsLanguage, &sha
-	a, err := access.Contest(ctx, uc.access, input.ContestId, accessmodel.ContestView)
+func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, req submissionsmodel.SubmitRequest, archive []byte, sha string) (uuid.UUID, error) {
+	req.Solution, req.Language = "", submissionsmodel.OutputsLanguage
+	a, err := access.Contest(ctx, uc.access, req.ContestID, accessmodel.ContestView)
 	if err != nil {
 		return uuid.Nil(), err
 	}
-	if _, err := submissionKind(ctx, uc.access, a, input.UserId); err != nil {
+	input, err := authorizeSubmission(ctx, uc.access, a, req)
+	if err != nil {
 		return uuid.Nil(), err
 	}
-	if err := checkSubmissionProblem(ctx, uc.problems, &input); err != nil {
+	input.Outputs = &sha
+	if err := checkSubmissionProblem(ctx, uc.problems, input); err != nil {
 		return uuid.Nil(), err
 	}
 
@@ -79,7 +80,7 @@ func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creat
 	if err := uc.outputs.Store.UploadFile(ctx, uc.outputs.Bucket, outputs.Key(sha), bytes.NewReader(archive), "application/zip"); err != nil {
 		return uuid.Nil(), err //nolint:wrapcheck // storage errors carry their kind
 	}
-	return uc.CreateSubmission(ctx, &input)
+	return uc.createSubmission(ctx, req, &sha)
 }
 
 func (uc *SubmissionsUseCase) GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error) {
@@ -128,26 +129,34 @@ func (v *contestViews) apply(ctx context.Context, sub submissionsmodel.Submissio
 	return SubmissionView(a, sub.CreatedBy, sub.CreatedAt, sub.Kind).Apply(sub), nil
 }
 
-func submissionKind(ctx context.Context, loader access.Loader, a access.ContestAccess, userID uuid.UUID) (submissionsmodel.Kind, error) {
-	if key := a.Actor.OrganizationKey; key != nil {
-		if !key.SubmissionsWrite || userID == uuid.Nil() {
-			return "", pkg.ErrForbidden
+func authorizeSubmission(ctx context.Context, loader access.Loader, caller access.ContestAccess, req submissionsmodel.SubmitRequest) (*submissionsmodel.SubmissionCreation, error) {
+	author := caller
+	var keyID *uuid.UUID
+	if key := caller.Actor.OrganizationKey; key != nil {
+		if !key.SubmissionsWrite {
+			return nil, pkg.ErrForbidden
 		}
-		// Resolve the participant's current account and contest membership without changing the caller of the write.
+		if req.UserID == nil || *req.UserID == uuid.Nil() {
+			return nil, pkg.Invalid(pkg.ErrRequired, "user_id is required", nil)
+		}
+		keyID = &key.ID
+		authorCtx := accessmodel.WithUser(ctx, accessmodel.User{Id: *req.UserID})
 		var err error
-		a, err = access.Contest(accessmodel.WithUser(ctx, accessmodel.User{Id: userID}), loader, a.Facts.Contest.ID, accessmodel.ContestView)
+		author, err = access.Contest(authorCtx, loader, req.ContestID, accessmodel.ContestView)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
+	} else if req.UserID != nil {
+		return nil, pkg.ErrForbidden
 	}
-	kind, err := a.Submit()
+	kind, err := author.Submit()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if userID != a.Actor.Id {
-		return "", pkg.ErrForbidden
-	}
-	return kind, nil
+	return &submissionsmodel.SubmissionCreation{
+		ContestId: req.ContestID, ProblemId: req.ProblemID, Language: req.Language, Solution: req.Solution,
+		UserId: author.Actor.Id, SubmittedByKeyID: keyID, Kind: kind,
+	}, nil
 }
 
 func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, creation *submissionsmodel.SubmissionCreation) error {
@@ -170,30 +179,28 @@ func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, 
 	return nil
 }
 
-func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
+func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, req submissionsmodel.SubmitRequest) (uuid.UUID, error) {
+	return uc.createSubmission(ctx, req, nil)
+}
+
+func (uc *SubmissionsUseCase) createSubmission(ctx context.Context, req submissionsmodel.SubmitRequest, outputsSHA *string) (uuid.UUID, error) {
 	var id uuid.UUID
-	err := access.WithinContest(ctx, uc.transactor, creation.ContestId, accessmodel.ContestView, func(tx SubmissionTxStore, a access.ContestAccess) error {
-		kind, err := submissionKind(ctx, tx, a, creation.UserId)
+	err := access.WithinContest(ctx, uc.transactor, req.ContestID, accessmodel.ContestView, func(tx SubmissionTxStore, a access.ContestAccess) error {
+		input, err := authorizeSubmission(ctx, tx, a, req)
 		if err != nil {
 			return err
 		}
-		if err := tx.LockSubmissionTuple(ctx, creation.ContestId, creation.UserId, creation.ProblemId); err != nil {
+		input.Outputs = outputsSHA
+		if err := tx.LockSubmissionTuple(ctx, input.ContestId, input.UserId, input.ProblemId); err != nil {
 			return err
 		}
-
-		if err := checkSubmissionProblem(ctx, tx, creation); err != nil {
+		if err := checkSubmissionProblem(ctx, tx, input); err != nil {
 			return err
 		}
-		input := *creation
-		input.SubmittedByKeyID = nil
-		if key := a.Actor.OrganizationKey; key != nil {
-			input.SubmittedByKeyID = &key.ID
-		}
-		input.Kind = kind
 		settings := a.Facts.Contest.Settings
 		input.Penalty = settings.Penalty
 		if settings.TryLimit > 0 {
-			n, err := tx.CountAttempts(ctx, &input, settings.IgnoreCE)
+			n, err := tx.CountAttempts(ctx, input, settings.IgnoreCE)
 			if err != nil {
 				return err
 			}
@@ -210,7 +217,7 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 			input.State, input.BanReason = &state, block.Reason
 		}
 
-		id, err = tx.CreateSubmission(ctx, &input)
+		id, err = tx.CreateSubmission(ctx, input)
 		if err != nil {
 			return err
 		}

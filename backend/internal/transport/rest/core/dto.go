@@ -64,6 +64,13 @@ func stringToOptString(s string) corev1.OptString {
 	return corev1.NewOptString(s)
 }
 
+func optUUIDToPtr(id corev1.OptUUID) *uuid.UUID {
+	if !id.Set {
+		return nil
+	}
+	return &id.Value
+}
+
 func uuidPtrToOptUUID(u *uuid.UUID) corev1.OptUUID {
 	if u == nil || *u == uuid.Nil() {
 		return corev1.OptUUID{}

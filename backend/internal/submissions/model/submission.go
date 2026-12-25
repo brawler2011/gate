@@ -99,6 +99,14 @@ type SubmissionUpdate struct {
 // OutputsLanguage stands in for a language on output-only submissions, which run nothing.
 const OutputsLanguage = "output"
 
+type SubmitRequest struct {
+	ContestID uuid.UUID
+	ProblemID uuid.UUID
+	UserID    *uuid.UUID
+	Language  string
+	Solution  string
+}
+
 type SubmissionCreation struct {
 	SubmittedByKeyID *uuid.UUID
 	Solution         string

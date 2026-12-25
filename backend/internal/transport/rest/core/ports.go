@@ -160,8 +160,8 @@ type ProblemsUC interface {
 }
 
 type SubmissionsUC interface {
-	CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
-	CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive []byte, sha string) (uuid.UUID, error)
+	CreateSubmission(ctx context.Context, req submissionsmodel.SubmitRequest) (uuid.UUID, error)
+	CreateOutputsSubmission(ctx context.Context, req submissionsmodel.SubmitRequest, archive []byte, sha string) (uuid.UUID, error)
 	OpenOutputs(ctx context.Context, id uuid.UUID) (io.ReadCloser, error)
 	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)
 	ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) (*submissionsmodel.SubmissionsList, error)

@@ -6,36 +6,12 @@ import (
 
 	"github.com/brawler2011/gate/backend/pkg/outputs"
 
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
-
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
 
-func submissionAuthor(ctx context.Context, target corev1.OptUUID) (uuid.UUID, error) {
-	actor := accessmodel.UserFromContext(ctx)
-	if actor.OrganizationKey == nil {
-		if target.Set {
-			return uuid.Nil(), pkg.ErrForbidden
-		}
-		return actor.Id, nil
-	}
-	if !actor.OrganizationKey.SubmissionsWrite {
-		return uuid.Nil(), pkg.ErrForbidden
-	}
-	if !target.Set || target.Value == uuid.Nil() {
-		return uuid.Nil(), pkg.Invalid(pkg.ErrRequired, "user_id is required", nil)
-	}
-	return target.Value, nil
-}
-
 func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSubmissionRequestModel, params corev1.CreateSubmissionParams) (*corev1.CreationResponseModel, error) {
-	author, err := submissionAuthor(ctx, params.UserID)
-	if err != nil {
-		return nil, err
-	}
-
 	if req == nil {
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
 	}
@@ -60,15 +36,15 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 		return nil, pkg.Invalid(pkg.ErrLanguageNotAllowed, "language configuration is not allowed in this contest", map[string]any{"id": params.Language})
 	}
 
-	solutionCreation := &submissionsmodel.SubmissionCreation{
-		UserId:    author,
-		ProblemId: params.ProblemID,
-		ContestId: contest.ID,
+	submission := submissionsmodel.SubmitRequest{
+		UserID:    optUUIDToPtr(params.UserID),
+		ProblemID: params.ProblemID,
+		ContestID: contest.ID,
 		Language:  params.Language,
 		Solution:  req.Submission,
 	}
 
-	solutionID, err := h.Submissions.CreateSubmission(ctx, solutionCreation)
+	solutionID, err := h.Submissions.CreateSubmission(ctx, submission)
 	if err != nil {
 		return nil, err
 	}
@@ -77,10 +53,6 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 }
 
 func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.CreateOutputsSubmissionReq, params corev1.CreateOutputsSubmissionParams) (*corev1.CreationResponseModel, error) {
-	author, err := submissionAuthor(ctx, params.UserID)
-	if err != nil {
-		return nil, err
-	}
 	files := make([]outputs.File, len(req.Files))
 	for i, f := range req.Files {
 		files[i] = outputs.File{Name: f.Name, Data: f.File}
@@ -89,8 +61,12 @@ func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.Cr
 	if err != nil {
 		return nil, err //nolint:wrapcheck // validation errors point at the field
 	}
-	creation := &submissionsmodel.SubmissionCreation{UserId: author, ProblemId: params.ProblemID, ContestId: params.ContestID}
-	id, err := h.Submissions.CreateOutputsSubmission(ctx, creation, archive, sha)
+	submission := submissionsmodel.SubmitRequest{
+		UserID:    optUUIDToPtr(params.UserID),
+		ProblemID: params.ProblemID,
+		ContestID: params.ContestID,
+	}
+	id, err := h.Submissions.CreateOutputsSubmission(ctx, submission, archive, sha)
 	if err != nil {
 		return nil, err
 	}

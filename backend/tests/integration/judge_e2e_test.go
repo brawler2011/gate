@@ -812,8 +812,8 @@ func TestOutputOnlyJudgingE2E(t *testing.T) {
 	require.NoError(t, err)
 	uc := submissions.NewSubmissionsUseCase(h.submissions, h.contests, pgstore.NewSubmissionTransactions(h.pool), pgstore.NewAccess(h.pool),
 		submissions.OutputsStore{Store: h.store, Bucket: h.bucket})
-	id, err := uc.CreateOutputsSubmission(h.ctx, &submissionsmodel.SubmissionCreation{
-		ProblemId: problemID, ContestId: h.contestID, UserId: h.userID,
+	id, err := uc.CreateOutputsSubmission(h.ctx, submissionsmodel.SubmitRequest{
+		ProblemID: problemID, ContestID: h.contestID,
 	}, archive, sha)
 	require.NoError(t, err)
 	job, ok, err := pgstore.NewJudgeJobs(h.pool).ClaimNext(h.ctx)
