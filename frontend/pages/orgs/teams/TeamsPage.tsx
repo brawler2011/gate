@@ -60,7 +60,7 @@ const OrgTeamsPage = (): ReactNode => {
       {teamsError ? (
         <ErrorDisplay error={teamsError} />
       ) : (
-        <OrgTeamsTab teams={teams} orgLogin={org.login} orgId={org.id} canManage={org.permissions.create} />
+        <OrgTeamsTab teams={teams} orgLogin={org.login} orgId={org.id} canCreate={org.permissions.create} />
       )}
     </Container>
   );

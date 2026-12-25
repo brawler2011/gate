@@ -1,6 +1,6 @@
-import {ActionIcon, Anchor, Badge, Box, Center, Group, Input, SegmentedControl, Stack, Table, Text} from "@mantine/core";
+import {ActionIcon, Anchor, Badge, Box, Button, Center, Group, Input, SegmentedControl, Stack, Table, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconArchive, IconArchiveOff, IconSearch} from "@tabler/icons-react";
+import {IconArchive, IconArchiveOff, IconPencil, IconPlus, IconSearch, IconTrash} from "@tabler/icons-react";
 import {useState} from "react";
 import {Link, useRevalidator} from "react-router-dom";
 
@@ -8,7 +8,8 @@ import tableClasses from "@/components/shared/DataTable.module.css";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import {CreateTeamModal} from "./CreateTeamModal";
+import {DeleteTeamModal} from "./DeleteTeamModal";
+import {TeamNameModal} from "./TeamNameModal";
 
 import type {TeamModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -17,16 +18,72 @@ type Props = {
   teams: TeamModel[];
   orgLogin: string;
   orgId: string;
-  canManage?: boolean;
+  canCreate: boolean;
 };
+
+type Dialog = {action: "create"} | {action: "rename" | "delete"; team: TeamModel};
 
 type ArchiveFilter = "active" | "archived" | "all";
 
-export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): ReactNode => {
+type TeamActionsProps = {
+  team: TeamModel;
+  onOpen: (dialog: Dialog) => void;
+};
+
+const TeamActions = ({team, onOpen}: TeamActionsProps): ReactNode => {
   const revalidator = useRevalidator();
+  const archive = api.useMutation("patch", "/teams/{id}", {
+    onSuccess: async (_, {body}) => {
+      notifications.show({
+        color: "green",
+        message: body.archived ? "Команда перенесена в архив" : "Команда восстановлена из архива",
+      });
+      await revalidator.revalidate();
+    },
+    onError: (error) => notifications.show({
+      color: "red",
+      message: problemMessage(error, "Не удалось обновить статус команды"),
+    }),
+  });
+
+  return (
+    <Group gap={4} wrap="nowrap" justify="flex-end">
+      {team.permissions.manage && (
+        <>
+          <ActionIcon variant="subtle" color="gray" title="Переименовать команду"
+            disabled={archive.isPending}
+            onClick={() => onOpen({action: "rename", team})}>
+            <IconPencil size={16} />
+          </ActionIcon>
+          <ActionIcon
+            variant="subtle"
+            color={team.archived ? "blue" : "gray"}
+            disabled={archive.isPending}
+            loading={archive.isPending}
+            title={team.archived ? "Восстановить из архива" : "В архив"}
+            onClick={() => archive.mutate({params: {path: {id: team.id}}, body: {archived: !team.archived}})}
+          >
+            {team.archived ? <IconArchiveOff size={16} /> : <IconArchive size={16} />}
+          </ActionIcon>
+        </>
+      )}
+      {team.permissions.delete && (
+        <ActionIcon variant="subtle" color="red" title="Удалить команду"
+          disabled={archive.isPending}
+          onClick={() => onOpen({action: "delete", team})}>
+          <IconTrash size={16} />
+        </ActionIcon>
+      )}
+    </Group>
+  );
+};
+
+export const OrgTeamsTab = ({teams, orgLogin, orgId, canCreate}: Props): ReactNode => {
   const [searchQuery, setSearchQuery] = useState("");
   const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>("active");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const closeDialog = () => setDialog(null);
+  const hasActions = teams.some(({permissions}) => permissions.manage || permissions.delete);
 
   const filteredTeams = teams.filter((t) => {
     if (archiveFilter === "active" && t.archived) {
@@ -37,29 +94,6 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
     }
     return t.name.toLowerCase().includes(searchQuery.toLowerCase().trim());
   });
-
-  const toggleArchive = async (team: TeamModel) => {
-    setUpdatingId(team.id);
-    const {error} = await api.PATCH("/teams/{id}", {
-      params: {path: {id: team.id}},
-      body: {archived: !team.archived},
-    });
-    setUpdatingId(null);
-    if (error) {
-      notifications.show({
-        title: "Ошибка",
-        message: problemMessage(error, "Не удалось обновить статус команды"),
-        color: "red",
-      });
-      return;
-    }
-    notifications.show({
-      title: "Готово",
-      message: team.archived ? "Команда восстановлена из архива" : "Команда перенесена в архив",
-      color: "green",
-    });
-    void revalidator.revalidate();
-  };
 
   return (
     <Stack gap="md">
@@ -83,7 +117,11 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
             {label: "Все", value: "all"},
           ]}
         />
-        {canManage && <CreateTeamModal orgId={orgId} />}
+        {canCreate && (
+          <Button size="sm" radius="sm" leftSection={<IconPlus size={16} />} onClick={() => setDialog({action: "create"})}>
+            Создать команду
+          </Button>
+        )}
       </Group>
 
       {filteredTeams.length === 0 ? (
@@ -100,7 +138,7 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
                 <Table.Th>Название</Table.Th>
                 <Table.Th>Описание</Table.Th>
                 <Table.Th>Создана</Table.Th>
-                {canManage && <Table.Th w={56} />}
+                {hasActions && <Table.Th w={120} />}
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody className={tableClasses.tbody}>
@@ -128,17 +166,9 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
                       {new Date(t.created_at).toLocaleDateString("ru-RU")}
                     </Text>
                   </Table.Td>
-                  {canManage && (
+                  {hasActions && (
                     <Table.Td>
-                      <ActionIcon
-                        variant="subtle"
-                        color={t.archived ? "blue" : "gray"}
-                        loading={updatingId === t.id}
-                        title={t.archived ? "Восстановить из архива" : "В архив"}
-                        onClick={() => void toggleArchive(t)}
-                      >
-                        {t.archived ? <IconArchiveOff size={16} /> : <IconArchive size={16} />}
-                      </ActionIcon>
+                      <TeamActions team={t} onOpen={setDialog} />
                     </Table.Td>
                   )}
                 </Table.Tr>
@@ -146,6 +176,10 @@ export const OrgTeamsTab = ({teams, orgLogin, orgId, canManage = true}: Props): 
             </Table.Tbody>
           </Table>
         </Box>
+      )}
+      {dialog && (dialog.action === "delete"
+        ? <DeleteTeamModal team={dialog.team} onClose={closeDialog} />
+        : <TeamNameModal orgId={orgId} team={dialog.action === "rename" ? dialog.team : undefined} onClose={closeDialog} />
       )}
     </Stack>
   );
