@@ -119,6 +119,7 @@ UPDATE problem_builds SET state='failed',finished_at=clock_timestamp(),
 
 -- name: StartBuildAttempt :exec
 UPDATE problem_builds SET state='running',attempt=attempt+1,lease_token=sqlc.arg(token),
+ diagnostic=NULL,solutions=NULL,program_tests=NULL,warnings=DEFAULT,
  lease_deadline=LEAST(deadline,clock_timestamp()+sqlc.arg(lease_ms)::bigint*interval '1 millisecond') WHERE id=sqlc.arg(id);
 
 -- name: RenewBuildLease :execrows

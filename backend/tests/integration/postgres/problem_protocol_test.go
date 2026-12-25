@@ -129,6 +129,39 @@ func TestExpiredLeaseCannotPublish(t *testing.T) {
 	require.Equal(t, 1, countRows(t, ctx, pool, `SELECT count(*) FROM problem_builds WHERE id=$1 AND state='running'`, build.ID))
 }
 
+func TestBuildRetryReport(t *testing.T) {
+	t.Parallel()
+	ctx, _, repo, org, d, _ := buildableFixture(t)
+	enqueue(t, ctx, repo, org, d)
+	first, err := repo.ClaimBuild(ctx, time.Minute)
+	require.NoError(t, err)
+	require.NoError(t, repo.RecordBuildSolutions(ctx, first.ID, *first.LeaseToken, []model.SolutionResult{{Name: "old"}}, []string{"old warning"}))
+	require.NoError(t, repo.RecordBuildProgramTests(ctx, first.ID, *first.LeaseToken, []model.ProgramTestResult{{Verdict: "WA"}}))
+	require.NoError(t, repo.FinishBuildAttempt(ctx, first.ID, *first.LeaseToken, []byte(`{"kind":"infrastructure","stage":"upload"}`), true))
+
+	retry, err := repo.ClaimBuild(ctx, time.Minute)
+	require.NoError(t, err)
+	require.Equal(t, first.ID, retry.ID)
+	running, err := repo.GetBuild(ctx, retry.ID)
+	require.NoError(t, err)
+	require.Nil(t, running.Diagnostic)
+	require.Empty(t, running.Solutions)
+	require.Empty(t, running.Warnings)
+	require.Empty(t, running.ProgramTests)
+
+	solutions := []model.SolutionResult{{Name: "main", Verdict: "OK"}}
+	require.NoError(t, repo.RecordBuildSolutions(ctx, retry.ID, *retry.LeaseToken, solutions, nil))
+	_, err = repo.PublishBuild(ctx, retry.ID, *retry.LeaseToken, packageObject(org), model.NewPackageIndex(d, built(d), nil, nil, nil))
+	require.NoError(t, err)
+	report, err := repo.GetBuild(ctx, first.ID)
+	require.NoError(t, err)
+	require.Equal(t, "succeeded", report.State)
+	require.Nil(t, report.Diagnostic)
+	require.Equal(t, solutions, report.Solutions)
+	require.Empty(t, report.Warnings)
+	require.Empty(t, report.ProgramTests)
+}
+
 // Recovered attempts cannot publish; the current attempt publishes one replayable package.
 func TestStaleAttemptCannotPublish(t *testing.T) {
 	t.Parallel()
