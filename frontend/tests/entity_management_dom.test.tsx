@@ -7,8 +7,9 @@ import React from "react";
 import {ContestTeamsManagement} from "@/components/contests/ContestTeamsManagement";
 import {OrgMembersManagement} from "@/components/orgs/OrgMembersManagement";
 import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
+import TeamsPage, {loader as teamsLoader} from "@/pages/orgs/teams/TeamsPage";
 
-import {act, cleanup, fireEvent, renderWithProviders, setupDOMEnvironment, waitFor, within, problemResponse} from "./test-utils";
+import {act, cleanup, fireEvent, renderRoute, renderWithProviders, setupDOMEnvironment, waitFor, within, problemResponse} from "./test-utils";
 
 describe("Production entity management", () => {
   let cleanupDOM: () => void;
@@ -32,6 +33,78 @@ describe("Production entity management", () => {
     restoreFetch = () => fetch.mockRestore();
     return fetch;
   };
+
+  const renderTeams = (manage: boolean, canDelete: boolean) => {
+    let name = "Alpha";
+    let deleted = false;
+    let rejectDelete = true;
+    mockFetch(async (url, init) => {
+      if (url.pathname === "/organizations/school") {
+        return Response.json({organization: {id: "org", login: "school", permissions: {create: false}}});
+      }
+      if (url.pathname === "/teams") {
+        return Response.json({teams: deleted ? [] : [{
+          id: "team", name, created_at: "2026-10-01", permissions: {manage, delete: canDelete},
+        }]});
+      }
+      if (url.pathname === "/teams/team" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body));
+        expect(body).toEqual({name: body.name});
+        if (body.name === "Taken") {
+          return problemResponse(409, "Name taken");
+        }
+        name = body.name;
+        return new Response(null, {status: 204});
+      }
+      if (url.pathname === "/teams/team" && init?.method === "DELETE") {
+        if (rejectDelete) {
+          rejectDelete = false;
+          return problemResponse(403, "Forbidden");
+        }
+        deleted = true;
+        return new Response(null, {status: 204});
+      }
+      throw new Error(url.pathname);
+    });
+    return renderRoute(<TeamsPage />, "/:slug/teams", teamsLoader, "/school/teams");
+  };
+
+  it("lets a team manager correct a rejected name and keeps the team link", async () => {
+    const view = renderTeams(true, false);
+    fireEvent.click(await view.findByTitle("Переименовать команду"));
+    expect(view.queryByTitle("Удалить команду")).toBeNull();
+    const input = await view.findByDisplayValue("Alpha");
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: "Taken"}});
+    fireEvent.keyUp(input, {key: "n"});
+    fireEvent.submit(input.closest("form")!);
+    await view.findByText("Не удалось переименовать команду");
+    expect(view.getByDisplayValue("Taken")).toBeTruthy();
+    expect(view.getByRole("link", {name: "Alpha"})).toBeTruthy();
+    fireEvent.change(input, {target: {value: "  Beta  "}});
+    fireEvent.keyUp(input, {key: " "});
+    fireEvent.submit(input.closest("form")!);
+    expect((await view.findByRole("link", {name: "Beta"})).getAttribute("href")).toBe("/school/teams/team");
+  });
+
+  it("requires confirmation and keeps the team until deletion succeeds", async () => {
+    const view = renderTeams(false, true);
+    const open = await view.findByTitle("Удалить команду");
+    expect(view.queryByTitle("Переименовать команду")).toBeNull();
+    fireEvent.click(open);
+    const dialog = await view.findByRole("dialog");
+    expect(dialog.textContent).toContain("Alpha");
+    expect(dialog.textContent).toContain("связи с контестами");
+    fireEvent.click(within(dialog).getByText("Отмена"));
+    expect(view.getByRole("link", {name: "Alpha"})).toBeTruthy();
+    fireEvent.click(open);
+    fireEvent.click(await view.findByText("Удалить"));
+    await view.findByText("Недостаточно прав");
+    expect(view.getByRole("link", {name: "Alpha"})).toBeTruthy();
+    fireEvent.click(view.getByText("Удалить"));
+    await view.findByText("Команды не найдены");
+    expect(view.queryByRole("link", {name: "Alpha"})).toBeNull();
+  });
 
   it("saves a team role directly from the member row", async () => {
     let role = "member";
