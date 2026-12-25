@@ -71,7 +71,7 @@ func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creat
 	if _, err := submissionKind(a, input.UserId); err != nil {
 		return uuid.Nil(), err
 	}
-	if err := checkSubmissionProblem(ctx, uc.problems, &input); err != nil {
+	if err := checkSubmissionProblem(ctx, uc.problems, a, &input); err != nil {
 		return uuid.Nil(), err
 	}
 
@@ -139,13 +139,19 @@ func submissionKind(a access.ContestAccess, userID uuid.UUID) (submissionsmodel.
 	return kind, nil
 }
 
-func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, creation *submissionsmodel.SubmissionCreation) error {
+func checkSubmissionProblem(ctx context.Context, problems ContestProblemReader, a access.ContestAccess, creation *submissionsmodel.SubmissionCreation) error {
 	problem, err := problems.GetContestProblem(ctx, contestsmodel.ContestProblemGet{ContestId: creation.ContestId, ProblemId: creation.ProblemId})
 	if err != nil {
 		return pkg.OnNotFound(err, pkg.ErrNotFound, "problem does not belong to contest")
 	}
-	if problem.Disabled {
-		return pkg.Wrap(pkg.ErrForbidden, nil, "problem is disabled")
+	switch problem.Status {
+	case contestsmodel.ContestProblemStatusHidden:
+		if !a.Can(accessmodel.ContestManage) {
+			return pkg.Wrap(pkg.ErrNotFound, nil, "problem does not belong to contest")
+		}
+		return pkg.Wrap(pkg.ErrForbidden, nil, "problem is hidden")
+	case contestsmodel.ContestProblemStatusClosed:
+		return pkg.Wrap(pkg.ErrForbidden, nil, "problem is closed")
 	}
 	if outputOnly := problem.Type == "output-only"; outputOnly != (creation.Outputs != nil) {
 		if outputOnly {
@@ -170,7 +176,7 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 			return err
 		}
 
-		if err := checkSubmissionProblem(ctx, tx, creation); err != nil {
+		if err := checkSubmissionProblem(ctx, tx, a, creation); err != nil {
 			return err
 		}
 		input := *creation

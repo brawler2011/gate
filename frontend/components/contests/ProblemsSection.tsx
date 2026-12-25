@@ -1,4 +1,4 @@
-import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Stack, Switch, Table, Text, Tooltip} from "@mantine/core";
+import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Select, Stack, Table, Text, Tooltip} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
@@ -20,6 +20,12 @@ import classes from "./ProblemsSection.module.css";
 
 import type * as corev1 from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
+
+const PROBLEM_STATUS_OPTIONS: Array<{value: corev1.ContestProblemStatus; label: string}> = [
+  {value: "open", label: "Открыта"},
+  {value: "closed", label: "Приём закрыт"},
+  {value: "hidden", label: "Скрыта"},
+];
 
 interface ProblemsSectionProps {
   orgLogin: string;
@@ -100,14 +106,20 @@ export const ProblemsSection = ({
     void queryClient.invalidateQueries({queryKey: contestQueryKey});
     void revalidator.revalidate();
   };
-  const toggleProblem = async (problem: corev1.ContestProblemListItemModel) => {
+  const changeProblemStatus = async (
+    problem: corev1.ContestProblemListItemModel,
+    status: corev1.ContestProblemStatus,
+  ) => {
     const {error} = await api.PATCH("/contests/{contest_id}/problems/{problem_id}", {
       params: {path: {contest_id: contestId, problem_id: problem.problem_id}},
-      body: {disabled: !problem.disabled},
+      body: {status},
     });
     if (error) {
-      notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось изменить приём посылок"), color: "red"});
+      notifications.show({title: "Ошибка", message: problemMessage(error, "Не удалось изменить статус задачи"), color: "red"});
       return;
+    }
+    if ((status === "hidden") !== (problem.status === "hidden")) {
+      void queryClient.invalidateQueries({queryKey: bookletsKey});
     }
     refreshSettings();
   };
@@ -458,7 +470,7 @@ export const ProblemsSection = ({
                     </Table.Th>
                   )}
                   {ranking === "points" && <Table.Th>Бонус за AC</Table.Th>}
-                  <Table.Th>Приём посылок</Table.Th>
+                  <Table.Th style={{width: 165}}>Статус</Table.Th>
                   <Table.Th style={{width: 130}}>Действия</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -508,9 +520,20 @@ export const ProblemsSection = ({
                       </Table.Td>
                     ))}
                     <Table.Td>
-                      <Switch checked={!problem.disabled} disabled={!problem.permissions.manage}
-                        aria-label={`Приём посылок по задаче ${problem.title}`}
-                        onChange={() => void toggleProblem(problem)} />
+                      <Select
+                        size="xs"
+                        w={145}
+                        allowDeselect={false}
+                        data={PROBLEM_STATUS_OPTIONS}
+                        value={problem.status}
+                        disabled={!problem.permissions.manage}
+                        aria-label={`Статус задачи ${problem.title}`}
+                        onChange={(value) => {
+                          if (value && value !== problem.status) {
+                            void changeProblemStatus(problem, value as corev1.ContestProblemStatus);
+                          }
+                        }}
+                      />
                     </Table.Td>
                     <Table.Td>
                       <Group gap="xs" wrap="nowrap">

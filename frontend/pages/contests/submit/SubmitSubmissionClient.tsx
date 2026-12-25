@@ -31,9 +31,19 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
   const [isSubmitted, setIsSubmitted] = useState(false);
   const mySubmissions = `/${contest.organization_login}/${contest.login}/mysubmissions?order=desc&userId=${user?.id}`;
 
+  const statusSuffix = (status: ContestProblemListItemModel["status"]) => {
+    if (status === "closed") {
+      return " (приём закрыт)";
+    }
+    if (status === "hidden") {
+      return " (скрыта)";
+    }
+    return "";
+  };
+
   const problemOptions = problems.map((problem) => ({
     value: problem.problem_id,
-    label: `${numberToLetters(problem.position)}. ${problem.title}${problem.disabled ? " (отключена)" : ""}`,
+    label: `${numberToLetters(problem.position)}. ${problem.title}${statusSuffix(problem.status)}`,
     disabled: !problem.permissions.submit,
   }));
 

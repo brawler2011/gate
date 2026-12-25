@@ -5872,7 +5872,7 @@ components:
           output: '3'
       type: object
       required:
-        - disabled
+        - status
         - permissions
         - problem_id
         - title
@@ -5896,8 +5896,8 @@ components:
         - samples
         - assets
       properties:
-        disabled:
-          type: boolean
+        status:
+          $ref: "#/components/schemas/ContestProblemStatus"
         permissions:
           $ref: "#/components/schemas/ContestProblemPermissionsModel"
         problem_id:
@@ -6306,7 +6306,7 @@ components:
       type: object
       required:
         - bonus
-        - disabled
+        - status
         - permissions
         - problem_id
         - position
@@ -6324,8 +6324,8 @@ components:
           type: number
           format: double
           minimum: 0
-        disabled:
-          type: boolean
+        status:
+          $ref: "#/components/schemas/ContestProblemStatus"
         permissions:
           $ref: "#/components/schemas/ContestProblemPermissionsModel"
         problem_id:
@@ -6364,6 +6364,11 @@ components:
         updated_at:
           type: string
           format: date-time
+    ContestProblemStatus:
+      title: ContestProblemStatus
+      description: "open allows viewing and submissions; closed shows the problem without accepting submissions; hidden hides the problem from participants."
+      type: string
+      enum: [open, closed, hidden]
     ContestScorePolicy:
       title: ContestScorePolicy
       description: Which scores count towards a problem under points ranking.
@@ -6389,8 +6394,8 @@ components:
           type: number
           format: double
           minimum: 0
-        disabled:
-          type: boolean
+        status:
+          $ref: "#/components/schemas/ContestProblemStatus"
         points:
           description: What solving a pass-fail problem scores under points ranking.
           type: number

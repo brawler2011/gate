@@ -76,6 +76,18 @@ sql:
               import: "github.com/brawler2011/gate/backend/internal/submissions/model"
               package: "submissionsmodel"
               type: "State"
+          - db_type: "contest_problem_status"
+            go_type:
+              import: "github.com/brawler2011/gate/backend/internal/contests/model"
+              package: "contestsmodel"
+              type: "ContestProblemStatus"
+          - db_type: "contest_problem_status"
+            nullable: true
+            go_type:
+              import: "github.com/brawler2011/gate/backend/internal/contests/model"
+              package: "contestsmodel"
+              type: "ContestProblemStatus"
+              pointer: true
           - db_type: "contest_visibility"
             go_type:
               import: "github.com/brawler2011/gate/backend/internal/contests/model"

@@ -233,7 +233,7 @@ func (r *ContestsRepo) ResolveContestProblemPackage(ctx context.Context, problem
 }
 
 func (r *ContestsRepo) UpdateContestProblemSettings(ctx context.Context, contestID, problemID uuid.UUID, patch contestsmodel.ContestProblemPatch) error {
-	n, err := r.queries.UpdateContestProblemSettings(ctx, sqlc.UpdateContestProblemSettingsParams{ContestID: contestID, ProblemID: problemID, Points: patch.Points, Bonus: patch.Bonus, Disabled: patch.Disabled})
+	n, err := r.queries.UpdateContestProblemSettings(ctx, sqlc.UpdateContestProblemSettingsParams{ContestID: contestID, ProblemID: problemID, Points: patch.Points, Bonus: patch.Bonus, Status: patch.Status})
 	if err != nil {
 		return dbError("update contest problem settings", err)
 	}
@@ -539,7 +539,7 @@ func mapContest(c sqlc.Contest, orgLogin string) contestsmodel.Contest {
 
 func mapGetContestProblemRow(c sqlc.GetContestProblemRow) contestsmodel.ContestProblem {
 	return contestsmodel.ContestProblem{
-		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, Bonus: c.Bonus, Disabled: c.Disabled, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
+		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, Bonus: c.Bonus, Status: c.Status, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
 		ContestID: c.ContestID,
 		ProblemID: c.ProblemID,
 		PackageID: c.PackageID,
@@ -551,7 +551,7 @@ func mapGetContestProblemRow(c sqlc.GetContestProblemRow) contestsmodel.ContestP
 
 func mapListContestProblemsRow(c sqlc.ListContestProblemsRow) contestsmodel.ContestProblem {
 	return contestsmodel.ContestProblem{
-		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, Bonus: c.Bonus, Disabled: c.Disabled, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
+		Type: c.Type, Grading: c.Grading, MaxScore: c.MaxScore, Bonus: c.Bonus, Status: c.Status, TimeLimitMs: int(c.TimeLimitMs), MemoryLimitMb: int(c.MemoryLimitMb), InputFile: c.InputFile, OutputFile: c.OutputFile, Languages: c.Languages, Files: c.Files, UpdatedAt: c.ProblemUpdatedAt,
 		ContestID: c.ContestID,
 		ProblemID: c.ProblemID,
 		PackageID: c.PackageID,

@@ -78,6 +78,13 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 	if err != nil {
 		return nil, nil, err
 	}
+	visible := make([]contestsmodel.ContestProblem, 0, len(problems))
+	for _, p := range problems {
+		if p.Status != contestsmodel.ContestProblemStatusHidden {
+			visible = append(visible, p)
+		}
+	}
+	problems = visible
 	participants, err := s.store.ListContestParticipants(ctx, contest.ID)
 	if err != nil {
 		return nil, nil, err

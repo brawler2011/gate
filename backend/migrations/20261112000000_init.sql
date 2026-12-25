@@ -11,6 +11,12 @@ CREATE TYPE auth_token_type AS ENUM (
     'email_change'
 );
 
+CREATE TYPE contest_problem_status AS ENUM (
+    'open',
+    'closed',
+    'hidden'
+);
+
 CREATE TYPE contest_scope AS ENUM (
     'public',
     'participant',
@@ -670,7 +676,7 @@ CREATE INDEX contest_teams_team_id_idx ON contest_teams USING btree (team_id);
 
 CREATE TABLE contest_problems (
     bonus numeric(12,2) NOT NULL DEFAULT 0 CHECK (bonus >= 0),
-    disabled boolean NOT NULL DEFAULT false,
+    status contest_problem_status NOT NULL DEFAULT 'open'::contest_problem_status,
     contest_id uuid NOT NULL,
     problem_id uuid NOT NULL,
     package_id uuid NOT NULL,

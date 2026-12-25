@@ -423,10 +423,10 @@ func TestSubmissionAttemptLimit(t *testing.T) {
 	}
 	require.NoError(t, first)
 	require.ErrorIs(t, second, pkg.ErrLimitReached)
-	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Disabled: new(true)}))
+	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Status: new(contestsmodel.ContestProblemStatusClosed)}))
 	_, err := f.create(tx, 2)
 	require.ErrorIs(t, err, pkg.ErrForbidden)
-	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Disabled: new(false)}))
+	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Status: new(contestsmodel.ContestProblemStatusOpen)}))
 	_, err = f.create(tx, 2)
 	require.NoError(t, err)
 }

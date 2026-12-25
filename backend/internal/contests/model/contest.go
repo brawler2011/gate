@@ -249,15 +249,23 @@ type ContestsList struct {
 	Pagination paging.Pagination
 }
 
+type ContestProblemStatus string
+
+const (
+	ContestProblemStatusOpen   ContestProblemStatus = "open"
+	ContestProblemStatusClosed ContestProblemStatus = "closed"
+	ContestProblemStatusHidden ContestProblemStatus = "hidden"
+)
+
 type ContestProblemPatch struct {
 	Points, Bonus *points.Value
-	Disabled      *bool
+	Status        *ContestProblemStatus
 }
 
 type ContestProblem struct {
-	Bonus    points.Value
-	Disabled bool
-	Type     string
+	Bonus   points.Value
+	Status  ContestProblemStatus
+	Type    string
 	Grading  string
 	// MaxScore is what full marks score under points ranking: the package max, or the contest's value for a pass-fail problem.
 	MaxScore      points.Value

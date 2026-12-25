@@ -329,7 +329,11 @@ func (h *CoreServer) DeleteContestProblem(ctx context.Context, params corev1.Del
 }
 
 func (h *CoreServer) UpdateContestProblem(ctx context.Context, req *corev1.UpdateContestProblemRequestModel, params corev1.UpdateContestProblemParams) error {
-	patch := contestsmodel.ContestProblemPatch{Disabled: optBool(req.Disabled)}
+	var patch contestsmodel.ContestProblemPatch
+	if v, ok := req.Status.Get(); ok {
+		status := contestsmodel.ContestProblemStatus(v)
+		patch.Status = &status
+	}
 	if v, ok := req.Points.Get(); ok {
 		value, valid := points.FromFloat(v)
 		if !valid {
