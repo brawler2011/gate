@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	gfmtdocs "github.com/brawler2011/gate/docs/gfmt"
 
 	"github.com/spf13/cobra"
 )
@@ -96,9 +97,13 @@ func command() *cobra.Command {
 	for _, cmd := range []*cobra.Command{push, build, preview} {
 		cmd.Flags().StringVar(&o.problemID, "problem-id", "", "Remote problem UUID (defaults to .gate.yaml)")
 	}
-	problem.AddCommand(initCmd, validate, pull, push, build, preview, &cobra.Command{Use: "tags", Short: "List canonical algorithm tags as JSON", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	tags := &cobra.Command{Use: "tags", Short: "List canonical algorithm tags as JSON", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(spec.Tags)
-	}})
+	}}
+	guide := &cobra.Command{Use: "guide", Short: "Print the problem authoring guide", Args: cobra.NoArgs, Run: func(cmd *cobra.Command, _ []string) {
+		fmt.Fprint(cmd.OutOrStdout(), gfmtdocs.Authoring)
+	}}
+	problem.AddCommand(initCmd, validate, pull, push, build, preview, tags, guide)
 	return root
 }
 
