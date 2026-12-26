@@ -39,7 +39,8 @@ func newContestProblemFixture(t *testing.T) *contestProblemFixture {
 	destination := helperCreateOrg(t, f.ctx, f.pool, uuid.New().String(), "Destination")
 	f.sourceOrg = helperCreateOrg(t, f.ctx, f.pool, uuid.New().String(), "Source")
 	f.repo = postgres.NewContestsRepo(f.pool)
-	require.NoError(t, dbfixtures.CreateContest(f.ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: destination, Title: "Attachment", Login: uuid.New().String(), Visibility: contestsmodel.ContestVisibilityPublic}, f.actor))
+	start := time.Now().Add(-time.Hour)
+	require.NoError(t, dbfixtures.CreateContest(f.ctx, f.pool, contestsmodel.CreateContestParams{ID: f.contest, OrganizationID: destination, Title: "Attachment", Login: uuid.New().String(), Visibility: contestsmodel.ContestVisibilityPublic, StartTime: &start}, f.actor))
 	for _, problem := range []uuid.UUID{f.problem, f.other} {
 		err = dbfixtures.InsertProblem(f.ctx, f.pool, dbfixtures.ProblemSpec{ID: problem, OrganizationID: f.sourceOrg, Owner: helperOrgOwner(t, f.ctx, f.pool, f.sourceOrg), Title: "Source problem"})
 		require.NoError(t, err)
