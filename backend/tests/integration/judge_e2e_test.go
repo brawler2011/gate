@@ -28,6 +28,7 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/submissions"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
+	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 	"github.com/brawler2011/gate/backend/pkg/outputs"
@@ -189,7 +190,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 		entry := filepath.Join(cacheDir, programs[0], "entry")
 		before, err := os.Stat(entry)
 		require.NoError(t, err)
-		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split())))")
+		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split()))) # cached checker")
 		assert.Equal(t, submissionsmodel.Accepted, sub.State)
 		after, err := os.Stat(entry)
 		require.NoError(t, err)
@@ -204,11 +205,11 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 		langs["cpp17"] = cpp
 		changed := sandbox.Image{Identity: image.Identity, Config: &sandbox.Config{Langs: langs}}
 		judgeUC = newJudge(changed)
-		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split())))")
+		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split()))) # changed image")
 		assert.Equal(t, submissionsmodel.GotWA, sub.State, "the checker compiled with the changed configuration rejects everything")
 		assert.Len(t, cached(t), 2, "each image keeps its own compiled checker")
 		judgeUC = newJudge(image)
-		sub = judge(t, problemID, "python3", "print(sum(map(int, input().split())))")
+		sub = judge(t, problemID, "python3", "print(sum(map(int, input().split()))) # original image")
 		assert.Equal(t, submissionsmodel.Accepted, sub.State)
 	})
 	t.Run("MissingCompilerArtifactIsInternal", func(t *testing.T) {
@@ -808,13 +809,14 @@ func TestOutputOnlyJudgingE2E(t *testing.T) {
 	}
 	assert.Equal(t, []string{"1.in", "2.in", "3.in"}, names)
 
-	archive, sha, err := outputs.Pack([]outputs.File{{Name: "01.out", Data: strings.NewReader("2\n")}, {Name: "02.out", Data: strings.NewReader("4\n")}})
+	archive, err := outputs.Pack([]outputs.File{{Name: "01.out", Data: strings.NewReader("2\n")}, {Name: "02.out", Data: strings.NewReader("4\n")}})
 	require.NoError(t, err)
 	uc := submissions.NewSubmissionsUseCase(h.submissions, h.contests, pgstore.NewSubmissionTransactions(h.pool), pgstore.NewAccess(h.pool),
 		submissions.OutputsStore{Store: h.store, Bucket: h.bucket})
-	id, err := uc.CreateOutputsSubmission(h.ctx, &submissionsmodel.SubmissionCreation{
+	input := &submissionsmodel.SubmissionCreation{
 		ProblemId: problemID, ContestId: h.contestID, UserId: h.userID,
-	}, archive, sha)
+	}
+	id, err := uc.CreateOutputsSubmission(h.ctx, input, archive)
 	require.NoError(t, err)
 	job, ok, err := pgstore.NewJudgeJobs(h.pool).ClaimNext(h.ctx)
 	require.NoError(t, err)
@@ -831,6 +833,26 @@ func TestOutputOnlyJudgingE2E(t *testing.T) {
 		verdicts = append(verdicts, test.Verdict)
 	}
 	assert.Equal(t, []string{"OK", "OK", "WA"}, verdicts)
+	require.Equal(t, &archive.SHA256, sub.Outputs)
+	require.NotEqual(t, archive.SHA256, archive.ContentHash)
+	submit := func(files ...outputs.File) error {
+		packed, err := outputs.Pack(files)
+		require.NoError(t, err)
+		_, err = uc.CreateOutputsSubmission(h.ctx, input, packed)
+		return err
+	}
+	err = submit(outputs.File{Name: "answers.zip", Data: bytes.NewReader(archive.Data)})
+	require.ErrorIs(t, err, pkg.ErrDuplicateSubmission)
+	var duplicate *pkg.Error
+	require.ErrorAs(t, err, &duplicate)
+	require.Equal(t, id.String(), duplicate.Params["submission_id"])
+	loose := func(name, value string) error {
+		return submit(outputs.File{Name: "test.2", Data: strings.NewReader("4\n")}, outputs.File{Name: name, Data: strings.NewReader(value)})
+	}
+	require.ErrorIs(t, loose("out1.txt", "2\n"), pkg.ErrDuplicateSubmission)
+	require.NoError(t, loose("out1.txt", "2"))
+	require.NoError(t, loose("out3.txt", "2\n"))
+
 }
 
 // A grader problem links each solution with the jury's grader; a solution with its own main does not link.

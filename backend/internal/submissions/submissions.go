@@ -61,9 +61,10 @@ func (uc *SubmissionsUseCase) OpenOutputs(ctx context.Context, id uuid.UUID) (io
 }
 
 // CreateOutputsSubmission submits outputs packed by outputs.Pack to an output-only problem.
-func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive []byte, sha string) (uuid.UUID, error) {
+func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive outputs.Archive) (uuid.UUID, error) {
 	input := *creation
-	input.Solution, input.Language, input.Outputs = "", submissionsmodel.OutputsLanguage, &sha
+	input.Solution, input.Language, input.Outputs = "", submissionsmodel.OutputsLanguage, &archive.SHA256
+	input.ContentHash = archive.ContentHash
 	a, err := access.Contest(ctx, uc.access, input.ContestId, accessmodel.ContestView)
 	if err != nil {
 		return uuid.Nil(), err
@@ -76,7 +77,7 @@ func (uc *SubmissionsUseCase) CreateOutputsSubmission(ctx context.Context, creat
 	}
 
 	// A retry must not repeat the upload. Other submissions may share the key even if this one fails.
-	if err := uc.outputs.Store.UploadFile(ctx, uc.outputs.Bucket, outputs.Key(sha), bytes.NewReader(archive), "application/zip"); err != nil {
+	if err := uc.outputs.Store.UploadFile(ctx, uc.outputs.Bucket, outputs.Key(archive.SHA256), bytes.NewReader(archive.Data), "application/zip"); err != nil {
 		return uuid.Nil(), err //nolint:wrapcheck // storage errors carry their kind
 	}
 	return uc.CreateSubmission(ctx, &input)
@@ -181,6 +182,14 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 		}
 		input := *creation
 		input.Kind = kind
+		input.ContentHash = input.Hash()
+		existing, err := tx.FindDuplicateSubmission(ctx, &input)
+		if err == nil {
+			return pkg.Invalid(pkg.ErrDuplicateSubmission, "solution already submitted", map[string]any{"submission_id": existing.String()})
+		}
+		if !errors.Is(err, pkg.ErrNotFound) {
+			return err
+		}
 		settings := a.Facts.Contest.Settings
 		input.Penalty = settings.Penalty
 		if settings.TryLimit > 0 {
