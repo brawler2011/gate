@@ -34,6 +34,10 @@ func (s *cookieIdentityStub) Login(context.Context, string, string) (accessmodel
 	return s.user, s.sessionID, s.err
 }
 
+func (s *cookieIdentityStub) CompleteAccountSetup(context.Context, string, string, string, string) (accessmodel.User, uuid.UUID, error) {
+	return s.user, s.sessionID, s.err
+}
+
 func (s *cookieIdentityStub) VerifyEmail(context.Context, string) (accessmodel.User, uuid.UUID, error) {
 	return s.user, s.sessionID, s.err
 }
@@ -87,6 +91,7 @@ func TestAuthHTTPCookies(t *testing.T) {
 				noSession        bool
 				failure          bool
 			}{
+				{name: "setup", path: "/auth/complete-setup", body: `{"identifier":"cookieuser","current_password":"password123","new_password":"password456"}`, cookie: true},
 				{name: "login", path: "/auth/login", body: `{"identifier":"cookieuser","password":"password123"}`, cookie: true},
 				{name: "change", path: "/users/me/change-password", body: `{"old_password":"password123","new_password":"password456"}`, cookie: true},
 				{name: "verify", path: "/auth/verify-email", body: `{"token":"token"}`, cookie: true},
@@ -101,7 +106,7 @@ func TestAuthHTTPCookies(t *testing.T) {
 				{name: "reset_error", path: "/auth/reset-password", body: `{"token":"token","password":"password456"}`, failure: true},
 			} {
 				t.Run(map[bool]string{false: "local", true: "secure"}[secure]+"/"+transport.name+"/"+operation.name, func(t *testing.T) {
-					identity := &cookieIdentityStub{user: accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}, sessionID: uuid.New()}
+					identity := &cookieIdentityStub{user: accessmodel.User{Kind: accessmodel.UserKindPersonal, Id: uuid.New(), Role: accessmodel.UserRoleUser}, sessionID: uuid.New()}
 					if operation.noSession {
 						identity.sessionID = uuid.Nil()
 					}
@@ -139,4 +144,10 @@ func TestAuthHTTPCookies(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestSetupRequiredResponse(t *testing.T) {
+	response := middleware.NewProblem(context.Background(), pkg.ErrPasswordChangeRequired)
+	require.Equal(t, http.StatusForbidden, response.StatusCode)
+	require.Equal(t, corev1.ErrorCodePasswordChangeRequired, response.Response.Code)
 }

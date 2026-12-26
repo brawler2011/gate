@@ -109,7 +109,7 @@ export const ContestMonitorTable = ({
       return items;
     }
     const q = searchQuery.toLowerCase().trim();
-    return items.filter((item) => item.username.toLowerCase().includes(q));
+    return items.filter((item) => `@${item.username}`.toLowerCase().includes(q) || item.display_name?.toLowerCase().includes(q));
   }, [scoreboard.data, searchQuery]);
 
   const problemSummary = useMemo(() => {
@@ -246,9 +246,10 @@ export const ContestMonitorTable = ({
                   </Table.Td>
                   <Table.Td>
                     <Group gap={8} align="baseline" wrap="nowrap">
-                      <Text fw={500} size="sm">
-                        {item.username}
-                      </Text>
+                      <div>
+                        {item.display_name && <Text fw={500} size="sm">{item.display_name}</Text>}
+                        <Text size="sm" c={item.display_name ? "dimmed" : undefined}>@{item.username}</Text>
+                      </div>
                       {item.virtual && <span className={classes.virtualLabel}>виртуально</span>}
                     </Group>
                   </Table.Td>

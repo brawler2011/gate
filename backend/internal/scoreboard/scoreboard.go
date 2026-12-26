@@ -17,7 +17,7 @@ import (
 // Store provides the read-only contest data needed to build a scoreboard.
 type Store interface {
 	GetContestProblems(ctx context.Context, contestID uuid.UUID) ([]contestsmodel.ContestProblem, error)
-	ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]string, error)
+	ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error)
 	ListVirtualRuns(ctx context.Context, contestID uuid.UUID, userID *uuid.UUID) ([]contestsmodel.VirtualRun, error)
 	GetScoreboardSubmissions(ctx context.Context, filter contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error)
 }
@@ -57,6 +57,7 @@ func (s *Service) Build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 type Run struct {
 	UserID       uuid.UUID
 	Username     string
+	DisplayName  *string
 	Virtual      bool
 	StartTime    *time.Time
 	EndTime      *time.Time
@@ -163,10 +164,11 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 	rows := make([]rankedRow, 0, len(participants)+len(virtualRuns))
 
 	officialByUser := groupByUser(officialSubs)
-	for userID, username := range participants {
+	for userID, participant := range participants {
 		run := Run{
 			UserID:       userID,
-			Username:     username,
+			Username:     participant.Username,
+			DisplayName:  participant.DisplayName,
 			StartTime:    contest.StartTime,
 			EndTime:      contest.EndTime,
 			Cutoff:       officialCutoff,
@@ -192,6 +194,7 @@ func (s *Service) build(ctx context.Context, req Request) (*contestsmodel.Scoreb
 			run := Run{
 				UserID:       vr.UserID,
 				Username:     vr.Username,
+				DisplayName:  vr.DisplayName,
 				Virtual:      true,
 				StartTime:    shifted.StartTime,
 				EndTime:      shifted.EndTime,
@@ -240,6 +243,7 @@ func scoreRun(
 	item := contestsmodel.ScoreboardItem{
 		UserID:         run.UserID,
 		Username:       run.Username,
+		DisplayName:    run.DisplayName,
 		Virtual:        run.Virtual,
 		ProblemResults: []contestsmodel.ContestProblemResult{},
 	}

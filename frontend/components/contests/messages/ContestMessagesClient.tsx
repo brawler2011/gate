@@ -278,7 +278,7 @@ export const ContestMessagesClient = ({
 
                   {isModerator && clar.username && (
                     <Text size="xs" fw={500} c="dimmed">
-                      от {clar.username}
+                      от {clar.display_name && `${clar.display_name} `}@{clar.username}
                     </Text>
                   )}
                   <Text size="xs" c="dimmed">

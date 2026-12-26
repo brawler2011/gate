@@ -12,6 +12,7 @@ import {act, cleanup, fireEvent, render, setupDOMEnvironment, waitFor} from "./t
 import type {UserModel} from "@/contracts/core/v1/schema";
 
 const user: UserModel = {
+  kind: "personal", must_change_password: false,
   id: "user", username: "alice", role: "user", created_at: "2026-10-01", updated_at: "2026-10-01",
 };
 const SessionConsumer = () => {

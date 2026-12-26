@@ -412,7 +412,7 @@ export const ParticipantsSection = ({
                       {participants.map((user) => (
                         <Table.Tr key={user.user_id}>
                           <Table.Td>
-                            <Text fw={500}>@{user.username}</Text>
+                            <Text fw={500}>{user.display_name && `${user.display_name} `}@{user.username}</Text>
                           </Table.Td>
                           <Table.Td style={{textAlign: 'center'}}>
                             <Badge

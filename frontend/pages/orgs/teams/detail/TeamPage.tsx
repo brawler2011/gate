@@ -104,7 +104,7 @@ const TeamPage = (): ReactNode => {
                   description="По ссылке можно вступить в команду и организацию без приглашения."
                 />
               )}
-              <TeamMembersManagement teamId={team_id} />
+              <TeamMembersManagement orgLogin={decoded} teamId={team_id} />
             </Stack>
           </Tabs.Panel>
 

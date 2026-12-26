@@ -581,14 +581,14 @@ func mapContestTeam(c sqlc.ListContestTeamsRow) contestsmodel.ContestTeam {
 	}
 }
 
-func (r *ContestsRepo) ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]string, error) {
+func (r *ContestsRepo) ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error) {
 	rows, err := r.queries.ListContestParticipants(ctx, contestID)
 	if err != nil {
 		return nil, dbError("list contest participants", err)
 	}
-	users := make(map[uuid.UUID]string, len(rows))
+	users := make(map[uuid.UUID]contestsmodel.Participant, len(rows))
 	for _, row := range rows {
-		users[row.UserID] = row.Username
+		users[row.UserID] = contestsmodel.Participant{Username: row.Username, DisplayName: row.DisplayName}
 	}
 	return users, nil
 }
@@ -833,6 +833,7 @@ func mapListContestMembersRow(c sqlc.ListContestMembersRow) contestsmodel.Contes
 		UserID:      c.UserID,
 		ContestID:   c.ContestID,
 		Username:    c.Username,
+		DisplayName: c.DisplayName,
 		ContestRole: c.Role,
 		CreatedAt:   c.CreatedAt,
 	}
@@ -864,7 +865,7 @@ func (r *ContestsRepo) ListVirtualRuns(ctx context.Context, contestID uuid.UUID,
 	}
 	runs := make([]contestsmodel.VirtualRun, len(rows))
 	for i, row := range rows {
-		runs[i] = contestsmodel.VirtualRun{UserID: row.UserID, Username: row.Username, StartedAt: row.StartedAt, EndsAt: row.EndsAt, FinishedAt: row.FinishedAt}
+		runs[i] = contestsmodel.VirtualRun{UserID: row.UserID, Username: row.Username, DisplayName: row.DisplayName, StartedAt: row.StartedAt, EndsAt: row.EndsAt, FinishedAt: row.FinishedAt}
 	}
 	return runs, nil
 }

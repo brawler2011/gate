@@ -47,6 +47,7 @@ func (u *UsersUseCase) CreateUser(ctx context.Context, input identitymodel.Creat
 	}
 
 	params := identitymodel.CreateUserParams{
+		Kind:            accessmodel.UserKindPersonal,
 		Id:              id,
 		Username:        input.Username,
 		Role:            accessmodel.UserRole(input.Role),
@@ -78,6 +79,15 @@ func (u *UsersUseCase) UpdateUser(ctx context.Context, input identitymodel.Updat
 		return err
 	}
 	return withinAccount(ctx, u.txManager, input.Id, input.Role != nil || input.ExpiresAt != nil || input.IsEmailVerified != nil, func(store IdentityTxStore) error {
+		if input.Email != nil || input.IsEmailVerified != nil {
+			target, err := store.GetUserById(ctx, input.Id)
+			if err != nil {
+				return err
+			}
+			if target.IsManaged() {
+				return pkg.ErrForbidden
+			}
+		}
 		return store.UpdateUser(ctx, input)
 	})
 }
@@ -89,8 +99,8 @@ func (u *UsersUseCase) ClaimTemporaryUser(ctx context.Context, caller accessmode
 	if caller.IsGuest() {
 		return identitymodel.ClaimTemporaryUserResult{}, pkg.Wrap(pkg.ErrUnauthenticated, nil, "authentication required")
 	}
-	if caller.IsExpired() {
-		return identitymodel.ClaimTemporaryUserResult{}, pkg.Wrap(pkg.ErrForbidden, nil, "permanent account has expired")
+	if caller.IsManaged() || caller.IsExpired() {
+		return identitymodel.ClaimTemporaryUserResult{}, pkg.Wrap(pkg.ErrForbidden, nil, "caller cannot claim accounts")
 	}
 
 	tempUser, err := u.usersRepo.GetUserByUsername(ctx, input.Username)
@@ -98,7 +108,7 @@ func (u *UsersUseCase) ClaimTemporaryUser(ctx context.Context, caller accessmode
 		return identitymodel.ClaimTemporaryUserResult{}, pkg.OnNotFound(err, pkg.ErrTemporaryAccountUnavailable, "temporary user not found")
 	}
 
-	if !tempUser.IsTemporary() {
+	if !tempUser.IsManaged() {
 		return identitymodel.ClaimTemporaryUserResult{}, pkg.Wrap(pkg.ErrTemporaryAccountUnavailable, nil, "target account is not a temporary account")
 	}
 
@@ -125,14 +135,14 @@ func (u *UsersUseCase) ClaimTemporaryUser(ctx context.Context, caller accessmode
 		if err != nil {
 			return err
 		}
-		if currentCaller.IsExpired() {
+		if currentCaller.IsManaged() || currentCaller.IsExpired() {
 			return pkg.ErrForbidden
 		}
 		currentTemp, err := tx.GetUserById(ctx, tempUser.Id)
 		if err != nil {
 			return err
 		}
-		if !currentTemp.IsTemporary() || currentTemp.PasswordHash != tempUser.PasswordHash {
+		if !currentTemp.IsManaged() || currentTemp.PasswordHash != tempUser.PasswordHash {
 			return pkg.ErrUnauthenticated
 		}
 		if currentTemp.IsClaimed() {
@@ -243,6 +253,9 @@ func (u *UsersUseCase) AdminChangeEmail(ctx context.Context, username, newEmail 
 		return pkg.OnNotFound(err, pkg.ErrNotFound, "user not found")
 	}
 
+	if user.IsManaged() {
+		return pkg.ErrForbidden
+	}
 	existing, err := u.usersRepo.GetUserByUsernameOrEmail(ctx, newEmail)
 	switch {
 	case err == nil && existing.Id != user.Id:

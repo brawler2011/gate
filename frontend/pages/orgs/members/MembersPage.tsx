@@ -2,7 +2,8 @@ import {Container} from "@mantine/core";
 import {useLoaderData} from "react-router-dom";
 
 import {OrgMembersManagement} from "@/components/orgs/OrgMembersManagement";
-import {canOpenOrgMembers, getOrgPermissions} from "@/lib/permissions";
+import {api} from "@/lib/api";
+import {canOpenOrgMembers} from "@/lib/permissions";
 import NotFound from "@/pages/NotFoundPage";
 
 import type {ReactNode} from "react";
@@ -16,8 +17,8 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
     throw new Response("Страница не найдена", {status: 404});
   }
 
-  const permissions = await getOrgPermissions(decoded);
-  return {decoded, permissions};
+  const {data} = await api.GET("/organizations/{login}", {params: {path: {login: decoded}}});
+  return {decoded, permissions: data?.organization.permissions, orgId: data?.organization.id};
 }) satisfies LoaderFunction;
 
 const OrgMembersPage = (): ReactNode => {
@@ -29,7 +30,7 @@ const OrgMembersPage = (): ReactNode => {
   return (
     <Container size="lg" pb="lg">
       <title>Участники</title>
-      <OrgMembersManagement orgLogin={decoded}
+      <OrgMembersManagement orgLogin={decoded} batchOrgId={permissions.create ? data.orgId : undefined}
         canManageMembers={permissions.manage_members} owner={permissions.delete} />
     </Container>
   );

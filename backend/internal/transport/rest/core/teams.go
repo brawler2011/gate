@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
@@ -36,17 +37,13 @@ func (h *CoreServer) CreateTeam(ctx context.Context, req *corev1.CreateTeamReq) 
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
 	}
 
-	if err := validateCreateTeamRequest(req.Name, req.OrganizationID); err != nil {
-		return nil, err
+	if req.OrganizationID == uuid.Nil() {
+		return nil, pkg.AtField("/organization_id", pkg.Invalid(pkg.ErrRequired, "organization_id is required", nil))
 	}
-
-	slug := generateLogin(req.Name)
 
 	input := &organizationsmodel.CreateTeamInput{
 		OrganizationID: req.OrganizationID,
 		Name:           req.Name,
-		Slug:           slug,
-		Description:    "",
 	}
 
 	team, err := h.Teams.CreateTeam(ctx, input)

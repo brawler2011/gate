@@ -49,10 +49,12 @@ const isSectionKey = (value: string | null): value is SectionKey =>
 export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   const [searchParams] = useSearchParams();
   const rawSection = searchParams.get("section");
-  const activeSection: SectionKey = isSectionKey(rawSection) ? rawSection : "account";
 
   const {user: sessionUser, setUser} = useSession();
   const user = sessionUser || initialUser;
+  const managed = user.kind === "managed";
+  const sections = SECTIONS.filter(({key}) => !managed || key === "account" || key === "security");
+  const activeSection = isSectionKey(rawSection) && sections.some(({key}) => key === rawSection) ? rawSection : "account";
 
   const [passwordLoading, setPasswordLoading] = useState(false);
   const passwordForm = useForm({
@@ -281,7 +283,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
         <Group align="flex-start" gap="xl" wrap="nowrap">
           <Box w={240} style={{flexShrink: 0}} visibleFrom="sm">
             <Stack gap="xs">
-              {SECTIONS.map(({key, label, icon: Icon}) => {
+              {sections.map(({key, label, icon: Icon}) => {
                 const isActive = activeSection === key;
                 return (
                   <Button
@@ -307,7 +309,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
           <Box style={{flex: 1, minWidth: 0}}>
             <Box hiddenFrom="sm" mb="md">
               <Group gap="xs" wrap="wrap">
-                {SECTIONS.map(({key, label, icon: Icon}) => {
+                {sections.map(({key, label, icon: Icon}) => {
                   const isActive = activeSection === key;
                   return (
                     <Button
@@ -431,7 +433,11 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
               </Stack>
             )}
 
-            {activeSection === "security" && (
+            {activeSection === "security" && managed && <Alert>Паролем и электронной почтой управляет администратор организации.</Alert>}
+            {activeSection === "security" && !managed && !user.email && (
+              <Alert mb="md">Добавьте электронную почту, чтобы восстановить пароль, если забудете его.</Alert>
+            )}
+            {activeSection === "security" && !managed && (
               <Stack gap="xl" maw={600}>
                 <Stack gap="md">
                   <div>

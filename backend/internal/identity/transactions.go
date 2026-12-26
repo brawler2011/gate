@@ -22,6 +22,7 @@ type IdentityTxStore interface {
 	UpdateUser(ctx context.Context, params identitymodel.UpdateUserParams) error
 	SetUserAvatar(ctx context.Context, id uuid.UUID, avatarURL *string) error
 	SetUserEmailVerified(ctx context.Context, id uuid.UUID, isVerified bool) error
+	CompleteUserSetup(context.Context, uuid.UUID, string) error
 	UpdateUserPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 	UpdateUserEmail(ctx context.Context, id uuid.UUID, email string, isVerified bool) error
 	ClaimTemporaryUser(ctx context.Context, id, claimedByUserID uuid.UUID, claimedAt time.Time) error

@@ -9,7 +9,9 @@ import {act, cleanup, fireEvent, renderWithProviders, setupDOMEnvironment, waitF
 
 import type {ContestModel, VirtualRunModel} from "@/contracts/core/v1/schema";
 
-const user = {id: "u1", username: "alice", role: "user", created_at: "2026-10-01", updated_at: "2026-10-01"};
+const user = {
+  kind: "personal" as const, must_change_password: false,
+  id: "u1", username: "alice", role: "user", created_at: "2026-10-01", updated_at: "2026-10-01"};
 
 const makeContest = (startVirtual: boolean): ContestModel => ({
   id: "c1",
