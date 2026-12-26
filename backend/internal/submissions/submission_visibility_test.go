@@ -14,6 +14,7 @@ import (
 
 func TestSubmissionViewFreeze(t *testing.T) {
 	now := time.Now()
+	start := now.Add(-2 * time.Hour)
 	end := now.Add(30 * time.Minute)
 	boundary := end.Add(-time.Hour)
 	viewer := uuid.New()
@@ -37,7 +38,7 @@ func TestSubmissionViewFreeze(t *testing.T) {
 		{"missing author", "auto", boundary, nil, false, true, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			contest := contestsmodel.Contest{Settings: contestsmodel.ContestSettings{FreezeStatus: test.status, Sources: contestsmodel.Same(contestsmodel.ScopePublic), Reports: contestsmodel.Same(contestsmodel.ScopePublic), Feedback: contestsmodel.Same(contestsmodel.FeedbackFull)}}
+			contest := contestsmodel.Contest{StartTime: &start, Settings: contestsmodel.ContestSettings{FreezeStatus: test.status, Sources: contestsmodel.Same(contestsmodel.ScopePublic), Reports: contestsmodel.Same(contestsmodel.ScopePublic), Feedback: contestsmodel.Same(contestsmodel.FeedbackFull)}}
 			if test.duration {
 				contest.Settings.FreezeDurationMinutes = new(int32(60))
 			}
@@ -55,7 +56,7 @@ func TestSubmissionViewFreeze(t *testing.T) {
 		})
 	}
 	futureEnd := now.Add(2 * time.Hour)
-	contest := contestsmodel.Contest{EndTime: &futureEnd, Visibility: contestsmodel.ContestVisibilityPublic, Settings: contestsmodel.ContestSettings{FreezeStatus: contestsmodel.FreezeStatusAuto, FreezeDurationMinutes: new(int32(60)),
+	contest := contestsmodel.Contest{StartTime: &start, EndTime: &futureEnd, Visibility: contestsmodel.ContestVisibilityPublic, Settings: contestsmodel.ContestSettings{FreezeStatus: contestsmodel.FreezeStatusAuto, FreezeDurationMinutes: new(int32(60)),
 		Submissions: contestsmodel.Same(contestsmodel.ScopePublic), Feedback: contestsmodel.Same(contestsmodel.FeedbackVerdict)}}
 	require.False(t, SubmissionView(viewerAccess(viewer, contest, "", now), &other, futureEnd, submissionsmodel.KindContest).Hidden())
 }
@@ -122,7 +123,8 @@ func TestSubmissionReportGroupFeedback(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			end := now.Add(test.end)
-			contest := contestsmodel.Contest{EndTime: &end, Settings: contestsmodel.ContestSettings{Feedback: contestsmodel.Same(contestsmodel.FeedbackFull)}}
+			start := now.Add(-3 * time.Hour)
+			contest := contestsmodel.Contest{StartTime: &start, EndTime: &end, Settings: contestsmodel.ContestSettings{Feedback: contestsmodel.Same(contestsmodel.FeedbackFull)}}
 			visible := SubmissionView(viewerAccess(author, contest, test.role, now), &author, now.Add(-2*time.Hour), submissionsmodel.KindContest).Apply(sub)
 			var tests []int32
 			for _, item := range visible.TestDetails.Tests {
@@ -139,8 +141,9 @@ func TestSubmissionReportGroupFeedback(t *testing.T) {
 		})
 	}
 	sub.FailedTest = new(int32(5))
+	start := now.Add(-time.Hour)
 	end := now.Add(time.Hour)
-	contest := contestsmodel.Contest{EndTime: &end, Settings: contestsmodel.ContestSettings{Feedback: contestsmodel.Same(contestsmodel.FeedbackFull)}}
+	contest := contestsmodel.Contest{StartTime: &start, EndTime: &end, Settings: contestsmodel.ContestSettings{Feedback: contestsmodel.Same(contestsmodel.FeedbackFull)}}
 	require.Nil(t, SubmissionView(viewerAccess(author, contest, accessmodel.ContestParticipant, now), &author, now, submissionsmodel.KindContest).Apply(sub).FailedTest, "a points group hides which test failed")
 	require.Len(t, sub.TestDetails.Tests, 6, "trimming must not change the stored report")
 }

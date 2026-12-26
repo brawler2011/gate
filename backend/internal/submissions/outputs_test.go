@@ -106,7 +106,11 @@ func TestCreateOutputsSubmission(t *testing.T) {
 		return err
 	}
 	fixture := func() *outputFixture {
-		return &outputFixture{facts: access.ContestFacts{Role: accessmodel.ContestParticipant}, problem: contestsmodel.ContestProblem{Type: "output-only"}}
+		start := time.Time{}
+		return &outputFixture{
+			facts:   access.ContestFacts{Contest: contestsmodel.Contest{StartTime: &start}, Role: accessmodel.ContestParticipant},
+			problem: contestsmodel.ContestProblem{Type: "output-only"},
+		}
 	}
 	t.Run("retry", func(t *testing.T) {
 		f := fixture()
