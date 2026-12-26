@@ -31,6 +31,7 @@ type concurrencyFixture struct {
 	pool             *pgxpool.Pool
 	ctx              context.Context
 	contest, problem uuid.UUID
+	org, pack        uuid.UUID
 	users            [3]uuid.UUID
 	start            time.Time
 	loader           access.Loader
@@ -63,6 +64,7 @@ func newConcurrencyFixture(t *testing.T) *concurrencyFixture {
 	pack, err := dbfixtures.InsertPackage(ctx, f.pool, f.problem, org, time.Time{})
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateContestProblem(ctx, contestsmodel.ContestProblemCreation{ContestId: f.contest, ProblemId: f.problem, PackageId: pack}))
+	f.org, f.pack = org, pack
 	f.loader = postgres.NewAccess(f.pool)
 	f.blockers = newBlockerPool(t)
 	return f
@@ -79,7 +81,7 @@ func (f *concurrencyFixture) submissionUC(tx submissions.SubmissionTransactions)
 	return submissions.NewSubmissionsUseCase(postgres.NewSubmissionsRepo(f.pool), postgres.NewContestsRepo(f.pool), tx, f.loader, submissions.OutputsStore{})
 }
 func (f *concurrencyFixture) create(tx submissions.SubmissionTransactions, user int) (uuid.UUID, error) {
-	return f.submissionUC(tx).CreateSubmission(f.userContext(user), &submissionsmodel.SubmissionCreation{ContestId: f.contest, ProblemId: f.problem, UserId: f.users[user], Solution: "print(1)", Language: "python3"})
+	return f.submissionUC(tx).CreateSubmission(f.userContext(user), &submissionsmodel.SubmissionCreation{ContestId: f.contest, ProblemId: f.problem, UserId: f.users[user], Solution: "# " + uuid.New().String(), Language: "python3"})
 }
 func (f *concurrencyFixture) job(t *testing.T, user, minute int) judgingmodel.Job {
 	t.Helper()
@@ -429,4 +431,98 @@ func TestSubmissionAttemptLimit(t *testing.T) {
 	require.NoError(t, repo.UpdateContestProblemSettings(f.ctx, f.contest, f.problem, contestsmodel.ContestProblemPatch{Status: new(contestsmodel.ContestProblemStatusOpen)}))
 	_, err = f.create(tx, 2)
 	require.NoError(t, err)
+}
+
+func requireDuplicate(t *testing.T, err error, id uuid.UUID) {
+	t.Helper()
+	require.ErrorIs(t, err, pkg.ErrDuplicateSubmission)
+	var problem *pkg.Error
+	require.ErrorAs(t, err, &problem)
+	require.Equal(t, id.String(), problem.Params["submission_id"])
+}
+
+func TestConcurrentDuplicateSubmissions(t *testing.T) {
+	f := newConcurrencyFixture(t)
+	uc := f.submissionUC(postgres.NewSubmissionTransactions(f.pool))
+	input := submissionsmodel.SubmissionCreation{ContestId: f.contest, ProblemId: f.problem, UserId: f.users[1], Language: "python3", Solution: "print(1)"}
+	release := f.holdTuple(t, f.blockers, 1)
+	type result struct {
+		id  uuid.UUID
+		err error
+	}
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			id, err := uc.CreateSubmission(f.userContext(1), &input)
+			results <- result{id, err}
+		}()
+	}
+	f.blockers.waitBlocked(t, f.ctx, 2)
+	require.NoError(t, release(true))
+	a, b := <-results, <-results
+	if a.err != nil {
+		a, b = b, a
+	}
+	require.NoError(t, a.err)
+	requireDuplicate(t, b.err, a.id)
+	var rows, jobs int
+	require.NoError(t, f.pool.QueryRow(f.ctx, `SELECT count(DISTINCT s.id),count(j.id)
+ FROM submissions s LEFT JOIN judge_jobs j ON j.submission_id=s.id WHERE s.contest_id=$1`, f.contest).Scan(&rows, &jobs))
+	require.Equal(t, 1, rows)
+	require.Equal(t, 1, jobs)
+}
+
+func TestDuplicateSubmissionHistory(t *testing.T) {
+	f := newConcurrencyFixture(t)
+	repo := postgres.NewContestsRepo(f.pool)
+	require.NoError(t, repo.UpdateContest(f.ctx, contestsmodel.ContestUpdateInput{ID: f.contest, Settings: contestsmodel.ContestSettingsPatch{TryLimit: new(int32(2))}}))
+	uc := f.submissionUC(postgres.NewSubmissionTransactions(f.pool))
+	submit := func(source string) (uuid.UUID, error) {
+		return uc.CreateSubmission(f.userContext(1), &submissionsmodel.SubmissionCreation{ContestId: f.contest, ProblemId: f.problem, UserId: f.users[1], Language: "python3", Solution: source})
+	}
+	const source = "print(1)"
+	first, err := submit(source)
+	require.NoError(t, err)
+	_, err = f.pool.Exec(f.ctx, "UPDATE submissions SET created_at=now()-interval '30 minutes' WHERE id=$1", first)
+	require.NoError(t, err)
+	_, err = submit(source)
+	requireDuplicate(t, err, first)
+	second, err := submit(source + "\n")
+	require.NoError(t, err)
+	_, err = submit(source)
+	requireDuplicate(t, err, first)
+	_, err = submit(source + "\n")
+	requireDuplicate(t, err, second)
+	_, err = submit("print(2)")
+	require.ErrorIs(t, err, pkg.ErrLimitReached)
+	count, err := uc.RejudgeSubmissions(f.userContext(0), submissionsmodel.RejudgeFilter{ContestID: f.contest, SubmissionID: &first})
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+	_, err = submit(source)
+	requireDuplicate(t, err, first)
+}
+
+func TestDuplicateSubmissionScope(t *testing.T) {
+	f := newConcurrencyFixture(t)
+	repo := postgres.NewContestsRepo(f.pool)
+	otherProblem, otherContest := uuid.New(), uuid.New()
+	require.NoError(t, dbfixtures.InsertProblem(f.ctx, f.pool, dbfixtures.ProblemSpec{ID: otherProblem, OrganizationID: f.org, Owner: f.users[0], Title: "Other"}))
+	pack, err := dbfixtures.InsertPackage(f.ctx, f.pool, otherProblem, f.org, time.Time{})
+	require.NoError(t, err)
+	require.NoError(t, repo.CreateContestProblem(f.ctx, contestsmodel.ContestProblemCreation{ContestId: f.contest, ProblemId: otherProblem, PackageId: pack}))
+	end := f.start.Add(3 * time.Hour)
+	require.NoError(t, dbfixtures.CreateContest(f.ctx, f.pool, contestsmodel.CreateContestParams{ID: otherContest, OrganizationID: f.org, Title: "Other", Login: uuid.New().String(), Visibility: contestsmodel.ContestVisibilityPublic, StartTime: &f.start, EndTime: &end}, f.users[0]))
+	require.NoError(t, repo.CreateContestProblem(f.ctx, contestsmodel.ContestProblemCreation{ContestId: otherContest, ProblemId: f.problem, PackageId: f.pack}))
+	require.NoError(t, repo.CreateContestMember(f.ctx, &contestsmodel.CreateContestMemberParams{ContestId: otherContest, UserId: f.users[1], Role: accessmodel.ContestParticipant}))
+	uc := f.submissionUC(postgres.NewSubmissionTransactions(f.pool))
+	submit := func(user int, contest, problem uuid.UUID, language string) {
+		t.Helper()
+		_, err := uc.CreateSubmission(f.userContext(user), &submissionsmodel.SubmissionCreation{ContestId: contest, ProblemId: problem, UserId: f.users[user], Language: language, Solution: "print(1)"})
+		require.NoError(t, err)
+	}
+	submit(1, f.contest, f.problem, "python3")
+	submit(2, f.contest, f.problem, "python3")
+	submit(1, f.contest, f.problem, "cpp17")
+	submit(1, f.contest, otherProblem, "python3")
+	submit(1, otherContest, f.problem, "python3")
 }

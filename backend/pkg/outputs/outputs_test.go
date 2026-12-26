@@ -44,16 +44,16 @@ func unpack(t *testing.T, archive []byte) map[string]string {
 
 func TestPackNamesOutputsByTest(t *testing.T) {
 	archive := zipOf(t, map[string]string{"out/03.out": "three", "__MACOSX/out/._03.out": "junk", "out/": "", ".DS_Store": "junk"})
-	packed, sum, err := Pack([]File{
+	packed, err := Pack([]File{
 		{Name: "output_001.txt", Data: strings.NewReader("one")},
 		{Name: "answers.ZIP", Data: bytes.NewReader(archive)},
 		{Name: "test.2", Data: strings.NewReader("two")},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"1": "one", "2": "two", "3": "three"}, unpack(t, packed))
-	again, sum2, err := Pack([]File{{Name: "2", Data: strings.NewReader("two")}, {Name: "3.out", Data: strings.NewReader("three")}, {Name: "1.out", Data: strings.NewReader("one")}})
+	assert.Equal(t, map[string]string{"1": "one", "2": "two", "3": "three"}, unpack(t, packed.Data))
+	again, err := Pack([]File{{Name: "2", Data: strings.NewReader("two")}, {Name: "3.out", Data: strings.NewReader("three")}, {Name: "1.out", Data: strings.NewReader("one")}})
 	require.NoError(t, err)
-	assert.Equal(t, sum, sum2, "the archive must not depend on how outputs were given")
+	assert.Equal(t, packed.ContentHash, again.ContentHash, "the archive must not depend on how outputs were given")
 	assert.Equal(t, packed, again)
 }
 
@@ -76,7 +76,7 @@ func TestPackRejects(t *testing.T) {
 		"too large": {{Name: "1.out", Data: bytes.NewReader(make([]byte, MaxFileBytes+1))}},
 		"too many":  {{Name: "many.zip", Data: bytes.NewReader(manyEntries(t))}},
 	} {
-		_, _, err := Pack(files)
+		_, err := Pack(files)
 		var e *pkg.Error
 		assert.ErrorAs(t, err, &e, name)
 	}
