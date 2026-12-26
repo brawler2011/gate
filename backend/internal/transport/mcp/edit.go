@@ -34,7 +34,7 @@ func (s Services) workshop(server *sdk.Server) {
 	tool(server, problemsWrite, "get_problem_file", "Read one source, statement section, file or object as text (up to 32 KiB).", s.file)
 	tool(server, problemsWrite, "preview_statement", "Render the saved statement and report HTML sections and sample counts.", s.preview)
 	edit[meta](s, server, "update_problem_meta", "Patch problem metadata. Points grading derives max_score from the testset.")
-	edit[statementEdit](s, server, "upsert_statement", "Patch LaTeX sections for one statement language. Empty strings clear sections.")
+	edit[statementEdit](s, server, "upsert_statement", "Patch LaTeX (not Markdown) sections for one statement language. Empty strings clear sections. Limits and samples render from metadata/tests.")
 	edit[checker](s, server, "set_checker", "Set a syslib standard checker or supply language and custom source.")
 	edit[validator](s, server, "upsert_validator", "Replace validator source by name. Empty groups apply to all tests.")
 	edit[program](s, server, "upsert_generator", "Create or replace a named test generator.")

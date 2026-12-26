@@ -1,3 +1,9 @@
+-- name: FindDuplicateSubmission :one
+SELECT id FROM submissions
+WHERE contest_id = @contest_id::uuid AND owner_id = @owner_id::uuid
+  AND problem_id = @problem_id::uuid AND language = @language
+  AND content_hash = @content_hash;
+
 -- name: CreateSubmission :one
 WITH inserted AS (
   INSERT INTO submissions (
@@ -7,6 +13,7 @@ WITH inserted AS (
       owner_id,
       kind,
       source,
+      content_hash,
       language,
       penalty,
       state,
@@ -21,6 +28,7 @@ WITH inserted AS (
       @owner_id::uuid,
       @kind::submission_kind,
       @source,
+      @content_hash,
       @language,
       @penalty,
       COALESCE(sqlc.narg('state')::integer, 1),

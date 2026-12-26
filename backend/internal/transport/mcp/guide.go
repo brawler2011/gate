@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/brawler2011/gate/docs/gfmt"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -18,8 +19,9 @@ var guide string
 var createPrompt string
 
 func guidance(server *sdk.Server) {
+	fullGuide := strings.TrimSpace(guide) + "\n\n" + strings.TrimSpace(gfmt.Authoring)
 	server.AddResource(&sdk.Resource{URI: guideURI, Name: "Gate workshop guide", MIMEType: "text/markdown"}, func(context.Context, *sdk.ReadResourceRequest) (*sdk.ReadResourceResult, error) {
-		return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: guideURI, MIMEType: "text/markdown", Text: guide}}}, nil
+		return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: guideURI, MIMEType: "text/markdown", Text: fullGuide}}}, nil
 	})
 	server.AddPrompt(&sdk.Prompt{Name: "create_problem_from_idea", Description: "Turn a teacher's idea into a tested Gate problem.", Arguments: []*sdk.PromptArgument{
 		{Name: "idea", Required: true}, {Name: "language"}, {Name: "difficulty"}, {Name: "org"},

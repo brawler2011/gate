@@ -5294,6 +5294,7 @@ components:
         - clarifications_disabled
         - drafts_disabled
         - scoreboard_frozen
+        - duplicate_submission
         - limit_reached
         - unknown_language
         - language_not_allowed

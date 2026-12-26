@@ -51,7 +51,10 @@ export const getContestTimerState = (
   }
 
   const startMs = parseTimestamp(startTime);
-  if (startMs !== null && startMs > now) {
+  if (startMs === null) {
+    return null;
+  }
+  if (startMs > now) {
     return {kind: "upcoming", remainingMs: startMs - now, targetTime: startTime!};
   }
 

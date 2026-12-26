@@ -121,6 +121,10 @@ const texts: Record<ErrorCode, string | ((params: Params) => string)> = {
   clarifications_disabled: "Вопросы жюри в этом контесте отключены",
   drafts_disabled: "Черновики в этом контесте отключены",
   scoreboard_frozen: "Фильтр по результатам недоступен во время заморозки",
+  duplicate_submission: (params) => {
+    const id = text(params, "submission_id");
+    return id ? `Дубликат посылки #${id.slice(0, 8)}` : "Дубликат посылки";
+  },
   limit_reached: limitText,
   unknown_language: languageText("Неизвестный язык"),
   language_not_allowed: languageText("Язык не разрешён в этом контесте"),

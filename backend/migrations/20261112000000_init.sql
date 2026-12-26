@@ -909,6 +909,8 @@ CREATE TABLE submissions (
     pretests boolean DEFAULT false NOT NULL,
     -- SHA-256 of the archive of an output-only submission's outputs, which replaces its source.
     outputs text,
+    content_hash text NOT NULL,
+    CONSTRAINT submissions_content_hash_check CHECK ((content_hash ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT submissions_outputs_check CHECK ((outputs ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT submissions_pkey PRIMARY KEY (id),
     CONSTRAINT submissions_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE SET NULL,
@@ -918,6 +920,7 @@ CREATE TABLE submissions (
 );
 CREATE INDEX submissions_contest_problem_idx ON submissions USING btree (contest_id, problem_id);
 CREATE INDEX submissions_created_at_idx ON submissions USING btree (created_at DESC, id DESC);
+CREATE UNIQUE INDEX submissions_duplicate_idx ON submissions USING btree (contest_id, owner_id, problem_id, language, content_hash) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL) AND (problem_id IS NOT NULL));
 CREATE INDEX submissions_owner_id_idx ON submissions USING btree (owner_id);
 CREATE INDEX submissions_problem_id_idx ON submissions USING btree (problem_id);
 CREATE INDEX submissions_scoreboard_idx ON submissions USING btree (contest_id, kind, owner_id, problem_id, created_at, id) INCLUDE (state, score, package_id, pretests, subtask_scores) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL));

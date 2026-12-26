@@ -38,8 +38,8 @@ func (s *IntegrationTestSuite) TestVirtualContest() {
 	s.Require().NoError(s.contestsRepo.CreateContestMember(s.ctx, &contestsmodel.CreateContestMemberParams{
 		ContestId: contestID, UserId: participant.Id, Role: accessmodel.ContestParticipant}))
 	// The participant solved the problem half an hour into the official contest.
-	_, err = s.dbPool.Exec(s.ctx, `INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,language,state,created_at)
-		VALUES ($1,$2,$3,'contest','print(1)','python3',200,$4)`, contestID, participant.Id, problem.ID, start.Add(30*time.Minute))
+	_, err = s.dbPool.Exec(s.ctx, `INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,content_hash,language,state,created_at)
+		VALUES ($1,$2,$3,'contest','print(1)',encode(sha256('print(1)'), 'hex'),'python3',200,$4)`, contestID, participant.Id, problem.ID, start.Add(30*time.Minute))
 	s.Require().NoError(err)
 
 	as := func(user uuid.UUID) context.Context { return withTestUser(s.ctx, user) }
@@ -118,8 +118,8 @@ func (s *IntegrationTestSuite) TestVirtualContest() {
 	second := s.createUser("second_virtual", accessmodel.UserRoleUser)
 	s.Require().NoError(s.contestsRepo.CreateContestMember(s.ctx, &contestsmodel.CreateContestMemberParams{
 		ContestId: contestID, UserId: second.Id, Role: accessmodel.ContestParticipant}))
-	_, err = s.dbPool.Exec(s.ctx, `INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,language,state,created_at)
-		VALUES ($1,$2,$3,'contest','print(1)','python3',200,$4)`, contestID, second.Id, problem.ID, time.Now())
+	_, err = s.dbPool.Exec(s.ctx, `INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,content_hash,language,state,created_at)
+		VALUES ($1,$2,$3,'contest','print(1)',encode(sha256('print(1)'), 'hex'),'python3',200,$4)`, contestID, second.Id, problem.ID, time.Now())
 	s.Require().NoError(err)
 	for _, virtual := range []bool{false, true} {
 		s.Zero(board(watcher.Id, virtual)[second.Id].ProblemsSolved, "virtual=%v", virtual)

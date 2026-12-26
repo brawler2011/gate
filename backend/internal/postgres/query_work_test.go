@@ -149,7 +149,9 @@ func workScenarios(pool *pgxpool.Pool, f submissionBenchFixture) []workScenario 
 	filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, Page: 1, PageSize: 50, Order: &order}
 	return []workScenario{
 		{name: "Submissions/Create", write: true, run: func(ctx context.Context, tx pgx.Tx) error {
-			id, err := submissions.WithTx(tx).CreateSubmission(ctx, &creation)
+			input := creation
+			input.Solution += "# " + uuid.New().String()
+			id, err := submissions.WithTx(tx).CreateSubmission(ctx, &input)
 			if err == nil && id == uuid.Nil() {
 				err = errors.New("create returned nil ID")
 			}

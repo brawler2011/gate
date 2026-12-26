@@ -72,15 +72,21 @@ type draftTestStore struct {
 // runningContests treats every id as a public, running contest anyone may enter.
 type runningContests struct {
 	accesstest.Loader
-	noDrafts bool
+	noDrafts  bool
+	unstarted bool
 }
 
 func (c runningContests) ContestFacts(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]access.ContestFacts, error) {
 	facts := map[uuid.UUID]access.ContestFacts{}
+	now := time.Now()
+	start := now.Add(-time.Hour)
 	for _, id := range ids {
 		settings := contestsmodel.ContestSettings{JoinPolicy: accessmodel.JoinOpen, EnableDrafts: !c.noDrafts}
 		contest := contestsmodel.Contest{ID: id, Visibility: contestsmodel.ContestVisibilityPublic, Settings: settings}
-		facts[id] = access.ContestFacts{Contest: contest, Now: time.Now()}
+		if !c.unstarted {
+			contest.StartTime = &start
+		}
+		facts[id] = access.ContestFacts{Contest: contest, Now: now}
 	}
 	return facts, nil
 }
@@ -121,6 +127,26 @@ func TestDisabledDraftsRejectEveryoneAndStayStored(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Drafts, 1)
 	require.Equal(t, id, list.Drafts[0].ID)
+}
+
+func TestUnstartedContestRejectsParticipantDrafts(t *testing.T) {
+	repo := newMockDraftsRepo()
+	author, contest := uuid.New(), uuid.New()
+	id, err := repo.CreateDraft(context.Background(), author, &contestsmodel.ContestDraftCreation{ContestID: contest, Code: "kept"})
+	require.NoError(t, err)
+	store := draftTestStore{mockDraftsRepo: repo, runningContests: runningContests{unstarted: true}}
+	uc := NewDraftsUseCase(testTransactions[DraftTxStore]{store}, repo, store)
+
+	participantCtx := accessmodel.WithUser(context.Background(), accessmodel.User{Id: author, Role: accessmodel.UserRoleUser})
+	_, err = uc.ListDrafts(participantCtx, contestsmodel.ContestDraftsFilter{ContestID: contest})
+	require.ErrorIs(t, err, pkg.ErrContestNotStarted)
+	_, err = uc.CreateDraft(participantCtx, &contestsmodel.ContestDraftCreation{ContestID: contest, Code: "new"})
+	require.ErrorIs(t, err, pkg.ErrContestNotStarted)
+	require.ErrorIs(t, uc.DeleteDraft(participantCtx, contest, id), pkg.ErrContestNotStarted)
+
+	adminCtx := accessmodel.WithUser(context.Background(), accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleAdmin})
+	_, err = uc.CreateDraft(adminCtx, &contestsmodel.ContestDraftCreation{ContestID: contest, Code: "admin"})
+	require.NoError(t, err)
 }
 
 func (draftTestStore) LockDraftOwner(context.Context, uuid.UUID, uuid.UUID) error { return nil }

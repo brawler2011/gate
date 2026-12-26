@@ -59,6 +59,7 @@ var (
 // Specific codes; each must also be listed in the OpenAPI ErrorCode enum.
 var (
 	// A serializable transaction lost a race; the caller may retry with a fresh precheck.
+	ErrDuplicateSubmission    = NewCode("duplicate_submission", CodeConflict)
 	ErrConcurrentUpdate       = NewCode("concurrent_update", CodeConflict)
 	ErrInUse                  = NewCode("in_use", CodeConflict)
 	ErrAlreadyMember          = NewCode("already_member", CodeConflict)

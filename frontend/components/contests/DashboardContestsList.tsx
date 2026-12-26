@@ -46,10 +46,17 @@ export const DashboardContestsList = ({contests}: DashboardContestsListProps): R
     <Stack gap="sm">
       {contests.map((contest) => {
         const timer = getContestTimerState(contest.start_time, contest.end_time, null, now);
+        const startMs = contest.start_time ? Date.parse(contest.start_time) : null;
+        const started = startMs !== null && Number.isFinite(startMs) && startMs <= now;
         const endMs = contest.end_time ? Date.parse(contest.end_time) : null;
         const ended = endMs !== null && Number.isFinite(endMs) && endMs <= now;
-        const color = getContestPhaseColor(timer, ended);
-        let statusLabel = ended ? "Завершён" : "Идёт";
+        const color = getContestPhaseColor(timer, ended || !started);
+        let statusLabel = "Не начался";
+        if (ended) {
+          statusLabel = "Завершён";
+        } else if (started) {
+          statusLabel = "Идёт";
+        }
         if (timer) {
           statusLabel = `${timer.kind === "upcoming" ? "Через" : "Идёт ·"} ${formatRemaining(timer.remainingMs)}`;
         }

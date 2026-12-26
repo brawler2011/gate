@@ -82,6 +82,8 @@ func (a ContestAccess) Submit() (submissionsmodel.Kind, error) {
 		return submissionsmodel.KindContest, nil
 	case s.finished && s.view && !a.Actor.IsGuest() && !a.Facts.Contest.Settings.EnableUpsolving:
 		return "", pkg.Wrap(pkg.ErrContestEnded, nil, "upsolving is disabled for this contest")
+	case !s.started && !s.finished && s.participant:
+		return "", pkg.Wrap(pkg.ErrContestNotStarted, nil, "contest has not started yet")
 	}
 	return "", decide(a.Actor, false, s.view)
 }

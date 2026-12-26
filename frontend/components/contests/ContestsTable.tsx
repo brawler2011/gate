@@ -83,6 +83,28 @@ export const ContestsTable = ({contests}: ContestsTableProps): ReactNode => {
       );
     }
 
+    const startMs = contest.start_time ? Date.parse(contest.start_time) : null;
+    if (startMs === null || !Number.isFinite(startMs)) {
+      return (
+        <Text
+          className={classes.metaCell}
+          style={{display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap"}}
+        >
+          <Box
+            component="span"
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              backgroundColor: "var(--gate-text-muted)",
+              flexShrink: 0,
+            }}
+          />
+          Не начался
+        </Text>
+      );
+    }
+
     return (
       <Text
         className={classes.metaCell}

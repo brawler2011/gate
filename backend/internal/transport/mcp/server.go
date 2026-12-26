@@ -61,7 +61,9 @@ type Services struct {
 // NewHandler runs behind middleware.APIKeyOnly. Stateless requests keep each
 // operation bound to the credentials and permissions of its own HTTP request.
 func NewHandler(s Services) http.Handler {
-	server := sdk.NewServer(&sdk.Implementation{Name: "gate", Version: "1"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "gate", Version: "1"}, &sdk.ServerOptions{
+		Instructions: "Read " + guideURI + " before authoring or editing problems.",
+	})
 	s.catalog(server)
 	s.workshop(server)
 	s.builds(server)

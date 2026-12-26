@@ -144,7 +144,7 @@ describe("Team profile through the production page", () => {
     for (const name of ["Active", "Past", "Upcoming", "Unscheduled"]) {
       expect(view.getByRole("link", {name}).getAttribute("href")).toBe(`/school/${name}`);
     }
-    for (const status of ["Идёт", "Завершён", "Предстоящий", "Без расписания"]) {
+    for (const status of ["Идёт", "Завершён", "Предстоящий", "Не начался"]) {
       expect(view.getByText(status)).toBeTruthy();
     }
   });

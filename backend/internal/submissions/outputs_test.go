@@ -62,6 +62,10 @@ func (f *outputFixture) GetContestUserProblemBlock(context.Context, uuid.UUID, u
 	return nil, nil
 }
 
+func (*outputFixture) FindDuplicateSubmission(context.Context, *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
+	return uuid.Nil(), pkg.ErrNotFound
+}
+
 func (f *outputFixture) CreateSubmission(_ context.Context, input *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	f.writes++
 	f.saved = *input
@@ -98,11 +102,15 @@ func TestCreateOutputsSubmission(t *testing.T) {
 	const sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	submit := func(f *outputFixture) error {
 		uc := NewSubmissionsUseCase(nil, f, f, f, OutputsStore{Store: f})
-		_, err := uc.CreateOutputsSubmission(ctx, &input, []byte("archive"), sha)
+		_, err := uc.CreateOutputsSubmission(ctx, &input, outputs.Archive{Data: []byte("archive"), SHA256: sha, ContentHash: "canonical"})
 		return err
 	}
 	fixture := func() *outputFixture {
-		return &outputFixture{facts: access.ContestFacts{Role: accessmodel.ContestParticipant}, problem: contestsmodel.ContestProblem{Type: "output-only"}}
+		start := time.Time{}
+		return &outputFixture{
+			facts:   access.ContestFacts{Contest: contestsmodel.Contest{StartTime: &start}, Role: accessmodel.ContestParticipant},
+			problem: contestsmodel.ContestProblem{Type: "output-only"},
+		}
 	}
 	t.Run("retry", func(t *testing.T) {
 		f := fixture()
@@ -110,6 +118,7 @@ func TestCreateOutputsSubmission(t *testing.T) {
 		require.Equal(t, 2, f.writes)
 		require.Equal(t, []string{outputs.Key(sha)}, f.uploads)
 		require.False(t, f.uploadedInTx)
+		require.Equal(t, "canonical", f.saved.ContentHash)
 		require.Equal(t, new(sha), f.saved.Outputs)
 		require.Equal(t, submissionsmodel.OutputsLanguage, f.saved.Language)
 	})
