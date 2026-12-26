@@ -76,6 +76,17 @@ func (uc *OrganizationsUseCase) CreateOrganization(ctx context.Context, input *o
 	return org, nil
 }
 
+func (uc *OrganizationsUseCase) GetOrganizationByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.Organization, error) {
+	org, err := uc.repo.GetOrganizationByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationView); err != nil {
+		return nil, err
+	}
+	return org, nil
+}
+
 func (uc *OrganizationsUseCase) GetOrganizationByLogin(ctx context.Context, login string) (*organizationsmodel.Organization, error) {
 	org, err := uc.repo.GetOrganizationByLogin(ctx, login)
 	if err != nil {

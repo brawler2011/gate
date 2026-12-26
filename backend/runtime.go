@@ -496,7 +496,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	apiHandler := authenticate(rateLimit(apiServer))
 	mcpHandler := mcp.NewHandler(mcp.Services{
 		Drafts: draftUC, Problems: problemsUC, Organizations: orgsUC, Contests: contestsUC, Details: contestDetails,
-		Languages: languages, Quotas: problemPolicy.Draft, RequestBytes: int64(problemPolicy.RequestBytes),
+		Languages: languages, Quotas: problemPolicy.Draft, RequestBytes: int64(problemPolicy.RequestBytes), AppBaseURL: cfg.Email.AppBaseURL,
 	})
 	publicMux.Handle("/mcp", middleware.APIKeyOnly(apiKeysUC, onError, rateLimit(mcpHandler)))
 

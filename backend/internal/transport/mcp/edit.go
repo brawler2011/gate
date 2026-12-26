@@ -32,34 +32,67 @@ func (t target) load(ctx context.Context, s Services) (model.Draft, error) {
 func (s Services) workshop(server *sdk.Server) {
 	tool(server, problemsWrite, "get_problem_draft", "Inspect draft metadata, component inventory and testset without source or file contents.", s.draft)
 	tool(server, problemsWrite, "get_problem_file", "Read one source, statement section, file or object as text (up to 32 KiB).", s.file)
-	tool(server, problemsWrite, "preview_statement", "Render the saved statement and report HTML sections and sample counts.", s.preview)
-	edit[meta](s, server, "update_problem_meta", "Patch problem metadata. Points grading derives max_score from the testset.")
-	edit[statementEdit](s, server, "upsert_statement", "Patch LaTeX (not Markdown) sections for one statement language. Empty strings clear sections. Limits and samples render from metadata/tests.")
-	edit[checker](s, server, "set_checker", "Set a syslib standard checker or supply language and custom source.")
-	edit[validator](s, server, "upsert_validator", "Replace validator source by name. Empty groups apply to all tests.")
-	edit[program](s, server, "upsert_generator", "Create or replace a named test generator.")
-	edit[solution](s, server, "upsert_solution", "Set solution source and expectations by name. main supplies generated answers.")
-	edit[library](s, server, "set_library_file", "Set header content or select auto_update for a system header such as testlib.h.")
+	tool(server, problemsWrite, "preview_statement", "Validate and render the saved statement. Returns rendered section names and sample counts; set include_html=true for HTML.", s.preview)
+	tool(server, problemsWrite, "update_problem_draft", "Atomically patch problem metadata, LaTeX (not Markdown) statements, checker, validators, generators, solutions and library headers in one revision.", s.updateDraft)
 	tool(server, problemsWrite, "upload_problem_file", "Upload a named statement asset with exactly one of text or base64.", s.upload)
-	tool(server, problemsWrite, "update_testset", "Upsert one group or test by ordinal per call. Supply manual input or generator steps. Answers default to the main solution.", s.testset)
+	tool(server, problemsWrite, "update_testset", "Upsert one group or a batch of tests by ordinal. Supply manual input or generator steps. Answers default to the main solution.", s.testset)
 }
 
-type change interface {
-	load(context.Context, Services) (model.Draft, error)
-	apply(Services, *model.Draft) error
+type draftPatch struct {
+	target
+	Meta       *metaPatch      `json:"meta,omitempty" jsonschema:"Patch problem metadata. Points grading derives max_score from the testset."`
+	Statements []statementEdit `json:"statements,omitempty" jsonschema:"Patch LaTeX (not Markdown) sections per language. Empty strings clear sections. Limits and samples render from metadata/tests."`
+	Checker    *checkerEdit    `json:"checker,omitempty" jsonschema:"Set a syslib standard checker or supply language and custom source."`
+	Validators []validatorEdit `json:"validators,omitempty" jsonschema:"Upsert validator source by name. Empty groups apply to all tests."`
+	Generators []programEdit   `json:"generators,omitempty" jsonschema:"Upsert named test generators."`
+	Solutions  []solutionEdit  `json:"solutions,omitempty" jsonschema:"Upsert solution source and expectations by name. Role 'main' supplies generated answers."`
+	Library    []libraryEdit   `json:"library,omitempty" jsonschema:"Set header content or auto_update=true for a system header such as testlib.h."`
 }
 
-func edit[T change](s Services, server *sdk.Server, name, description string) {
-	tool(server, problemsWrite, name, description, func(ctx context.Context, in T) (result, error) {
-		d, err := in.load(ctx, s)
-		if err != nil {
+func (s Services) updateDraft(ctx context.Context, in draftPatch) (result, error) {
+	if in.Meta == nil && len(in.Statements) == 0 && in.Checker == nil && len(in.Validators) == 0 && len(in.Generators) == 0 && len(in.Solutions) == 0 && len(in.Library) == 0 {
+		return nil, invalid("supply at least one draft change")
+	}
+	d, err := in.load(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	if in.Meta != nil {
+		if err = in.Meta.apply(&d); err != nil {
 			return nil, err
 		}
-		if err = in.apply(s, &d); err != nil {
+	}
+	for _, st := range in.Statements {
+		if err = st.apply(&d); err != nil {
 			return nil, err
 		}
-		return s.save(ctx, d)
-	})
+	}
+	if in.Checker != nil {
+		if err = in.Checker.apply(s, &d); err != nil {
+			return nil, err
+		}
+	}
+	for _, lib := range in.Library {
+		if err = lib.apply(&d); err != nil {
+			return nil, err
+		}
+	}
+	for _, v := range in.Validators {
+		if err = v.apply(s, &d); err != nil {
+			return nil, err
+		}
+	}
+	for _, g := range in.Generators {
+		if err = g.apply(s, &d); err != nil {
+			return nil, err
+		}
+	}
+	for _, sol := range in.Solutions {
+		if err = sol.apply(s, &d); err != nil {
+			return nil, err
+		}
+	}
+	return s.save(ctx, d)
 }
 
 func (s Services) save(ctx context.Context, d model.Draft) (result, error) {
@@ -76,27 +109,26 @@ func set[T any](dst *T, value *T) {
 	}
 }
 
-type meta struct {
-	Tags       *[]string    `json:"tags,omitempty"`
-	Difficulty *int         `json:"difficulty,omitempty" jsonschema:"100..3500 by 100 or 0 to clear"`
-	Origin     *spec.Origin `json:"origin,omitempty"`
-	target
-	Title     *string        `json:"title,omitempty"`
-	Type      *string        `json:"type,omitempty"`
-	Grading   *string        `json:"grading,omitempty"`
-	Memory    *int           `json:"memory_limit_mb,omitempty"`
-	Time      *int           `json:"time_limit_ms,omitempty"`
-	Rule      *spec.TimeRule `json:"time_rule,omitempty"`
-	Derive    bool           `json:"derive_time_limit,omitempty"`
-	Processes *int           `json:"processes,omitempty"`
-	Passes    *int           `json:"passes,omitempty"`
-	Input     *string        `json:"input_file,omitempty"`
-	Output    *string        `json:"output_file,omitempty"`
-	Either    *bool          `json:"either_streams,omitempty"`
+type metaPatch struct {
+	Tags       *[]string      `json:"tags,omitempty"`
+	Difficulty *int           `json:"difficulty,omitempty" jsonschema:"100..3500 by 100 or 0 to clear"`
+	Origin     *spec.Origin   `json:"origin,omitempty"`
+	Title      *string        `json:"title,omitempty"`
+	Type       *string        `json:"type,omitempty"`
+	Grading    *string        `json:"grading,omitempty"`
+	Memory     *int           `json:"memory_limit_mb,omitempty"`
+	Time       *int           `json:"time_limit_ms,omitempty"`
+	Rule       *spec.TimeRule `json:"time_rule,omitempty"`
+	Derive     bool           `json:"derive_time_limit,omitempty"`
+	Processes  *int           `json:"processes,omitempty"`
+	Passes     *int           `json:"passes,omitempty"`
+	Input      *string        `json:"input_file,omitempty"`
+	Output     *string        `json:"output_file,omitempty"`
+	Either     *bool          `json:"either_streams,omitempty"`
 }
 
-func (in meta) apply(_ Services, d *model.Draft) error {
-	if in == (meta{target: in.target}) {
+func (in metaPatch) apply(d *model.Draft) error {
+	if in == (metaPatch{}) {
 		return invalid("supply at least one metadata field")
 	}
 	if in.Derive && in.Time != nil {
@@ -136,7 +168,6 @@ func (in meta) apply(_ Services, d *model.Draft) error {
 }
 
 type statementEdit struct {
-	target
 	Language    string  `json:"language"`
 	Title       *string `json:"title,omitempty"`
 	Legend      *string `json:"legend,omitempty"`
@@ -149,8 +180,8 @@ type statementEdit struct {
 	PDF         *string `json:"pdf,omitempty"`
 }
 
-func (in statementEdit) apply(_ Services, d *model.Draft) error {
-	if in == (statementEdit{target: in.target, Language: in.Language}) {
+func (in statementEdit) apply(d *model.Draft) error {
+	if in == (statementEdit{Language: in.Language}) {
 		return invalid("supply a statement title or section")
 	}
 	st := d.Statement(in.Language)
@@ -170,14 +201,13 @@ func (in statementEdit) apply(_ Services, d *model.Draft) error {
 	return nil
 }
 
-type checker struct {
-	target
+type checkerEdit struct {
 	Standard string `json:"standard,omitempty"`
 	Source   string `json:"source,omitempty"`
 	Language string `json:"language,omitempty"`
 }
 
-func (in checker) apply(s Services, d *model.Draft) error {
+func (in checkerEdit) apply(s Services, d *model.Draft) error {
 	if (in.Standard == "") == (in.Source == "") {
 		return invalid("supply either standard or custom source")
 	}
@@ -192,8 +222,7 @@ func (in checker) apply(s Services, d *model.Draft) error {
 	return nil
 }
 
-type program struct {
-	target
+type programEdit struct {
 	Name     string `json:"name"`
 	Language string `json:"language"`
 	Source   string `json:"source"`
@@ -201,7 +230,7 @@ type program struct {
 
 // normalizedName strips a redundant language extension (e.g. "main.cpp" -> "main")
 // so exported gfmt paths do not end up with doubled extensions like main.cpp.cpp.
-func (in program) normalizedName(s Services) string {
+func (in programEdit) normalizedName(s Services) string {
 	name := in.Name
 	if s.Languages == nil || in.Language == "" {
 		return name
@@ -220,7 +249,7 @@ func (in program) normalizedName(s Services) string {
 	return name
 }
 
-func (in program) write(name string, p *model.DraftNamedProgram) error {
+func (in programEdit) write(name string, p *model.DraftNamedProgram) error {
 	if strings.TrimSpace(in.Source) == "" {
 		return invalid("provide nonempty program source")
 	}
@@ -228,7 +257,7 @@ func (in program) write(name string, p *model.DraftNamedProgram) error {
 	return nil
 }
 
-func (in program) apply(s Services, d *model.Draft) error {
+func (in programEdit) apply(s Services, d *model.Draft) error {
 	name := in.normalizedName(s)
 	p := d.Generator(name)
 	if p == nil {
@@ -238,14 +267,14 @@ func (in program) apply(s Services, d *model.Draft) error {
 	return in.write(name, p)
 }
 
-type validator struct {
-	program
+type validatorEdit struct {
+	programEdit
 	Groups  []uuid.UUID `json:"groups,omitempty"`
 	Adapter *string     `json:"adapter,omitempty"`
 	Args    []string    `json:"args,omitempty"`
 }
 
-func (in validator) apply(s Services, d *model.Draft) error {
+func (in validatorEdit) apply(s Services, d *model.Draft) error {
 	name := in.normalizedName(s)
 	i := 0
 	for i < len(d.Validators) && d.Validators[i].Name != name {
@@ -268,14 +297,14 @@ func (in validator) apply(s Services, d *model.Draft) error {
 	return nil
 }
 
-type solution struct {
-	program
+type solutionEdit struct {
+	programEdit
 	Role     string        `json:"role,omitempty" jsonschema:"main, accepted, wa, tl or another verdict"`
 	Verdicts []string      `json:"verdicts,omitempty" jsonschema:"Explicit expectations. Empty excludes this solution from builds."`
 	Points   *points.Value `json:"points,omitempty"`
 }
 
-func (in solution) apply(s Services, d *model.Draft) error {
+func (in solutionEdit) apply(s Services, d *model.Draft) error {
 	name := in.normalizedName(s)
 	p := d.Solution(name)
 	if p == nil {
@@ -311,14 +340,13 @@ func (in solution) apply(s Services, d *model.Draft) error {
 	return nil
 }
 
-type library struct {
-	target
+type libraryEdit struct {
 	Name    string  `json:"name"`
 	Content *string `json:"content,omitempty"`
 	Auto    bool    `json:"auto_update,omitempty"`
 }
 
-func (in library) apply(_ Services, d *model.Draft) error {
+func (in libraryEdit) apply(d *model.Draft) error {
 	if in.Auto == (in.Content != nil) {
 		return invalid("supply content or set auto_update to true")
 	}

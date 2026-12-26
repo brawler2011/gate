@@ -37,21 +37,10 @@ type testEdit struct {
 func (s Services) testset(ctx context.Context, in struct {
 	target
 	Group *groupEdit `json:"group,omitempty"`
-	Test  *testEdit  `json:"test,omitempty"`
 	Tests []testEdit `json:"tests,omitempty" jsonschema:"Batch of tests to add or update in order"`
 }) (result, error) {
-	modes := 0
-	if in.Group != nil {
-		modes++
-	}
-	if in.Test != nil {
-		modes++
-	}
-	if len(in.Tests) > 0 {
-		modes++
-	}
-	if modes != 1 {
-		return nil, invalid("provide exactly one of group, test or tests")
+	if (in.Group != nil) == (len(in.Tests) > 0) {
+		return nil, invalid("provide either group or non-empty tests")
 	}
 	d, err := in.load(ctx, s)
 	if err != nil {
@@ -59,9 +48,6 @@ func (s Services) testset(ctx context.Context, in struct {
 	}
 	if in.Group != nil {
 		return s.group(ctx, d, *in.Group)
-	}
-	if in.Test != nil {
-		return s.tests(ctx, d, []testEdit{*in.Test})
 	}
 	return s.tests(ctx, d, in.Tests)
 }

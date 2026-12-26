@@ -19,6 +19,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/contests"
 	cm "github.com/brawler2011/gate/backend/internal/contests/model"
 	identity "github.com/brawler2011/gate/backend/internal/identity/model"
+	org "github.com/brawler2011/gate/backend/internal/organizations/model"
 	"github.com/brawler2011/gate/backend/internal/problems"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
@@ -31,6 +32,7 @@ import (
 type fixture struct {
 	Drafts
 	user     uuid.UUID
+	org      org.Organization
 	draft    model.Draft
 	buildID  uuid.UUID
 	polls    int
@@ -145,8 +147,39 @@ func (f *fixture) GetBuild(_ context.Context, id, bid uuid.UUID) (model.ProblemB
 	return b, nil
 }
 
+func (f *fixture) CreateProblem(_ context.Context, in *model.CreateProblemInput) (uuid.UUID, error) {
+	return f.draft.ProblemID, nil
+}
+
+func (f *fixture) PreviewStatement(_ context.Context, _ uuid.UUID, st model.DraftStatement) (model.StatementPreview, error) {
+	html := map[string]string{}
+	if st.Legend != "" {
+		html["legend"] = "<p>" + st.Legend + "</p>"
+	}
+	if st.Notes != "" {
+		html["notes"] = "<p>" + st.Notes + "</p>"
+	}
+	return model.StatementPreview{
+		HTML:           html,
+		Samples:        []model.Sample{{Input: "1\n", Output: "2\n"}},
+		PendingSamples: 1,
+	}, nil
+}
+
+func (f *fixture) ListOrganizations(context.Context, *org.OrganizationFilter) (*org.OrganizationList, error) {
+	return &org.OrganizationList{Organizations: []org.Organization{f.org}}, nil
+}
+
+func (f *fixture) GetOrganizationByID(_ context.Context, id uuid.UUID) (*org.Organization, error) {
+	if id != f.org.ID {
+		return nil, pkg.ErrNotFound
+	}
+	o := f.org
+	return &o, nil
+}
+
 func (f *fixture) CreateContest(_ context.Context, in *cm.CreateContestInput) (uuid.UUID, string, error) {
-	f.contest = cm.Contest{ID: uuid.New(), Login: in.Login, OrganizationLogin: "org", Title: in.Title, Visibility: in.Visibility}
+	f.contest = cm.Contest{ID: uuid.New(), Login: in.Login, OrganizationID: in.OrganizationID, OrganizationLogin: f.org.Login, Title: in.Title, Visibility: in.Visibility}
 	return f.contest.ID, in.Login, nil
 }
 
@@ -181,17 +214,26 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return res, nil
 }
 
-func endpoint(t *testing.T) (string, uuid.UUID) {
+func endpoint(t *testing.T) (string, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	id := uuid.New()
-	f := &fixture{user: uuid.New(), draft: model.Draft{ProblemID: id, Revision: 1, Type: "standard", Grading: "pass-fail", Title: "Original", TimeLimitMs: new(1000), MemoryLimitMb: 256}}
+	orgID := uuid.New()
+	f := &fixture{
+		user:  uuid.New(),
+		org:   org.Organization{ID: orgID, Login: "acme", Name: "Acme"},
+		draft: model.Draft{ProblemID: id, Revision: 1, Type: "standard", Grading: "pass-fail", Title: "Original", TimeLimitMs: new(1000), MemoryLimitMb: 256},
+	}
 	f.draft.Normalize()
-	h := NewHandler(Services{Drafts: f, Problems: f, Contests: f, Details: f, Quotas: quotas, RequestBytes: 2 << 20, Languages: &sandbox.Config{Order: []string{"cpp"}, Langs: map[string]sandbox.Language{"cpp": {Extensions: []string{"cpp"}}}}})
+	h := NewHandler(Services{
+		Drafts: f, Problems: f, Organizations: f, Contests: f, Details: f,
+		Quotas: quotas, RequestBytes: 2 << 20, AppBaseURL: "https://gate.example",
+		Languages: &sandbox.Config{Order: []string{"cpp"}, Langs: map[string]sandbox.Language{"cpp": {Extensions: []string{"cpp"}}}},
+	})
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", middleware.APIKeyOnly(f, middleware.ResponseErrorHandler(slog.Default()), h))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
-	return ts.URL + "/mcp", id
+	return ts.URL + "/mcp", id, orgID
 }
 
 func connect(t *testing.T, url, key string, opts *sdk.ClientOptions) *sdk.ClientSession {
@@ -211,8 +253,15 @@ func call(t *testing.T, c *sdk.ClientSession, name string, args result) result {
 	}
 	res, err := c.CallTool(t.Context(), params)
 	require.NoError(t, err)
-	require.False(t, res.IsError, "%v", res.Content[0].(*sdk.TextContent).Text)
-	return res.StructuredContent.(map[string]any)
+	require.Nil(t, res.StructuredContent, "tool responses should not duplicate JSON in structuredContent")
+	require.Len(t, res.Content, 1)
+	text := res.Content[0].(*sdk.TextContent).Text
+	require.False(t, res.IsError, "%v", text)
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.UseNumber()
+	var out result
+	require.NoError(t, dec.Decode(&out))
+	return out
 }
 
 func denied(t *testing.T, c *sdk.ClientSession, name string, args result, want string) {
@@ -224,7 +273,7 @@ func denied(t *testing.T, c *sdk.ClientSession, name string, args result, want s
 }
 
 func TestAuthenticationAndScopes(t *testing.T) {
-	url, id := endpoint(t)
+	url, id, _ := endpoint(t)
 	for _, header := range []string{"", "Basic gate_read", "Bearer gate_invalid", "Bearer invalid"} {
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, http.NoBody)
 		require.NoError(t, err)
@@ -236,18 +285,34 @@ func TestAuthenticationAndScopes(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, res.StatusCode)
 	}
 	c := connect(t, url, "gate_read", nil)
+	tools, err := c.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	require.Len(t, tools.Tools, 19)
+	for _, tl := range tools.Tools {
+		require.Nil(t, tl.OutputSchema, "tool %s should omit generic outputSchema", tl.Name)
+		if tl.Name == "update_testset" {
+			raw, err := json.Marshal(tl.InputSchema)
+			require.NoError(t, err)
+			var schema map[string]any
+			require.NoError(t, json.Unmarshal(raw, &schema))
+			props := schema["properties"].(map[string]any)
+			require.NotContains(t, props, "test")
+			require.Contains(t, props, "tests")
+			require.Contains(t, props, "group")
+		}
+	}
 	caps := call(t, c, "get_workshop_capabilities", result{})
 	require.NotEmpty(t, caps["standard_checkers"])
 	list := call(t, c, "list_problems", result{"page_size": 10, "visibility": "private"})
 	require.Equal(t, id.String(), list["problems"].([]any)[0].(map[string]any)["problem_id"])
-	denied(t, c, "update_problem_meta", result{"problem_id": id, "title": "Denied"}, "problems:write")
+	denied(t, c, "update_problem_draft", result{"problem_id": id, "meta": result{"title": "Denied"}}, "problems:write")
 	denied(t, c, "get_problem_draft", result{"problem_id": id}, "problems:write")
 	denied(t, c, "list_contests", result{}, "contests:read")
 	denied(t, c, "create_contest", result{"organization_id": id, "title": "Denied"}, "contests:write")
 }
 
 func TestOrganizationKeyCannotCreate(t *testing.T) {
-	url, id := endpoint(t)
+	url, id, _ := endpoint(t)
 	c := connect(t, url, "gate_org", nil)
 	for _, tool := range []string{"create_problem", "create_contest"} {
 		denied(t, c, tool, result{"organization_id": id, "title": "Denied"}, "personal API key")
@@ -255,21 +320,41 @@ func TestOrganizationKeyCannotCreate(t *testing.T) {
 }
 
 func TestWorkshop(t *testing.T) {
-	url, id := endpoint(t)
+	url, id, orgID := endpoint(t)
 	c := connect(t, url, "gate_write", nil)
-	call(t, c, "upsert_statement", result{"problem_id": id, "language": "en", "legend": "Keep this", "notes": "Old"})
-	call(t, c, "upsert_statement", result{"problem_id": id, "language": "en", "notes": "New"})
-	denied(t, c, "update_problem_meta", result{"problem_id": id, "expected_revision": 2, "title": "Stale"}, "get_problem_draft")
-	call(t, c, "update_problem_meta", result{"problem_id": id, "expected_revision": 3, "title": "Updated", "grading": "points", "tags": []string{"tree-dp"}, "difficulty": 1400, "origin": result{"name": "Example", "id": "01"}})
-	meta := call(t, c, "get_problem_draft", result{"problem_id": id})
-	require.Equal(t, []any{"tree-dp"}, meta["tags"])
-	require.Equal(t, json.Number("1400"), meta["difficulty"])
-	call(t, c, "set_checker", result{"problem_id": id, "standard": "wcmp"})
-	call(t, c, "upsert_solution", result{"problem_id": id, "name": "ref.cpp", "language": "cpp", "role": "main", "source": strings.Repeat("a", 40000)})
-	call(t, c, "upsert_solution", result{"problem_id": id, "name": "slow", "language": "cpp", "role": "tl", "source": "slow code"})
-	call(t, c, "upsert_validator", result{"problem_id": id, "name": "validate.cpp", "language": "cpp", "source": "read input"})
-	call(t, c, "set_library_file", result{"problem_id": id, "name": "testlib.h", "auto_update": true})
-	call(t, c, "upsert_generator", result{"problem_id": id, "name": "gen.cpp", "language": "cpp", "source": "generate"})
+	created := call(t, c, "create_problem", result{"organization_id": orgID, "title": "Original"})
+	require.Equal(t, id.String(), created["problem_id"])
+	require.Equal(t, "https://gate.example/acme/problems/"+id.String(), created["url"])
+
+	call(t, c, "update_problem_draft", result{"problem_id": id, "statements": []result{{"language": "en", "legend": "Keep this", "notes": "Old"}}})
+	call(t, c, "update_problem_draft", result{"problem_id": id, "statements": []result{{"language": "en", "notes": "New"}}})
+	denied(t, c, "update_problem_draft", result{"problem_id": id, "expected_revision": 2, "meta": result{"title": "Stale"}}, "get_problem_draft")
+
+	// Composite atomic draft update: meta + checker + solutions + validator + library + generator in one revision.
+	patched := call(t, c, "update_problem_draft", result{
+		"problem_id":        id,
+		"expected_revision": 3,
+		"meta":              result{"title": "Updated", "grading": "points", "tags": []string{"tree-dp"}, "difficulty": 1400, "origin": result{"name": "Example", "id": "01"}},
+		"checker":           result{"standard": "wcmp"},
+		"solutions": []result{
+			{"name": "ref.cpp", "language": "cpp", "role": "main", "source": strings.Repeat("a", 40000)},
+			{"name": "slow", "language": "cpp", "role": "tl", "source": "slow code"},
+		},
+		"validators": []result{{"name": "validate.cpp", "language": "cpp", "source": "read input"}},
+		"library":    []result{{"name": "testlib.h", "auto_update": true}},
+		"generators": []result{{"name": "gen.cpp", "language": "cpp", "source": "generate"}},
+	})
+	require.Equal(t, json.Number("4"), patched["revision"])
+
+	// preview_statement omits HTML by default and includes it only when include_html=true.
+	prev := call(t, c, "preview_statement", result{"problem_id": id, "language": "en"})
+	require.Equal(t, []any{"legend", "notes"}, prev["sections"])
+	require.Equal(t, json.Number("1"), prev["samples"])
+	require.Equal(t, json.Number("1"), prev["pending_samples"])
+	require.NotContains(t, prev, "html")
+	prevHTML := call(t, c, "preview_statement", result{"problem_id": id, "language": "en", "include_html": true})
+	require.Equal(t, "<p>Keep this</p>", prevHTML["html"].(map[string]any)["legend"])
+
 	group := call(t, c, "update_testset", result{"problem_id": id, "group": result{"name": "small", "aggregate": "min"}})
 	batch := call(t, c, "update_testset", result{"problem_id": id, "tests": []result{
 		{"ordinal": 1, "input": "1\n", "sample": true},
@@ -278,6 +363,8 @@ func TestWorkshop(t *testing.T) {
 	require.Equal(t, json.Number("2"), batch["tests"])
 	d := call(t, c, "get_problem_draft", result{"problem_id": id})
 	require.Equal(t, "Updated", d["title"])
+	require.Equal(t, []any{"tree-dp"}, d["tags"])
+	require.Equal(t, json.Number("1400"), d["difficulty"])
 	require.Equal(t, "ref", d["main_solution"])
 	require.Equal(t, []any{"TLE"}, d["solutions"].([]any)[1].(map[string]any)["verdicts"])
 	require.Equal(t, json.Number("3.50"), d["max_score"])
@@ -292,7 +379,7 @@ func TestWorkshop(t *testing.T) {
 }
 
 func TestAssetRoundTrip(t *testing.T) {
-	url, id := endpoint(t)
+	url, id, _ := endpoint(t)
 	c := connect(t, url, "gate_write", nil)
 	denied(t, c, "upload_problem_file", result{"problem_id": id, "name": "file.txt", "base64": "!!!"}, "invalid base64")
 	call(t, c, "upload_problem_file", result{"problem_id": id, "name": "file.txt", "base64": "SGVsbG8K", "expected_revision": 1})
@@ -301,7 +388,7 @@ func TestAssetRoundTrip(t *testing.T) {
 }
 
 func TestBuild(t *testing.T) {
-	url, id := endpoint(t)
+	url, id, _ := endpoint(t)
 	progress := make(chan any, 8)
 	c := connect(t, url, "gate_write", &sdk.ClientOptions{ProgressNotificationHandler: func(_ context.Context, r *sdk.ProgressNotificationClientRequest) { progress <- r.Params.ProgressToken }})
 	async := call(t, c, "build_problem", result{"problem_id": id, "wait": false})
@@ -327,9 +414,10 @@ func TestBuild(t *testing.T) {
 }
 
 func TestContestAndGuidance(t *testing.T) {
-	url, id := endpoint(t)
+	url, id, orgID := endpoint(t)
 	c := connect(t, url, "gate_write", nil)
-	created := call(t, c, "create_contest", result{"organization_id": uuid.New(), "title": "Round one", "login": "round"})
+	created := call(t, c, "create_contest", result{"organization_id": orgID, "title": "Round one", "login": "round"})
+	require.Equal(t, "https://gate.example/acme/round", created["url"])
 	call(t, c, "add_problem_to_contest", result{"contest_id": created["contest_id"], "problem_id": id})
 	contests := call(t, c, "list_contests", result{})["contests"].([]any)
 	contest := contests[0].(map[string]any)

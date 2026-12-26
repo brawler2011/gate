@@ -62,8 +62,13 @@ func (s Services) build(ctx context.Context, in struct {
 	req, _ := ctx.Value(progressKey{}).(*sdk.CallToolRequest)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	start := time.Now()
 	deadline, _ := wait.Deadline()
-	for poll := 1; time.Now().Before(deadline); poll++ {
+	var lastState string
+	var lastAttempt int
+	var lastNotify time.Time
+	notifyCount := 0
+	for time.Now().Before(deadline) {
 		b, err := s.Drafts.GetBuild(wait, d.ProblemID, id)
 		if wait.Err() != nil {
 			break
@@ -71,10 +76,19 @@ func (s Services) build(ctx context.Context, in struct {
 		if err != nil {
 			return nil, err
 		}
-		if req != nil {
-			_ = req.Session.NotifyProgress(wait, &sdk.ProgressNotificationParams{ProgressToken: req.Params.GetProgressToken(), Progress: float64(poll), Message: fmt.Sprintf("Build %s is %s (attempt %d)", id, b.State, b.Attempt)})
+		done := b.State != "queued" && b.State != "running"
+		now := time.Now()
+		if req != nil && (done || b.State != lastState || b.Attempt != lastAttempt || now.Sub(lastNotify) >= 5*time.Second) {
+			notifyCount++
+			elapsed := int(now.Sub(start).Seconds())
+			_ = req.Session.NotifyProgress(wait, &sdk.ProgressNotificationParams{
+				ProgressToken: req.Params.GetProgressToken(),
+				Progress:      float64(notifyCount),
+				Message:       fmt.Sprintf("Build %s: %s (attempt %d, %ds elapsed)", id, b.State, b.Attempt, elapsed),
+			})
+			lastState, lastAttempt, lastNotify = b.State, b.Attempt, now
 		}
-		if b.State != "queued" && b.State != "running" {
+		if done {
 			return diagnostics(b), nil
 		}
 		select {
