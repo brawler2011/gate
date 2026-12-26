@@ -158,6 +158,7 @@ func contest(p phase, change func(*cm.Contest)) (cm.Contest, time.Time) {
 }
 
 func public(c *cm.Contest)    { c.Visibility = cm.ContestVisibilityPublic }
+func noStart(c *cm.Contest)   { c.StartTime = nil }
 func upsolving(c *cm.Contest) { c.Settings.EnableUpsolving = true }
 func openEntry(c *cm.Contest) { public(c); c.Settings.JoinPolicy = m.JoinOpen }
 func hidden(c *cm.Contest)    { c.Settings.HideStatements = true }
@@ -189,6 +190,8 @@ func TestContestPolicy(t *testing.T) {
 		{"private", m.ContestView, before, nil, "001111"},
 		{"public", m.ContestView, before, public, "111111"},
 		{"before start", m.ContestViewProblems, before, public, "000111"},
+		{"unset start", m.ContestViewProblems, running, both(public, noStart), "000111"},
+		{"unset start statements", m.ContestViewStatements, running, both(public, noStart), "000111"},
 		{"at start", m.ContestViewProblems, running, public, "111111"},
 		{"private", m.ContestViewProblems, running, nil, "001111"},
 		{"hidden statements keep the list", m.ContestViewProblems, running, hidden, "001111"},
@@ -204,15 +207,19 @@ func TestContestPolicy(t *testing.T) {
 		{"participant scope", m.ContestViewScoreboard, running, monitor(cm.ScopeParticipant), "001111"},
 		{"public scope", m.ContestViewScoreboard, running, both(public, monitor(cm.ScopePublic)), "111111"},
 		{"public scope before start", m.ContestViewScoreboard, before, both(public, monitor(cm.ScopePublic)), "000111"},
+		{"public scope unset start", m.ContestViewScoreboard, running, both(both(public, noStart), monitor(cm.ScopePublic)), "000111"},
 		{"public scope of a private contest", m.ContestViewScoreboard, running, monitor(cm.ScopePublic), "001111"},
 		{"participants during", m.ContestViewScoreboard, running, both(public, phased), "001111"},
 		{"everyone after", m.ContestViewScoreboard, finished, both(public, phased), "111111"},
 		{"hidden own results", m.ContestViewScoreboard, running, both(both(public, monitor(cm.ScopePublic)), feedback(cm.FeedbackHidden)), "000111"},
 		{"hidden own results after the end", m.ContestViewScoreboard, finished, both(both(public, monitor(cm.ScopePublic)), feedback(cm.FeedbackHidden)), "111111"},
 		{"moderator scope", m.ContestListSubmissions, running, nil, "000111"},
+		{"before start", m.ContestListOwnSubmissions, before, nil, "000111"},
+		{"unset start", m.ContestListOwnSubmissions, running, both(openEntry, noStart), "000111"},
 		{"", m.ContestListOwnSubmissions, running, nil, "001111"},
 		{"upsolving", m.ContestListOwnSubmissions, finished, both(public, upsolving), "011111"},
 		{"before start", m.ContestSubmit, before, nil, "000000"},
+		{"unset start", m.ContestSubmit, running, both(openEntry, noStart), "000000"},
 		{"invited", m.ContestSubmit, running, nil, "001111"},
 		{"public by invitation", m.ContestSubmit, running, public, "001111"},
 		{"open entry", m.ContestSubmit, running, openEntry, "011111"},
@@ -293,6 +300,8 @@ func TestSubmissionPolicy(t *testing.T) {
 		virtual bool
 	}{
 		{"own opens", open, author, running, nil, "001111", false},
+		{"own stays closed before start", open, author, before, nil, "000111", false},
+		{"own stays closed without start", open, author, running, noStart, "000111", false},
 		{"another's stays closed", open, uuid.New(), running, nil, "000111", false},
 		{"own verdict", verdict, author, running, nil, "001111", false},
 		{"own tests at verdict level", tests, author, running, nil, "000111", false},
