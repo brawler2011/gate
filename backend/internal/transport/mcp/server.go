@@ -3,12 +3,14 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"reflect"
+	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/contests"
@@ -44,6 +46,7 @@ type Services struct {
 	}
 	Organizations interface {
 		ListOrganizations(context.Context, *org.OrganizationFilter) (*org.OrganizationList, error)
+		GetOrganizationByID(context.Context, uuid.UUID) (*org.Organization, error)
 	}
 	Contests interface {
 		ListContests(context.Context, cm.ListContestsFilter) (*cm.ContestsList, error)
@@ -56,6 +59,7 @@ type Services struct {
 	Languages    *sandbox.Config
 	Quotas       model.DraftQuotas
 	RequestBytes int64
+	AppBaseURL   string
 }
 
 // NewHandler runs behind middleware.APIKeyOnly. Stateless requests keep each
@@ -69,7 +73,10 @@ func NewHandler(s Services) http.Handler {
 	s.builds(server)
 	guidance(server)
 	h := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{
-		Stateless: true, MaxRequestBodyBytes: s.RequestBytes, PropagateRequestCancellation: true,
+		Stateless:                    true,
+		MaxRequestBodyBytes:          s.RequestBytes,
+		PropagateRequestCancellation: true,
+		StreamKeepAlive:              15 * time.Second,
 	})
 	return http.NewCrossOriginProtection().Handler(h)
 }
@@ -86,7 +93,7 @@ func tool[T any](server *sdk.Server, scope identity.APIKeyScope, name, descripti
 	if err != nil {
 		panic(fmt.Errorf("%s input schema: %w", name, err))
 	}
-	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description + " Requires " + string(scope) + ".", InputSchema: schema}, func(ctx context.Context, req *sdk.CallToolRequest, in T) (*sdk.CallToolResult, result, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description + " Requires " + string(scope) + ".", InputSchema: schema}, func(ctx context.Context, req *sdk.CallToolRequest, in T) (*sdk.CallToolResult, any, error) {
 		key, ok := middleware.GetAPIKey(ctx)
 		if key.OrganizationID != nil && (name == "create_problem" || name == "create_contest") {
 			return nil, nil, fmt.Errorf("creation requires a personal API key")
@@ -101,7 +108,11 @@ func tool[T any](server *sdk.Server, scope identity.APIKeyScope, name, descripti
 		if err != nil {
 			return nil, nil, toolError(ctx, err)
 		}
-		return nil, out, nil
+		data, err := json.Marshal(out)
+		if err != nil {
+			return nil, nil, toolError(ctx, err)
+		}
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}, nil, nil
 	})
 }
 

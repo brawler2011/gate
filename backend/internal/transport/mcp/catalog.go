@@ -3,6 +3,7 @@ package mcp
 import (
 	"cmp"
 	"context"
+	"net/url"
 	"strings"
 	"unicode/utf8"
 	"uuid"
@@ -100,13 +101,41 @@ func (s Services) listOrganizations(ctx context.Context, in pagination) (result,
 	return result{"organizations": items, "pagination": list.Pagination}, nil
 }
 
+func (s Services) webURL(ctx context.Context, orgID uuid.UUID, elems ...string) string {
+	base := strings.TrimRight(s.AppBaseURL, "/")
+	if base == "" || s.Organizations == nil {
+		return ""
+	}
+	o, err := s.Organizations.GetOrganizationByID(ctx, orgID)
+	if err != nil || o == nil || o.Login == "" {
+		return ""
+	}
+	parts := make([]string, 0, len(elems)+1)
+	parts = append(parts, url.PathEscape(o.Login))
+	for _, elem := range elems {
+		parts = append(parts, url.PathEscape(elem))
+	}
+	joined, err := url.JoinPath(base, parts...)
+	if err != nil {
+		return ""
+	}
+	return joined
+}
+
 func (s Services) createProblem(ctx context.Context, in struct {
 	Organization uuid.UUID `json:"organization_id"`
 	Title        string    `json:"title"`
 	Template     string    `json:"template_id,omitempty"`
 }) (result, error) {
 	id, err := s.Drafts.CreateProblem(ctx, &model.CreateProblemInput{OrganizationID: in.Organization, Title: in.Title, TemplateID: cmp.Or(in.Template, "builtin:empty")})
-	return result{"problem_id": id}, err
+	if err != nil {
+		return nil, err
+	}
+	out := result{"problem_id": id}
+	if link := s.webURL(ctx, in.Organization, "problems", id.String()); link != "" {
+		out["url"] = link
+	}
+	return out, nil
 }
 
 func (s Services) listContests(ctx context.Context, in listInput) (result, error) {
@@ -156,7 +185,14 @@ func (s Services) createContest(ctx context.Context, in struct {
 		}
 	}
 	id, login, err := s.Contests.CreateContest(ctx, &cm.CreateContestInput{OrganizationID: in.Organization, FolderID: in.Folder, Title: title, Login: in.Login, Visibility: cm.ContestVisibilityPrivate})
-	return result{"contest_id": id, "contest_login": login}, err
+	if err != nil {
+		return nil, err
+	}
+	out := result{"contest_id": id, "contest_login": login}
+	if link := s.webURL(ctx, in.Organization, login); link != "" {
+		out["url"] = link
+	}
+	return out, nil
 }
 
 func (s Services) addProblem(ctx context.Context, in struct {

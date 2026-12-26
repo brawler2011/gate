@@ -215,8 +215,9 @@ func (in fileInput) lookup(d *model.Draft) (string, *uuid.UUID, error) {
 }
 
 func (s Services) preview(ctx context.Context, in struct {
-	Problem  uuid.UUID `json:"problem_id"`
-	Language string    `json:"language"`
+	Problem     uuid.UUID `json:"problem_id"`
+	Language    string    `json:"language"`
+	IncludeHTML bool      `json:"include_html,omitempty" jsonschema:"Include rendered HTML per section (clipped to 4 KiB each)"`
 }) (result, error) {
 	d, err := s.Drafts.GetDraft(ctx, in.Problem)
 	if err != nil {
@@ -230,8 +231,17 @@ func (s Services) preview(ctx context.Context, in struct {
 	if err != nil {
 		return nil, err
 	}
-	for key, value := range preview.HTML {
-		preview.HTML[key] = clip(value, 4096)
+	out := result{
+		"revision":        d.Revision,
+		"sections":        slices.Sorted(maps.Keys(preview.HTML)),
+		"samples":         len(preview.Samples),
+		"pending_samples": preview.PendingSamples,
 	}
-	return result{"revision": d.Revision, "html": preview.HTML, "samples": len(preview.Samples), "pending_samples": preview.PendingSamples}, nil
+	if in.IncludeHTML {
+		for key, value := range preview.HTML {
+			preview.HTML[key] = clip(value, 4096)
+		}
+		out["html"] = preview.HTML
+	}
+	return out, nil
 }
