@@ -1,6 +1,7 @@
-import {Divider, Group, MultiSelect, NumberInput, Stack, Switch, Text, TextInput} from "@mantine/core";
+import {Button, Divider, Group, MultiSelect, NumberInput, Stack, Switch, Text, TextInput} from "@mantine/core";
 import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
+import {IconPlayerPlay} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 import {useRevalidator, useNavigate} from "react-router-dom";
@@ -42,6 +43,8 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
   const revalidator = useRevalidator();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const catalog = useLanguages();
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
@@ -228,6 +231,62 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
     }
   };
 
+  const startMs = contest.start_time ? Date.parse(contest.start_time) : null;
+  const endMs = contest.end_time ? Date.parse(contest.end_time) : null;
+  const canStartNow =
+    (startMs === null || !Number.isFinite(startMs) || startMs > now) &&
+    (endMs === null || !Number.isFinite(endMs) || endMs > now);
+
+  const handleStartNow = async () => {
+    setStarting(true);
+    const nowIso = new Date().toISOString();
+    const {error} = await api.PATCH("/contests/{contest_id}", {
+      params: {path: {contest_id: contest.id}},
+      body: {start_time: nowIso},
+    });
+    setStarting(false);
+
+    if (error) {
+      notifications.show({
+        title: "Ошибка",
+        message: problemMessage(error, "Не удалось начать контест"),
+        color: "red",
+      });
+      return;
+    }
+
+    const localNow = toLocalDatetimeString(nowIso);
+    setNow(Date.parse(nowIso));
+    const wasDirty = form.isDirty();
+    form.setFieldValue("start_time", localNow);
+    if (!wasDirty) {
+      form.setInitialValues({...form.values, start_time: localNow});
+      form.resetDirty({...form.values, start_time: localNow});
+    }
+    notifications.show({
+      message: "Контест начат",
+      color: "green",
+    });
+    void queryClient.invalidateQueries({
+      queryKey: api.queryOptions("get", "/contests/{contest_id}/booklets", {params: {path: {contest_id: contest.id}}}).queryKey,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: api.queryOptions(
+        "get",
+        "/organizations/{org_login}/contests/{contest_login}",
+        {
+          params: {
+            path: {
+              org_login: contest.organization_login,
+              contest_login: contest.login,
+            },
+          },
+        },
+      ).queryKey,
+    });
+    void revalidator.revalidate();
+  };
+
   return (
     <>
       <form onSubmit={form.onSubmit(handleSave)}>
@@ -264,11 +323,27 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
             {...form.getInputProps("place")}
           />
 
-          <TextInput
-            label="Время начала контеста"
-            type="datetime-local"
-            {...form.getInputProps("start_time")}
-          />
+          <Group align="flex-end" gap="sm" wrap="wrap">
+            <TextInput
+              label="Время начала контеста"
+              type="datetime-local"
+              style={{flex: 1, minWidth: 220}}
+              {...form.getInputProps("start_time")}
+            />
+            {canStartNow && (
+              <Button
+                type="button"
+                variant="light"
+                color="green"
+                leftSection={<IconPlayerPlay size={16} />}
+                loading={starting}
+                disabled={saving}
+                onClick={handleStartNow}
+              >
+                Начать сейчас
+              </Button>
+            )}
+          </Group>
 
           <TextInput
             label="Время окончания контеста"

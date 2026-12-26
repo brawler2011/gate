@@ -7,7 +7,9 @@ import {useRevalidator} from "react-router-dom";
 
 import {BatchCreateUsersModal} from "@/components/orgs/BatchCreateUsersModal";
 import {DirectAccessButton} from "@/components/orgs/DirectAccessButton";
+import {EditDisplayName} from "@/components/orgs/EditDisplayName";
 import {ApproveJoinRequestModal, InviteOrgMemberModal} from "@/components/orgs/OrgMemberModals";
+import {ResetManagedPassword} from "@/components/orgs/ResetManagedPassword";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
@@ -32,9 +34,9 @@ const getRoleDisplay = (role: string) => {
   );
 };
 
-type Props = { orgLogin: string; canManageMembers: boolean; owner?: boolean };
+type Props = { orgLogin: string; canManageMembers: boolean; batchOrgId?: string; owner?: boolean };
 
-export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props): ReactNode => {
+export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, owner}: Props): ReactNode => {
   const {revalidate} = useRevalidator();
   const inviteRoles = canManageMembers
     ? ROLE_OPTIONS
@@ -246,7 +248,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
               >
                 Пригласить
               </Button>
-              {canManageMembers && (
+              {batchOrgId && (
                 <Button
                   variant="light"
                   onClick={() => setBatchModalOpened(true)}
@@ -296,7 +298,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
                         <Table.Tr key={m.user_id}>
                           <Table.Td>
                             <Text size="sm" fw={500}>
-                              @{m.username}
+                              {m.display_name && `${m.display_name} `}@{m.username}
                             </Text>
                           </Table.Td>
                           <Table.Td>
@@ -327,6 +329,10 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
                             </Text>
                           </Table.Td>
                           <Table.Td>
+                            {m.permissions.edit_display_name && (
+                              <EditDisplayName login={orgLogin} member={m} onSaved={loadMembers} />
+                            )}
+                            {m.permissions.reset_password && <ResetManagedPassword login={orgLogin} member={m} />}
                             {canManageMembers && <DirectAccessButton login={orgLogin} target={m.user_id} name={`@${m.username}`} />}
                             {m.permissions.remove && (
                               <Tooltip label="Удалить из организации">
@@ -535,7 +541,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, owner}: Props)
         onConfirm={handleApproveRequest}
       />
 
-      <BatchCreateUsersModal
+      <BatchCreateUsersModal orgId={batchOrgId}
         opened={batchModalOpened}
         onClose={() => setBatchModalOpened(false)}
         orgLogin={orgLogin}

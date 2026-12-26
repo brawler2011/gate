@@ -174,7 +174,7 @@ func (s *IntegrationTestSuite) TestJudgePackageIsFixedForSubmission() {
 	s.Require().NoError(err)
 	firstHash := s.packageHash(packages, first)
 	s.Require().NoError(s.contestsRepo.CreateContestProblem(s.ctx, contestsmodel.ContestProblemCreation{ContestId: contest, ProblemId: problem, PackageId: first}))
-	sub, err = pgstore.NewSubmissionsRepo(s.dbPool).CreateSubmission(s.ctx, &submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, ContestId: contest, ProblemId: problem, UserId: user, Language: "python3", Solution: "print(1)"})
+	sub, err = pgstore.NewSubmissionsRepo(s.dbPool).CreateSubmission(s.ctx, &submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, ContestId: contest, ProblemId: problem, UserId: user, Language: "python3", Solution: "print(2)"})
 	s.Require().NoError(err)
 	jobs := pgstore.NewJudgeJobs(s.dbPool)
 	initial, err := jobs.ScheduleJob(s.ctx, sub)

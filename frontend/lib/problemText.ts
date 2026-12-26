@@ -101,6 +101,7 @@ const texts: Record<ErrorCode, string | ((params: Params) => string)> = {
   contest_login_taken: "Логин контеста уже занят",
   team_slug_taken: "Команда с таким названием уже существует",
   problem_in_contest: "Задача уже добавлена в контест",
+  password_change_required: "При первом входе нужно сменить пароль",
   email_not_verified: "Почта ещё не подтверждена",
   wrong_password: "Неверный пароль",
   invitation_pending: "Приглашение уже отправлено",
@@ -109,7 +110,7 @@ const texts: Record<ErrorCode, string | ((params: Params) => string)> = {
   not_org_member: "Сначала нужно вступить в организацию",
   link_invalid: "Ссылка недействительна или устарела. Запросите новую",
   account_expired: "Срок действия аккаунта истёк",
-  temporary_account_unavailable: "Временный аккаунт недоступен: он истёк или уже привязан",
+  temporary_account_unavailable: "Привязать можно только управляемый аккаунт, который ещё не привязан",
   own_account: "Нельзя привязать собственный аккаунт",
   no_email: "У пользователя не указан email",
   unsupported_image: "Неподдерживаемый формат изображения",
@@ -120,6 +121,10 @@ const texts: Record<ErrorCode, string | ((params: Params) => string)> = {
   clarifications_disabled: "Вопросы жюри в этом контесте отключены",
   drafts_disabled: "Черновики в этом контесте отключены",
   scoreboard_frozen: "Фильтр по результатам недоступен во время заморозки",
+  duplicate_submission: (params) => {
+    const id = text(params, "submission_id");
+    return id ? `Дубликат посылки #${id.slice(0, 8)}` : "Дубликат посылки";
+  },
   limit_reached: limitText,
   unknown_language: languageText("Неизвестный язык"),
   language_not_allowed: languageText("Язык не разрешён в этом контесте"),

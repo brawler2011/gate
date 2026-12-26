@@ -55,7 +55,12 @@ const ProblemLayout = (): ReactNode => {
     >
       {canRead ? (
         <WorkshopProvider>
-          <WorkshopShell slug={slug} problemId={problem_id} problemTitle={problemResponse.problem.title}>
+          <WorkshopShell
+            slug={slug}
+            problemId={problem_id}
+            problemTitle={problemResponse.problem.title}
+            canDelete={problemResponse.problem.permissions.delete}
+          >
             <Outlet />
           </WorkshopShell>
         </WorkshopProvider>

@@ -84,9 +84,11 @@ func TestHiddenContestProblemVisibility(t *testing.T) {
 	openID, closedID, hiddenID := uuid.New(), uuid.New(), uuid.New()
 	participantID, organizerID := uuid.New(), uuid.New()
 
+	start := time.Now().Add(-time.Hour)
 	contest := contestsmodel.Contest{
 		ID:         contestID,
 		Visibility: contestsmodel.ContestVisibilityPublic,
+		StartTime:  &start,
 		Settings: contestsmodel.ContestSettings{
 			JoinPolicy: accessmodel.JoinOpen,
 			PDFs:       contestsmodel.ScopePublic,

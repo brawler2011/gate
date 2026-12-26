@@ -29,15 +29,21 @@ func (r *UsersRepo) CreateUser(ctx context.Context, params identitymodel.CreateU
 		return err
 	}
 
+	if params.Kind == "" {
+		params.Kind = accessmodel.UserKindPersonal
+	}
 	err := r.queries.CreateUser(ctx, sqlc.CreateUserParams{
-		ID:              params.Id,
-		Username:        params.Username,
-		Role:            params.Role,
-		PasswordHash:    params.PasswordHash,
-		Email:           params.Email,
-		AvatarUrl:       params.AvatarUrl,
-		ExpiresAt:       params.ExpiresAt,
-		IsEmailVerified: params.IsEmailVerified,
+		Kind:                    sqlc.UserKind(params.Kind),
+		MustChangePassword:      params.MustChangePassword,
+		ManagedByOrganizationID: params.ManagedByOrganizationID,
+		ID:                      params.Id,
+		Username:                params.Username,
+		Role:                    params.Role,
+		PasswordHash:            params.PasswordHash,
+		Email:                   params.Email,
+		AvatarUrl:               params.AvatarUrl,
+		ExpiresAt:               params.ExpiresAt,
+		IsEmailVerified:         params.IsEmailVerified,
 	})
 	if err != nil {
 		return dbError("create user", err)
@@ -55,18 +61,21 @@ func (r *UsersRepo) GetUserById(ctx context.Context, id uuid.UUID) (accessmodel.
 
 func mapUserToModel(user sqlc.User) accessmodel.User {
 	return accessmodel.User{
-		Id:              user.ID,
-		Username:        user.Username,
-		Role:            accessmodel.UserRole(user.Role),
-		PasswordHash:    user.PasswordHash,
-		Email:           user.Email,
-		AvatarUrl:       user.AvatarUrl,
-		ExpiresAt:       user.ExpiresAt,
-		IsEmailVerified: user.IsEmailVerified,
-		ClaimedByUserID: user.ClaimedByUserID,
-		ClaimedAt:       user.ClaimedAt,
-		CreatedAt:       user.CreatedAt,
-		UpdatedAt:       user.UpdatedAt,
+		Kind:                    accessmodel.UserKind(user.Kind),
+		MustChangePassword:      user.MustChangePassword,
+		ManagedByOrganizationID: user.ManagedByOrganizationID,
+		Id:                      user.ID,
+		Username:                user.Username,
+		Role:                    accessmodel.UserRole(user.Role),
+		PasswordHash:            user.PasswordHash,
+		Email:                   user.Email,
+		AvatarUrl:               user.AvatarUrl,
+		ExpiresAt:               user.ExpiresAt,
+		IsEmailVerified:         user.IsEmailVerified,
+		ClaimedByUserID:         user.ClaimedByUserID,
+		ClaimedAt:               user.ClaimedAt,
+		CreatedAt:               user.CreatedAt,
+		UpdatedAt:               user.UpdatedAt,
 	}
 }
 
@@ -198,7 +207,7 @@ func (r *UsersRepo) ClaimTemporaryUser(ctx context.Context, id, claimedByUserID 
 		return dbError("claim temporary user", err)
 	}
 	if affected != 1 {
-		return pkg.Wrap(pkg.ErrTemporaryAccountUnavailable, nil, "temporary account is expired or already claimed")
+		return pkg.Wrap(pkg.ErrTemporaryAccountUnavailable, nil, "account is not managed or already claimed")
 	}
 	return nil
 }
@@ -234,7 +243,22 @@ func (r *UsersRepo) LockUser(ctx context.Context, id uuid.UUID) error {
 }
 
 func mapUserProfile(row sqlc.ListUsersRow) identitymodel.UserProfile {
-	return identitymodel.UserProfile{Id: row.ID, Username: row.Username, Role: accessmodel.UserRole(row.Role), Email: row.Email, AvatarUrl: row.AvatarUrl, ExpiresAt: row.ExpiresAt, IsEmailVerified: row.IsEmailVerified, ClaimedByUserID: row.ClaimedByUserID, ClaimedAt: row.ClaimedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	return identitymodel.UserProfile{
+		Kind:                    accessmodel.UserKind(row.Kind),
+		MustChangePassword:      row.MustChangePassword,
+		ManagedByOrganizationID: row.ManagedByOrganizationID,
+		Id:                      row.ID,
+		Username:                row.Username,
+		Role:                    accessmodel.UserRole(row.Role),
+		Email:                   row.Email,
+		AvatarUrl:               row.AvatarUrl,
+		ExpiresAt:               row.ExpiresAt,
+		IsEmailVerified:         row.IsEmailVerified,
+		ClaimedByUserID:         row.ClaimedByUserID,
+		ClaimedAt:               row.ClaimedAt,
+		CreatedAt:               row.CreatedAt,
+		UpdatedAt:               row.UpdatedAt,
+	}
 }
 
 func (r *UsersRepo) GetUserProfileByUsername(ctx context.Context, username string) (identitymodel.UserProfile, error) {
@@ -251,4 +275,11 @@ func (r *UsersRepo) GetUserProfileByID(ctx context.Context, id uuid.UUID) (ident
 		return identitymodel.UserProfile{}, dbError("get user profile by id", err)
 	}
 	return mapUserProfile(sqlc.ListUsersRow(row)), nil
+}
+
+func (r *UsersRepo) CompleteUserSetup(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	if err := r.queries.CompleteUserSetup(ctx, sqlc.CompleteUserSetupParams{ID: id, PasswordHash: passwordHash}); err != nil {
+		return dbError("complete user setup", err)
+	}
+	return nil
 }

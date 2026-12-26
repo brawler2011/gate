@@ -23,11 +23,14 @@ INSERT INTO contest_clarifications (
 SELECT 
     cc.*,
     u.username AS username,
+    om.display_name,
     au.username AS answered_by_username,
     p.title AS problem_title,
     cp.ordinal AS problem_ordinal
 FROM contest_clarifications cc
 JOIN users u ON cc.user_id = u.id
+JOIN contests c ON c.id = cc.contest_id
+LEFT JOIN organization_members om ON om.organization_id = c.organization_id AND om.user_id = cc.user_id
 LEFT JOIN users au ON cc.answered_by = au.id
 LEFT JOIN problem_catalog p ON cc.problem_id = p.id
 LEFT JOIN contest_problems cp ON cp.contest_id = cc.contest_id AND cp.problem_id = cc.problem_id
@@ -37,11 +40,14 @@ WHERE cc.id = $1;
 SELECT 
     cc.*,
     u.username AS username,
+    om.display_name,
     au.username AS answered_by_username,
     p.title AS problem_title,
     cp.ordinal AS problem_ordinal
 FROM contest_clarifications cc
 JOIN users u ON cc.user_id = u.id
+JOIN contests c ON c.id = cc.contest_id
+LEFT JOIN organization_members om ON om.organization_id = c.organization_id AND om.user_id = cc.user_id
 LEFT JOIN users au ON cc.answered_by = au.id
 LEFT JOIN problem_catalog p ON cc.problem_id = p.id
 LEFT JOIN contest_problems cp ON cp.contest_id = cc.contest_id AND cp.problem_id = cc.problem_id
@@ -57,11 +63,14 @@ WHERE contest_id = $1 AND user_id = $2;
 SELECT 
     cc.*,
     u.username AS username,
+    om.display_name,
     au.username AS answered_by_username,
     p.title AS problem_title,
     cp.ordinal AS problem_ordinal
 FROM contest_clarifications cc
 JOIN users u ON cc.user_id = u.id
+JOIN contests c ON c.id = cc.contest_id
+LEFT JOIN organization_members om ON om.organization_id = c.organization_id AND om.user_id = cc.user_id
 LEFT JOIN users au ON cc.answered_by = au.id
 LEFT JOIN problem_catalog p ON cc.problem_id = p.id
 LEFT JOIN contest_problems cp ON cp.contest_id = cc.contest_id AND cp.problem_id = cc.problem_id

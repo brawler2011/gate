@@ -61,12 +61,12 @@ func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.Cr
 	for i, f := range req.Files {
 		files[i] = outputs.File{Name: f.Name, Data: f.File}
 	}
-	archive, sha, err := outputs.Pack(files)
+	archive, err := outputs.Pack(files)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // validation errors point at the field
 	}
 	creation := &submissionsmodel.SubmissionCreation{UserId: accessmodel.UserFromContext(ctx).Id, ProblemId: params.ProblemID, ContestId: params.ContestID}
-	id, err := h.Submissions.CreateOutputsSubmission(ctx, creation, archive, sha)
+	id, err := h.Submissions.CreateOutputsSubmission(ctx, creation, archive)
 	if err != nil {
 		return nil, err
 	}

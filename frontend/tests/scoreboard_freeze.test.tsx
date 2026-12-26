@@ -39,6 +39,24 @@ describe("Production scoreboard freeze presentation", () => {
     add.mockRestore(); wsUrl.mockRestore(); cleanupDOM();
   });
 
+  it("finds participants by organization name or username", async () => {
+    const snapshot = scoreboard([result(false, 0, 0), result(false, 0, 0)]);
+    snapshot.items[0].display_name = "Анна Орлова";
+    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
+      initialScoreboard={snapshot} />);
+    const search = view.getByPlaceholderText("Найти участника");
+    fireEvent.focus(search);
+    fireEvent.change(search, {target: {value: "орлОВА"}});
+    fireEvent.keyUp(search, {key: "а"});
+    expect(view.getByText("Анна Орлова")).toBeTruthy();
+    expect(view.getByText("@User 0")).toBeTruthy();
+    await waitFor(() => expect(view.queryAllByText("@User 1")).toHaveLength(0));
+    fireEvent.change(search, {target: {value: "@user 1"}});
+    fireEvent.keyUp(search, {key: "1"});
+    expect(await view.findByText("@User 1")).toBeTruthy();
+    expect(view.queryByText("Анна Орлова")).toBeNull();
+  });
+
   it.each([
     [false, 0, 3, "?3"],
     [false, 2, 1, "-2 1?"],
@@ -71,7 +89,7 @@ describe("Production scoreboard freeze presentation", () => {
       initialScoreboard={snapshot} />);
     const cells = () => within(view.getAllByRole("row")[1]).getAllByRole("cell").map(cell => cell.textContent);
     try {
-      expect(cells()).toEqual(["1", "User 0", "100", "100"]);
+      expect(cells()).toEqual(["1", "@User 0", "100", "100"]);
 
       const updated = structuredClone(snapshot);
       updated.show_last_accepted = true;
@@ -89,7 +107,7 @@ describe("Production scoreboard freeze presentation", () => {
       };
       await signal(updated);
       await waitFor(() => expect(cells().slice(0, 4)).toEqual([
-        "1", "User 0", "105", new Date(accepted).toLocaleTimeString("ru-RU"),
+        "1", "@User 0", "105", new Date(accepted).toLocaleTimeString("ru-RU"),
       ]));
       const problem = within(view.getAllByRole("row")[1]).getAllByRole("cell")[4];
       expect(within(problem).getByText("105")).toBeTruthy();
@@ -97,7 +115,7 @@ describe("Production scoreboard freeze presentation", () => {
       expect(within(problem).getByText("Штраф −5")).toBeTruthy();
       expect(within(view.getByRole("link")).getByText("100 + 10")).toBeTruthy();
       await signal(snapshot);
-      await waitFor(() => expect(cells()).toEqual(["1", "User 0", "100", "100"]));
+      await waitFor(() => expect(cells()).toEqual(["1", "@User 0", "100", "100"]));
     } finally {
       view.unmount();
       fetch.mockRestore();
@@ -144,8 +162,8 @@ describe("Production scoreboard freeze presentation", () => {
       within(row).getAllByRole("cell").map((cell) => cell.textContent)
     );
     const frozenRows = [
-      ["1", "User 0", "0", "0", "?1"],
-      ["2", "User 1", "0", "0", "-1 1?"],
+      ["1", "@User 0", "0", "0", "?1"],
+      ["2", "@User 1", "0", "0", "-1 1?"],
     ];
     const listener = () => add.mock.calls.at(-1)![0] as Parameters<typeof submissionsConnection.connectSubmissions>[0];
     const expectRequest = (unfrozen: boolean) => {
@@ -161,8 +179,8 @@ describe("Production scoreboard freeze presentation", () => {
         fireEvent.click(toggle);
       });
       await waitFor(() => expect(rows()).toEqual([
-        ["1", "User 1", "1", "40", "+1"],
-        ["2", "User 0", "0", "0", "?1"],
+        ["1", "@User 1", "1", "40", "+1"],
+        ["2", "@User 0", "0", "0", "?1"],
       ]));
       expectRequest(true);
       expect(toggle.checked).toBe(true);
@@ -180,8 +198,8 @@ describe("Production scoreboard freeze presentation", () => {
         }
       });
       await waitFor(() => expect(rows()).toEqual([
-        ["1", "User 0", "1", "20", "+"],
-        ["2", "User 1", "1", "40", "+1"],
+        ["1", "@User 0", "1", "20", "+"],
+        ["2", "@User 1", "1", "40", "+1"],
       ]));
       expect(fetch.mock.calls.length).toBe(requestsBeforeRefresh + 1);
       expectRequest(true);

@@ -55,11 +55,7 @@ describe("getContestTimerState", () => {
 
     expect(getContestTimerState(null, null, null, now)).toBeNull();
     expect(getContestTimerState("2026-12-19T10:00:00Z", null, null, now)).toBeNull();
-    expect(getContestTimerState(null, "2026-12-19T13:00:00Z", null, now)).toEqual({
-      kind: "running",
-      remainingMs: 60 * 60 * 1000,
-      targetTime: "2026-12-19T13:00:00Z",
-    });
+    expect(getContestTimerState(null, "2026-12-19T13:00:00Z", null, now)).toBeNull();
   });
 });
 

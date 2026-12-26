@@ -3,6 +3,7 @@ package organizations
 import (
 	"context"
 	"fmt"
+	"strings"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
@@ -26,14 +27,8 @@ func (uc *TeamsUseCase) CreateTeam(ctx context.Context, input *organizationsmode
 	var team *organizationsmodel.Team
 	err := access.WithinOrganization(ctx, uc.transactor, input.OrganizationID, accessmodel.OrganizationCreate, func(tx TeamTxStore, org access.OrganizationAccess) error {
 		var err error
-		team, err = tx.CreateTeam(ctx, input)
-		if err != nil {
-			return fmt.Errorf("create team: %w", err)
-		}
-		if err := tx.AddTeamMember(ctx, team.ID, org.Actor.Id, accessmodel.TeamMaintainer); err != nil {
-			return fmt.Errorf("add creator as maintainer: %w", err)
-		}
-		return nil
+		team, err = createTeam(ctx, tx, *input, org.Actor.Id, "/name")
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -128,4 +123,28 @@ func (uc *TeamsUseCase) changeMember(ctx context.Context, teamID, userID uuid.UU
 		}
 		return write(tx)
 	})
+}
+
+type teamCreator interface {
+	CreateTeam(context.Context, *organizationsmodel.CreateTeamInput) (*organizationsmodel.Team, error)
+	AddTeamMember(context.Context, uuid.UUID, uuid.UUID, accessmodel.TeamRole) error
+}
+
+func createTeam(ctx context.Context, tx teamCreator, input organizationsmodel.CreateTeamInput, actor uuid.UUID, field string) (*organizationsmodel.Team, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	if !pkg.IsLengthBetween(input.Name, 3, 64) {
+		return nil, pkg.AtField(field, pkg.Invalid(pkg.ErrLength, "team name must contain 3 to 64 characters", map[string]any{"min": 3, "max": 64}))
+	}
+	input.Slug = organizationsmodel.GenerateLogin(input.Name)
+	if input.Slug == "" {
+		input.Slug = uuid.New().String()
+	}
+	team, err := tx.CreateTeam(ctx, &input)
+	if err != nil {
+		return nil, fmt.Errorf("create team: %w", err)
+	}
+	if err := tx.AddTeamMember(ctx, team.ID, actor, accessmodel.TeamMaintainer); err != nil {
+		return nil, fmt.Errorf("add creator as maintainer: %w", err)
+	}
+	return team, nil
 }

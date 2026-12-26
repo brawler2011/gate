@@ -85,14 +85,20 @@ func (s *IntegrationTestSuite) TestSubmissions() {
 		s.Require().NotNil(resp)
 		submissionID = resp.ID
 		// Rapid consecutive submissions are valid; quotas impose no inter-submit delay.
-		for range 2 {
+		for _, source := range []string{"print(2)", "print(3)"} {
 			_, err := s.client.CreateSubmission(withTestUser(s.ctx, user.Id), &corev1.CreateSubmissionRequestModel{
-				Submission: "print('hello')",
+				Submission: source,
 			}, corev1.CreateSubmissionParams{
 				ProblemID: problemID, ContestID: contestID, Language: "python3",
 			})
 			s.Require().NoError(err)
 		}
+		_, err = s.client.CreateSubmission(withTestUser(s.ctx, user.Id), &corev1.CreateSubmissionRequestModel{Submission: "print('hello')"}, corev1.CreateSubmissionParams{ProblemID: problemID, ContestID: contestID, Language: "python3"})
+		var conflict *corev1.ProblemStatusCodeWithHeaders
+		s.Require().ErrorAs(err, &conflict)
+		s.Equal(http.StatusConflict, conflict.StatusCode)
+		s.Equal(corev1.ErrorCodeDuplicateSubmission, conflict.Response.Code)
+		s.JSONEq(`"`+submissionID.String()+`"`, string(conflict.Response.Params.Value["submission_id"]))
 	})
 
 	// Submissions accept only catalog configurations allowed by the contest.
@@ -203,6 +209,12 @@ func (s *IntegrationTestSuite) TestUpsolving() {
 	}
 
 	setEnd(time.Now().Add(time.Hour))
+	_, err = submit(participant.Id)
+	var duplicate *corev1.ProblemStatusCodeWithHeaders
+	s.Require().ErrorAs(err, &duplicate)
+	s.Equal(http.StatusConflict, duplicate.StatusCode)
+	s.Equal(corev1.ErrorCodeDuplicateSubmission, duplicate.Response.Code)
+	s.JSONEq(`"`+upsolved.String()+`"`, string(duplicate.Response.Params.Value["submission_id"]))
 	s.Require().NoError(s.client.UpdateSubmission(withTestUser(s.ctx, admin.Id), &corev1.UpdateSubmissionRequestModel{Blocked: true},
 		corev1.UpdateSubmissionParams{SubmissionID: upsolved}))
 	res, err := s.client.GetContestScoreboard(withTestUser(s.ctx, admin.Id), corev1.GetContestScoreboardParams{ContestID: contestID})

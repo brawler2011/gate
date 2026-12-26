@@ -88,6 +88,8 @@ CREATE TYPE team_role AS ENUM (
     'maintainer'
 );
 
+CREATE TYPE user_kind AS ENUM ('personal', 'managed');
+
 CREATE TYPE user_role AS ENUM (
     'user',
     'admin'
@@ -106,6 +108,13 @@ $$;
 
 
 CREATE TABLE users (
+    kind user_kind DEFAULT 'personal'::user_kind NOT NULL,
+    must_change_password boolean DEFAULT false NOT NULL,
+    managed_by_organization_id uuid,
+    CONSTRAINT users_kind_check CHECK (
+        (kind = 'managed' AND email IS NULL AND NOT is_email_verified AND NOT must_change_password)
+        OR (kind = 'personal' AND managed_by_organization_id IS NULL)
+    ),
     id uuid NOT NULL,
     username varchar(70) NOT NULL,
     role user_role DEFAULT 'user'::user_role NOT NULL,
@@ -202,11 +211,18 @@ CREATE UNIQUE INDEX api_keys_key_hash_idx ON api_keys USING btree (key_hash);
 CREATE INDEX api_keys_user_id_idx ON api_keys USING btree (user_id, created_at DESC);
 CREATE INDEX api_keys_organization_id_idx ON api_keys USING btree (organization_id, created_at DESC) WHERE (organization_id IS NOT NULL);
 
+ALTER TABLE users ADD CONSTRAINT users_managed_by_organization_id_fkey
+    FOREIGN KEY (managed_by_organization_id) REFERENCES organizations(id) ON DELETE SET NULL;
+CREATE INDEX users_managed_by_organization_id_idx ON users (managed_by_organization_id)
+    WHERE managed_by_organization_id IS NOT NULL;
+
 CREATE TABLE organization_members (
     organization_id uuid NOT NULL,
     user_id uuid NOT NULL,
     role organization_role DEFAULT 'member'::organization_role NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
+    display_name text,
+    CONSTRAINT organization_members_display_name_check CHECK (display_name IS NULL OR (length(btrim(display_name)) > 0 AND length(display_name) <= 120)),
     CONSTRAINT organization_members_pkey PRIMARY KEY (organization_id, user_id),
     CONSTRAINT organization_members_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
     CONSTRAINT organization_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -893,6 +909,8 @@ CREATE TABLE submissions (
     pretests boolean DEFAULT false NOT NULL,
     -- SHA-256 of the archive of an output-only submission's outputs, which replaces its source.
     outputs text,
+    content_hash text NOT NULL,
+    CONSTRAINT submissions_content_hash_check CHECK ((content_hash ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT submissions_outputs_check CHECK ((outputs ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT submissions_pkey PRIMARY KEY (id),
     CONSTRAINT submissions_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE SET NULL,
@@ -902,6 +920,7 @@ CREATE TABLE submissions (
 );
 CREATE INDEX submissions_contest_problem_idx ON submissions USING btree (contest_id, problem_id);
 CREATE INDEX submissions_created_at_idx ON submissions USING btree (created_at DESC, id DESC);
+CREATE UNIQUE INDEX submissions_duplicate_idx ON submissions USING btree (contest_id, owner_id, problem_id, language, content_hash) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL) AND (problem_id IS NOT NULL));
 CREATE INDEX submissions_owner_id_idx ON submissions USING btree (owner_id);
 CREATE INDEX submissions_problem_id_idx ON submissions USING btree (problem_id);
 CREATE INDEX submissions_scoreboard_idx ON submissions USING btree (contest_id, kind, owner_id, problem_id, created_at, id) INCLUDE (state, score, package_id, pretests, subtask_scores) WHERE ((contest_id IS NOT NULL) AND (owner_id IS NOT NULL));

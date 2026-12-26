@@ -34,10 +34,12 @@ SELECT * FROM team_members
 WHERE team_id = $1 AND user_id = $2;
 
 -- name: ListTeamMembers :many
-SELECT tm.team_id, tm.user_id, tm.role, tm.created_at,
-       u.username, u.email
+SELECT tm.team_id, tm.user_id, tm.role, tm.created_at, om.display_name,
+       u.username, u.email, u.kind, u.managed_by_organization_id
 FROM team_members tm
 JOIN users u ON tm.user_id = u.id
+JOIN teams t ON t.id = tm.team_id
+LEFT JOIN organization_members om ON om.organization_id = t.organization_id AND om.user_id = tm.user_id
 WHERE tm.team_id = $1
 ORDER BY tm.created_at, tm.user_id
 LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
@@ -66,4 +68,6 @@ ORDER BY t.created_at DESC;
 SELECT COUNT(*)
 FROM team_members tm
 JOIN users u ON tm.user_id = u.id
+JOIN teams t ON t.id = tm.team_id
+LEFT JOIN organization_members om ON om.organization_id = t.organization_id AND om.user_id = tm.user_id
 WHERE tm.team_id = $1;
