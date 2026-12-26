@@ -69,6 +69,10 @@ func hashToken(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
+func pendingRegistration(user accessmodel.User) bool {
+	return user.Kind == accessmodel.UserKindPersonal && user.Email != nil && !user.IsEmailVerified
+}
+
 func (uc *AuthUseCase) Register(ctx context.Context, username, emailAddr, password string) (accessmodel.User, error) {
 	if err := pkg.Fields(
 		pkg.AtField("/username", identitymodel.UsernameValidate(username)),
@@ -122,10 +126,10 @@ func (uc *AuthUseCase) Register(ctx context.Context, username, emailAddr, passwo
 			}
 		}
 
-		if errByName == nil && existingByName.IsEmailVerified {
+		if errByName == nil && !pendingRegistration(existingByName) {
 			return pkg.Wrap(pkg.ErrUsernameTaken, nil, "username is taken")
 		}
-		if errByEmail == nil && existingByEmail.IsEmailVerified {
+		if errByEmail == nil && !pendingRegistration(existingByEmail) {
 			return pkg.Wrap(pkg.ErrEmailTaken, nil, "email is taken")
 		}
 
@@ -147,7 +151,7 @@ func (uc *AuthUseCase) Register(ctx context.Context, username, emailAddr, passwo
 					return err
 				}
 			}
-			if existingByName.Email == nil || *existingByName.Email != emailAddr {
+			if *existingByName.Email != emailAddr {
 				if err := store.UpdateUserEmail(ctx, targetUserID, emailAddr, false); err != nil {
 					return err
 				}
@@ -172,6 +176,7 @@ func (uc *AuthUseCase) Register(ctx context.Context, username, emailAddr, passwo
 		default:
 			targetUserID = uuid.New()
 			err = store.CreateUser(ctx, identitymodel.CreateUserParams{
+				Kind:            accessmodel.UserKindPersonal,
 				Id:              targetUserID,
 				Username:        username,
 				Role:            accessmodel.UserRoleUser,
@@ -213,7 +218,45 @@ func (uc *AuthUseCase) Register(ctx context.Context, username, emailAddr, passwo
 	return user, nil
 }
 
-func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (result accessmodel.User, session uuid.UUID, loginErr error) {
+func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (accessmodel.User, uuid.UUID, error) {
+	return uc.login(ctx, identifier, password, nil)
+}
+
+type accountSetup struct{ password, email string }
+
+func (uc *AuthUseCase) CompleteAccountSetup(ctx context.Context, identifier, currentPassword, newPassword, email string) (accessmodel.User, uuid.UUID, error) {
+	if err := identitymodel.PasswordValidate(newPassword); err != nil {
+		return accessmodel.User{}, uuid.Nil(), pkg.AtField("/new_password", err)
+	}
+	if newPassword == currentPassword {
+		return accessmodel.User{}, uuid.Nil(), pkg.AtField("/new_password", pkg.Invalid(pkg.ErrInvalid, "choose a different password", nil))
+	}
+	if email != "" {
+		if err := identitymodel.EmailValidate(email); err != nil {
+			return accessmodel.User{}, uuid.Nil(), pkg.AtField("/email", err)
+		}
+	}
+	return uc.login(ctx, identifier, currentPassword, &accountSetup{newPassword, email})
+}
+
+func loginAllowed(user accessmodel.User, setup bool) error {
+	if user.IsExpired() {
+		return pkg.ErrAccountExpired
+	}
+	if user.Email != nil && !user.IsEmailVerified {
+		return pkg.ErrEmailNotVerified
+	}
+	if setup {
+		if user.Kind != accessmodel.UserKindPersonal || !user.MustChangePassword {
+			return pkg.ErrForbidden
+		}
+	} else if user.MustChangePassword {
+		return pkg.ErrPasswordChangeRequired
+	}
+	return nil
+}
+
+func (uc *AuthUseCase) login(ctx context.Context, identifier, password string, setup *accountSetup) (result accessmodel.User, session uuid.UUID, loginErr error) {
 	defer func() {
 		if errors.Is(loginErr, pkg.ErrUnauthenticated) {
 			if err := uc.limiter.LoginFailure(ctx, identifier); err != nil {
@@ -246,17 +289,26 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 	if err != nil {
 		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrUnauthenticated, err, "invalid credentials")
 	}
-	if user.IsExpired() {
-		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrAccountExpired, nil, "account has expired")
+	if err := loginAllowed(user, setup != nil); err != nil {
+		return accessmodel.User{}, uuid.Nil(), err
 	}
-	if !user.IsEmailVerified {
-		return accessmodel.User{}, uuid.Nil(), pkg.Wrap(pkg.ErrEmailNotVerified, nil, "email not verified")
-	}
-
 	if err := uc.limiter.LoginSuccess(ctx, identifier); err != nil {
 		return accessmodel.User{}, uuid.Nil(), err
 	}
-
+	var newHash []byte
+	var token string
+	if setup != nil {
+		select {
+		case uc.bcryptSlots <- struct{}{}:
+		case <-ctx.Done():
+			return accessmodel.User{}, uuid.Nil(), ctx.Err()
+		}
+		newHash, err = bcrypt.GenerateFromPassword([]byte(setup.password), bcrypt.DefaultCost)
+		<-uc.bcryptSlots
+		if err != nil {
+			return accessmodel.User{}, uuid.Nil(), err
+		}
+	}
 	sessionID := uuid.New()
 	expiresAt := time.Now().Add(sessionSoftLifetime)
 
@@ -268,19 +320,45 @@ func (uc *AuthUseCase) Login(ctx context.Context, identifier, password string) (
 		if err != nil {
 			return err
 		}
-		if current.PasswordHash != user.PasswordHash || current.IsExpired() {
-			return pkg.Wrap(pkg.ErrUnauthenticated, nil, "credentials changed or account expired")
+		if current.PasswordHash != user.PasswordHash {
+			return pkg.Wrap(pkg.ErrUnauthenticated, nil, "credentials changed")
 		}
-		if !current.IsEmailVerified {
-			return pkg.Wrap(pkg.ErrEmailNotVerified, nil, "email not verified")
+		if err := loginAllowed(current, setup != nil); err != nil {
+			return err
 		}
 		user = current
+		if setup != nil {
+			if setup.email != "" {
+				existing, err := store.GetUserByUsernameOrEmail(ctx, setup.email)
+				if err == nil && existing.Id != user.Id {
+					return pkg.ErrEmailTaken
+				}
+				if err != nil && !errors.Is(err, pkg.ErrNotFound) {
+					return err
+				}
+				token, err = createEmailChangeToken(ctx, store, user.Id, setup.email)
+				if err != nil {
+					return err
+				}
+			}
+			if err := store.CompleteUserSetup(ctx, user.Id, string(newHash)); err != nil {
+				return err
+			}
+			if err := store.DeleteSessionsByUserID(ctx, user.Id); err != nil {
+				return err
+			}
+			user.PasswordHash = string(newHash)
+			user.MustChangePassword = false
+		}
 		return store.CreateSession(ctx, sessionID, user.Id, expiresAt)
 	})
 	if err != nil {
 		return accessmodel.User{}, uuid.Nil(), err
 	}
 
+	if token != "" {
+		uc.sendChangeVerification(ctx, user, setup.email, token)
+	}
 	return user, sessionID, nil
 }
 
@@ -530,6 +608,9 @@ func (uc *AuthUseCase) ChangePassword(ctx context.Context, userID uuid.UUID, old
 	if err != nil {
 		return uuid.Nil(), err
 	}
+	if user.IsManaged() {
+		return uuid.Nil(), pkg.ErrForbidden
+	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(oldPassword)); err != nil {
 		return uuid.Nil(), pkg.AtField("/old_password", pkg.Wrap(pkg.ErrWrongPassword, err, "incorrect current password"))
 	}
@@ -577,6 +658,9 @@ func (uc *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID,
 		return pkg.OnNotFound(err, pkg.ErrUnauthenticated, "user not found")
 	}
 
+	if user.IsManaged() {
+		return pkg.ErrForbidden
+	}
 	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
 	if err != nil {
 		return pkg.AtField("/password", pkg.Wrap(pkg.ErrWrongPassword, err, "incorrect password"))
@@ -590,16 +674,7 @@ func (uc *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID,
 		return err
 	}
 
-	token, tokenHash, err := generateSecureToken()
-	if err != nil {
-		return pkg.Wrap(pkg.ErrInternal, err, "failed to generate token")
-	}
-
-	payloadBytes, err := json.Marshal(emailChangePayload{NewEmail: newEmail})
-	if err != nil {
-		return pkg.Wrap(pkg.ErrInternal, err, "failed to marshal payload")
-	}
-
+	var token string
 	err = withinAccount(ctx, uc.txManager, userID, false, func(store IdentityTxStore) error {
 		current, err := store.GetUserById(ctx, userID)
 		if err != nil {
@@ -609,23 +684,14 @@ func (uc *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID,
 			return pkg.Wrap(pkg.ErrConcurrentUpdate, nil, "password changed concurrently")
 		}
 		user = current
-		return replaceAuthTokenWithin(ctx, store, identitymodel.CreateAuthTokenParams{
-			ID:        uuid.New(),
-			UserID:    userID,
-			TokenType: identitymodel.AuthTokenTypeEmailChange,
-			TokenHash: tokenHash,
-			Payload:   payloadBytes,
-			ExpiresAt: time.Now().Add(emailChangeTokenTTL),
-		})
+		token, err = createEmailChangeToken(ctx, store, userID, newEmail)
+		return err
 	})
 	if err != nil {
 		return err
 	}
 
-	if err := uc.emailService.SendEmailChangeVerification(ctx, newEmail, user.Username, token); err != nil {
-		slog.ErrorContext(ctx, "failed to send email change verification", "error", err, "user_id", userID)
-	}
-
+	uc.sendChangeVerification(ctx, user, newEmail, token)
 	if user.Email != nil && *user.Email != "" {
 		if err := uc.emailService.SendEmailChangeAlert(ctx, *user.Email, user.Username, newEmail); err != nil {
 			slog.ErrorContext(ctx, "failed to send email change alert", "error", err, "user_id", userID)
@@ -703,3 +769,31 @@ var dummyPasswordHash = sync.OnceValue(func() []byte {
 	}
 	return hash
 })
+
+func createEmailChangeToken(ctx context.Context, store IdentityTxStore, userID uuid.UUID, newEmail string) (string, error) {
+	token, tokenHash, err := generateSecureToken()
+	if err != nil {
+		return "", pkg.Wrap(pkg.ErrInternal, err, "failed to generate token")
+	}
+
+	payloadBytes, err := json.Marshal(emailChangePayload{NewEmail: newEmail})
+	if err != nil {
+		return "", pkg.Wrap(pkg.ErrInternal, err, "failed to marshal payload")
+	}
+
+	err = replaceAuthTokenWithin(ctx, store, identitymodel.CreateAuthTokenParams{
+		ID:        uuid.New(),
+		UserID:    userID,
+		TokenType: identitymodel.AuthTokenTypeEmailChange,
+		TokenHash: tokenHash,
+		Payload:   payloadBytes,
+		ExpiresAt: time.Now().Add(emailChangeTokenTTL),
+	})
+	return token, err
+}
+
+func (uc *AuthUseCase) sendChangeVerification(ctx context.Context, user accessmodel.User, newEmail, token string) {
+	if err := uc.emailService.SendEmailChangeVerification(ctx, newEmail, user.Username, token); err != nil {
+		slog.ErrorContext(ctx, "failed to send email change verification", "error", err, "user_id", user.Id)
+	}
+}

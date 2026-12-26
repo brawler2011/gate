@@ -467,7 +467,22 @@ func SolutionDTO(s submissionsmodel.Submission) corev1.SubmissionModel {
 }
 
 func userDTO(u accessmodel.User) corev1.UserModel {
-	return userProfileDTO(identitymodel.UserProfile{Id: u.Id, Username: u.Username, Role: u.Role, Email: u.Email, AvatarUrl: u.AvatarUrl, ExpiresAt: u.ExpiresAt, IsEmailVerified: u.IsEmailVerified, ClaimedByUserID: u.ClaimedByUserID, ClaimedAt: u.ClaimedAt, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt})
+	return userProfileDTO(identitymodel.UserProfile{
+		Kind:                    u.Kind,
+		MustChangePassword:      u.MustChangePassword,
+		ManagedByOrganizationID: u.ManagedByOrganizationID,
+		Id:                      u.Id,
+		Username:                u.Username,
+		Role:                    u.Role,
+		Email:                   u.Email,
+		AvatarUrl:               u.AvatarUrl,
+		ExpiresAt:               u.ExpiresAt,
+		IsEmailVerified:         u.IsEmailVerified,
+		ClaimedByUserID:         u.ClaimedByUserID,
+		ClaimedAt:               u.ClaimedAt,
+		CreatedAt:               u.CreatedAt,
+		UpdatedAt:               u.UpdatedAt,
+	})
 }
 
 func userProfileDTO(u identitymodel.UserProfile) corev1.UserModel {
@@ -479,17 +494,20 @@ func userProfileDTO(u identitymodel.UserProfile) corev1.UserModel {
 	}
 
 	return corev1.UserModel{
-		ID:              u.Id,
-		Username:        u.Username,
-		Role:            string(u.Role),
-		Email:           stringPtrToOptString(u.Email),
-		ImgID:           imgID,
-		ExpiresAt:       timePtrToOptDateTime(u.ExpiresAt),
-		ClaimedByUserID: uuidPtrToOptUUID(u.ClaimedByUserID),
-		ClaimedAt:       timePtrToOptDateTime(u.ClaimedAt),
-		IsEmailVerified: corev1.NewOptBool(u.IsEmailVerified),
-		CreatedAt:       u.CreatedAt,
-		UpdatedAt:       u.UpdatedAt,
+		Kind:                    corev1.UserKind(u.Kind),
+		MustChangePassword:      u.MustChangePassword,
+		ManagedByOrganizationID: uuidPtrToOptUUID(u.ManagedByOrganizationID),
+		ID:                      u.Id,
+		Username:                u.Username,
+		Role:                    string(u.Role),
+		Email:                   stringPtrToOptString(u.Email),
+		ImgID:                   imgID,
+		ExpiresAt:               timePtrToOptDateTime(u.ExpiresAt),
+		ClaimedByUserID:         uuidPtrToOptUUID(u.ClaimedByUserID),
+		ClaimedAt:               timePtrToOptDateTime(u.ClaimedAt),
+		IsEmailVerified:         corev1.NewOptBool(u.IsEmailVerified),
+		CreatedAt:               u.CreatedAt,
+		UpdatedAt:               u.UpdatedAt,
 	}
 }
 
@@ -526,11 +544,14 @@ func listOrganizationsDTO(ol *organizationsmodel.OrganizationList) *corev1.ListO
 
 func organizationMemberDTO(m organizationsmodel.OrganizationMember) corev1.OrganizationMemberModel {
 	return corev1.OrganizationMemberModel{
-		UserID:         m.UserID,
-		OrganizationID: m.OrganizationID,
-		Username:       m.Username,
-		Role:           corev1.OrganizationMemberModelRole(m.Role),
-		CreatedAt:      m.CreatedAt,
+		Kind:                    corev1.UserKind(m.Kind),
+		ManagedByOrganizationID: uuidPtrToOptUUID(m.ManagedByOrganizationID),
+		UserID:                  m.UserID,
+		OrganizationID:          m.OrganizationID,
+		Username:                m.Username,
+		DisplayName:             stringPtrToOptString(m.DisplayName),
+		Role:                    corev1.OrganizationMemberModelRole(m.Role),
+		CreatedAt:               m.CreatedAt,
 	}
 }
 
@@ -574,11 +595,14 @@ func listTeamsDTO(teams []organizationsmodel.Team, pagination paging.Pagination)
 
 func teamMemberDTO(m organizationsmodel.TeamMember) corev1.TeamMemberModel {
 	return corev1.TeamMemberModel{
-		UserID:    m.UserID,
-		TeamID:    m.TeamID,
-		Username:  m.Username,
-		Role:      corev1.TeamMemberModelRole(m.Role),
-		CreatedAt: m.CreatedAt,
+		Kind:                    corev1.UserKind(m.Kind),
+		ManagedByOrganizationID: uuidPtrToOptUUID(m.ManagedByOrganizationID),
+		UserID:                  m.UserID,
+		TeamID:                  m.TeamID,
+		Username:                m.Username,
+		DisplayName:             stringPtrToOptString(m.DisplayName),
+		Role:                    corev1.TeamMemberModelRole(m.Role),
+		CreatedAt:               m.CreatedAt,
 	}
 }
 
@@ -641,6 +665,7 @@ func GetScoreboardResponseDTO(sb *contestsmodel.ScoreboardResponse) *corev1.Scor
 		items[i] = corev1.ScoreboardItemModel{
 			UserID:         item.UserID,
 			Username:       item.Username,
+			DisplayName:    stringPtrToOptString(item.DisplayName),
 			ProblemsSolved: item.ProblemsSolved,
 			TotalPenalty:   item.TotalPenalty,
 			LastAcceptedAt: timePtrToOptDateTime(item.LastAcceptedAt),
@@ -757,6 +782,7 @@ func ContestClarificationDTO(c *contestsmodel.ContestClarification) *corev1.Cont
 		ProblemLetter:      stringPtrToOptString(c.ProblemLetter),
 		UserID:             c.UserID,
 		Username:           c.Username,
+		DisplayName:        stringPtrToOptString(c.DisplayName),
 		Question:           c.Question,
 		Answer:             stringPtrToOptString(c.Answer),
 		AnsweredBy:         uuidPtrToOptUUID(c.AnsweredBy),

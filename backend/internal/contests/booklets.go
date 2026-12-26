@@ -88,7 +88,7 @@ func statementsAccess(ctx context.Context, loader access.Loader, contestID uuid.
 		return a, err
 	}
 	if !a.Can(accessmodel.ContestViewProblems) {
-		if start := a.Facts.Contest.StartTime; start != nil && a.Facts.Now.Before(*start) {
+		if start := a.Facts.Contest.StartTime; start == nil || a.Facts.Now.Before(*start) {
 			return a, pkg.Wrap(pkg.ErrContestNotStarted, nil, "contest has not started yet")
 		}
 		return a, pkg.ErrForbidden

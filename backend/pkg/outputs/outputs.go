@@ -5,9 +5,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io"
+	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -32,14 +34,14 @@ type File struct {
 func Key(sha256 string) string { return "submission-outputs/" + sha256 }
 
 // Ordinal reads a test ordinal from the digits ending a file name, before or after its extension: 01.out, output_1.txt, test.3.
-func Ordinal(name string) (int, bool) {
+func Ordinal(name string) (uint64, bool) {
 	base := path.Base(strings.ReplaceAll(name, "\\", "/"))
 	for _, s := range []string{strings.TrimSuffix(base, path.Ext(base)), base} {
 		digits := len(s) - len(strings.TrimRight(s, "0123456789"))
 		if digits == 0 || digits > 9 {
 			continue
 		}
-		n, err := strconv.Atoi(s[len(s)-digits:])
+		n, err := strconv.ParseUint(s[len(s)-digits:], 10, 64)
 		return n, err == nil && n > 0
 	}
 	return 0, false
@@ -49,9 +51,15 @@ func invalid(code *pkg.Error, params map[string]any, format string, args ...any)
 	return pkg.AtField("/files", pkg.Invalid(code, fmt.Sprintf(format, args...), params))
 }
 
-// Pack takes outputs one per file or inside .zip archives and returns the archive with its SHA-256.
-func Pack(files []File) ([]byte, string, error) {
-	byOrdinal := map[int][]byte{}
+type Archive struct {
+	Data        []byte
+	SHA256      string
+	ContentHash string
+}
+
+// Pack normalizes loose files and ZIP entries by test ordinal.
+func Pack(files []File) (Archive, error) {
+	byOrdinal := map[uint64][]byte{}
 	total, count := 0, 0
 	tooMany := invalid(pkg.ErrTooLarge, map[string]any{"max": MaxFiles}, "more than %d files", MaxFiles)
 	add := func(name string, data []byte) error {
@@ -72,27 +80,27 @@ func Pack(files []File) ([]byte, string, error) {
 	}
 	for _, f := range files {
 		if count++; count > MaxFiles {
-			return nil, "", tooMany
+			return Archive{}, tooMany
 		}
 		data, err := io.ReadAll(io.LimitReader(f.Data, MaxBytes+1))
 		if err != nil {
-			return nil, "", fmt.Errorf("read %s: %w", f.Name, err)
+			return Archive{}, fmt.Errorf("read %s: %w", f.Name, err)
 		}
 		if !strings.EqualFold(path.Ext(f.Name), ".zip") {
 			if err := add(f.Name, data); err != nil {
-				return nil, "", err
+				return Archive{}, err
 			}
 			continue
 		}
 		if len(data) > MaxBytes {
-			return nil, "", invalid(pkg.ErrTooLarge, map[string]any{"max": MaxBytes}, "archive %s is too large", f.Name)
+			return Archive{}, invalid(pkg.ErrTooLarge, map[string]any{"max": MaxBytes}, "archive %s is too large", f.Name)
 		}
 		z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
-			return nil, "", invalid(pkg.ErrFormat, map[string]any{"value": f.Name}, "%s is not a zip archive", f.Name)
+			return Archive{}, invalid(pkg.ErrFormat, map[string]any{"value": f.Name}, "%s is not a zip archive", f.Name)
 		}
 		if count += len(z.File); count > MaxFiles {
-			return nil, "", tooMany
+			return Archive{}, tooMany
 		}
 		for _, entry := range z.File {
 			// Finder adds __MACOSX/ and ._ metadata to the archives it makes.
@@ -101,40 +109,41 @@ func Pack(files []File) ([]byte, string, error) {
 			}
 			r, err := entry.Open()
 			if err != nil {
-				return nil, "", invalid(pkg.ErrFormat, map[string]any{"value": entry.Name}, "cannot read %s: %v", entry.Name, err)
+				return Archive{}, invalid(pkg.ErrFormat, map[string]any{"value": entry.Name}, "cannot read %s: %v", entry.Name, err)
 			}
 			data, err := io.ReadAll(io.LimitReader(r, MaxFileBytes+1))
 			r.Close()
 			if err != nil {
-				return nil, "", invalid(pkg.ErrFormat, map[string]any{"value": entry.Name}, "cannot read %s: %v", entry.Name, err)
+				return Archive{}, invalid(pkg.ErrFormat, map[string]any{"value": entry.Name}, "cannot read %s: %v", entry.Name, err)
 			}
 			if err := add(entry.Name, data); err != nil {
-				return nil, "", err
+				return Archive{}, err
 			}
 		}
 	}
 	if len(byOrdinal) == 0 {
-		return nil, "", invalid(pkg.ErrRequired, nil, "no outputs submitted")
+		return Archive{}, invalid(pkg.ErrRequired, nil, "no outputs submitted")
 	}
 	var archive bytes.Buffer
 	w := zip.NewWriter(&archive)
-	ordinals := make([]int, 0, len(byOrdinal))
-	for n := range byOrdinal {
-		ordinals = append(ordinals, n)
-	}
-	slices.Sort(ordinals)
-	for _, n := range ordinals {
-		entry, err := w.CreateHeader(&zip.FileHeader{Name: strconv.Itoa(n), Method: zip.Deflate})
+	content := sha256.New()
+	for _, n := range slices.Sorted(maps.Keys(byOrdinal)) {
+		var header [16]byte
+		binary.BigEndian.PutUint64(header[:8], n)
+		binary.BigEndian.PutUint64(header[8:], uint64(len(byOrdinal[n])))
+		content.Write(header[:])
+		content.Write(byOrdinal[n])
+		entry, err := w.CreateHeader(&zip.FileHeader{Name: strconv.FormatUint(n, 10), Method: zip.Deflate})
 		if err != nil {
-			return nil, "", fmt.Errorf("pack output %d: %w", n, err)
+			return Archive{}, fmt.Errorf("pack output %d: %w", n, err)
 		}
 		if _, err := entry.Write(byOrdinal[n]); err != nil {
-			return nil, "", fmt.Errorf("pack output %d: %w", n, err)
+			return Archive{}, fmt.Errorf("pack output %d: %w", n, err)
 		}
 	}
 	if err := w.Close(); err != nil {
-		return nil, "", fmt.Errorf("pack outputs: %w", err)
+		return Archive{}, fmt.Errorf("pack outputs: %w", err)
 	}
 	sum := sha256.Sum256(archive.Bytes())
-	return archive.Bytes(), hex.EncodeToString(sum[:]), nil
+	return Archive{Data: archive.Bytes(), SHA256: hex.EncodeToString(sum[:]), ContentHash: hex.EncodeToString(content.Sum(nil))}, nil
 }

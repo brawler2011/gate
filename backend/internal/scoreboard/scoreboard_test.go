@@ -15,7 +15,7 @@ import (
 
 type stubStore struct {
 	problems     []contestsmodel.ContestProblem
-	participants map[uuid.UUID]string
+	participants map[uuid.UUID]contestsmodel.Participant
 	virtualRuns  []contestsmodel.VirtualRun
 	submissions  []contestsmodel.ScoreboardSubmission
 
@@ -27,7 +27,7 @@ func (s *stubStore) GetContestProblems(context.Context, uuid.UUID) ([]contestsmo
 	return s.problems, nil
 }
 
-func (s *stubStore) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]string, error) {
+func (s *stubStore) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error) {
 	return s.participants, nil
 }
 
@@ -73,7 +73,7 @@ func TestReplayFiltersVirtualQueriesToCallerAndRanksByElapsedTime(t *testing.T) 
 
 	store := &stubStore{
 		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1}},
-		participants: map[uuid.UUID]string{officialID: "official"},
+		participants: map[uuid.UUID]contestsmodel.Participant{officialID: {Username: "official"}},
 		virtualRuns:  []contestsmodel.VirtualRun{callerRun, otherRun},
 		submissions: []contestsmodel.ScoreboardSubmission{
 			// Official solves at +20m, caller solves faster at +10m (even though wall clock is hours later).
@@ -118,7 +118,7 @@ func TestOpenEndedContestTieBreakWithoutStartTime(t *testing.T) {
 
 	store := &stubStore{
 		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1, MaxScore: 100 * points.Unit}},
-		participants: map[uuid.UUID]string{aliceID: "alice", bobID: "bob"},
+		participants: map[uuid.UUID]contestsmodel.Participant{aliceID: {Username: "alice"}, bobID: {Username: "bob"}},
 		submissions: []contestsmodel.ScoreboardSubmission{
 			{UserID: bobID, ProblemID: problemID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, Score: 100 * points.Unit, CreatedAt: t1}},
 			{UserID: aliceID, ProblemID: problemID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, Score: 100 * points.Unit, CreatedAt: t2}},
@@ -152,7 +152,7 @@ func TestHiddenProblemsExcludedFromScoreboard(t *testing.T) {
 			{ProblemID: closedID, Title: "B", Ordinal: 2, Status: contestsmodel.ContestProblemStatusClosed},
 			{ProblemID: hiddenID, Title: "C", Ordinal: 3, Status: contestsmodel.ContestProblemStatusHidden},
 		},
-		participants: map[uuid.UUID]string{aliceID: "alice"},
+		participants: map[uuid.UUID]contestsmodel.Participant{aliceID: {Username: "alice"}},
 		submissions: []contestsmodel.ScoreboardSubmission{
 			{UserID: aliceID, ProblemID: openID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, CreatedAt: t1}},
 			{UserID: aliceID, ProblemID: closedID, SubmissionForScoreboard: contestsmodel.SubmissionForScoreboard{State: submissionsmodel.Accepted, CreatedAt: t1}},

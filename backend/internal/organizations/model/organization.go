@@ -41,12 +41,15 @@ func ValidTimeZone(name string) bool {
 }
 
 type OrganizationMember struct {
-	OrganizationID uuid.UUID
-	UserID         uuid.UUID
-	Role           accessmodel.OrganizationRole
-	Username       string
-	Email          string
-	CreatedAt      time.Time
+	Kind                    accessmodel.UserKind
+	ManagedByOrganizationID *uuid.UUID
+	OrganizationID          uuid.UUID
+	UserID                  uuid.UUID
+	Role                    accessmodel.OrganizationRole
+	DisplayName             *string
+	Username                string
+	Email                   string
+	CreatedAt               time.Time
 }
 
 type OrganizationJoinRequest struct {

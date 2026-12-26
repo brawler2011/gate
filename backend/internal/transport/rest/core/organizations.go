@@ -2,8 +2,8 @@ package core
 
 import (
 	"context"
-	"regexp"
 	"strings"
+	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
@@ -13,14 +13,6 @@ import (
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	"github.com/brawler2011/gate/backend/pkg"
 )
-
-func generateLogin(name string) string {
-	login := strings.ToLower(name)
-	login = regexp.MustCompile(`[^a-z0-9-]+`).ReplaceAllString(login, "-")
-	login = strings.Trim(login, "-")
-	login = regexp.MustCompile(`-+`).ReplaceAllString(login, "-")
-	return login
-}
 
 func (h *CoreServer) ListOrganizations(ctx context.Context, params corev1.ListOrganizationsParams) (*corev1.ListOrganizationsResponseModel, error) {
 	page := params.Page.Or(1)
@@ -53,7 +45,7 @@ func (h *CoreServer) CreateOrganization(ctx context.Context, params corev1.Creat
 			return nil, err
 		}
 	} else {
-		login = generateLogin(params.Name)
+		login = organizationsmodel.GenerateLogin(params.Name)
 		if login == "" {
 			return nil, pkg.AtField("/name", pkg.Invalid(pkg.ErrFormat, "name must contain at least one latin letter or digit", nil))
 		}
@@ -199,11 +191,23 @@ func (h *CoreServer) BatchCreateOrganizationUsers(ctx context.Context, req *core
 		ttlDays = &req.TTLDays.Value
 	}
 
+	var teamID *uuid.UUID
+	var teamName *string
+	if req.TeamID.IsSet() {
+		teamID = &req.TeamID.Value
+	}
+	if req.TeamName.IsSet() {
+		teamName = &req.TeamName.Value
+	}
 	result, err := h.Organizations.BatchCreateUsers(ctx, organizationsmodel.BatchCreateOrganizationUsersInput{
-		OrgLogin: params.Login,
-		Prefix:   req.Prefix,
-		Count:    req.Count,
-		TTLDays:  ttlDays,
+		Kind:         accessmodel.UserKind(req.Kind),
+		TeamID:       teamID,
+		TeamName:     teamName,
+		OrgLogin:     params.Login,
+		Prefix:       req.Prefix,
+		Count:        req.Count.Or(0),
+		DisplayNames: req.DisplayNames,
+		TTLDays:      ttlDays,
 	})
 	if err != nil {
 		return nil, err
@@ -212,15 +216,16 @@ func (h *CoreServer) BatchCreateOrganizationUsers(ctx context.Context, req *core
 	userItems := make([]corev1.BatchCreatedUserItem, len(result.Users))
 	for i, u := range result.Users {
 		userItems[i] = corev1.BatchCreatedUserItem{
-			ID:        u.ID,
-			Username:  u.Username,
-			Password:  u.Password,
-			ExpiresAt: timePtrToOptDateTime(u.ExpiresAt),
+			ID:          u.ID,
+			Username:    u.Username,
+			DisplayName: stringPtrToOptString(u.DisplayName),
+			Password:    u.Password,
+			ExpiresAt:   timePtrToOptDateTime(u.ExpiresAt),
 		}
 	}
 
 	return &corev1.BatchCreateOrganizationUsersResponseModel{
-		Users: userItems,
+		Team: corev1.BatchTeamModel{ID: result.Team.ID, Name: result.Team.Name, Slug: result.Team.Slug}, Users: userItems,
 	}, nil
 }
 
@@ -407,4 +412,12 @@ func (h *CoreServer) ListDirectAccess(ctx context.Context, p corev1.ListDirectAc
 
 func (h *CoreServer) SetDirectAccess(ctx context.Context, p corev1.SetDirectAccessParams) error {
 	return h.Organizations.SetDirectAccess(ctx, p.Login, organizationsmodel.AccessTarget{ID: p.TargetID, Team: p.Team, Contest: p.Contest}, p.ResourceID, p.Grant)
+}
+
+func (h *CoreServer) ResetManagedPassword(ctx context.Context, req *corev1.AdminSetPasswordRequestModel, params corev1.ResetManagedPasswordParams) error {
+	return h.Organizations.ResetManagedPassword(ctx, params.Login, params.UserID, req.Password)
+}
+
+func (h *CoreServer) UpdateOrganizationMemberDisplayName(ctx context.Context, req *corev1.UpdateMemberDisplayNameRequestModel, params corev1.UpdateOrganizationMemberDisplayNameParams) error {
+	return h.Organizations.UpdateMemberDisplayName(ctx, params.Login, params.UserID, req.DisplayName.Or(""))
 }

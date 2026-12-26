@@ -183,7 +183,12 @@ func (r *OrganizationsRepo) DeleteOrganization(ctx context.Context, id uuid.UUID
 }
 
 func (r *OrganizationsRepo) AddMember(ctx context.Context, orgID, userID uuid.UUID, role accessmodel.OrganizationRole) error {
+	return r.AddMemberWithDisplayName(ctx, orgID, userID, role, nil)
+}
+
+func (r *OrganizationsRepo) AddMemberWithDisplayName(ctx context.Context, orgID, userID uuid.UUID, role accessmodel.OrganizationRole, name *string) error {
 	if err := r.q.AddOrganizationMember(ctx, sqlc.AddOrganizationMemberParams{
+		DisplayName:    name,
 		OrganizationID: orgID,
 		UserID:         userID,
 		Role:           role,
@@ -211,6 +216,7 @@ func (r *OrganizationsRepo) GetMember(ctx context.Context, orgID, userID uuid.UU
 func mapOrganizationMember(member sqlc.OrganizationMember) *organizationsmodel.OrganizationMember {
 	return &organizationsmodel.OrganizationMember{
 		OrganizationID: member.OrganizationID,
+		DisplayName:    member.DisplayName,
 		UserID:         member.UserID,
 		Role:           accessmodel.OrganizationRole(member.Role),
 		CreatedAt:      member.CreatedAt,
@@ -268,12 +274,15 @@ func mapListedOrganizationMember(m sqlc.ListOrganizationMembersRow) organization
 		email = *m.Email
 	}
 	return organizationsmodel.OrganizationMember{
-		OrganizationID: m.OrganizationID,
-		UserID:         m.UserID,
-		Role:           accessmodel.OrganizationRole(m.Role),
-		Username:       m.Username,
-		Email:          email,
-		CreatedAt:      m.CreatedAt,
+		OrganizationID:          m.OrganizationID,
+		UserID:                  m.UserID,
+		Role:                    accessmodel.OrganizationRole(m.Role),
+		Kind:                    accessmodel.UserKind(m.Kind),
+		ManagedByOrganizationID: m.ManagedByOrganizationID,
+		DisplayName:             m.DisplayName,
+		Username:                m.Username,
+		Email:                   email,
+		CreatedAt:               m.CreatedAt,
 	}
 }
 
@@ -588,6 +597,17 @@ func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizations
 	}
 	if n == 0 {
 		return pkg.ErrConflict
+	}
+	return nil
+}
+
+func (r *OrganizationsRepo) UpdateMemberDisplayName(ctx context.Context, orgID, userID uuid.UUID, name *string) error {
+	n, err := r.q.UpdateMemberDisplayName(ctx, sqlc.UpdateMemberDisplayNameParams{OrganizationID: orgID, UserID: userID, DisplayName: name})
+	if err != nil {
+		return dbError("update member display name", err)
+	}
+	if n == 0 {
+		return pkg.ErrNotFound
 	}
 	return nil
 }

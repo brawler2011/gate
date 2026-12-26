@@ -41,7 +41,7 @@ type ContestsRepo interface {
 	UpdateContestTeamRole(ctx context.Context, contestID, teamID uuid.UUID, role accessmodel.ContestRole) error
 	DeleteContestTeam(ctx context.Context, contestID, teamID uuid.UUID) error
 
-	ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]string, error)
+	ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error)
 
 	CreateContestUserProblemBlock(ctx context.Context, params *contestsmodel.CreateContestUserProblemBlockParams) error
 	DeleteContestUserProblemBlock(ctx context.Context, contestID, userID, problemID uuid.UUID) error

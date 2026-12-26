@@ -37,6 +37,10 @@ func (f UsersListFilter) Validate() error {
 }
 
 type CreateUserParams struct {
+	Kind                    accessmodel.UserKind
+	MustChangePassword      bool
+	ManagedByOrganizationID *uuid.UUID
+
 	Id              uuid.UUID
 	Username        string
 	Role            accessmodel.UserRole
@@ -205,6 +209,10 @@ type ClaimedAccountItem struct {
 }
 
 type UserProfile struct {
+	Kind                    accessmodel.UserKind
+	MustChangePassword      bool
+	ManagedByOrganizationID *uuid.UUID
+
 	Id              uuid.UUID
 	Username        string
 	Role            accessmodel.UserRole

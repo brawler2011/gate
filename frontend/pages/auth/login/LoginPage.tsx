@@ -34,6 +34,10 @@ const LoginPageContent = () => {
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [setup, setSetup] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [isUnverified, setIsUnverified] = useState(false);
@@ -43,16 +47,26 @@ const LoginPageContent = () => {
     e.preventDefault();
     setError(null);
     setIsUnverified(false);
+    if (setup && (newPassword !== confirm || newPassword === password)) {
+      setError(newPassword !== confirm ? "Пароли не совпадают" : "Новый пароль должен отличаться от выданного");
+      return;
+    }
     setLoading(true);
 
     try {
-      const {data, error: err} = await api.POST("/auth/login", {
+      const {data, error: err} = setup ? await api.POST("/auth/complete-setup", {
+        body: {identifier, current_password: password, new_password: newPassword, email: email.trim() || undefined},
+      }) : await api.POST("/auth/login", {
         body: {identifier, password},
       });
       if (!err && data) {
         setUser(data.user);
         navigate(returnTo);
       } else {
+        if (err?.code === "password_change_required") {
+          setSetup(true);
+          return;
+        }
         const msg = err?.code === "unauthenticated" ? "Неверный логин или пароль" : problemMessage(err, "Не удалось войти");
         if (err?.code === "email_not_verified") {
           setIsUnverified(true);
@@ -124,7 +138,7 @@ const LoginPageContent = () => {
 
         <Paper radius="md" p={32} withBorder shadow="sm" style={{width: "100%"}}>
           <Title order={2} ta="center" mb={24} fz={22}>
-            Вход в аккаунт
+            {setup ? "Первый вход" : "Вход в аккаунт"}
           </Title>
 
           {error && (
@@ -153,35 +167,56 @@ const LoginPageContent = () => {
 
           <form onSubmit={handleSubmit}>
             <Stack gap={16}>
-              <TextInput
-                label="Email или имя пользователя"
-                placeholder="Введите email или имя пользователя"
-                required
-                size="md"
-                radius="md"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.currentTarget.value)}
-              />
+              {setup ? (
+                <>
+                  <Text>Придумайте новый пароль для @{identifier}.</Text>
+                  <PasswordInput required autoComplete="new-password" label="Новый пароль" description="Не менее 8 символов" minLength={8}
+                    value={newPassword} onChange={(e) => setNewPassword(e.currentTarget.value)} />
+                  <PasswordInput required autoComplete="new-password" label="Повторите пароль"
+                    value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)} />
+                  <TextInput type="email" label="Почта (необязательно)" description="Подтвердите адрес по ссылке из письма, чтобы восстанавливать пароль."
+                    value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
+                  <Button variant="subtle" disabled={loading} onClick={() => {
+                    setSetup(false);
+                    setPassword("");
+                    setNewPassword("");
+                    setConfirm("");
+                    setEmail("");
+                    setError(null);
+                  }}>Назад</Button>
+                </>
+              ) : (
+                <>
+                  <TextInput
+                    label="Email или имя пользователя"
+                    placeholder="Введите email или имя пользователя"
+                    required
+                    size="md"
+                    radius="md"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.currentTarget.value)}
+                  />
 
-              <div>
-                <PasswordInput
-                  label="Пароль"
-                  placeholder="Введите пароль"
-                  required
-                  size="md"
-                  radius="md"
-                  value={password}
-                  onChange={(e) => setPassword(e.currentTarget.value)}
-                />
-                <Group justify="flex-end" mt={6}>
-                  <Anchor component={Link} to="/auth/forgot-password" fz={13} c="dimmed" underline="hover">
+                  <div>
+                    <PasswordInput
+                      label="Пароль"
+                      placeholder="Введите пароль"
+                      required
+                      size="md"
+                      radius="md"
+                      value={password}
+                      onChange={(e) => setPassword(e.currentTarget.value)}
+                    />
+                    <Group justify="flex-end" mt={6}>
+                      <Anchor component={Link} to="/auth/forgot-password" fz={13} c="dimmed" underline="hover">
                     Забыли пароль?
-                  </Anchor>
-                </Group>
-              </div>
-
+                      </Anchor>
+                    </Group>
+                  </div>
+                </>
+              )}
               <Button type="submit" fullWidth size="md" radius="md" loading={loading} mt={8}>
-                Войти
+                {setup ? "Сохранить и войти" : "Войти"}
               </Button>
             </Stack>
           </form>

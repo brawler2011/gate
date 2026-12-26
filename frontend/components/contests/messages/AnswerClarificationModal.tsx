@@ -114,7 +114,7 @@ export const AnswerClarificationModal = ({
           <Group justify="space-between" mb="xs">
             <Group gap="xs">
               <Text size="sm" fw={600}>
-                {clarification.username || "Участник"}
+                {clarification.display_name && `${clarification.display_name} `}{clarification.username ? `@${clarification.username}` : "Участник"}
               </Text>
               {clarification.problem_letter && (
                 <Badge size="sm" variant="light">

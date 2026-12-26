@@ -24,7 +24,7 @@ type ContestPermissions struct {
 type ContestProblemPermissions struct{ Submit, Manage, EditProblem bool }
 
 // MemberPermissions describe one role grant: a user membership or a team link.
-type MemberPermissions struct{ ChangeRole, Remove bool }
+type MemberPermissions struct{ ChangeRole, Remove, ResetPassword, EditDisplayName bool }
 
 type PermissionIDs struct{ Organizations, Teams, Problems, Contests []uuid.UUID }
 
@@ -182,20 +182,27 @@ func grant[R m.Role](change func(R, R) error, current R) MemberPermissions {
 	return p
 }
 
-func (s *PermissionSet) OrganizationMember(id, user uuid.UUID, role m.OrganizationRole) (MemberPermissions, error) {
+func (s *PermissionSet) OrganizationMember(id, user uuid.UUID, role m.OrganizationRole, manager uuid.UUID) (MemberPermissions, error) {
 	a, err := s.organization(id)
 	if err != nil {
 		return MemberPermissions{}, err
 	}
-	return grant(func(from, to m.OrganizationRole) error { return a.ChangeMember(user, from, to) }, role), nil
+	p := grant(func(from, to m.OrganizationRole) error { return a.ChangeMember(user, from, to) }, role)
+	p.EditDisplayName = a.Can(m.OrganizationCreate)
+	p.ResetPassword = manager != uuid.Nil() && manager == id && a.Can(m.OrganizationManageMembers)
+	return p, nil
 }
 
-func (s *PermissionSet) TeamMember(id, user uuid.UUID, role m.TeamRole) (MemberPermissions, error) {
+func (s *PermissionSet) TeamMember(id, user uuid.UUID, role m.TeamRole, manager uuid.UUID) (MemberPermissions, error) {
 	a, err := s.team(id)
 	if err != nil {
 		return MemberPermissions{}, err
 	}
-	return grant(func(from, to m.TeamRole) error { return a.ChangeMember(user, from, to) }, role), nil
+	p := grant(func(from, to m.TeamRole) error { return a.ChangeMember(user, from, to) }, role)
+	org := OrganizationFacts{ID: a.Facts.OrganizationID, Role: a.Facts.OrganizationRole}
+	p.EditDisplayName = OrganizationAllows(a.Actor, org, m.OrganizationCreate)
+	p.ResetPassword = manager != uuid.Nil() && manager == org.ID && OrganizationAllows(a.Actor, org, m.OrganizationManageMembers)
+	return p, nil
 }
 
 func (s *PermissionSet) ProblemMember(id, user uuid.UUID, role m.ProblemRole) (MemberPermissions, error) {

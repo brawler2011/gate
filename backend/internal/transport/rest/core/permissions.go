@@ -99,8 +99,10 @@ func contestProblemPermissionsDTO(p access.ContestProblemPermissions) corev1.Con
 
 func memberPermissionsDTO(p access.MemberPermissions) corev1.MemberPermissionsModel {
 	return corev1.MemberPermissionsModel{
-		ChangeRole: p.ChangeRole,
-		Remove:     p.Remove,
+		EditDisplayName: p.EditDisplayName,
+		ResetPassword:   p.ResetPassword,
+		ChangeRole:      p.ChangeRole,
+		Remove:          p.Remove,
 	}
 }
 
@@ -177,14 +179,14 @@ func permissionFills(response any, ids *access.PermissionIDs, parent ...uuid.UUI
 		for i := range r.Members {
 			v := &r.Members[i]
 			member(&ids.Organizations, v.OrganizationID, &v.Permissions, func(s *access.PermissionSet) (access.MemberPermissions, error) {
-				return s.OrganizationMember(v.OrganizationID, v.UserID, m.OrganizationRole(v.Role))
+				return s.OrganizationMember(v.OrganizationID, v.UserID, m.OrganizationRole(v.Role), v.ManagedByOrganizationID.Or(uuid.Nil()))
 			})
 		}
 	case *corev1.ListTeamMembersResponseModel:
 		for i := range r.Members {
 			v := &r.Members[i]
 			member(&ids.Teams, v.TeamID, &v.Permissions, func(s *access.PermissionSet) (access.MemberPermissions, error) {
-				return s.TeamMember(v.TeamID, v.UserID, m.TeamRole(v.Role))
+				return s.TeamMember(v.TeamID, v.UserID, m.TeamRole(v.Role), v.ManagedByOrganizationID.Or(uuid.Nil()))
 			})
 		}
 	case *corev1.ListProblemMembersResponseModel:

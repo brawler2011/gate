@@ -68,7 +68,7 @@ All paths in `problem.yaml` are slash-separated and relative to the package root
 - **Generator stems:** Generator filenames without extensions (e.g. `gen` for `generators/gen.cpp`) must be unique across `generators/`, because `generate` commands refer to generators by stem.
 - **Automatic `testlib.h`:** If a judge program (`checker`, `interactor`, `validator`, `generator`) contains `#include "testlib.h"` or `#include <testlib.h>` and no `testlib.h` is provided in `lib/` or the program's subfolder, Gate automatically supplies the system `testlib.h`. You can also declare `system_library: [testlib.h]` explicitly.
 - **Static test answer auto-detection:** For a static test with `input` and no `answer`, `answer_solution`, or `generate`, Gate looks in `tests/` for the first existing file matching `<stem>.out`, `<stem>.ans`, `<stem>.a`, `<stem>.output`, then `<input>.out`, `<input>.ans`, `<input>.a`, `<input>.output`.
-- **Statement sections:** Supported `.tex` section names under `statements/<lang>/` are `legend`, `input`, `output`, `interaction`, `scoring`, `notes`, and `tutorial`.
+- **Statement sections:** Supported `.tex` section names under `statements/<lang>/` are `legend`, `input`, `output`, `interaction`, `scoring`, `notes`, and `tutorial`. See [`authoring.md`](./authoring.md) for section content, LaTeX formatting, and problem authoring guidance.
 - **Language inference:** When `sources.<path>.language` is omitted, Gate infers the language from the file extension.
 
 ---

@@ -17,7 +17,7 @@ import (
 type countingStore struct {
 	mu           sync.Mutex
 	problems     []contestsmodel.ContestProblem
-	participants map[uuid.UUID]string
+	participants map[uuid.UUID]contestsmodel.Participant
 	virtualRuns  []contestsmodel.VirtualRun
 	submissions  []contestsmodel.ScoreboardSubmission
 
@@ -35,10 +35,10 @@ func (s *countingStore) GetContestProblems(ctx context.Context, _ uuid.UUID) ([]
 	return append([]contestsmodel.ContestProblem(nil), s.problems...), nil
 }
 
-func (s *countingStore) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]string, error) {
+func (s *countingStore) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make(map[uuid.UUID]string, len(s.participants))
+	out := make(map[uuid.UUID]contestsmodel.Participant, len(s.participants))
 	for k, v := range s.participants {
 		out[k] = v
 	}
@@ -88,7 +88,7 @@ func TestSnapshotCacheHitInvalidationAndVariants(t *testing.T) {
 
 	store := &countingStore{
 		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1}},
-		participants: map[uuid.UUID]string{userID: "alice"},
+		participants: map[uuid.UUID]contestsmodel.Participant{userID: {Username: "alice"}},
 	}
 	svc := scoreboard.NewService(store)
 
@@ -164,7 +164,7 @@ func TestSnapshotSingleflightCoalescesAndSurvivesLeaderCancel(t *testing.T) {
 	release := make(chan struct{})
 	var startOnce sync.Once
 	store := &countingStore{
-		participants: map[uuid.UUID]string{uuid.New(): "alice"},
+		participants: map[uuid.UUID]contestsmodel.Participant{uuid.New(): {Username: "alice"}},
 		onLoad: func(context.Context) {
 			startOnce.Do(func() { close(started) })
 			<-release
@@ -241,7 +241,7 @@ func TestSnapshotInvalidationDuringBuildDoesNotCacheStaleResult(t *testing.T) {
 	release := make(chan struct{})
 	store := &countingStore{
 		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1}},
-		participants: map[uuid.UUID]string{userID: "alice"},
+		participants: map[uuid.UUID]contestsmodel.Participant{userID: {Username: "alice"}},
 		onLoad: func(context.Context) {
 			if firstBuild {
 				firstBuild = false
@@ -306,7 +306,7 @@ func TestSnapshotExpiresAtPhaseAndVirtualBoundaries(t *testing.T) {
 
 	store := &countingStore{
 		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1}},
-		participants: map[uuid.UUID]string{userID: "alice"},
+		participants: map[uuid.UUID]contestsmodel.Participant{userID: {Username: "alice"}},
 		submissions: []contestsmodel.ScoreboardSubmission{
 			{
 				UserID:    userID,
@@ -391,7 +391,7 @@ func TestSnapshotReplayBypassesSharedCache(t *testing.T) {
 
 	store := &countingStore{
 		problems:     []contestsmodel.ContestProblem{{ProblemID: problemID, Title: "A", Ordinal: 1}},
-		participants: map[uuid.UUID]string{officialID: "official"},
+		participants: map[uuid.UUID]contestsmodel.Participant{officialID: {Username: "official"}},
 		virtualRuns:  []contestsmodel.VirtualRun{callerRun},
 		submissions: []contestsmodel.ScoreboardSubmission{
 			{

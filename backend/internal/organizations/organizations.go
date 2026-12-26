@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
@@ -211,7 +212,29 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 	ctx context.Context,
 	input organizationsmodel.BatchCreateOrganizationUsersInput,
 ) (*organizationsmodel.BatchCreateOrganizationUsersResult, error) {
-	if input.Count < 1 || input.Count > 500 {
+	if input.Kind != accessmodel.UserKindPersonal && input.Kind != accessmodel.UserKindManaged {
+		return nil, pkg.AtField("/kind", pkg.ErrInvalid)
+	}
+	if (input.TeamID == nil) == (input.TeamName == nil) {
+		return nil, pkg.AtField("/team_id", pkg.Invalid(pkg.ErrRequired, "provide exactly one team id or team name", nil))
+	}
+	count := int(input.Count)
+	var names []string
+	if input.DisplayNames != nil {
+		if input.Count != 0 || len(input.DisplayNames) == 0 || len(input.DisplayNames) > 500 {
+			return nil, pkg.AtField("/display_names", pkg.ErrInvalid)
+		}
+		names = make([]string, len(input.DisplayNames))
+		for i, raw := range input.DisplayNames {
+			name, err := normalizeDisplayName(raw)
+			if err != nil || name == nil {
+				return nil, pkg.AtField(fmt.Sprintf("/display_names/%d", i), pkg.ErrInvalid)
+			}
+			names[i] = *name
+		}
+		count = len(names)
+	}
+	if count < 1 || count > 500 {
 		return nil, pkg.AtField("/count", pkg.Invalid(pkg.ErrRange, "count must be between 1 and 500", map[string]any{"min": 1, "max": 500}))
 	}
 
@@ -229,18 +252,21 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 	}
 
 	// Fail before hashing passwords; the transaction checks again.
-	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationManageMembers); err != nil {
+	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationCreate); err != nil {
 		return nil, err
 	}
 
 	var expiresAt *time.Time
-	if input.TTLDays != nil && *input.TTLDays > 0 {
-		t := time.Now().Add(time.Duration(*input.TTLDays) * 24 * time.Hour)
+	if input.TTLDays != nil {
+		if *input.TTLDays < 1 || *input.TTLDays > 36500 {
+			return nil, pkg.AtField("/ttl_days", pkg.Invalid(pkg.ErrRange, "invalid lifetime", map[string]any{"min": 1, "max": 36500}))
+		}
+		t := time.Now().UTC().AddDate(0, 0, int(*input.TTLDays))
 		expiresAt = &t
 	}
 
 	padding := 2
-	if input.Count >= 100 {
+	if count >= 100 {
 		padding = 3
 	}
 	formatStr := fmt.Sprintf("%%s%%0%dd", padding)
@@ -254,7 +280,7 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 		passwordHash string
 	}
 
-	creds := make([]generatedCred, input.Count)
+	creds := make([]generatedCred, count)
 	g, hashCtx := errgroup.WithContext(ctx)
 	g.SetLimit(max(1, runtime.GOMAXPROCS(0)))
 	for i := range creds {
@@ -282,8 +308,32 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 		return nil, fmt.Errorf("prepare batch user credentials: %w", err)
 	}
 
+	var team *organizationsmodel.Team
+	var manager *uuid.UUID
+	if input.Kind == accessmodel.UserKindManaged {
+		manager = &org.ID
+	}
 	var resultItems []organizationsmodel.BatchCreatedUserItem
-	err = access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManageMembers, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
+	err = access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationCreate, func(tx OrganizationTxStore, a access.OrganizationAccess) error {
+		var err error
+		if input.TeamID != nil {
+			ta, err := access.Team(ctx, tx, *input.TeamID, accessmodel.TeamManage)
+			if err != nil {
+				return err
+			}
+			if ta.Facts.OrganizationID != org.ID {
+				return pkg.ErrForbidden
+			}
+			team, err = tx.GetTeamByID(ctx, *input.TeamID)
+			if err != nil {
+				return err
+			}
+		} else {
+			team, err = createTeam(ctx, tx, organizationsmodel.CreateTeamInput{OrganizationID: org.ID, Name: *input.TeamName}, a.Actor.Id, "/team_name")
+			if err != nil {
+				return err
+			}
+		}
 		existingUsernames, err := tx.ListExistingUsernamesByPrefix(ctx, prefix)
 		if err != nil {
 			return fmt.Errorf("list existing usernames: %w", err)
@@ -296,7 +346,7 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 
 		created := make([]organizationsmodel.BatchCreatedUserItem, 0, len(creds))
 		currentIndex := 1
-		for _, cred := range creds {
+		for i, cred := range creds {
 			var candidate string
 			for {
 				candidate = fmt.Sprintf(formatStr, prefix, currentIndex)
@@ -311,26 +361,37 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 			}
 
 			if err := tx.CreateUser(ctx, identitymodel.CreateUserParams{
-				Id:           cred.id,
-				Username:     candidate,
-				Role:         accessmodel.UserRoleUser,
-				PasswordHash: cred.passwordHash,
-				Email:        nil,
-				AvatarUrl:    nil,
-				ExpiresAt:    expiresAt,
+				Kind:                    input.Kind,
+				MustChangePassword:      input.Kind == accessmodel.UserKindPersonal,
+				ManagedByOrganizationID: manager,
+				Id:                      cred.id,
+				Username:                candidate,
+				Role:                    accessmodel.UserRoleUser,
+				PasswordHash:            cred.passwordHash,
+				Email:                   nil,
+				AvatarUrl:               nil,
+				ExpiresAt:               expiresAt,
 			}); err != nil {
 				return fmt.Errorf("create user %s: %w", candidate, err)
 			}
 
-			if err := tx.AddMember(ctx, org.ID, cred.id, accessmodel.OrganizationMember); err != nil {
+			var name *string
+			if names != nil {
+				name = &names[i]
+			}
+			if err := tx.AddMemberWithDisplayName(ctx, org.ID, cred.id, accessmodel.OrganizationMember, name); err != nil {
 				return fmt.Errorf("add member %s to org: %w", candidate, err)
 			}
 
+			if err := tx.AddTeamMember(ctx, team.ID, cred.id, accessmodel.TeamMember); err != nil {
+				return err
+			}
 			created = append(created, organizationsmodel.BatchCreatedUserItem{
-				ID:        cred.id,
-				Username:  candidate,
-				Password:  cred.password,
-				ExpiresAt: expiresAt,
+				ID:          cred.id,
+				Username:    candidate,
+				DisplayName: name,
+				Password:    cred.password,
+				ExpiresAt:   expiresAt,
 			})
 		}
 
@@ -342,6 +403,7 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 	}
 
 	return &organizationsmodel.BatchCreateOrganizationUsersResult{
+		Team:  *team,
 		Users: resultItems,
 	}, nil
 }
@@ -702,5 +764,66 @@ func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login stri
 func (uc *OrganizationsUseCase) SetDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, resource uuid.UUID, grant bool) error {
 	return uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
 		return tx.SetDirectAccess(ctx, t, resource, grant)
+	})
+}
+
+func (uc *OrganizationsUseCase) ResetManagedPassword(ctx context.Context, login string, id uuid.UUID, password string) error {
+	org, err := uc.repo.GetOrganizationByLogin(ctx, login)
+	if err != nil {
+		return err
+	}
+	if _, err := access.Organization(ctx, uc.access, org.ID, accessmodel.OrganizationManageMembers); err != nil {
+		return err
+	}
+	if err := identitymodel.PasswordValidate(password); err != nil {
+		return pkg.AtField("/password", err)
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return pkg.Wrap(pkg.ErrInternal, err, "hash managed account password")
+	}
+	return access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManageMembers, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
+		if err := tx.LockUser(ctx, id); err != nil {
+			return pkg.OnNotFound(err, pkg.ErrForbidden, "unknown account")
+		}
+		target, err := tx.GetUserById(ctx, id)
+		if err != nil {
+			return pkg.OnNotFound(err, pkg.ErrForbidden, "unknown account")
+		}
+		if !target.IsManaged() || target.ManagedByOrganizationID == nil || *target.ManagedByOrganizationID != org.ID {
+			return pkg.ErrForbidden
+		}
+		if _, err := tx.GetMember(ctx, org.ID, id); err != nil {
+			return pkg.OnNotFound(err, pkg.ErrForbidden, "not a member")
+		}
+		if err := tx.UpdateUserPassword(ctx, id, string(hash)); err != nil {
+			return err
+		}
+		return tx.DeleteSessionsByUserID(ctx, id)
+	})
+}
+
+func normalizeDisplayName(raw string) (*string, error) {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return nil, nil
+	}
+	if utf8.RuneCountInString(name) > 120 {
+		return nil, pkg.Invalid(pkg.ErrLength, "display name exceeds 120 characters", map[string]any{"max": 120})
+	}
+	return &name, nil
+}
+
+func (uc *OrganizationsUseCase) UpdateMemberDisplayName(ctx context.Context, login string, id uuid.UUID, raw string) error {
+	name, err := normalizeDisplayName(raw)
+	if err != nil {
+		return pkg.AtField("/display_name", err)
+	}
+	org, err := uc.repo.GetOrganizationByLogin(ctx, login)
+	if err != nil {
+		return err
+	}
+	return access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationCreate, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
+		return tx.UpdateMemberDisplayName(ctx, org.ID, id, name)
 	})
 }

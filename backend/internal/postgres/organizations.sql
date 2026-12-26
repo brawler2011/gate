@@ -37,9 +37,14 @@ DELETE FROM organizations WHERE id = $1
 RETURNING pg_notify('gate_access', 'all');
 
 
+-- name: UpdateMemberDisplayName :execrows
+UPDATE organization_members SET display_name = $3
+WHERE organization_id = $1 AND user_id = $2
+RETURNING pg_notify('gate_access', 'scoreboard_data:all');
+
 -- name: AddOrganizationMember :exec
-INSERT INTO organization_members (organization_id, user_id, role)
-VALUES ($1, $2, $3)
+INSERT INTO organization_members (organization_id, user_id, role, display_name)
+VALUES ($1, $2, $3, $4)
 RETURNING pg_notify('gate_access', 'user:' || user_id);
 
 -- name: GetOrganizationMember :one
@@ -47,8 +52,8 @@ SELECT * FROM organization_members
 WHERE organization_id = $1 AND user_id = $2;
 
 -- name: ListOrganizationMembers :many
-SELECT om.organization_id, om.user_id, om.role, om.created_at,
-       u.username, u.email
+SELECT om.organization_id, om.user_id, om.role, om.created_at, om.display_name,
+       u.username, u.email, u.kind, u.managed_by_organization_id
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1
@@ -69,7 +74,8 @@ RETURNING pg_notify('gate_access', 'user:' || user_id);
 -- name: RemoveOrganizationMember :exec
 DELETE FROM organization_members
 WHERE organization_id = $1 AND user_id = $2
-RETURNING pg_notify('gate_access', 'user:' || user_id);
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          CASE WHEN display_name IS NOT NULL THEN pg_notify('gate_access', 'scoreboard_data:all') END;
 
 -- name: RemoveTeamMembersByOrgAndUser :exec
 DELETE FROM team_members
@@ -113,8 +119,8 @@ LIMIT 1;
 SELECT user_id FROM organization_members WHERE organization_id = $1 AND user_id = $2 FOR UPDATE;
 
 -- name: ListOrganizationMembersPage :many
-SELECT om.organization_id, om.user_id, om.role, om.created_at,
-       u.username, u.email
+SELECT om.organization_id, om.user_id, om.role, om.created_at, om.display_name,
+       u.username, u.email, u.kind, u.managed_by_organization_id
 FROM organization_members om
 JOIN users u ON om.user_id = u.id
 WHERE om.organization_id = $1

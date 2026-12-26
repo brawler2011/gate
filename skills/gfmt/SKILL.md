@@ -5,12 +5,11 @@ description: Develop and validate Gate competitive programming problems in local
 
 # Gate Problem Development (`gate` CLI)
 
-Run `gate problem tags` to see the canonical algorithm IDs. When authoring,
-include essential approaches and alternatives in `tags`, omit incidental steps,
-estimate `difficulty` from 100 to 3500 in steps of 100, and preserve known
-`origin` fields. Leave uncertain values unset.
-
 Use this skill when creating, editing, validating, previewing, or building Gate problems in local `gfmt 1.0` directories.
+
+- Before authoring or editing problem content (statements, metadata, tests, validators, solutions), run `gate problem guide` to read the authoring rules.
+- List canonical algorithm tag IDs with `gate problem tags`.
+- Format specification: `https://github.com/brawler2011/gate/blob/main/docs/gfmt/gfmt.md` and `problem.schema.json`.
 
 ## 1. Ensure `gate` CLI is installed
 
@@ -38,8 +37,7 @@ Use this when authoring or editing problems purely locally:
    ```
 2. Edit `problem.yaml`, statements (`statements/<lang>/`), solutions (`solutions/`), validators (`validators/`), generators (`generators/`), checkers (`checkers/`), and tests (`tests/`).
    - Keep `format_version: "1.0"` (quoted string) as the first key in `problem.yaml`.
-   - Full format reference: `https://github.com/brawler2011/gate/blob/main/docs/gfmt/gfmt.md` and `problem.schema.json`.
-   - Prefer standard checkers (`wcmp`, `ncmp`, `fcmp`, etc.) when sufficient; for custom C++ jury code include `"testlib.h"` and list `testlib` under `system_library`.
+   - For custom C++ jury code with `"testlib.h"`, list `testlib.h` under `system_library` (or let Gate auto-detect it).
 3. Validate locally after edits:
    ```sh
    gate problem validate <dir> --json

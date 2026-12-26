@@ -137,7 +137,7 @@ func contestStateFor(f ContestFacts, r int, user bool) contestState {
 		rank: r, authenticated: user,
 		manager:  r >= 2,
 		view:     public || r >= 1,
-		started:  c.StartTime == nil || !f.Now.Before(*c.StartTime),
+		started:  c.StartTime != nil && !f.Now.Before(*c.StartTime),
 		finished: c.EndTime != nil && !f.Now.Before(*c.EndTime),
 		f:        f,
 	}
@@ -211,7 +211,7 @@ func (s contestState) can(action m.ContestAction) bool {
 	case m.ContestListSubmissions:
 		return s.audience(settings.Submissions)
 	case m.ContestListOwnSubmissions:
-		return s.competitor
+		return s.manager || s.competitor && (s.started || s.finished)
 	case m.ContestSubmit:
 		switch {
 		case s.replaying:
@@ -246,7 +246,7 @@ func (s contestState) submission(relation SubmissionRelation, virtual bool) Subm
 	if s.manager || s.key != nil {
 		return SubmissionGrant{Open: true, Source: true, Results: contestsmodel.FeedbackFull}
 	}
-	own := relation == SubmissionOwn && s.competitor
+	own := relation == SubmissionOwn && s.competitor && (s.started || s.finished)
 	after := s.after
 	if virtual {
 		after = own && f.Run != nil && !f.Now.Before(f.Run.Over())
@@ -317,7 +317,7 @@ func (audience ContestAudience) EventPermissions(f ContestFacts, virtual bool) E
 	}
 	s := contestStateFor(f, m.Rank(role), audience != AudiencePublic)
 	return EventPermissions{
-		Submissions: relation == SubmissionOwn || s.can(m.ContestListSubmissions),
+		Submissions: relation == SubmissionOwn && s.can(m.ContestListOwnSubmissions) || s.can(m.ContestListSubmissions),
 		Scoreboard:  relation != SubmissionOwn && s.can(m.ContestViewScoreboard),
 		Unfrozen:    s.manager,
 		Grant:       s.submission(relation, virtual),

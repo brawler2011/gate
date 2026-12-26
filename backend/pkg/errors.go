@@ -59,6 +59,7 @@ var (
 // Specific codes; each must also be listed in the OpenAPI ErrorCode enum.
 var (
 	// A serializable transaction lost a race; the caller may retry with a fresh precheck.
+	ErrDuplicateSubmission    = NewCode("duplicate_submission", CodeConflict)
 	ErrConcurrentUpdate       = NewCode("concurrent_update", CodeConflict)
 	ErrInUse                  = NewCode("in_use", CodeConflict)
 	ErrAlreadyMember          = NewCode("already_member", CodeConflict)
@@ -69,6 +70,7 @@ var (
 	ErrContestLoginTaken      = NewCode("contest_login_taken", CodeConflict)
 	ErrTeamSlugTaken          = NewCode("team_slug_taken", CodeConflict)
 	ErrProblemInContest       = NewCode("problem_in_contest", CodeConflict)
+	ErrPasswordChangeRequired = NewCode("password_change_required", CodeForbidden)
 	ErrEmailNotVerified       = NewCode("email_not_verified", CodeForbidden)
 	ErrWrongPassword          = NewCode("wrong_password", CodeInvalid)
 	ErrInvitationPending      = NewCode("invitation_pending", CodeConflict)

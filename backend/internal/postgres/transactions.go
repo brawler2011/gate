@@ -104,10 +104,11 @@ func NewOrganizationTransactions(pool *pgxpool.Pool) organizations.OrganizationT
 			*OrganizationsRepo
 			*TeamsRepo
 			*UsersRepo
+			*AuthRepo
 			*NotificationsRepo
 			*BookletsRepo
 			Access
-		}{&OrganizationsRepo{q: q}, &TeamsRepo{q: q}, &UsersRepo{queries: q}, &NotificationsRepo{queries: q}, &BookletsRepo{q: q}, commandAccess(q)}
+		}{&OrganizationsRepo{q: q}, &TeamsRepo{q: q}, &UsersRepo{queries: q}, &AuthRepo{queries: q}, &NotificationsRepo{queries: q}, &BookletsRepo{q: q}, commandAccess(q)}
 	})
 }
 

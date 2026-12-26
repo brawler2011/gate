@@ -266,7 +266,7 @@ type ContestProblem struct {
 	Bonus   points.Value
 	Status  ContestProblemStatus
 	Type    string
-	Grading  string
+	Grading string
 	// MaxScore is what full marks score under points ranking: the package max, or the contest's value for a pass-fail problem.
 	MaxScore      points.Value
 	TimeLimitMs   int
@@ -287,6 +287,7 @@ type ContestProblem struct {
 }
 
 type ContestMember struct {
+	DisplayName *string
 	UserID      uuid.UUID
 	ContestID   uuid.UUID
 	Username    string
@@ -438,13 +439,19 @@ func (c *Contest) IsFrozenAt(t time.Time) bool {
 	}
 }
 
+type Participant struct {
+	Username    string
+	DisplayName *string
+}
+
 // VirtualRun is a user's personal replay of a finished contest within [StartedAt, EndsAt); FinishedAt ends it early.
 type VirtualRun struct {
-	UserID     uuid.UUID
-	Username   string
-	StartedAt  time.Time
-	EndsAt     time.Time
-	FinishedAt *time.Time
+	DisplayName *string
+	UserID      uuid.UUID
+	Username    string
+	StartedAt   time.Time
+	EndsAt      time.Time
+	FinishedAt  *time.Time
 }
 
 // Over is when the run stopped or will stop accepting submissions.
@@ -484,6 +491,7 @@ type ContestProblemResult struct {
 }
 
 type ScoreboardItem struct {
+	DisplayName    *string                `json:"display_name,omitempty"`
 	UserID         uuid.UUID              `json:"user_id"`
 	Username       string                 `json:"username"`
 	ProblemsSolved int32                  `json:"problems_solved"`

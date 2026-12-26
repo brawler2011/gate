@@ -1,5 +1,6 @@
 -- name: CreateUser :exec
 INSERT INTO users (
+        kind, must_change_password, managed_by_organization_id,
         id,
         username,
         role,
@@ -10,6 +11,7 @@ INSERT INTO users (
         is_email_verified
     )
 VALUES (
+        @kind, @must_change_password, @managed_by_organization_id,
         @id::uuid,
         @username,
         @role,
@@ -39,7 +41,7 @@ WHERE LOWER(username) = LOWER(@username)
 LIMIT 1;
 
 -- name: ListUsers :many
-SELECT id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
+SELECT kind, must_change_password, managed_by_organization_id, id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
 FROM users
 WHERE (
         @search::text = ''
@@ -89,6 +91,11 @@ UPDATE users
 SET is_email_verified = @is_email_verified::boolean
 WHERE id = @id::uuid;
 
+-- name: CompleteUserSetup :exec
+UPDATE users SET password_hash = @password_hash, must_change_password = false
+WHERE id = @id::uuid
+RETURNING pg_notify('gate_access', 'user:' || id);
+
 -- name: UpdateUserPassword :exec
 UPDATE users
 SET password_hash = @password_hash
@@ -106,7 +113,7 @@ SET claimed_by_user_id = @claimed_by_user_id::uuid,
     claimed_at = @claimed_at::timestamptz
 WHERE id = @id::uuid
   AND claimed_by_user_id IS NULL
-  AND expires_at > NOW();
+  AND kind = 'managed';
 
 -- name: ListClaimedAccountsByUserId :many
 SELECT *
@@ -126,10 +133,10 @@ WHERE username ILIKE @prefix::text || '%';
 SELECT id FROM users WHERE id = @id::uuid FOR UPDATE;
 
 -- name: GetUserProfileByUsername :one
-SELECT id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
+SELECT kind, must_change_password, managed_by_organization_id, id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
 FROM users WHERE LOWER(username)=LOWER(@username) LIMIT 1;
 
 -- name: GetUserProfileByID :one
-SELECT id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
+SELECT kind, must_change_password, managed_by_organization_id, id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
 FROM users WHERE id = $1;
 

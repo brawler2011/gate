@@ -46,7 +46,7 @@ func server(t *testing.T, mux *http.ServeMux) string {
 	t.Setenv("HOME", dir)
 	t.Setenv("AppData", dir)
 	mux.HandleFunc("GET /api/users/me", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(&api.GetUserResponseModel{User: api.UserModel{Username: "alice", ID: uuid.New()}})
+		_ = json.NewEncoder(w).Encode(&api.GetUserResponseModel{User: api.UserModel{Kind: api.UserKindPersonal, Username: "alice", ID: uuid.New()}})
 	})
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer gate_test" {

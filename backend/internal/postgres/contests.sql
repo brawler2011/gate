@@ -99,9 +99,11 @@ JOIN users u ON u.id = cm.user_id
 WHERE cm.contest_id = $1 AND cm.user_id = $2;
 
 -- name: ListContestMembers :many
-SELECT cm.*, u.username, u.email
+SELECT cm.*, u.username, u.email, om.display_name
 FROM contest_members cm
 JOIN users u ON cm.user_id = u.id
+JOIN contests c ON c.id = cm.contest_id
+LEFT JOIN organization_members om ON om.organization_id = c.organization_id AND om.user_id = cm.user_id
 WHERE cm.contest_id = sqlc.arg('contest_id')::uuid
 ORDER BY cm.created_at, cm.user_id
 LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
@@ -190,9 +192,11 @@ RETURNING pg_notify('gate_access', 'scoreboard:' || contest_id);
 
 
 -- name: ListContestParticipants :many
-SELECT cm.user_id, u.username
+SELECT cm.user_id, u.username, om.display_name
 FROM contest_members cm
 JOIN users u ON cm.user_id = u.id
+JOIN contests c ON c.id = cm.contest_id
+LEFT JOIN organization_members om ON om.organization_id = c.organization_id AND om.user_id = cm.user_id
 WHERE cm.contest_id = $1 AND cm.role = 'participant';
 
 -- name: GetScoreboardSubmissions :many
@@ -239,8 +243,10 @@ RETURNING pg_notify('gate_access', 'user:' || user_id),
           pg_notify('gate_access', 'scoreboard_data:' || contest_id);
 
 -- name: ListVirtualRuns :many
-SELECT r.user_id, u.username, r.started_at, r.ends_at, r.finished_at
+SELECT r.user_id, u.username, om.display_name, r.started_at, r.ends_at, r.finished_at
 FROM contest_virtual_runs r JOIN users u ON u.id = r.user_id
+JOIN contests c ON c.id = r.contest_id
+LEFT JOIN organization_members om ON om.organization_id = c.organization_id AND om.user_id = r.user_id
 WHERE r.contest_id = $1
   AND (sqlc.narg('user_id')::uuid IS NULL OR r.user_id = sqlc.narg('user_id')::uuid);
 

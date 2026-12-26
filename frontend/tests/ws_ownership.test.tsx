@@ -142,7 +142,7 @@ it("updates a cached monitor while its table is unmounted without HTTP", async (
   };
   const view = renderWithProviders(<Screen />);
   try {
-    await waitFor(() => expect(view.getByText(username)).toBeTruthy());
+    await waitFor(() => expect(view.getByText(`@${username}`)).toBeTruthy());
     await act(async () => TestWebSocket.instances[0].open());
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     fireEvent.click(view.getByRole('button', {name: 'Toggle monitor'}));
@@ -150,7 +150,7 @@ it("updates a cached monitor while its table is unmounted without HTTP", async (
     await act(async () => TestWebSocket.instances[0].message({event_type: "scoreboard.updated",
       payload: {contest_id: "contest"}}));
     fireEvent.click(view.getByRole('button', {name: 'Toggle monitor'}));
-    await waitFor(() => expect(view.getByText(username)).toBeTruthy());
+    await waitFor(() => expect(view.getByText(`@${username}`)).toBeTruthy());
     expect(TestWebSocket.instances).toHaveLength(1);
   } finally {
     view.unmount(); client.clear();

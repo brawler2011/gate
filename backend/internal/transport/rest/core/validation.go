@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
-	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
@@ -161,18 +160,6 @@ func validateUpdateOrganizationRequest(params *corev1.UpdateOrganizationRequestM
 
 func validateOrganizationRole(role string) bool {
 	return accessmodel.Rank(accessmodel.OrganizationRole(role)) > 0
-}
-
-func validateCreateTeamRequest(name string, organizationID uuid.UUID) error {
-	if !checkLength(name, 3, 64) {
-		return lengthError("/name", 3, 64)
-	}
-
-	if organizationID == uuid.Nil() {
-		return pkg.AtField("/organization_id", pkg.Invalid(pkg.ErrRequired, "organization_id is required", nil))
-	}
-
-	return nil
 }
 
 func validateUpdateTeamRequest(params *corev1.UpdateTeamRequestModel) error {

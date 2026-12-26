@@ -134,16 +134,19 @@ func newFullMockUsersRepo() *fullMockUsersRepo {
 
 func (m *fullMockUsersRepo) CreateUser(ctx context.Context, params identitymodel.CreateUserParams) error {
 	u := accessmodel.User{
-		Id:              params.Id,
-		Username:        params.Username,
-		Role:            params.Role,
-		PasswordHash:    params.PasswordHash,
-		Email:           params.Email,
-		AvatarUrl:       params.AvatarUrl,
-		ExpiresAt:       params.ExpiresAt,
-		IsEmailVerified: params.IsEmailVerified,
-		CreatedAt:       time.Now(),
-		UpdatedAt:       time.Now(),
+		Kind:                    params.Kind,
+		MustChangePassword:      params.MustChangePassword,
+		ManagedByOrganizationID: params.ManagedByOrganizationID,
+		Id:                      params.Id,
+		Username:                params.Username,
+		Role:                    params.Role,
+		PasswordHash:            params.PasswordHash,
+		Email:                   params.Email,
+		AvatarUrl:               params.AvatarUrl,
+		ExpiresAt:               params.ExpiresAt,
+		IsEmailVerified:         params.IsEmailVerified,
+		CreatedAt:               time.Now(),
+		UpdatedAt:               time.Now(),
 	}
 	m.users[u.Id] = u
 	m.usersByName[u.Username] = u
@@ -292,4 +295,23 @@ func TestAccountCommandsRejectStaleAdministratorAndSelfPromotion(t *testing.T) {
 	ctx = accessmodel.WithUser(ctx, user)
 	require.ErrorIs(t, uc.UpdateUser(ctx, identitymodel.UpdateUserInput{Id: user.Id, Role: &role}), pkg.ErrForbidden)
 	require.Equal(t, accessmodel.UserRoleUser, users.users[user.Id].Role)
+}
+
+func TestLoginRechecksSetupUnderLock(t *testing.T) {
+	ctx := context.Background()
+	users := newFullMockUsersRepo()
+	sessions := newFullMockAuthRepo(users)
+	hash, err := bcrypt.GenerateFromPassword([]byte("OldPassword123"), bcrypt.MinCost)
+	require.NoError(t, err)
+	id := uuid.New()
+	require.NoError(t, users.CreateUser(ctx, identitymodel.CreateUserParams{Id: id, Username: "student", Kind: accessmodel.UserKindPersonal, PasswordHash: string(hash), Role: accessmodel.UserRoleUser}))
+	// The identifier lookup sees the earlier snapshot, the locked ID lookup sees the new requirement.
+	current := users.users[id]
+	current.MustChangePassword = true
+	users.users[id] = current
+	store := identityTestStore{identityUsersStore: users, identityAuthStore: sessions}
+	auth := NewAuthUseCase(users, sessions, testTransactions[IdentityTxStore]{store}, nil, nil)
+	_, _, err = auth.Login(ctx, "student", "OldPassword123")
+	require.ErrorIs(t, err, pkg.ErrPasswordChangeRequired)
+	require.Empty(t, sessions.sessions)
 }

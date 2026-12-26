@@ -126,7 +126,7 @@ func (uc *APIKeysUseCase) ListPersonalAPIKeys(ctx context.Context) ([]identitymo
 	if actor.IsExpired() {
 		return nil, pkg.ErrUnauthenticated
 	}
-	if actor.IsTemporary() || actor.OrganizationKey != nil {
+	if actor.IsManaged() || actor.OrganizationKey != nil {
 		return nil, pkg.Wrap(pkg.ErrForbidden, nil, "this account cannot manage personal API keys")
 	}
 	return uc.repo.ListPersonalAPIKeys(ctx, actor.Id)
@@ -159,7 +159,7 @@ func (uc *APIKeysUseCase) CreatePersonalAPIKey(ctx context.Context, input identi
 		if current.IsExpired() {
 			return pkg.ErrUnauthenticated
 		}
-		if current.IsTemporary() {
+		if current.IsManaged() {
 			return pkg.Wrap(pkg.ErrForbidden, nil, "this account cannot create personal API keys")
 		}
 		activeCount, err := store.CountActivePersonalAPIKeys(ctx, current.Id)
