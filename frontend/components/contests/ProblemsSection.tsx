@@ -1,18 +1,18 @@
-import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Select, Stack, Table, Text, Tooltip} from "@mantine/core";
+import {ActionIcon, Autocomplete, Badge, Button, Center, Divider, Group, Loader, NumberInput, Popover, Select, Stack, Table, Text, Tooltip} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
-import {IconDeviceFloppy, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
+import {IconDeviceFloppy, IconFilter, IconGripVertical, IconPlus, IconRefresh, IconRotate2, IconTrash} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
 import {useEffect, useState} from "react";
 import {useRevalidator} from "react-router-dom";
 
 import {DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/components/contests/ReplaceProblemPackageModal";
-import {BankFilters, searchMode, useBankSearch} from "@/components/problems/BankFilters";
+import {BankFilterChips, BankFilters, countActiveBankFilters, searchMode, useBankSearch} from "@/components/problems/BankFilters";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {api} from "@/lib/api";
-import {emptyBankSelection} from "@/lib/bankSearch";
+import {emptyBankSelection, type BankSelection} from "@/lib/bankSearch";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -132,10 +132,12 @@ export const ProblemsSection = ({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const [filters, setFilters] = useState(emptyBankSelection);
+  const [filtersOpened, setFiltersOpened] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
   const {params, error, suggestions, renderOption} = useBankSearch(selectedProblemId ? "" : searchQuery, filters);
   const [query] = useDebouncedValue(searchQuery, 250);
+  const activeFilterCount = countActiveBankFilters(filters);
   const hasFilters = filters.tags.length || filters.exclude_tags.length ||
     filters.difficulty_min || filters.difficulty_max;
   const {data: matches, isFetching: searching, error: searchError} = api.useQuery("get", "/problems", {params: {query: {
@@ -148,6 +150,15 @@ export const ProblemsSection = ({
   const resetProblemSearch = () => {
     setSearchQuery("");
     setSelectedProblemId(null);
+  };
+  const handleFiltersChange = (value: BankSelection) => {
+    setFilters(value);
+    if (selectedProblemId) {
+      resetProblemSearch();
+    }
+  };
+  const handleResetFilters = () => {
+    handleFiltersChange(emptyBankSelection);
   };
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -356,20 +367,11 @@ export const ProblemsSection = ({
           <Text size="sm" fw={500}>
             Добавить задачу
           </Text>
-          <BankFilters value={filters} onChange={(value) => {
-            setFilters(value);
-            if (selectedProblemId) {
-              resetProblemSearch();
-            }
-          }} />
-          {matches && params.search && !selectedProblemId && !error && (
-            <Text size="sm" c="dimmed">{searchMode(Boolean(matches.semantic), params.semantic)}</Text>
-          )}
-          <Group gap="sm">
+          <Group gap="xs" align="flex-start" wrap="wrap">
             <Autocomplete
+              aria-label="Поиск задачи"
               filter={({options}) => options}
               placeholder="Алгоритм, название или условие"
-              description="tag:graphs  -tag:dp  difficulty:1400..1800"
               error={error ?? (searchError ? problemMessage(searchError) : undefined)}
               value={searchQuery}
               onChange={setSearchQuery}
@@ -380,17 +382,67 @@ export const ProblemsSection = ({
               renderOption={renderOption}
               data={error ? suggestions : [...suggestions, ...autocompleteData]}
               rightSection={searching && <Loader size="xs" />}
-              style={{flex: 1}}
+              style={{flex: "1 1 260px", minWidth: 0}}
             />
-            <Button
-              onClick={handleAddProblem}
-              disabled={!selectedProblemId || adding}
-              loading={adding}
-              leftSection={<IconPlus size={16} />}
-            >
-              Добавить
-            </Button>
+            <Group gap="xs" wrap="nowrap">
+              <Popover
+                opened={filtersOpened}
+                onChange={setFiltersOpened}
+                position="bottom-end"
+                width={360}
+                shadow="sm"
+                withinPortal
+                styles={{dropdown: {maxWidth: "calc(100vw - 2rem)"}}}
+              >
+                <Popover.Target>
+                  <Button
+                    variant={activeFilterCount > 0 ? "light" : "default"}
+                    leftSection={<IconFilter size={16} />}
+                    onClick={() => setFiltersOpened((opened) => !opened)}
+                    aria-expanded={filtersOpened}
+                  >
+                    Фильтры{activeFilterCount > 0 && ` · ${activeFilterCount}`}
+                  </Button>
+                </Popover.Target>
+                <Popover.Dropdown>
+                  <Stack gap="sm">
+                    <Group justify="space-between" align="center">
+                      <Text size="sm" fw={600}>Фильтры</Text>
+                      <Button
+                        size="xs"
+                        variant="subtle"
+                        color="gray"
+                        disabled={activeFilterCount === 0}
+                        onClick={handleResetFilters}
+                      >
+                        Сбросить
+                      </Button>
+                    </Group>
+                    <BankFilters
+                      value={filters}
+                      onChange={handleFiltersChange}
+                      comboboxWithinPortal={false}
+                    />
+                    <Text size="xs" c="dimmed">
+                      Синтаксис в поиске: tag:graphs, -tag:dp, difficulty:1400..1800
+                    </Text>
+                  </Stack>
+                </Popover.Dropdown>
+              </Popover>
+              <Button
+                onClick={handleAddProblem}
+                disabled={!selectedProblemId || adding}
+                loading={adding}
+                leftSection={<IconPlus size={16} />}
+              >
+                Добавить
+              </Button>
+            </Group>
           </Group>
+          <BankFilterChips value={filters} onChange={handleFiltersChange} />
+          {matches && params.search && !selectedProblemId && !error && (
+            <Text size="sm" c="dimmed">{searchMode(Boolean(matches.semantic), params.semantic)}</Text>
+          )}
         </Stack>
 
         <Divider />
