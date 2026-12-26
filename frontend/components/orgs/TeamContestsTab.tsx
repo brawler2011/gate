@@ -22,7 +22,7 @@ export const getContestStatus = (
   if (contest.start_time && new Date(contest.start_time).getTime() > now) {
     return "Предстоящий";
   }
-  return contest.start_time ? "Идёт" : "Без расписания";
+  return contest.start_time ? "Идёт" : "Не начался";
 };
 
 export const TeamContestsTab = ({teamId}: TeamContestsTabProps): ReactNode => {

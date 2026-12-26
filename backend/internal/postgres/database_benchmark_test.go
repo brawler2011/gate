@@ -125,10 +125,12 @@ func BenchmarkSubmissions(b *testing.B) {
 					if scenario == "WriteRead/workers16" {
 						workers = 16
 					}
-					benchmarkWork(b, workers, func(_ int) error {
+					benchmarkWork(b, workers, func(i int) error {
+						input := creation
+						input.Solution += fmt.Sprintf("# %d", i)
 						switch scenario {
 						case "Create":
-							id, err := repo.CreateSubmission(ctx, &creation)
+							id, err := repo.CreateSubmission(ctx, &input)
 							if err != nil {
 								return err
 							}
@@ -160,7 +162,7 @@ func BenchmarkSubmissions(b *testing.B) {
 								return fmt.Errorf("incomplete submission snapshot")
 							}
 						default:
-							id, err := repo.CreateSubmission(ctx, &creation)
+							id, err := repo.CreateSubmission(ctx, &input)
 							if err != nil {
 								return err
 							}

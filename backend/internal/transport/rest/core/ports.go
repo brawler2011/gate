@@ -5,6 +5,8 @@ import (
 	"io"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/pkg/outputs"
+
 	"github.com/brawler2011/gate/backend/internal/invitations"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
@@ -161,7 +163,7 @@ type ProblemsUC interface {
 
 type SubmissionsUC interface {
 	CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
-	CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive []byte, sha string) (uuid.UUID, error)
+	CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive outputs.Archive) (uuid.UUID, error)
 	OpenOutputs(ctx context.Context, id uuid.UUID) (io.ReadCloser, error)
 	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)
 	ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) (*submissionsmodel.SubmissionsList, error)

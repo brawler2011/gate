@@ -43,7 +43,7 @@ func (uc *ContestsUseCase) GetContestScoreboardSnapshot(ctx context.Context, con
 	}
 	if !a.Can(accessmodel.ContestViewScoreboard) {
 		start := a.Facts.Contest.StartTime
-		if start != nil && a.Facts.Now.Before(*start) {
+		if start == nil || a.Facts.Now.Before(*start) {
 			return nil, pkg.Wrap(pkg.ErrContestNotStarted, nil, "contest has not started yet")
 		}
 		return nil, pkg.ErrForbidden

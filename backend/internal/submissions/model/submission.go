@@ -1,6 +1,8 @@
 package submissionsmodel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 	"uuid"
 
@@ -99,8 +101,17 @@ type SubmissionUpdate struct {
 // OutputsLanguage stands in for a language on output-only submissions, which run nothing.
 const OutputsLanguage = "output"
 
+func (c SubmissionCreation) Hash() string {
+	if c.ContentHash != "" {
+		return c.ContentHash
+	}
+	sum := sha256.Sum256([]byte(c.Solution))
+	return hex.EncodeToString(sum[:])
+}
+
 type SubmissionCreation struct {
-	Solution string
+	ContentHash string
+	Solution    string
 	// Outputs is the SHA-256 of an output-only submission's outputs archive; Solution is then empty.
 	Outputs   *string
 	ProblemId uuid.UUID

@@ -45,7 +45,14 @@ var constraintErrors = map[string]struct {
 // isRetryable reports a lost race that a fresh transaction may win.
 func isRetryable(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && (pgErr.Code == pgerrcode.SerializationFailure || pgErr.Code == pgerrcode.DeadlockDetected)
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	// The tuple lock can outlive our snapshot. Retry to read the winning submission's ID.
+	if pgErr.Code == pgerrcode.UniqueViolation {
+		return pgErr.ConstraintName == "submissions_duplicate_idx"
+	}
+	return pgErr.Code == pgerrcode.SerializationFailure || pgErr.Code == pgerrcode.DeadlockDetected
 }
 
 // dbError names the failed operation; only a missing row, a known constraint or a blocked delete get a client code.

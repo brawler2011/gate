@@ -37,18 +37,26 @@ func (r *SubmissionsRepo) GetSubmission(ctx context.Context, id uuid.UUID) (subm
 	return mapGetSubmissionRow(row), nil
 }
 
+func (r *SubmissionsRepo) FindDuplicateSubmission(ctx context.Context, c *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
+	id, err := r.queries.FindDuplicateSubmission(ctx, sqlc.FindDuplicateSubmissionParams{
+		ContestID: c.ContestId, OwnerID: c.UserId, ProblemID: c.ProblemId, Language: c.Language, ContentHash: c.ContentHash,
+	})
+	return id, dbError("find duplicate submission", err)
+}
+
 func (r *SubmissionsRepo) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	id, err := r.queries.CreateSubmission(ctx, sqlc.CreateSubmissionParams{
-		ContestID: creation.ContestId,
-		ProblemID: creation.ProblemId,
-		OwnerID:   creation.UserId,
-		Kind:      creation.Kind,
-		Source:    creation.Solution,
-		Language:  creation.Language,
-		Penalty:   int32(creation.Penalty),
-		State:     creation.State,
-		BanReason: creation.BanReason,
-		Outputs:   creation.Outputs,
+		ContestID:   creation.ContestId,
+		ProblemID:   creation.ProblemId,
+		OwnerID:     creation.UserId,
+		Kind:        creation.Kind,
+		Source:      creation.Solution,
+		ContentHash: creation.Hash(),
+		Language:    creation.Language,
+		Penalty:     int32(creation.Penalty),
+		State:       creation.State,
+		BanReason:   creation.BanReason,
+		Outputs:     creation.Outputs,
 	})
 	if err != nil {
 		return uuid.Nil(), dbError("create submission", err)

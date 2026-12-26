@@ -49,6 +49,7 @@ func (s *IntegrationTestSuite) TestSubmissionRevisionSnapshot() {
 	creation := &submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, ContestId: contest, ProblemId: problem.ID, UserId: user.Id, Language: "cpp17", Solution: "int main(){}"}
 	first, err := repo.CreateSubmission(s.ctx, creation)
 	s.Require().NoError(err)
+	creation.Solution = "int main(){return 0;}"
 	second, err := repo.CreateSubmission(s.ctx, creation)
 	s.Require().NoError(err)
 	filter := submissionsmodel.SubmissionsFilter{ContestId: &contest, Page: 1, PageSize: 15}
