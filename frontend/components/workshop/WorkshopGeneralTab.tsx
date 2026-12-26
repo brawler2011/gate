@@ -1,9 +1,12 @@
-import {MultiSelect, Divider, Grid, NumberInput, Select, Stack, Switch, TextInput} from "@mantine/core";
+import {Alert, Button, Divider, Grid, MultiSelect, NumberInput, Select, Stack, Switch, Text, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
+import {IconAlertTriangle} from "@tabler/icons-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState, useTransition} from "react";
+import {useParams} from "react-router-dom";
 
 import {useTagOptions} from "@/components/problems/BankFilters";
+import {DeleteProblemModal, useDeleteProblem} from "@/components/problems/DeleteProblemModal";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap} from "@/lib/api";
@@ -374,6 +377,49 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
   );
 };
 
+const ProblemDangerZone = ({problemId}: Props): ReactNode => {
+  const {slug} = useParams<{slug?: string}>();
+  const [deleteOpened, setDeleteOpened] = useState(false);
+  const {data} = useQuery({
+    queryKey: ["problem", problemId],
+    queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
+  });
+  const orgSlug = slug ?? data?.problem.organization_login;
+  const deleteProblem = useDeleteProblem(problemId, orgSlug);
+
+  if (!data?.problem.permissions.delete) {
+    return null;
+  }
+
+  return (
+    <>
+      <Alert color="red" title="Опасная зона" icon={<IconAlertTriangle size={16} />}>
+        <Stack gap="sm">
+          <Text size="sm">
+            Удаление задачи необратимо. Все данные задачи, включая тесты, решения и генераторы,
+            будут безвозвратно удалены.
+          </Text>
+          <Button
+            variant="default"
+            onClick={() => setDeleteOpened(true)}
+            w="fit-content"
+            styles={{root: {color: "var(--mantine-color-red-5)"}}}
+          >
+            Удалить задачу
+          </Button>
+        </Stack>
+      </Alert>
+
+      <DeleteProblemModal
+        opened={deleteOpened}
+        onClose={() => setDeleteOpened(false)}
+        problem={{id: problemId, title: data.problem.title}}
+        onSubmit={deleteProblem}
+      />
+    </>
+  );
+};
+
 export const WorkshopGeneralTab = ({problemId}: Props): ReactNode => {
   const [resets, setResets] = useState(0);
   return (
@@ -389,6 +435,7 @@ export const WorkshopGeneralTab = ({problemId}: Props): ReactNode => {
         )}
       </DraftGate>
       <CatalogSettings problemId={problemId} />
+      <ProblemDangerZone problemId={problemId} />
     </Stack>
   );
 };

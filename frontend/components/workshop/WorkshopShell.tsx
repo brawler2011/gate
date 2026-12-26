@@ -16,13 +16,15 @@ import {
   IconShieldCheck,
   IconTable,
   IconTerminal2,
+  IconTrash,
   IconUsers,
 } from "@tabler/icons-react";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import clsx from "clsx";
-import {type ReactNode} from "react";
+import {useState, type ReactNode} from "react";
 import {Link, useLocation, useNavigate} from "react-router-dom";
 
+import {DeleteProblemModal, useDeleteProblem} from "@/components/problems/DeleteProblemModal";
 import {api, unwrap} from "@/lib/api";
 
 import {isInteractive} from "./draft/draftOps";
@@ -38,6 +40,7 @@ type Props = {
   slug: string;
   problemId: string;
   problemTitle: string;
+  canDelete?: boolean;
   children: ReactNode;
 };
 
@@ -64,13 +67,15 @@ const activeSegment = (pathname: string, basePath: string): string => {
   return pathname.replace(`${basePath}/`, "").split("/")[0] || "general";
 };
 
-export const WorkshopShell = ({slug, problemId, problemTitle, children}: Props): ReactNode => {
+export const WorkshopShell = ({slug, problemId, problemTitle, canDelete = false, children}: Props): ReactNode => {
   const {pathname} = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const ctx = useWorkshopContext();
   const draft = useProblemDraft(problemId);
   const builds = useProblemBuilds(problemId);
+  const [deleteOpened, setDeleteOpened] = useState(false);
+  const deleteProblem = useDeleteProblem(problemId, slug);
 
   const basePath = `/${slug}/problems/${problemId}`;
   const active = activeSegment(pathname, basePath);
@@ -314,6 +319,19 @@ export const WorkshopShell = ({slug, problemId, problemTitle, children}: Props):
               Собрать
             </Button>
           )}
+          {canDelete && (
+            <Tooltip label="Удалить задачу" position="bottom">
+              <ActionIcon
+                variant="subtle"
+                color="red"
+                size="sm"
+                aria-label="Удалить задачу"
+                onClick={() => setDeleteOpened(true)}
+              >
+                <IconTrash size={16} />
+              </ActionIcon>
+            </Tooltip>
+          )}
         </div>
       </div>
 
@@ -327,6 +345,15 @@ export const WorkshopShell = ({slug, problemId, problemTitle, children}: Props):
         )}
         <div className={classes.workspace}>{children}</div>
       </div>
+
+      {canDelete && (
+        <DeleteProblemModal
+          opened={deleteOpened}
+          onClose={() => setDeleteOpened(false)}
+          problem={{id: problemId, title: d?.title || problemTitle}}
+          onSubmit={deleteProblem}
+        />
+      )}
     </div>
   );
 };
