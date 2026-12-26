@@ -1,10 +1,9 @@
 import {Button, FileInput, Stack, Text} from "@mantine/core";
-import {notifications} from "@mantine/notifications";
 import {IconFiles} from "@tabler/icons-react";
 import {useState, useTransition, type ReactNode} from "react";
 
+import {showSubmissionError} from "@/components/submissions/showSubmissionError";
 import {api} from "@/lib/api";
-import {problemMessage} from "@/lib/problemText";
 import {APP_COLORS} from "@/lib/theme/colors";
 
 type Props = {
@@ -29,7 +28,7 @@ export const OutputsSubmissionForm = ({contestId, problemId, disabled = false, o
         body: body as unknown as {files: string[]},
       });
       if (error) {
-        notifications.show({title: "Ответы не отправлены", message: problemMessage(error, "Не удалось отправить ответы"), color: "red"});
+        showSubmissionError(error, "outputs");
         return;
       }
       setFiles([]);

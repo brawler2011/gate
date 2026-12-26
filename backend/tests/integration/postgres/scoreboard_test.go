@@ -69,7 +69,7 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 			}
 			// Out-of-order inserts must not let acceptance erase earlier failed attempts.
 			add := func(c, u, p uuid.UUID, state submissionsmodel.State, minute int) {
-				exec(`INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,language,state,created_at) VALUES ($1,$2,$3,'contest','print(1)',30,$4,$5)`, c, u, p, state, start.Add(time.Duration(minute)*time.Minute))
+				exec(`INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,content_hash,language,state,created_at) VALUES ($1,$2,$3,'contest',$6::text,encode(sha256(convert_to($6,'UTF8')), 'hex'),30,$4,$5)`, c, u, p, state, start.Add(time.Duration(minute)*time.Minute), fmt.Sprintf("print(%d)", minute))
 			}
 			for _, user := range users[:size] {
 				for _, problem := range problems[:size] {
@@ -162,9 +162,9 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 	exec(`INSERT INTO users(id,username,password_hash) VALUES ($1,$2,'unused')`, user, "points_"+suffix)
 	require.NoError(t, repo.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{ContestId: contest, UserId: user, Role: accessmodel.ContestParticipant}))
 	add := func(p uuid.UUID, state submissionsmodel.State, score string, minute int, subtasks []int64) {
-		exec(`INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,language,state,score,created_at,package_id,subtask_scores)
- SELECT contest_id,$2,problem_id,'contest','print(1)',30,$4,$5::numeric,$6,package_id,$7::bigint[]
- FROM contest_problems WHERE contest_id=$1 AND problem_id=$3`, contest, user, p, state, score, start.Add(time.Duration(minute)*time.Minute), subtasks)
+		exec(`INSERT INTO submissions(contest_id,owner_id,problem_id,kind,source,content_hash,language,state,score,created_at,package_id,subtask_scores)
+ SELECT contest_id,$2,problem_id,'contest',$8::text,encode(sha256(convert_to($8,'UTF8')), 'hex'),30,$4,$5::numeric,$6,package_id,$7::bigint[]
+ FROM contest_problems WHERE contest_id=$1 AND problem_id=$3`, contest, user, p, state, score, start.Add(time.Duration(minute)*time.Minute), subtasks, fmt.Sprintf("print(%d)", minute))
 	}
 	add(problems[0], submissionsmodel.Accepted, "0", 10, nil)
 	add(problems[1], submissionsmodel.Partial, "55.5", 20, []int64{1550, 4000})
@@ -217,7 +217,7 @@ func TestScoreboardFreezeHidesOnlyLaterSubmissions(t *testing.T) {
 	}
 	add := func(user uuid.UUID, created time.Time, state submissionsmodel.State) {
 		t.Helper()
-		_, err = f.pool.Exec(f.ctx, `INSERT INTO submissions(id,contest_id,problem_id,owner_id,kind,source,language,state,created_at) VALUES($1,$2,$3,$4,'contest','code',30,$5,$6)`, uuid.New(), f.contest, f.problem, user, state, created)
+		_, err = f.pool.Exec(f.ctx, `INSERT INTO submissions(id,contest_id,problem_id,owner_id,kind,source,content_hash,language,state,created_at) VALUES($1,$2,$3,$4,'contest',$7::text,encode(sha256(convert_to($7,'UTF8')), 'hex'),30,$5,$6)`, uuid.New(), f.contest, f.problem, user, state, created, created.String())
 		require.NoError(t, err)
 	}
 	add(users[0], freeze.Add(-time.Minute), submissionsmodel.GotWA)

@@ -1,14 +1,13 @@
 import {Box, Select, Stack} from "@mantine/core";
-import {notifications} from "@mantine/notifications";
 import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
 import {CreateSubmissionForm} from "@/components/submissions/CreateSubmissionForm";
 import {OutputsSubmissionForm} from "@/components/submissions/OutputsSubmissionForm";
+import {showSubmissionError} from "@/components/submissions/showSubmissionError";
 import {api} from "@/lib/api";
 import {useContestLanguages} from "@/lib/languages";
 import {numberToLetters} from "@/lib/lib";
-import {problemMessage} from "@/lib/problemText";
 
 import classes from "./SubmitSubmissionClient.module.css";
 
@@ -75,7 +74,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
     });
 
     if (error) {
-      notifications.show({title: "Решение не отправлено", message: problemMessage(error, "Не удалось отправить решение"), color: "red"});
+      showSubmissionError(error);
       return null;
     }
 

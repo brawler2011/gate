@@ -1,5 +1,4 @@
 import {Box, Container, NavLink, Stack, Text} from "@mantine/core";
-import {notifications} from "@mantine/notifications";
 import React, {type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
@@ -7,11 +6,11 @@ import {Problem} from "@/components/problems/Problem";
 import {CreateSubmissionForm} from "@/components/submissions/CreateSubmissionForm";
 import {OutputsSubmissionForm} from "@/components/submissions/OutputsSubmissionForm";
 import {RecentSubmissionsTable} from "@/components/submissions/RecentSubmissionsTable";
+import {showSubmissionError} from "@/components/submissions/showSubmissionError";
 import {api} from "@/lib/api";
 import {CONTEST_SIDEBAR_LEFT_WIDTH, CONTEST_SIDEBAR_RIGHT_WIDTH} from "@/lib/constants";
 import {useContestLanguages} from "@/lib/languages";
 import {numberToLetters} from "@/lib/lib";
-import {problemMessage} from "@/lib/problemText";
 
 import type {ContestModel, ContestProblemListItemModel, ContestProblemModel, SubmissionsListItemModel, UserModel} from "@/contracts/core/v1/schema";
 
@@ -62,7 +61,7 @@ const Task = ({
     });
 
     if (error) {
-      notifications.show({title: "Решение не отправлено", message: problemMessage(error, "Не удалось отправить решение"), color: "red"});
+      showSubmissionError(error);
       return null;
     }
 
