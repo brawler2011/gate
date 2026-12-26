@@ -4,6 +4,8 @@ import (
 	"context"
 	"uuid"
 
+	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
+
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 )
@@ -20,7 +22,14 @@ func (h *CoreServer) Register(ctx context.Context, req *corev1.RegisterRequestMo
 }
 
 func (h *CoreServer) Login(ctx context.Context, req *corev1.LoginRequestModel) (*corev1.AuthResponseModelHeaders, error) {
-	user, sessionID, err := h.Auth.Login(ctx, req.Identifier, req.Password)
+	return h.authResponse(h.Auth.Login(ctx, req.Identifier, req.Password))
+}
+
+func (h *CoreServer) CompleteAccountSetup(ctx context.Context, req *corev1.CompleteAccountSetupRequestModel) (*corev1.AuthResponseModelHeaders, error) {
+	return h.authResponse(h.Auth.CompleteAccountSetup(ctx, req.Identifier, req.CurrentPassword, req.NewPassword, req.Email.Or("")))
+}
+
+func (h *CoreServer) authResponse(user accessmodel.User, sessionID uuid.UUID, err error) (*corev1.AuthResponseModelHeaders, error) {
 	if err != nil {
 		return nil, err
 	}

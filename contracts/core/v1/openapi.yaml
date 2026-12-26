@@ -3079,6 +3079,46 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: Access updated
+  /organizations/{login}/members/{user_id}/display-name:
+    patch:
+      tags: [organizations]
+      operationId: UpdateOrganizationMemberDisplayName
+      summary: Set or clear a member’s name in this organization
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - $ref: "#/components/parameters/UserIDPath"
+      requestBody:
+        required: true
+        description: Omit the name or send null or blank text to clear it.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMemberDisplayNameRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "204":
+          description: Name updated
+  /organizations/{login}/members/{user_id}/password:
+    post:
+      tags: [organizations]
+      operationId: ResetManagedPassword
+      summary: Reset a managed member's password
+      parameters:
+        - $ref: "#/components/parameters/OrganizationLoginPath"
+        - $ref: "#/components/parameters/UserIDPath"
+      requestBody:
+        required: true
+        description: New password for a managed account.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSetPasswordRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "204":
+          description: Password reset
   /organizations/{login}/members/batch:
     post:
       tags: [organizations]
@@ -3754,6 +3794,36 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/LoginRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Successfully logged in
+          headers:
+            Set-Cookie:
+              description: Session cookie
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponseModel"
+  /auth/complete-setup:
+    post:
+      summary: "CompleteAccountSetup"
+      tags: [auth]
+      operationId: CompleteAccountSetup
+      security:
+        - cookieAuth: []
+        - {}
+      requestBody:
+        description: "Request payload for initial account setup."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteAccountSetupRequestModel"
       responses:
         default:
           $ref: "#/components/responses/Problem"
@@ -5205,6 +5275,7 @@ components:
         - team_slug_taken
         - problem_in_contest
         - email_not_verified
+        - password_change_required
         - wrong_password
         - invitation_pending
         - request_resolved
@@ -5548,8 +5619,14 @@ components:
       required:
         - change_role
         - remove
+        - reset_password
+        - edit_display_name
       properties:
+        edit_display_name:
+          type: boolean
         change_role:
+          type: boolean
+        reset_password:
           type: boolean
         remove:
           type: boolean
@@ -7224,6 +7301,8 @@ components:
       example:
         user:
           id: 123e4567-e89b-42d3-a456-426614174000
+          kind: personal
+          must_change_password: false
           username: user123
           created_at: '2026-01-01T12:00:00Z'
           updated_at: '2026-01-01T12:00:00Z'
@@ -7234,22 +7313,52 @@ components:
       properties:
         user:
           $ref: "#/components/schemas/UserModel"
+    UserKind:
+      description: Account management policy.
+      type: string
+      enum: [personal, managed]
+    CompleteAccountSetupRequestModel:
+      description: Replace a teacher-issued password and optionally request email verification.
+      type: object
+      required: [identifier, current_password, new_password]
+      properties:
+        identifier:
+          type: string
+        current_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+        email:
+          type: string
     UserModel:
       description: "User data."
       example:
         id: 123e4567-e89b-42d3-a456-426614174000
+        kind: personal
+        must_change_password: false
         username: user123
         created_at: '2026-01-01T12:00:00Z'
         updated_at: '2026-01-01T12:00:00Z'
         role: user
       type: object
       required:
+        - kind
+        - must_change_password
         - id
         - username
         - created_at
         - updated_at
         - role
       properties:
+        kind:
+          $ref: "#/components/schemas/UserKind"
+        must_change_password:
+          type: boolean
+        managed_by_organization_id:
+          type: string
+          format: uuid
         id:
           type: string
           format: uuid
@@ -7286,6 +7395,8 @@ components:
       example:
         users:
         - id: 123e4567-e89b-42d3-a456-426614174000
+          kind: personal
+          must_change_password: false
           username: user123
           created_at: '2026-01-01T12:00:00Z'
           updated_at: '2026-01-01T12:00:00Z'
@@ -7310,7 +7421,7 @@ components:
       description: "Paginated collection of contest members."
       example:
         members:
-        - permissions: {change_role: false, remove: false}
+        - permissions: {change_role: false, remove: false, reset_password: false}
           user_id: 123e4567-e89b-42d3-a456-426614174000
           contest_id: 123e4567-e89b-42d3-a456-426614174000
           username: user123
@@ -7440,7 +7551,7 @@ components:
     ContestMemberModel:
       description: "Contest member data."
       example:
-        permissions: {change_role: false, remove: false}
+        permissions: {change_role: false, remove: false, reset_password: false}
         user_id: 123e4567-e89b-42d3-a456-426614174000
         contest_id: 123e4567-e89b-42d3-a456-426614174000
         username: user123
@@ -7459,6 +7570,9 @@ components:
         - created_at
         - updated_at
       properties:
+        display_name:
+          type: string
+          maxLength: 120
         permissions:
           $ref: "#/components/schemas/MemberPermissionsModel"
         user_id:
@@ -7553,6 +7667,9 @@ components:
         - rank
         - problem_results
       properties:
+        display_name:
+          type: string
+          maxLength: 120
         user_id:
           type: string
           format: uuid
@@ -7821,7 +7938,8 @@ components:
     OrganizationMemberModel:
       description: "Organization member data."
       example:
-        permissions: {change_role: false, remove: false}
+        permissions: {change_role: false, remove: false, reset_password: false}
+        kind: personal
         user_id: 123e4567-e89b-42d3-a456-426614174000
         organization_id: 123e4567-e89b-42d3-a456-426614174000
         username: alice
@@ -7829,6 +7947,7 @@ components:
         created_at: '2026-01-01T12:00:00Z'
       type: object
       required:
+        - kind
         - permissions
         - user_id
         - organization_id
@@ -7836,6 +7955,14 @@ components:
         - role
         - created_at
       properties:
+        display_name:
+          type: string
+          maxLength: 120
+        managed_by_organization_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/UserKind"
         permissions:
           $ref: "#/components/schemas/MemberPermissionsModel"
         user_id:
@@ -7856,7 +7983,8 @@ components:
       description: "Paginated collection of organization members."
       example:
         members:
-        - permissions: {change_role: false, remove: false}
+        - permissions: {change_role: false, remove: false, reset_password: false}
+          kind: personal
           user_id: 123e4567-e89b-42d3-a456-426614174000
           organization_id: 123e4567-e89b-42d3-a456-426614174000
           username: alice
@@ -8176,7 +8304,8 @@ components:
     TeamMemberModel:
       description: "Team member data."
       example:
-        permissions: {change_role: false, remove: false}
+        permissions: {change_role: false, remove: false, reset_password: false}
+        kind: personal
         user_id: 123e4567-e89b-42d3-a456-426614174000
         team_id: 123e4567-e89b-42d3-a456-426614174000
         username: alice
@@ -8184,6 +8313,7 @@ components:
         created_at: '2026-01-01T12:00:00Z'
       type: object
       required:
+        - kind
         - permissions
         - user_id
         - team_id
@@ -8191,6 +8321,14 @@ components:
         - role
         - created_at
       properties:
+        display_name:
+          type: string
+          maxLength: 120
+        managed_by_organization_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/UserKind"
         permissions:
           $ref: "#/components/schemas/MemberPermissionsModel"
         user_id:
@@ -8211,7 +8349,8 @@ components:
       description: "Paginated collection of team members."
       example:
         members:
-        - permissions: {change_role: false, remove: false}
+        - permissions: {change_role: false, remove: false, reset_password: false}
+          kind: personal
           user_id: 123e4567-e89b-42d3-a456-426614174000
           team_id: 123e4567-e89b-42d3-a456-426614174000
           username: alice
@@ -8236,7 +8375,7 @@ components:
     ContestTeamModel:
       description: "Contest team data."
       example:
-        permissions: {change_role: false, remove: false}
+        permissions: {change_role: false, remove: false, reset_password: false}
         contest_id: 123e4567-e89b-42d3-a456-426614174000
         team_id: 123e4567-e89b-42d3-a456-426614174000
         team_name: example
@@ -8275,7 +8414,7 @@ components:
       description: "Paginated collection of contest teams."
       example:
         teams:
-        - permissions: {change_role: false, remove: false}
+        - permissions: {change_role: false, remove: false, reset_password: false}
           contest_id: 123e4567-e89b-42d3-a456-426614174000
           team_id: 123e4567-e89b-42d3-a456-426614174000
           team_name: example
@@ -8293,7 +8432,7 @@ components:
     ProblemMemberModel:
       description: "Problem member data."
       example:
-        permissions: {change_role: false, remove: false}
+        permissions: {change_role: false, remove: false, reset_password: false}
         problem_id: 123e4567-e89b-42d3-a456-426614174000
         user_id: 123e4567-e89b-42d3-a456-426614174000
         username: alice
@@ -8328,7 +8467,7 @@ components:
       description: "Paginated collection of problem members."
       example:
         members:
-        - permissions: {change_role: false, remove: false}
+        - permissions: {change_role: false, remove: false, reset_password: false}
           problem_id: 123e4567-e89b-42d3-a456-426614174000
           user_id: 123e4567-e89b-42d3-a456-426614174000
           username: alice
@@ -8478,6 +8617,8 @@ components:
       example:
         user:
           id: 123e4567-e89b-42d3-a456-426614174000
+          kind: personal
+          must_change_password: false
           username: user123
           created_at: '2026-01-01T12:00:00Z'
           updated_at: '2026-01-01T12:00:00Z'
@@ -8799,43 +8940,85 @@ components:
             $ref: "#/components/schemas/ContestDraftModel"
         pagination:
           $ref: "#/components/schemas/PaginationModel"
+    UpdateMemberDisplayNameRequestModel:
+      type: object
+      properties:
+        display_name:
+          type: string
+          nullable: true
+          description: Up to 120 characters after trimming.
     BatchCreateOrganizationUsersRequestModel:
-      description: "Fields for the batch create organization users request."
+      description: "Create accounts in exactly one existing team (team_id) or new team (team_name). Supply exactly one of count or display_names."
       example:
+        kind: personal
+        team_name: Class 7
         prefix: olymp2026_
         count: 50
       type: object
       required:
+        - kind
         - prefix
-        - count
       properties:
+        display_names:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            description: Nonblank name of up to 120 characters after trimming.
+        kind:
+          $ref: "#/components/schemas/UserKind"
+        team_id:
+          type: string
+          format: uuid
+        team_name:
+          type: string
         prefix:
           type: string
           example: "olymp2026_"
         count:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 500
           example: 50
         ttl_days:
           type: integer
           format: int32
           minimum: 1
+          maximum: 36500
           example: 30
     BatchCreateOrganizationUsersResponseModel:
       description: "Result of batch create organization users."
       example:
+        team: {id: 123e4567-e89b-42d3-a456-426614174000, name: Class 7, slug: class-7}
         users:
         - id: 123e4567-e89b-42d3-a456-426614174000
           username: olymp2026_01
           password: k8F3m9Pq
       type: object
       required:
+        - team
         - users
       properties:
+        team:
+          $ref: "#/components/schemas/BatchTeamModel"
         users:
           type: array
           items:
             $ref: "#/components/schemas/BatchCreatedUserItem"
+    BatchTeamModel:
+      description: Team receiving the new accounts.
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
     BatchCreatedUserItem:
       description: "Batch created user item data."
       example:
@@ -8848,6 +9031,9 @@ components:
         - username
         - password
       properties:
+        display_name:
+          type: string
+          maxLength: 120
         id:
           type: string
           format: uuid
@@ -9500,6 +9686,9 @@ components:
         - created_at
         - updated_at
       properties:
+        display_name:
+          type: string
+          maxLength: 120
         id:
           type: string
           format: uuid

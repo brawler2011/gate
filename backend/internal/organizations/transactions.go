@@ -31,6 +31,9 @@ type TeamTransactions interface {
 }
 
 type OrganizationTxStore interface {
+	LockUser(context.Context, uuid.UUID) error
+	UpdateUserPassword(context.Context, uuid.UUID, string) error
+	DeleteSessionsByUserID(context.Context, uuid.UUID) error
 	GetTeamByID(context.Context, uuid.UUID) (*organizationsmodel.Team, error)
 	ListDirectAccess(context.Context, organizationsmodel.AccessTarget, string, int64) ([]organizationsmodel.DirectAccess, error)
 	SetDirectAccess(context.Context, organizationsmodel.AccessTarget, uuid.UUID, bool) error
@@ -42,6 +45,8 @@ type OrganizationTxStore interface {
 	UpdateOrganization(context.Context, uuid.UUID, *organizationsmodel.UpdateOrganizationInput) error
 	QueueOrganizationBooklets(context.Context, uuid.UUID) error
 	DeleteOrganization(context.Context, uuid.UUID) error
+	AddMemberWithDisplayName(context.Context, uuid.UUID, uuid.UUID, accessmodel.OrganizationRole, *string) error
+	UpdateMemberDisplayName(context.Context, uuid.UUID, uuid.UUID, *string) error
 	UpdateMemberRole(context.Context, uuid.UUID, uuid.UUID, accessmodel.OrganizationRole) error
 	RemoveMember(context.Context, uuid.UUID, uuid.UUID) error
 	CreateJoinRequest(context.Context, *organizationsmodel.CreateOrganizationJoinRequestInput) (*organizationsmodel.OrganizationJoinRequest, error)

@@ -4,6 +4,8 @@ import {notifications} from "@mantine/notifications";
 import {IconPlus, IconTrash, IconUsers} from "@tabler/icons-react";
 import {useState} from "react";
 
+import {EditDisplayName} from "@/components/orgs/EditDisplayName";
+import {ResetManagedPassword} from "@/components/orgs/ResetManagedPassword";
 import {LinkAnchor} from "@/components/shared";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
@@ -14,7 +16,7 @@ import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
 
-type Props = { teamId: string };
+type Props = { orgLogin?: string; teamId: string };
 
 const TEAM_ROLE_OPTIONS = [
   {label: "Участник", value: "member", color: "gray"},
@@ -26,7 +28,7 @@ const getRoleDisplay = (role: string) => {
   return found || {label: role || "member", color: "gray"};
 };
 
-export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
+export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery] = useDebouncedValue(searchQuery, 300);
   const {data: users, isFetching: searching} = api.useQuery("get", "/users", {
@@ -164,7 +166,7 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
                   <Table.Tr key={m.user_id}>
                     <Table.Td>
                       <LinkAnchor href={`/@${m.username}`} size="sm" fw={500}>
-                        @{m.username}
+                        {m.display_name && `${m.display_name} `}@{m.username}
                       </LinkAnchor>
                     </Table.Td>
                     <Table.Td style={{textAlign: "center"}}>
@@ -194,6 +196,10 @@ export const TeamMembersManagement = ({teamId}: Props): ReactNode => {
                       </Text>
                     </Table.Td>
                     <Table.Td>
+                      {orgLogin && m.permissions.edit_display_name && (
+                        <EditDisplayName login={orgLogin} member={m} onSaved={load} />
+                      )}
+                      {orgLogin && m.permissions.reset_password && <ResetManagedPassword login={orgLogin} member={m} />}
                       <ActionIcon
                         aria-label={`Удалить @${m.username} из команды`}
                         disabled={!m.permissions.remove}

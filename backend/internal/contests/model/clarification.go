@@ -21,6 +21,7 @@ type ContestClarification struct {
 	ProblemTitle       *string             `json:"problem_title,omitempty"`
 	ProblemLetter      *string             `json:"problem_letter,omitempty"`
 	UserID             uuid.UUID           `json:"user_id"`
+	DisplayName        *string             `json:"display_name,omitempty"`
 	Username           string              `json:"username"`
 	Question           string              `json:"question"`
 	Answer             *string             `json:"answer,omitempty"`

@@ -18,6 +18,7 @@ const org: OrganizationModel = {
   created_at: "2026-10-01", updated_at: "2026-10-01",
 };
 const user: UserModel = {
+  kind: "personal", must_change_password: false,
   id: "user", username: "alice", role: "user", created_at: "2026-10-01", updated_at: "2026-10-01",
 };
 const pendingRequest: OrganizationJoinRequestModel = {

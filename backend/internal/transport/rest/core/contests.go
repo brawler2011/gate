@@ -412,6 +412,7 @@ func (h *CoreServer) ListContestMembers(ctx context.Context, params corev1.ListC
 			ContestRole: corev1.ContestMemberModelContestRole(user.ContestRole),
 			UserID:      user.UserID,
 			Username:    user.Username,
+			DisplayName: stringPtrToOptString(user.DisplayName),
 			Role:        corev1.ContestMemberModelRole(user.Role),
 			CreatedAt:   user.CreatedAt,
 			UpdatedAt:   user.UpdatedAt,

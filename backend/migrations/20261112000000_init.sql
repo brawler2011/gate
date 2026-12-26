@@ -88,6 +88,8 @@ CREATE TYPE team_role AS ENUM (
     'maintainer'
 );
 
+CREATE TYPE user_kind AS ENUM ('personal', 'managed');
+
 CREATE TYPE user_role AS ENUM (
     'user',
     'admin'
@@ -106,6 +108,13 @@ $$;
 
 
 CREATE TABLE users (
+    kind user_kind DEFAULT 'personal'::user_kind NOT NULL,
+    must_change_password boolean DEFAULT false NOT NULL,
+    managed_by_organization_id uuid,
+    CONSTRAINT users_kind_check CHECK (
+        (kind = 'managed' AND email IS NULL AND NOT is_email_verified AND NOT must_change_password)
+        OR (kind = 'personal' AND managed_by_organization_id IS NULL)
+    ),
     id uuid NOT NULL,
     username varchar(70) NOT NULL,
     role user_role DEFAULT 'user'::user_role NOT NULL,
@@ -202,11 +211,18 @@ CREATE UNIQUE INDEX api_keys_key_hash_idx ON api_keys USING btree (key_hash);
 CREATE INDEX api_keys_user_id_idx ON api_keys USING btree (user_id, created_at DESC);
 CREATE INDEX api_keys_organization_id_idx ON api_keys USING btree (organization_id, created_at DESC) WHERE (organization_id IS NOT NULL);
 
+ALTER TABLE users ADD CONSTRAINT users_managed_by_organization_id_fkey
+    FOREIGN KEY (managed_by_organization_id) REFERENCES organizations(id) ON DELETE SET NULL;
+CREATE INDEX users_managed_by_organization_id_idx ON users (managed_by_organization_id)
+    WHERE managed_by_organization_id IS NOT NULL;
+
 CREATE TABLE organization_members (
     organization_id uuid NOT NULL,
     user_id uuid NOT NULL,
     role organization_role DEFAULT 'member'::organization_role NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
+    display_name text,
+    CONSTRAINT organization_members_display_name_check CHECK (display_name IS NULL OR (length(btrim(display_name)) > 0 AND length(display_name) <= 120)),
     CONSTRAINT organization_members_pkey PRIMARY KEY (organization_id, user_id),
     CONSTRAINT organization_members_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
     CONSTRAINT organization_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE

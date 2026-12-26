@@ -2,8 +2,9 @@ package postgres
 
 import (
 	"context"
-	"github.com/brawler2011/gate/backend/pkg"
 	"uuid"
+
+	"github.com/brawler2011/gate/backend/pkg"
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
@@ -195,12 +196,15 @@ func (r *TeamsRepo) ListTeamMembers(ctx context.Context, teamID uuid.UUID, reque
 			email = *m.Email
 		}
 		result[i] = organizationsmodel.TeamMember{
-			TeamID:    m.TeamID,
-			UserID:    m.UserID,
-			Role:      accessmodel.TeamRole(m.Role),
-			Username:  m.Username,
-			Email:     email,
-			CreatedAt: m.CreatedAt,
+			TeamID:                  m.TeamID,
+			UserID:                  m.UserID,
+			Role:                    accessmodel.TeamRole(m.Role),
+			Kind:                    accessmodel.UserKind(m.Kind),
+			ManagedByOrganizationID: m.ManagedByOrganizationID,
+			DisplayName:             m.DisplayName,
+			Username:                m.Username,
+			Email:                   email,
+			CreatedAt:               m.CreatedAt,
 		}
 	}
 

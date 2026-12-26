@@ -29,7 +29,18 @@ type OrganizationKey struct {
 	Moderate, SubmissionsRead, OrganizationsRead             bool
 }
 
+type UserKind string
+
+const (
+	UserKindPersonal UserKind = "personal"
+	UserKindManaged  UserKind = "managed"
+)
+
 type User struct {
+	Kind                    UserKind
+	MustChangePassword      bool
+	ManagedByOrganizationID *uuid.UUID
+
 	Id              uuid.UUID
 	Username        string
 	Role            UserRole
@@ -66,8 +77,8 @@ func (u User) IsExpired() bool {
 	return u.ExpiresAt != nil && u.ExpiresAt.Before(time.Now())
 }
 
-func (u User) IsTemporary() bool {
-	return u.ExpiresAt != nil
+func (u User) IsManaged() bool {
+	return u.Kind == UserKindManaged
 }
 
 func (u User) IsClaimed() bool {

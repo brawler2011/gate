@@ -28,6 +28,7 @@ import (
 
 type AuthUC interface {
 	Register(ctx context.Context, username, email, password string) (accessmodel.User, error)
+	CompleteAccountSetup(context.Context, string, string, string, string) (accessmodel.User, uuid.UUID, error)
 	Login(ctx context.Context, identifier, password string) (accessmodel.User, uuid.UUID, error)
 	Logout(ctx context.Context, sessionID uuid.UUID) error
 
@@ -110,6 +111,8 @@ type OrganizationsUC interface {
 	AddMemberByLogin(ctx context.Context, login string, input *organizationsmodel.AddOrganizationMemberInput) error
 	ListMembersByLogin(ctx context.Context, login string, request paging.Request) (*paging.List[organizationsmodel.OrganizationMember], error)
 	RemoveMemberByLogin(ctx context.Context, login string, userID uuid.UUID) error
+	ResetManagedPassword(context.Context, string, uuid.UUID, string) error
+	UpdateMemberDisplayName(context.Context, string, uuid.UUID, string) error
 	BatchCreateUsers(ctx context.Context, input organizationsmodel.BatchCreateOrganizationUsersInput) (*organizationsmodel.BatchCreateOrganizationUsersResult, error)
 
 	CreateJoinRequest(ctx context.Context, orgLogin string, message *string) (*organizationsmodel.OrganizationJoinRequest, bool, error)

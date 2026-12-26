@@ -84,11 +84,11 @@ func (r *scoreboardRepo) GetScoreboardSubmissions(_ context.Context, filter cont
 	return rows, r.historyErr
 }
 
-func (r *scoreboardRepo) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]string, error) {
-	users := map[uuid.UUID]string{}
+func (r *scoreboardRepo) ListContestParticipants(context.Context, uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error) {
+	users := map[uuid.UUID]contestsmodel.Participant{}
 	for id, role := range r.roles {
 		if role == accessmodel.ContestParticipant {
-			users[id] = r.users[id]
+			users[id] = contestsmodel.Participant{Username: r.users[id]}
 		}
 	}
 	return users, nil

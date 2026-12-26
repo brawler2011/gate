@@ -9,7 +9,9 @@ import Page from '@/pages/contests/task/TaskPage';
 
 import {act, cleanup, renderWithProviders, setupDOMEnvironment, waitFor} from './test-utils';
 
-const user = {id: 'user', username: 'alice', role: 'user', created_at: '2026-10-01', updated_at: '2026-10-01'};
+const user = {
+  kind: "personal" as const, must_change_password: false,
+  id: 'user', username: 'alice', role: 'user', created_at: '2026-10-01', updated_at: '2026-10-01'};
 const problem = {
   permissions: {submit: false, manage: false, edit_problem: false},
   problem_id: 'problem', title: 'Snapshot problem', position: 1, time_limit: 1000, memory_limit: 256,
