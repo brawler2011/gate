@@ -18,6 +18,8 @@ services:
     restart: unless-stopped
     mem_limit: 256m
     logging: *default-logging
+    environment:
+      OPS_BASIC_AUTH_HASH: ${OPS_BASIC_AUTH_HASH:?}
     networks:
       proxy:
         ipv4_address: 172.30.250.2
@@ -32,6 +34,68 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      beszel:
+        condition: service_started
+      dozzle:
+        condition: service_started
+
+  beszel:
+    image: henrygd/beszel:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    networks: [proxy]
+    environment:
+      APP_URL: https://metrics.steins.ru
+    volumes:
+      - beszel-data:/beszel_data
+      - beszel-socket:/beszel_socket
+
+  beszel-agent:
+    image: henrygd/beszel-agent:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    network_mode: host
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+      KEY: ${BESZEL_AGENT_KEY:-}
+    volumes:
+      - beszel-agent-data:/var/lib/beszel-agent
+      - beszel-socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  dozzle:
+    image: amir20/dozzle:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    networks: [proxy]
+    environment:
+      DOZZLE_NO_ANALYTICS: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: gate
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    entrypoint: ["/usr/local/bin/backup.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - ./backups:/backups
+      - seaweedfs-data:/seaweedfs-data:ro
 
   postgres:
     image: paradedb/paradedb:0.28.2-pg18
@@ -192,6 +256,9 @@ volumes:
   encoder-weights:
   caddy-data:
   caddy-config:
+  beszel-data:
+  beszel-agent-data:
+  beszel-socket:
   postgres-data:
   valkey-data:
   seaweedfs-data:

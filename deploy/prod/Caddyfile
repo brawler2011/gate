@@ -1,3 +1,35 @@
 steins.ru {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
 	reverse_proxy backend:8080
+}
+
+metrics.steins.ru {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+	reverse_proxy beszel:8090
+}
+
+logs.steins.ru {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+	basic_auth {
+		admin {$OPS_BASIC_AUTH_HASH}
+	}
+	reverse_proxy dozzle:8080
 }

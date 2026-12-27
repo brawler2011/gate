@@ -14,9 +14,9 @@ Prepare a server once:
 
 1. Install Docker Engine with the Compose plugin.
 2. Create the deploy user (for example `deployer`) and add it to the `docker` group; grant `/opt/gate` ownership to it.
-3. Point DNS for the domain in `prod/Caddyfile` to the server and allow ports 22, 80, and 443 (Caddy terminates TLS with Let's Encrypt).
+3. Point DNS for `steins.ru`, `metrics.steins.ru`, and `logs.steins.ru` (from `prod/Caddyfile`) to the server and allow ports 22, 80, and 443 (Caddy terminates TLS with Let's Encrypt).
 
-On each release, GitHub Actions uploads `prod/compose.yaml`, `prod/config.yaml`, `prod/Caddyfile`, and `.env` to `/opt/gate`, pulls the promoted `ghcr.io` images (public, no registry login needed), runs `backend -migrate`, and applies `docker compose up -d --remove-orphans`.
+On each release, GitHub Actions uploads `prod/compose.yaml`, `prod/config.yaml`, `prod/Caddyfile`, `prod/backup.sh`, `prod/restore.sh`, and `.env` to `/opt/gate`, pulls the promoted `ghcr.io` images (public, no registry login needed), runs `backend -migrate`, and applies `docker compose up -d --remove-orphans`.
 
 See [schema reset behavior](../backend/migrations/README.md) before changing the schema. If migration fails, `docker compose up` does not run. To roll back, run Deploy Production with an earlier commit SHA.
 
@@ -44,6 +44,26 @@ PostgreSQL, SeaweedFS, and container images share the host filesystem. SeaweedFS
 | `POSTGRES_PASSWORD` | `prod` secret | random string; the deploy workflow URI-escapes it into `POSTGRES_DSN` |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `prod` secrets | random strings shared by SeaweedFS and the backend |
 | `RESEND_API_KEY` | `prod` secret | Resend API key for email |
+| `OPS_BASIC_AUTH_HASH` | `prod` secret | bcrypt hash for `admin` on `logs.steins.ru` (`docker run --rm caddy:2-alpine caddy hash-password`) |
+| `BESZEL_AGENT_KEY` | `prod` secret | optional; public key copied from `metrics.steins.ru` after adding the local system |
+
+## Backups and restore
+
+The `backup` service runs daily at 03:00 UTC and writes timestamped snapshots to `/opt/gate/backups/<timestamp>/` containing `postgres.dump`, `seaweedfs.tar.gz`, and `SHA256SUMS`. It skips if free disk space is below 6 GiB (above SeaweedFS's 5 GiB threshold) and keeps 7 days of snapshots (minimum 2).
+
+```sh
+# Trigger an immediate backup on the server
+cd /opt/gate && docker compose exec backup /usr/local/bin/backup.sh --once
+
+# Restore both PostgreSQL and SeaweedFS from a snapshot
+cd /opt/gate && ./restore.sh /opt/gate/backups/<timestamp> --yes
+```
+
+## Observability
+
+- **Metrics & alerts (`https://metrics.steins.ru`)**: Beszel hub + local agent communicating over a shared Unix socket (`/beszel_socket/beszel.sock`). On first visit, create the admin account, add a system with Host `/beszel_socket/beszel.sock`, and save the generated public key into `BESZEL_AGENT_KEY`. Configure disk, memory, CPU, and downtime alerts in the Beszel UI.
+- **Container logs (`https://logs.steins.ru`)**: Dozzle behind Caddy basic auth (`admin` / `OPS_BASIC_AUTH_HASH`). Reads Docker container logs directly without extra disk storage and parses `slog` JSON entries.
+- **External uptime**: point an off-host probe (for example UptimeRobot or Better Stack) at `https://steins.ru/health` and `https://steins.ru/ready` so outages are reported even if the VPS itself is unreachable.
 
 ## Scaling to dedicated judge hosts
 
