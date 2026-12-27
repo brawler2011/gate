@@ -8,17 +8,14 @@ import type {ReactNode} from "react";
 export const AdminContestsSearchInput = (): ReactNode => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialSearch = searchParams.get("search") || "";
-  const [search, setSearch] = useState(initialSearch);
+  const urlSearch = searchParams.get("search") || "";
+  const [search, setSearch] = useState(urlSearch);
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
-    const urlSearch = searchParams.get("search") || "";
-    if (urlSearch !== search) {
-      setSearch(urlSearch);
-    }
-  }, [searchParams, search]);
+    setSearch(urlSearch);
+  }, [urlSearch]);
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -26,7 +23,6 @@ export const AdminContestsSearchInput = (): ReactNode => {
       return;
     }
 
-    const urlSearch = searchParams.get("search") || "";
     if (search === urlSearch) {
       return;
     }
@@ -53,7 +49,7 @@ export const AdminContestsSearchInput = (): ReactNode => {
         clearTimeout(searchTimeoutRef.current);
       }
     };
-  }, [search, navigate, searchParams]);
+  }, [search, urlSearch, navigate, searchParams]);
 
   return (
     <TextInput

@@ -8,25 +8,14 @@ import type {ReactNode} from "react";
 export const AdminBlogsSearchInput = (): ReactNode => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialSearch = searchParams.get("search") || "";
-  const [search, setSearch] = useState(initialSearch);
+  const urlSearch = searchParams.get("search") || "";
+  const [search, setSearch] = useState(urlSearch);
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
-    const urlSearch = searchParams.get("search") || "";
-    if (urlSearch !== search) {
-      setSearch(urlSearch);
-    }
-  }, [searchParams, search]);
-
-  useEffect(() => {
-    return () => {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-    };
-  }, []);
+    setSearch(urlSearch);
+  }, [urlSearch]);
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -34,7 +23,6 @@ export const AdminBlogsSearchInput = (): ReactNode => {
       return;
     }
 
-    const urlSearch = searchParams.get("search") || "";
     if (search === urlSearch) {
       return;
     }
@@ -55,7 +43,13 @@ export const AdminBlogsSearchInput = (): ReactNode => {
       const query = params.toString();
       navigate(`/admin/blogs${query ? `?${query}` : ""}`);
     }, 300);
-  }, [search, searchParams, navigate]);
+
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, [search, urlSearch, searchParams, navigate]);
 
   return (
     <TextInput

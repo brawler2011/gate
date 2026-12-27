@@ -84,7 +84,7 @@ export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
     });
     setDeletingId(null);
     if (error) {
-      const msg = problemMessage(error, "Не удалось добавить участника");
+      const msg = problemMessage(error, "Не удалось удалить участника");
       notifications.show({title: "Ошибка", message: msg, color: "red"});
       setStatus({type: "error", message: msg});
       return;

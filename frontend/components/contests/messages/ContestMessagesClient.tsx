@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import {api} from "@/lib/api";
+import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
 import {AnswerClarificationModal} from "./AnswerClarificationModal";
@@ -419,7 +420,7 @@ export const ContestMessagesClient = ({
                     data={[
                       {value: "", label: "Все задачи"},
                       ...problems.map((p) => {
-                        const letter = String.fromCharCode(65 + (p.position ?? 0));
+                        const letter = numberToLetters(p.position);
                         return {
                           value: p.problem_id,
                           label: `${letter}. ${p.title || "Задача"}`,

@@ -32,12 +32,11 @@ const AdminBlogsPage = (): ReactNode => {
   if (!page) {
     return <Navigate to="/admin/blogs" replace />;
   }
-  const search = resolvedSearchParams.search || undefined;
 
   return (
     <Suspense fallback={<AdminBlogsContentSkeleton />}>
       <title>Блог</title>
-      <AdminBlogsContent page={page} search={search} />
+      <AdminBlogsContent page={page} />
     </Suspense>
   );
 };

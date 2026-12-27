@@ -23,12 +23,23 @@ export const useProblemImportEvents = (importId: string, enabled: boolean, onCha
       const ws = new WebSocket(`${env.getWebSocketUrl()}/imports?importId=${importId}`);
       socket = ws;
       ws.onopen = () => {
+        if (disposed) {
+          return;
+        }
         attempts = 0;
         latest.current();
       };
       ws.onmessage = (event: MessageEvent<string>) => {
-        const message = JSON.parse(event.data) as ProblemImportUpdatedMessage;
-        if (message.payload.id === importId) {
+        if (disposed) {
+          return;
+        }
+        let message: ProblemImportUpdatedMessage;
+        try {
+          message = JSON.parse(event.data) as ProblemImportUpdatedMessage;
+        } catch {
+          return;
+        }
+        if (message?.payload?.id === importId) {
           latest.current();
         }
       };
@@ -45,6 +56,8 @@ export const useProblemImportEvents = (importId: string, enabled: boolean, onCha
       disposed = true;
       clearTimeout(retry);
       if (socket) {
+        socket.onopen = null;
+        socket.onmessage = null;
         socket.onclose = null;
         socket.close();
       }

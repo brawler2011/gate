@@ -357,8 +357,7 @@ export const NotificationsClient = (): ReactNode => {
               const hasContestRequestAction = !resolved &&
                 notif.type === "contest_join_request" &&
                 Boolean(data?.request_id) &&
-                Boolean(data?.organization_login) &&
-                Boolean(data?.contest_login);
+                Boolean(data?.contest_id);
 
               const isActing = actionLoadingId === notif.id;
 

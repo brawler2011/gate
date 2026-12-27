@@ -45,6 +45,11 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
       return;
     }
 
+    const urlSearch = searchParams.get("search") || "";
+    if (searchInput === urlSearch) {
+      return;
+    }
+
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
@@ -57,7 +62,8 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
       } else {
         params.delete("search");
       }
-      navigate(`/admin/orgs?${params.toString()}`);
+      const query = params.toString();
+      navigate(`/admin/orgs${query ? `?${query}` : ""}`);
     }, 300);
 
     return () => {

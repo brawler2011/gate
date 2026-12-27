@@ -240,7 +240,7 @@ export const WorkshopShell = ({slug, problemId, problemTitle, canDelete = false,
                 {d.solutions.map((sol) => (
                   <Link
                     key={sol.name}
-                    to={`${basePath}/solutions?selected=${encodeURIComponent(sol.name)}`}
+                    to={`${basePath}/solutions?component=${encodeURIComponent(sol.name)}`}
                     className={classes.navSubItem}
                   >
                     <span>

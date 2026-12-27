@@ -43,6 +43,11 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
       return;
     }
 
+    const urlSearch = searchParams.get("search") || "";
+    if (searchInput === urlSearch) {
+      return;
+    }
+
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
@@ -55,7 +60,8 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
       } else {
         params.delete("search");
       }
-      navigate(`/admin/problems?${params.toString()}`);
+      const query = params.toString();
+      navigate(`/admin/problems${query ? `?${query}` : ""}`);
     }, 300);
 
     return () => {
