@@ -16,13 +16,10 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
 
   const [{data: me}, userData] = await Promise.all([
     api.GET("/users/me"),
-    getUser(username),
+    unwrap(api.GET("/users/{username}", {params: {path: {username}}})),
   ]);
   return {me, userData};
 }) satisfies LoaderFunction;
-
-const getUser = (username: string) =>
-  unwrap(api.GET("/users/{username}", {params: {path: {username}}}));
 
 const Page = (): ReactNode => {
   const {me, userData} = useLoaderData<typeof loader>();

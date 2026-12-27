@@ -1,4 +1,4 @@
-import {Suspense} from "react";
+import {lazy, Suspense} from "react";
 import {createRoutesFromElements, Route, Outlet, ScrollRestoration} from "react-router-dom";
 
 import {isUserProfileSlug, OrganizationOrProfile, slugRouteLoader} from "@/app/SlugRoute";
@@ -7,6 +7,8 @@ import {RouteError} from "@/components/shared/RouteError";
 import NotFound from "@/pages/NotFoundPage";
 
 import type {ReactNode} from "react";
+
+const ProblemPage = lazy(() => import("@/pages/problems/ProblemPage"));
 
 const App = (): ReactNode => {
   return (
@@ -186,40 +188,19 @@ export const appRoutes = createRoutesFromElements(
       </Route>
       <Route path="imports/:import_id" lazy={async () => ({Component: (await import("@/pages/imports/ImportPage")).default})} />
       <Route path="problems/:problem_id" lazy={async () => ({Component: (await import("@/pages/problems/ProblemLayout")).default})}>
-        <Route path="access" lazy={async () => {
-          const page = await import("@/pages/problems/access/AccessPage");
-          return {Component: page.default};
-        }} />
-        <Route path="checkers" lazy={async () => {
-          const page = await import("@/pages/problems/checkers/CheckersPage");
-          return {Component: page.default};
-        }} />
-        <Route path="generators" lazy={async () => ({Component: (await import("@/pages/problems/generators/GeneratorsPage")).default})} />
-        <Route path="interactors" lazy={async () => ({Component: (await import("@/pages/problems/interactors/InteractorsPage")).default})} />
-        <Route path="invocations" lazy={async () => ({Component: (await import("@/pages/problems/invocations/InvocationsPage")).default})} />
-        <Route path="lib" lazy={async () => {
-          const page = await import("@/pages/problems/lib/LibPage");
-          return {Component: page.default};
-        }} />
-        <Route path="media" lazy={async () => {
-          const page = await import("@/pages/problems/media/MediaPage");
-          return {Component: page.default};
-        }} />
-        <Route path="packages" lazy={async () => {
-          const page = await import("@/pages/problems/packages/PackagesPage");
-          return {Component: page.default};
-        }} />
-        <Route index lazy={async () => {
-          const page = await import("@/pages/problems/ProblemGeneralPage");
-          return {Component: page.default};
-        }} />
-        <Route path="solutions" lazy={async () => ({Component: (await import("@/pages/problems/solutions/SolutionsPage")).default})} />
-        <Route path="statement" lazy={async () => ({Component: (await import("@/pages/problems/statement/StatementPage")).default})} />
-        <Route path="tests" lazy={async () => {
-          const page = await import("@/pages/problems/tests/TestsPage");
-          return {Component: page.default};
-        }} />
-        <Route path="validators" lazy={async () => ({Component: (await import("@/pages/problems/validators/ValidatorsPage")).default})} />
+        <Route path="access" element={<ProblemPage activeTab="access" title="Доступ" />} />
+        <Route path="checkers" element={<ProblemPage activeTab="checkers" title="Чекер" />} />
+        <Route path="generators" element={<ProblemPage activeTab="generators" title="Генератор" />} />
+        <Route path="interactors" element={<ProblemPage activeTab="interactors" title="Интерактор" />} />
+        <Route path="invocations" element={<ProblemPage activeTab="invocations" title="Запуски" />} />
+        <Route path="lib" element={<ProblemPage activeTab="lib" title="Библиотека" />} />
+        <Route path="media" element={<ProblemPage activeTab="media" title="Медиа" />} />
+        <Route path="packages" element={<ProblemPage activeTab="packages" title="Пакеты" />} />
+        <Route index element={<ProblemPage activeTab="general" title="Общее" />} />
+        <Route path="solutions" element={<ProblemPage activeTab="solutions" title="Решения" />} />
+        <Route path="statement" element={<ProblemPage activeTab="statement" title="Условие" />} />
+        <Route path="tests" element={<ProblemPage activeTab="tests" title="Тесты" />} />
+        <Route path="validators" element={<ProblemPage activeTab="validators" title="Валидатор" />} />
       </Route>
     </Route>
     <Route path="*" element={<NotFound />} />

@@ -1,7 +1,7 @@
-import {Alert, Anchor, Box, Button, Center, Group, Loader, Paper, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Anchor, Box, Button, Group, Paper, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconAlertCircle, IconCheck, IconMailCheck} from "@tabler/icons-react";
-import {Suspense, useState, type ReactNode} from "react";
+import {useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
 import logoUrl from "@/assets/gate_logo.svg?no-inline";
@@ -11,21 +11,6 @@ import {problemMessage} from "@/lib/problemText";
 import {loginPath} from "@/lib/routes";
 
 const RegistrationPage = (): ReactNode => {
-  return (
-    <Suspense
-      fallback={
-        <Center h="100vh">
-          <Loader size="lg" />
-        </Center>
-      }
-    >
-      <title>Регистрация</title>
-      <RegistrationPageContent />
-    </Suspense>
-  );
-};
-
-const RegistrationPageContent = () => {
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get("return_to") || "/";
 
@@ -99,6 +84,7 @@ const RegistrationPageContent = () => {
         padding: "1rem",
       }}
     >
+      <title>Регистрация</title>
       <Stack align="center" gap={32} style={{width: "min(550px, calc(100vw - 2rem))"}}>
         <Link to="/" style={{textDecoration: "none", color: "inherit"}}>
           <Group justify="center" gap="md">

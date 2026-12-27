@@ -17,23 +17,17 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 
 export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
   const {slug, team_id} = routeParams as {slug: string; team_id: string};
-  const decoded = slug;
 
-  if (decoded.startsWith("@")) {
+  if (slug.startsWith("@")) {
     throw new Response("Страница не найдена", {status: 404});
   }
 
   const {data, error, response} = await api.GET("/teams/{id}", {
     params: {path: {id: team_id}},
   });
-  const err = error
-    ? {
-      status: response.status,
-      message: (error as {message?: string})?.message || response.statusText,
-    }
-    : null;
-  const permissions = data?.team.permissions.manage ? await getOrgPermissions(decoded) : null;
-  return {team_id, decoded, error: err, data, permissions};
+  const err = error ? {status: response.status} : null;
+  const permissions = data?.team.permissions.manage ? await getOrgPermissions(slug) : null;
+  return {team_id, slug, error: err, data, permissions};
 }) satisfies LoaderFunction;
 
 const TeamPage = (): ReactNode => {
@@ -42,7 +36,7 @@ const TeamPage = (): ReactNode => {
   const navigate = useNavigate();
   const tab = hash === "#contests" || (hash === "#problems" && loaded.permissions?.manage_members)
     ? hash.slice(1) : "members";
-  const {team_id, decoded, error, data} = loaded;
+  const {team_id, slug, error, data} = loaded;
   if (error) {
     if (error.status === 404) {
       return <NotFound />;
@@ -104,20 +98,20 @@ const TeamPage = (): ReactNode => {
                   description="По ссылке можно вступить в команду и организацию без приглашения."
                 />
               )}
-              <TeamMembersManagement orgLogin={decoded} teamId={team_id} />
+              <TeamMembersManagement orgLogin={slug} teamId={team_id} />
             </Stack>
           </Tabs.Panel>
 
           <Tabs.Panel value="contests">
             {loaded.permissions?.manage_members ? (
-              <AccessList login={decoded} target={team_id} team contest
+              <AccessList login={slug} target={team_id} team contest
                 canRevokeModerator={loaded.permissions.delete} />
             ) : <TeamContestsTab teamId={team_id} />}
           </Tabs.Panel>
 
           {loaded.permissions?.manage_members && (
             <Tabs.Panel value="problems">
-              <AccessList login={decoded} target={team_id} team contest={false} />
+              <AccessList login={slug} target={team_id} team contest={false} />
             </Tabs.Panel>
           )}
         </Tabs>

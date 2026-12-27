@@ -1,6 +1,6 @@
-import {Alert, Anchor, Box, Button, Center, Group, Loader, Paper, PasswordInput, Stack, Text, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Anchor, Box, Button, Group, Paper, PasswordInput, Stack, Text, ThemeIcon, Title} from "@mantine/core";
 import {IconAlertCircle, IconCheck} from "@tabler/icons-react";
-import {Suspense, useState, type ReactNode} from "react";
+import {useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
 import logoUrl from "@/assets/gate_logo.svg?no-inline";
@@ -9,21 +9,6 @@ import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const ResetPasswordPage = (): ReactNode => {
-  return (
-    <Suspense
-      fallback={
-        <Center h="100vh">
-          <Loader size="lg" />
-        </Center>
-      }
-    >
-      <title>Сброс пароля</title>
-      <ResetPasswordContent />
-    </Suspense>
-  );
-};
-
-const ResetPasswordContent = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
 
@@ -80,6 +65,7 @@ const ResetPasswordContent = () => {
         padding: "1rem",
       }}
     >
+      <title>Сброс пароля</title>
       <Stack align="center" gap={32} style={{width: "min(550px, calc(100vw - 2rem))"}}>
         <Link to="/" style={{textDecoration: "none", color: "inherit"}}>
           <Group justify="center" gap="md">

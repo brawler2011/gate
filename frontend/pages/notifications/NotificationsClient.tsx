@@ -34,6 +34,54 @@ const formatRelativeTime = (dateStr: string): string => {
   return date.toLocaleDateString("ru-RU", {day: "numeric", month: "short"});
 };
 
+const getNotificationAction = ({type, data}: NotificationModel) => {
+  if (!data || data.resolved === true) {
+    return null;
+  }
+
+  const {invitation_id, request_id, organization_login, contest_id} = data;
+  if (type === "org_invitation" || type === "contest_invitation") {
+    if (typeof invitation_id !== "string" || !invitation_id) {
+      return null;
+    }
+    return {
+      invitation: true,
+      success: type === "contest_invitation"
+        ? `Вы участник контеста ${data.contest_title || ""}`
+        : `Вы вступили в организацию ${data.organization_name || ""}`,
+      patch: (approve: boolean) => api.PATCH("/invitations/{id}", {
+        params: {path: {id: invitation_id}},
+        body: {status: approve ? "accepted" : "declined"},
+      }),
+    };
+  }
+
+  if (typeof request_id !== "string" || !request_id) {
+    return null;
+  }
+  if (type === "org_join_request" && typeof organization_login === "string" && organization_login) {
+    return {
+      invitation: false,
+      success: "Заявка одобрена",
+      patch: (approve: boolean) => api.PATCH("/organizations/{login}/requests/{id}", {
+        params: {path: {login: organization_login, id: request_id}},
+        body: approve ? {status: "approved", role: "member"} : {status: "rejected"},
+      }),
+    };
+  }
+  if (type === "contest_join_request" && typeof contest_id === "string" && contest_id) {
+    return {
+      invitation: false,
+      success: "Заявка на участие одобрена",
+      patch: (approve: boolean) => api.PATCH("/contests/{contest_id}/requests/{id}", {
+        params: {path: {contest_id, id: request_id}},
+        body: {status: approve ? "approved" : "rejected"},
+      }),
+    };
+  }
+  return null;
+};
+
 export const NotificationsClient = (): ReactNode => {
   const [tab, setTab] = useState<"all" | "unread">("all");
   const [page, setPage] = useState<number>(1);
@@ -95,189 +143,28 @@ export const NotificationsClient = (): ReactNode => {
     }
   };
 
-  const handleAcceptOrgInvitation = async (notif: NotificationModel) => {
-    const data = notif.data as Record<string, unknown> | undefined;
-    const invitationId = data?.invitation_id as string | undefined;
-    if (!invitationId) {
-      return;
-    }
-
-    setActionLoadingId(notif.id);
-    const {error} = await api.PATCH("/invitations/{id}", {
-      params: {path: {id: invitationId}},
-      body: {status: "accepted"},
-    });
+  const handleAction = async (
+    id: string,
+    action: NonNullable<ReturnType<typeof getNotificationAction>>,
+    approve: boolean,
+  ) => {
+    setActionLoadingId(id);
+    const {error} = await action.patch(approve);
     setActionLoadingId(null);
 
     if (error) {
-      mantineNotifications.show({
-        color: "red",
-        message: problemMessage(error, "Не удалось принять приглашение"),
-      });
+      const acceptError = action.invitation ? "Не удалось принять приглашение" : "Не удалось одобрить заявку";
+      const rejectError = action.invitation ? "Не удалось отклонить приглашение" : "Не удалось отклонить заявку";
+      mantineNotifications.show({color: "red", message: problemMessage(error, approve ? acceptError : rejectError)});
       return;
     }
 
+    const declined = action.invitation ? "Приглашение отклонено" : "Заявка отклонена";
     mantineNotifications.show({
-      color: "green",
-      message: notif.type === "contest_invitation"
-        ? `Вы участник контеста ${data?.contest_title || ""}`
-        : `Вы вступили в организацию ${data?.organization_name || ""}`,
+      color: approve ? "green" : "blue",
+      message: approve ? action.success : declined,
     });
-    await handleMarkAsRead(notif.id);
-    fetchNotifications();
-  };
-
-  const handleDeclineOrgInvitation = async (notif: NotificationModel) => {
-    const data = notif.data as Record<string, unknown> | undefined;
-    const invitationId = data?.invitation_id as string | undefined;
-    if (!invitationId) {
-      return;
-    }
-
-    setActionLoadingId(notif.id);
-    const {error} = await api.PATCH("/invitations/{id}", {
-      params: {path: {id: invitationId}},
-      body: {status: "declined"},
-    });
-    setActionLoadingId(null);
-
-    if (error) {
-      mantineNotifications.show({
-        color: "red",
-        message: problemMessage(error, "Не удалось отклонить приглашение"),
-      });
-      return;
-    }
-
-    mantineNotifications.show({
-      color: "blue",
-      message: "Приглашение отклонено",
-    });
-    await handleMarkAsRead(notif.id);
-    fetchNotifications();
-  };
-
-  const handleApproveOrgJoinRequest = async (notif: NotificationModel) => {
-    const data = notif.data as Record<string, unknown> | undefined;
-    const requestId = data?.request_id as string | undefined;
-    const orgLogin = data?.organization_login as string | undefined;
-    if (!requestId || !orgLogin) {
-      return;
-    }
-
-    setActionLoadingId(notif.id);
-    const {error} = await api.PATCH("/organizations/{login}/requests/{id}", {
-      params: {path: {login: orgLogin, id: requestId}},
-      body: {status: "approved" as const, role: "member" as const},
-    });
-    setActionLoadingId(null);
-
-    if (error) {
-      mantineNotifications.show({
-        color: "red",
-        message: problemMessage(error, "Не удалось одобрить заявку"),
-      });
-      return;
-    }
-
-    mantineNotifications.show({
-      color: "green",
-      message: "Заявка одобрена",
-    });
-    await handleMarkAsRead(notif.id);
-    fetchNotifications();
-  };
-
-  const handleRejectOrgJoinRequest = async (notif: NotificationModel) => {
-    const data = notif.data as Record<string, unknown> | undefined;
-    const requestId = data?.request_id as string | undefined;
-    const orgLogin = data?.organization_login as string | undefined;
-    if (!requestId || !orgLogin) {
-      return;
-    }
-
-    setActionLoadingId(notif.id);
-    const {error} = await api.PATCH("/organizations/{login}/requests/{id}", {
-      params: {path: {login: orgLogin, id: requestId}},
-      body: {status: "rejected" as const},
-    });
-    setActionLoadingId(null);
-
-    if (error) {
-      mantineNotifications.show({
-        color: "red",
-        message: problemMessage(error, "Не удалось отклонить заявку"),
-      });
-      return;
-    }
-
-    mantineNotifications.show({
-      color: "blue",
-      message: "Заявка отклонена",
-    });
-    await handleMarkAsRead(notif.id);
-    fetchNotifications();
-  };
-
-  const handleApproveContestJoinRequest = async (notif: NotificationModel) => {
-    const data = notif.data as Record<string, unknown> | undefined;
-    const requestId = data?.request_id as string | undefined;
-    const contestId = data?.contest_id as string | undefined;
-    if (!requestId || !contestId) {
-      return;
-    }
-
-    setActionLoadingId(notif.id);
-    const {error} = await api.PATCH("/contests/{contest_id}/requests/{id}", {
-      params: {path: {contest_id: contestId, id: requestId}},
-      body: {status: "approved"},
-    });
-    setActionLoadingId(null);
-
-    if (error) {
-      mantineNotifications.show({
-        color: "red",
-        message: problemMessage(error, "Не удалось одобрить заявку"),
-      });
-      return;
-    }
-
-    mantineNotifications.show({
-      color: "green",
-      message: "Заявка на участие одобрена",
-    });
-    await handleMarkAsRead(notif.id);
-    fetchNotifications();
-  };
-
-  const handleRejectContestJoinRequest = async (notif: NotificationModel) => {
-    const data = notif.data as Record<string, unknown> | undefined;
-    const requestId = data?.request_id as string | undefined;
-    const contestId = data?.contest_id as string | undefined;
-    if (!requestId || !contestId) {
-      return;
-    }
-
-    setActionLoadingId(notif.id);
-    const {error} = await api.PATCH("/contests/{contest_id}/requests/{id}", {
-      params: {path: {contest_id: contestId, id: requestId}},
-      body: {status: "rejected" as const},
-    });
-    setActionLoadingId(null);
-
-    if (error) {
-      mantineNotifications.show({
-        color: "red",
-        message: problemMessage(error, "Не удалось отклонить заявку"),
-      });
-      return;
-    }
-
-    mantineNotifications.show({
-      color: "blue",
-      message: "Заявка отклонена",
-    });
-    await handleMarkAsRead(notif.id);
+    await handleMarkAsRead(id);
     fetchNotifications();
   };
 
@@ -348,17 +235,8 @@ export const NotificationsClient = (): ReactNode => {
         {!loading && items.length > 0 && (
           <Stack gap="sm">
             {items.map((notif) => {
-              const data = notif.data as Record<string, unknown> | undefined;
-              const resolved = data?.resolved === true;
-              const hasOrgInviteAction = !resolved &&
-                (notif.type === "org_invitation" || notif.type === "contest_invitation") && Boolean(data?.invitation_id);
-              const hasOrgRequestAction = !resolved &&
-                notif.type === "org_join_request" && Boolean(data?.request_id) && Boolean(data?.organization_login);
-              const hasContestRequestAction = !resolved &&
-                notif.type === "contest_join_request" &&
-                Boolean(data?.request_id) &&
-                Boolean(data?.contest_id);
-
+              const {data} = notif;
+              const action = getNotificationAction(notif);
               const isActing = actionLoadingId === notif.id;
 
               return (
@@ -409,75 +287,25 @@ export const NotificationsClient = (): ReactNode => {
                         </Text>
 
                         <Group gap="xs" mt="xs" wrap="wrap">
-                          {resolved && <Badge color="gray" variant="light">Обработано</Badge>}
-                          {hasOrgInviteAction && (
+                          {data?.resolved === true && <Badge color="gray" variant="light">Обработано</Badge>}
+                          {action && (
                             <>
                               <Button
                                 size="xs"
                                 color="green"
                                 variant="filled"
                                 leftSection={<IconCheck size={14} />}
-                                onClick={() => handleAcceptOrgInvitation(notif)}
+                                onClick={() => handleAction(notif.id, action, true)}
                                 loading={isActing}
                               >
-                                Принять
+                                {action.invitation ? "Принять" : "Одобрить"}
                               </Button>
                               <Button
                                 size="xs"
                                 color="red"
                                 variant="light"
                                 leftSection={<IconX size={14} />}
-                                onClick={() => handleDeclineOrgInvitation(notif)}
-                                loading={isActing}
-                              >
-                                Отклонить
-                              </Button>
-                            </>
-                          )}
-
-                          {hasOrgRequestAction && (
-                            <>
-                              <Button
-                                size="xs"
-                                color="green"
-                                variant="filled"
-                                leftSection={<IconCheck size={14} />}
-                                onClick={() => handleApproveOrgJoinRequest(notif)}
-                                loading={isActing}
-                              >
-                                Одобрить
-                              </Button>
-                              <Button
-                                size="xs"
-                                color="red"
-                                variant="light"
-                                leftSection={<IconX size={14} />}
-                                onClick={() => handleRejectOrgJoinRequest(notif)}
-                                loading={isActing}
-                              >
-                                Отклонить
-                              </Button>
-                            </>
-                          )}
-
-                          {hasContestRequestAction && (
-                            <>
-                              <Button
-                                size="xs"
-                                color="green"
-                                variant="filled"
-                                leftSection={<IconCheck size={14} />}
-                                onClick={() => handleApproveContestJoinRequest(notif)}
-                                loading={isActing}
-                              >
-                                Одобрить
-                              </Button>
-                              <Button
-                                size="xs"
-                                color="red"
-                                variant="light"
-                                leftSection={<IconX size={14} />}
-                                onClick={() => handleRejectContestJoinRequest(notif)}
+                                onClick={() => handleAction(notif.id, action, false)}
                                 loading={isActing}
                               >
                                 Отклонить

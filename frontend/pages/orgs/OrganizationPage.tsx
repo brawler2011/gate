@@ -5,7 +5,6 @@ import {OrgContestsTab} from "@/components/orgs/OrgContestsTab";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {api, unwrap} from "@/lib/api";
 import {parsePage} from "@/lib/lib";
-import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
@@ -15,16 +14,14 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
   const {slug} = routeParams as {slug: string};
   const {page, search, folder} = searchParams;
 
-  const decoded = slug;
-
   const currentPage = parsePage(page);
   if (!currentPage) {
-    throw redirect(`/${decoded}`);
+    throw redirect(`/${slug}`);
   }
 
   const orgData = await unwrap(
     api.GET("/organizations/{login}", {
-      params: {path: {login: decoded}},
+      params: {path: {login: slug}},
     }),
   );
   const org = orgData.organization;
@@ -44,12 +41,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
     api.GET("/users/me"),
   ]);
 
-  const contestsError = contestsErr
-    ? {
-      status: contestsResponse.status,
-      message: problemMessage(contestsErr),
-    }
-    : null;
+  const contestsError = contestsErr ? {status: contestsResponse.status} : null;
 
   const currentUser = me?.user ?? null;
   const contests = contestsData?.contests ?? [];

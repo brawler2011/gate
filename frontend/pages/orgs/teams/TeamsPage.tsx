@@ -5,7 +5,6 @@ import {OrgTeamsTab} from "@/components/orgs/OrgTeamsTab";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {api, unwrap} from "@/lib/api";
 import {parsePage} from "@/lib/lib";
-import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
@@ -13,21 +12,20 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs) => {
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const {slug} = routeParams as {slug: string};
-  const decoded = slug;
 
-  if (decoded.startsWith("@")) {
+  if (slug.startsWith("@")) {
     throw new Response("Страница не найдена", {status: 404});
   }
 
   const {page} = searchParams;
   const currentPage = parsePage(page);
   if (!currentPage) {
-    throw redirect(`/${decoded}/teams`);
+    throw redirect(`/${slug}/teams`);
   }
 
   const orgData = await unwrap(
     api.GET("/organizations/{login}", {
-      params: {path: {login: decoded}},
+      params: {path: {login: slug}},
     }),
   );
   const org = orgData.organization;
@@ -41,12 +39,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
       },
     },
   });
-  const teamsError = teamsErr
-    ? {
-      status: teamsResponse.status,
-      message: problemMessage(teamsErr),
-    }
-    : null;
+  const teamsError = teamsErr ? {status: teamsResponse.status} : null;
   return {org, teamsError, teamsData};
 }) satisfies LoaderFunction;
 

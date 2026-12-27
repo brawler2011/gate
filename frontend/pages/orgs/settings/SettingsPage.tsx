@@ -19,9 +19,8 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs) => {
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const {slug} = routeParams as {slug: string};
-  const decoded = slug;
 
-  if (decoded.startsWith("@")) {
+  if (slug.startsWith("@")) {
     throw new Response("Страница не найдена", {status: 404});
   }
 
@@ -29,7 +28,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
 
   const data = await unwrap(
     api.GET("/organizations/{login}", {
-      params: {path: {login: decoded}},
+      params: {path: {login: slug}},
     }),
   );
   const org = data.organization;

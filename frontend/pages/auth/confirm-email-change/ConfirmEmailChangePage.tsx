@@ -1,6 +1,6 @@
-import {Alert, Box, Button, Center, Group, Loader, Paper, Stack, Text, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Box, Button, Group, Loader, Paper, Stack, Text, ThemeIcon, Title} from "@mantine/core";
 import {IconAlertCircle, IconCheck} from "@tabler/icons-react";
-import {Suspense, useEffect, useState, type ReactNode} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
 import logoUrl from "@/assets/gate_logo.svg?no-inline";
@@ -9,21 +9,6 @@ import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const ConfirmEmailChangePage = (): ReactNode => {
-  return (
-    <Suspense
-      fallback={
-        <Center h="100vh">
-          <Loader size="lg" />
-        </Center>
-      }
-    >
-      <title>Смена email</title>
-      <ConfirmEmailChangeContent />
-    </Suspense>
-  );
-};
-
-const ConfirmEmailChangeContent = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
 
@@ -147,6 +132,7 @@ const ConfirmEmailChangeContent = () => {
         padding: "1rem",
       }}
     >
+      <title>Смена email</title>
       <Stack align="center" gap={32} style={{width: "min(550px, calc(100vw - 2rem))"}}>
         <Link to="/" style={{textDecoration: "none", color: "inherit"}}>
           <Group justify="center" gap="md">
