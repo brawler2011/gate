@@ -21,6 +21,15 @@ Standalone Go service (`gateway/go.mod`) that receives **reverse-proxy mirrored 
    - `/map problem <old_contest>/<old_problem> <new_uuid>` — manual problem override
    - `/map user <old_user_id> <new_uuid>` — manual user override
 
+## Running with Docker
+
+```sh
+cd gateway
+cp config.example.yaml config.yaml
+# Set sqlite_path: "/data/gateway.db" in config.yaml, plus old_gate / gate / mappings.contests.
+docker compose up -d --build
+```
+
 ## Running locally & staging
 
 ```sh
