@@ -1,10 +1,8 @@
-import {Alert, Box, Button, Group, Loader, Paper, Stack, Text, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Button, Loader, Stack, Text, ThemeIcon, Title} from "@mantine/core";
 import {IconAlertCircle, IconCheck} from "@tabler/icons-react";
 import {useEffect, useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
-import logoUrl from "@/assets/gate_logo.svg?no-inline";
-import Image from "@/components/shared/Image";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -123,31 +121,10 @@ const ConfirmEmailChangePage = (): ReactNode => {
   };
 
   return (
-    <Box
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "1rem",
-      }}
-    >
+    <>
       <title>Смена email</title>
-      <Stack align="center" gap={32} style={{width: "min(550px, calc(100vw - 2rem))"}}>
-        <Link to="/" style={{textDecoration: "none", color: "inherit"}}>
-          <Group justify="center" gap="md">
-            <Image src={logoUrl} alt="Gate" width={56} height={56} priority />
-            <Title order={1} fz={36}>
-              Gate
-            </Title>
-          </Group>
-        </Link>
-
-        <Paper radius="md" p={32} withBorder shadow="sm" style={{width: "100%"}}>
-          {renderContent()}
-        </Paper>
-      </Stack>
-    </Box>
+      {renderContent()}
+    </>
   );
 };
 

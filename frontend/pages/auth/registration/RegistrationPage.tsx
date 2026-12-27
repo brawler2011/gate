@@ -1,11 +1,9 @@
-import {Alert, Anchor, Box, Button, Group, Paper, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Anchor, Button, Group, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconAlertCircle, IconCheck, IconMailCheck} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
-import logoUrl from "@/assets/gate_logo.svg?no-inline";
-import Image from "@/components/shared/Image";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {loginPath} from "@/lib/routes";
@@ -75,135 +73,114 @@ const RegistrationPage = (): ReactNode => {
   };
 
   return (
-    <Box
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "1rem",
-      }}
-    >
+    <>
       <title>Регистрация</title>
-      <Stack align="center" gap={32} style={{width: "min(550px, calc(100vw - 2rem))"}}>
-        <Link to="/" style={{textDecoration: "none", color: "inherit"}}>
-          <Group justify="center" gap="md">
-            <Image src={logoUrl} alt="Gate" width={56} height={56} priority />
-            <Title order={1} fz={36}>
-              Gate
-            </Title>
+      {isSuccess ? (
+        <Stack align="center" gap="md" ta="center">
+          <ThemeIcon size={64} radius="xl" color="blue" variant="light">
+            <IconMailCheck size={36} />
+          </ThemeIcon>
+
+          <Title order={2} fz={22}>
+            Подтвердите адрес почты
+          </Title>
+
+          <Text c="dimmed" fz={15}>
+            Мы отправили письмо с ссылкой для подтверждения регистрации на адрес <b>{email}</b>.
+          </Text>
+
+          <Text c="dimmed" fz={13}>
+            Пожалуйста, проверьте папку «Входящие» (и «Спам») и перейдите по ссылке в письме для
+            завершения регистрации.
+          </Text>
+
+          <Group justify="center" mt="md" gap="sm" w="100%">
+            <Button variant="outline" loading={resendLoading} onClick={handleResend} size="sm">
+              Отправить письмо повторно
+            </Button>
+
+            <Button
+              component={Link}
+              to={loginPath(returnTo)}
+              variant="filled"
+              size="sm"
+            >
+              Перейти ко входу
+            </Button>
           </Group>
-        </Link>
+        </Stack>
+      ) : (
+        <>
+          <Title order={2} ta="center" mb={24} fz={22}>
+            Регистрация аккаунта
+          </Title>
 
-        <Paper radius="md" p={32} withBorder shadow="sm" style={{width: "100%"}}>
-          {isSuccess ? (
-            <Stack align="center" gap="md" ta="center">
-              <ThemeIcon size={64} radius="xl" color="blue" variant="light">
-                <IconMailCheck size={36} />
-              </ThemeIcon>
-
-              <Title order={2} fz={22}>
-                Подтвердите адрес почты
-              </Title>
-
-              <Text c="dimmed" fz={15}>
-                Мы отправили письмо с ссылкой для подтверждения регистрации на адрес <b>{email}</b>.
-              </Text>
-
-              <Text c="dimmed" fz={13}>
-                Пожалуйста, проверьте папку «Входящие» (и «Спам») и перейдите по ссылке в письме для
-                завершения регистрации.
-              </Text>
-
-              <Group justify="center" mt="md" gap="sm" w="100%">
-                <Button variant="outline" loading={resendLoading} onClick={handleResend} size="sm">
-                  Отправить письмо повторно
-                </Button>
-
-                <Button
-                  component={Link}
-                  to={loginPath(returnTo)}
-                  variant="filled"
-                  size="sm"
-                >
-                  Перейти ко входу
-                </Button>
-              </Group>
-            </Stack>
-          ) : (
-            <>
-              <Title order={2} ta="center" mb={24} fz={22}>
-                Регистрация аккаунта
-              </Title>
-
-              {error && (
-                <Alert
-                  icon={<IconAlertCircle size={18} />}
-                  color="red"
-                  mb={20}
-                  title="Не удалось зарегистрироваться"
-                  radius="md"
-                >
-                  {error}
-                </Alert>
-              )}
-
-              <form onSubmit={handleSubmit}>
-                <Stack gap={16}>
-                  <TextInput
-                    label="Имя пользователя"
-                    placeholder="Введите имя пользователя"
-                    required
-                    size="md"
-                    radius="md"
-                    value={username}
-                    onChange={(e) => setUsername(e.currentTarget.value)}
-                  />
-
-                  <TextInput
-                    label="Email"
-                    placeholder="Введите email"
-                    type="email"
-                    required
-                    size="md"
-                    radius="md"
-                    value={email}
-                    onChange={(e) => setEmail(e.currentTarget.value)}
-                  />
-
-                  <PasswordInput
-                    label="Пароль"
-                    placeholder="Введите пароль"
-                    required
-                    size="md"
-                    radius="md"
-                    value={password}
-                    onChange={(e) => setPassword(e.currentTarget.value)}
-                  />
-
-                  <Button type="submit" fullWidth size="md" radius="md" loading={loading} mt={8}>
-                    Зарегистрироваться
-                  </Button>
-                </Stack>
-              </form>
-
-              <Text c="dimmed" ta="center" mt={24} fz={14}>
-                Уже есть аккаунт?{" "}
-                <Anchor
-                  component={Link}
-                  to={loginPath(returnTo)}
-                  fz={14}
-                  fw={600}
-                  underline="hover"
-                >
-                  Войти
-                </Anchor>
-              </Text>
-            </>
+          {error && (
+            <Alert
+              icon={<IconAlertCircle size={18} />}
+              color="red"
+              mb={20}
+              title="Не удалось зарегистрироваться"
+              radius="md"
+            >
+              {error}
+            </Alert>
           )}
-        </Paper>
-      </Stack>
-    </Box>
+
+          <form onSubmit={handleSubmit}>
+            <Stack gap={16}>
+              <TextInput
+                label="Имя пользователя"
+                placeholder="Введите имя пользователя"
+                required
+                size="md"
+                radius="md"
+                value={username}
+                onChange={(e) => setUsername(e.currentTarget.value)}
+              />
+
+              <TextInput
+                label="Email"
+                placeholder="Введите email"
+                type="email"
+                required
+                size="md"
+                radius="md"
+                value={email}
+                onChange={(e) => setEmail(e.currentTarget.value)}
+              />
+
+              <PasswordInput
+                label="Пароль"
+                placeholder="Введите пароль"
+                required
+                size="md"
+                radius="md"
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+              />
+
+              <Button type="submit" fullWidth size="md" radius="md" loading={loading} mt={8}>
+                Зарегистрироваться
+              </Button>
+            </Stack>
+          </form>
+
+          <Text c="dimmed" ta="center" mt={24} fz={14}>
+            Уже есть аккаунт?{" "}
+            <Anchor
+              component={Link}
+              to={loginPath(returnTo)}
+              fz={14}
+              fw={600}
+              underline="hover"
+            >
+              Войти
+            </Anchor>
+          </Text>
+        </>
+      )}
+    </>
   );
 };
 
