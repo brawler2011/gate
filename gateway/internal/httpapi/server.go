@@ -48,9 +48,6 @@ func (s *Server) checkSecret(r *http.Request) bool {
 		return true
 	}
 	got := r.Header.Get("X-Mirror-Secret")
-	if got == "" {
-		got = r.Header.Get("X-Gateway-Secret")
-	}
 	return subtle.ConstantTimeCompare([]byte(got), []byte(secret)) == 1
 }
 

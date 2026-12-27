@@ -39,7 +39,6 @@ reconciler:
   enabled: true
   interval: "60s"
   grace_period: "90s"
-  timeout: "15s"
 
 mappings:
   # Static compiler map: old xelez/gate _compiler value -> new Gate language ID.

@@ -113,22 +113,6 @@ func ParseSubmitPageHTML(r io.Reader) (*SubmitPageInfo, error) {
 						info.OldContestID = cid
 					}
 				}
-			case "meta":
-				// Support explicit meta tags if present in a fork/template.
-				switch attr(n, "name") {
-				case "gate-user-id":
-					if v := strings.TrimSpace(attr(n, "content")); v != "" {
-						info.OldUserID = v
-					}
-				case "gate-username":
-					if v := strings.TrimSpace(attr(n, "content")); v != "" {
-						info.Username = v
-					}
-				case "gate-contest-id":
-					if v := strings.TrimSpace(attr(n, "content")); v != "" {
-						info.OldContestID = v
-					}
-				}
 			case "input":
 				if attr(n, "name") == "contest_id" && info.OldContestID == "" {
 					info.OldContestID = strings.TrimSpace(attr(n, "value"))

@@ -79,7 +79,6 @@ reconciler:
   enabled: true
   interval: "15s"
   grace_period: "5s"
-  timeout: "10s"
 
 mappings:
   compilers:
