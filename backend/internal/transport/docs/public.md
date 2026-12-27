@@ -11,6 +11,7 @@ Authorization: Bearer gate_<prefix>_<secret>
 - `contests:write` — create/update contests, problems in contests, announcements, clarification answers, invitations, teams
 - `contests:moderate` — block/unblock problems for users, update submissions, rejudge contests, manage contest members
 - `submissions:read` — list/read contest submissions, download outputs, and `/ws/submissions`
+- `submissions:import` — import participant submissions into organization contests (organization API keys only)
 - `problems:read` — browse problems, packages, languages, and system library
 - `problems:write` — create/edit/build problem drafts, preview statements, and `/ws/imports`
 - `organizations:read` — read organizations, members, folders, and teams

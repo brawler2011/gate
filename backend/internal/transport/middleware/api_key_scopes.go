@@ -46,8 +46,11 @@ var apiKeyOperationScopes = map[corev1.OperationName]identitymodel.APIKeyScope{
 	corev1.GetSubmissionOperation:             identitymodel.APIKeyScopeSubmissionsRead,
 	corev1.DownloadSubmissionOutputsOperation: identitymodel.APIKeyScopeSubmissionsRead,
 
+	// submissions:import
+	corev1.ImportContestSubmissionOperation: identitymodel.APIKeyScopeSubmissionsImport,
+
 	// contests:moderate
-	corev1.BlockProblemForUserOperation:          identitymodel.APIKeyScopeContestsModerate,
+	corev1.BlockProblemForUserOperation:           identitymodel.APIKeyScopeContestsModerate,
 	corev1.UnblockProblemForUserOperation:        identitymodel.APIKeyScopeContestsModerate,
 	corev1.GetProblemBlockStatusForUserOperation: identitymodel.APIKeyScopeContestsModerate,
 	corev1.UpdateSubmissionOperation:             identitymodel.APIKeyScopeContestsModerate,

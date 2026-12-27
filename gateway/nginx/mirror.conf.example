@@ -1,0 +1,43 @@
+# Example Nginx reverse-proxy configuration for mirroring xelez/gate submissions
+# to the Gate shadow-testing gateway with zero changes to the legacy PHP code.
+
+upstream old_gate_php {
+    server 127.0.0.1:8081;
+}
+
+upstream gate_mirror_gateway {
+    server 127.0.0.1:8095;
+}
+
+server {
+    listen 80;
+    server_name old-gate.example.org;
+
+    location / {
+        # Mirror requests asynchronously; errors/timeouts on the mirror never affect students.
+        mirror /__gate_mirror;
+        mirror_request_body on;
+
+        proxy_pass http://old_gate_php;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location = /__gate_mirror {
+        internal;
+        # Fast-skip non-POST requests before hitting the gateway.
+        if ($request_method != POST) {
+            return 204;
+        }
+        proxy_pass http://gate_mirror_gateway/mirror$request_uri;
+        proxy_pass_request_body on;
+        proxy_set_header Host $host;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Mirror-Secret "change-me-shared-secret";
+        proxy_connect_timeout 200ms;
+        proxy_read_timeout 500ms;
+    }
+}

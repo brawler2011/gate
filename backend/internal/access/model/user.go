@@ -26,7 +26,8 @@ func UserRoleValidate(r UserRole) error {
 type OrganizationKey struct {
 	ID, OrganizationID                                       uuid.UUID
 	ProblemsRead, ProblemsWrite, ContestsRead, ContestsWrite bool
-	Moderate, SubmissionsRead, OrganizationsRead             bool
+	Moderate, SubmissionsRead, SubmissionsImport             bool
+	OrganizationsRead                                        bool
 }
 
 type UserKind string

@@ -50,6 +50,7 @@ const (
 	ContestViewScoreboard     ContestAction = "view_scoreboard"
 	ContestListSubmissions    ContestAction = "list_submissions"
 	ContestListOwnSubmissions ContestAction = "list_own_submissions"
+	ContestImportSubmissions  ContestAction = "import_submissions"
 	ContestSubmit             ContestAction = "submit"
 	ContestStartVirtual       ContestAction = "start_virtual"
 	ContestDownloadPdfs       ContestAction = "download_pdfs"

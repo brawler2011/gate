@@ -1,0 +1,60 @@
+listen_addr: ":8095"
+# Shared secret sent by Nginx in X-Mirror-Secret (also protects POST /replay).
+mirror_secret: "change-me-shared-secret"
+sqlite_path: "./gateway.db"
+
+old_gate:
+  # Internal URL of the legacy xelez/gate server.
+  base_url: "http://127.0.0.1:8081"
+  submit_path: "/tester/?page=submit"
+  login_path: "/login/"
+  # Technical account (judge/admin) credentials for reconciler auto-login.
+  login: ""
+  password: ""
+  session_cookie_name: "PHPSESSID"
+  session_cache_ttl: "10m"
+  timeout: "10s"
+
+gate:
+  # Base URL of the new Gate API.
+  base_url: "http://localhost:8080/api"
+  # Organization API key with contests:read, submissions:read, submissions:import, organizations:read scopes.
+  api_key: "gate_replace_me"
+  timeout: "15s"
+
+worker:
+  poll_interval: "1s"
+  initial_backoff: "2s"
+  max_backoff: "5m"
+  # How often to re-check submissions waiting on a missing problem/user in new Gate.
+  mapping_retry_interval: "30s"
+  batch_size: 20
+
+telegram:
+  # Leave bot_token empty to disable Telegram alerts & bot commands (/status, /replay, /map).
+  bot_token: ""
+  chat_id: ""
+
+reconciler:
+  enabled: true
+  interval: "60s"
+  grace_period: "90s"
+  timeout: "15s"
+
+mappings:
+  # Static compiler map: old xelez/gate _compiler value -> new Gate language ID.
+  compilers:
+    G++: "cpp17"
+    GCC: "c11"
+    FPC: "pas"
+    Java: "java"
+    Python3: "py3"
+
+  # Contests to mirror. Key is the old contest_id (or "default" if only one contest is mirrored
+  # and the submit page does not expose a numeric contest_id).
+  contests:
+    "1":
+      contest_id: "00000000-0000-0000-0000-000000000001"
+      scoring: "acm" # "acm" or "kirov"
+      old_monitor_url: ""
+      old_submissions_url: ""

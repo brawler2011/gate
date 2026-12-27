@@ -166,6 +166,7 @@ type ProblemsUC interface {
 
 type SubmissionsUC interface {
 	CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
+	ImportSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
 	CreateOutputsSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation, archive outputs.Archive) (uuid.UUID, error)
 	OpenOutputs(ctx context.Context, id uuid.UUID) (io.ReadCloser, error)
 	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)

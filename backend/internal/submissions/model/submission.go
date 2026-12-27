@@ -120,8 +120,10 @@ type SubmissionCreation struct {
 	Language  string
 	Penalty   int32
 	Kind      Kind
-	State     *State
-	BanReason *string
+	State          *State
+	BanReason      *string
+	CreatedAt      *time.Time
+	IdempotencyKey *string
 }
 
 type SortOrder string

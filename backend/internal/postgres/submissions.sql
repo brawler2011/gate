@@ -4,6 +4,10 @@ WHERE contest_id = @contest_id::uuid AND owner_id = @owner_id::uuid
   AND problem_id = @problem_id::uuid AND language = @language
   AND content_hash = @content_hash;
 
+-- name: FindSubmissionByIdempotencyKey :one
+SELECT id FROM submissions
+WHERE contest_id = @contest_id::uuid AND idempotency_key = @idempotency_key;
+
 -- name: CreateSubmission :one
 WITH inserted AS (
   INSERT INTO submissions (
@@ -19,7 +23,9 @@ WITH inserted AS (
       state,
       ban_reason,
       outputs,
-      revision
+      revision,
+      created_at,
+      idempotency_key
     )
   VALUES (
       @contest_id::uuid,
@@ -34,7 +40,9 @@ WITH inserted AS (
       COALESCE(sqlc.narg('state')::integer, 1),
       sqlc.narg('ban_reason'),
       sqlc.narg('outputs'),
-      1
+      1,
+      COALESCE(sqlc.narg('created_at')::timestamptz, now()),
+      sqlc.narg('idempotency_key')
     )
   RETURNING id, contest_id
 ),

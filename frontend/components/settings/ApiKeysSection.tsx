@@ -46,6 +46,7 @@ type ScopeOption = {
   label: string;
   description: string;
   organizationDescription?: string;
+  organizationOnly?: boolean;
 };
 
 const SCOPE_OPTIONS: readonly ScopeOption[] = [
@@ -69,6 +70,12 @@ const SCOPE_OPTIONS: readonly ScopeOption[] = [
     value: "submissions:read",
     label: "submissions:read",
     description: "Просмотр всех посылок контеста, выводов и /ws/submissions",
+  },
+  {
+    value: "submissions:import",
+    label: "submissions:import",
+    description: "Импорт посылок участников в контесты организации (сервисные шлюзы и миграция)",
+    organizationOnly: true,
   },
   {
     value: "problems:read",
@@ -469,7 +476,7 @@ export const ApiKeysSection = (props: Props): ReactNode => {
               Права доступа (scopes)
             </Text>
             <Stack gap="xs">
-              {SCOPE_OPTIONS.map((opt) => (
+              {SCOPE_OPTIONS.filter((opt) => !opt.organizationOnly || isOrg).map((opt) => (
                 <Checkbox
                   key={opt.value}
                   checked={selectedScopes.includes(opt.value)}

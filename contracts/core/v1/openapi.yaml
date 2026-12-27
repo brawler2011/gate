@@ -1431,6 +1431,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ListSubmissionsResponseModel"
+    post:
+      summary: "Import contest submission"
+      description: "Records and schedules a contest submission on behalf of a participant (organization API keys with submissions:import)."
+      tags: [contests]
+      operationId: ImportContestSubmission
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: "Optional idempotency key scoped to the contest; repeating a request with the same key returns the existing submission ID."
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        description: "Request payload for importing a contest submission."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportContestSubmissionRequestModel"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreationResponseModel"
   /contests/{contest_id}/participants/{user_id}/problems/{problem_id}/block:
     post:
       summary: "Block problem for user"
@@ -6737,6 +6770,30 @@ components:
       properties:
         submission:
           type: string
+    ImportContestSubmissionRequestModel:
+      description: "Fields for importing a contest submission on behalf of a participant."
+      type: object
+      required:
+        - user_id
+        - problem_id
+        - language
+        - submission
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        problem_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          example: cpp17
+        submission:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          description: "Optional original submission timestamp; defaults to now."
     ListSubmissionsResponseModel:
       description: "Paginated collection of submissions."
       example:
@@ -9794,6 +9851,7 @@ components:
         - contests:write
         - contests:moderate
         - submissions:read
+        - submissions:import
         - problems:read
         - problems:write
         - organizations:read

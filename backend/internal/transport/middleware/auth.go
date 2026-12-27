@@ -177,6 +177,8 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
 	switch operationName {
+	case corev1.ImportContestSubmissionOperation:
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires an organization API key")
 	case corev1.CreateSubmissionOperation, corev1.CreateOutputsSubmissionOperation:
 		if err := s.limiter.Submission(ctx, user.Id); err != nil {
 			return ctx, err
@@ -215,6 +217,8 @@ func (s *SecurityHandler) HandleBearerAuth(ctx context.Context, operationName co
 		case corev1.GetMeOperation, corev1.CreateProblemOperation, corev1.ForkProblemOperation, corev1.StartProblemImportOperation, corev1.GetProblemImportOperation, corev1.CreateContestOperation:
 			return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires a personal account")
 		}
+	} else if operationName == corev1.ImportContestSubmissionOperation {
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires an organization API key")
 	}
 	requiredScope, allowed := RequiredAPIKeyScope(operationName)
 	if !allowed {
