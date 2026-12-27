@@ -14,7 +14,7 @@ import (
 
 func main() {
 	slog.SetDefault(logging.New(os.Stdout))
-	var configFile, envFile, modeName, judgeArgsFile string
+	var configFile, envFile, modeName, judgeArgsFile, healthcheckURL string
 	var migrate bool
 
 	flag.StringVar(&configFile, "config", "", "path to the YAML config file")
@@ -22,12 +22,21 @@ func main() {
 	flag.StringVar(&modeName, "mode", string(config.ModeAll), "what to run: all, api (HTTP and WebSocket) or worker (judging, problem builds, booklets)")
 	flag.BoolVar(&migrate, "migrate", false, "apply the schema, resetting all data if it changed, and exit")
 	flag.StringVar(&judgeArgsFile, "judge-args", "", "write the go-judge flags the config implies to this file and exit")
+	flag.StringVar(&healthcheckURL, "healthcheck", "", "probe the given HTTP health URL and exit 0 on 2xx")
 	flag.Parse()
 
 	if flag.NArg() != 0 {
 		slog.Error("unexpected arguments", "arguments", flag.Args())
 		flag.Usage()
 		os.Exit(2)
+	}
+
+	if healthcheckURL != "" {
+		if err := runHealthcheck(healthcheckURL); err != nil {
+			slog.Error("healthcheck failed", "url", healthcheckURL, "error", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	mode, err := config.ParseMode(modeName)

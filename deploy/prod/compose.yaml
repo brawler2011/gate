@@ -1,13 +1,23 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   encoder:
     image: ghcr.io/brawler2011/gate-encoder:${IMAGE_TAG:?}
     restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
     volumes:
       - encoder-weights:/weights
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
     networks:
       proxy:
         ipv4_address: 172.30.250.2
@@ -20,11 +30,14 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   postgres:
     image: paradedb/paradedb:0.28.2-pg18
     restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: gate
@@ -42,6 +55,8 @@ services:
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
     environment:
       REDISCLI_AUTH: ${VALKEY_PASSWORD:?}
     command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?}", "--appendonly", "yes"]
@@ -56,6 +71,8 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.53_full
     restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
     environment:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?}
@@ -80,6 +97,8 @@ services:
     image: ghcr.io/brawler2011/gate-typeset:${IMAGE_TAG:?}
     restart: unless-stopped
     privileged: true
+    mem_limit: 1536m
+    logging: *default-logging
     command:
       - -http-addr=0.0.0.0:5050
       - -dir=/data
@@ -91,6 +110,8 @@ services:
   judge-args:
     image: ghcr.io/brawler2011/gate-backend:${IMAGE_TAG:?}
     restart: "no"
+    mem_limit: 128m
+    logging: *default-logging
     command: ["-config=/etc/gate/config.yaml", "-judge-args=/run/judge/args"]
     environment:
       POSTGRES_DSN: ${POSTGRES_DSN:?}
@@ -105,6 +126,8 @@ services:
     image: ghcr.io/brawler2011/gate-go-judge:${IMAGE_TAG:?}
     restart: unless-stopped
     privileged: true
+    mem_limit: 2g
+    logging: *default-logging
     entrypoint:
       - /opt/runtime/bin/bash
       - -c
@@ -127,6 +150,8 @@ services:
     networks: [default, proxy]
     image: ghcr.io/brawler2011/gate-backend:${IMAGE_TAG:?}
     restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
     command: ["-mode=all", "-config=/etc/gate/config.yaml"]
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?}
@@ -135,6 +160,12 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:?}
       RESEND_API_KEY: ${RESEND_API_KEY:?}
     stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "/bin/backend", "-healthcheck=http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       valkey:
         condition: service_healthy
