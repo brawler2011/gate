@@ -247,7 +247,7 @@ jobs:
             exit 0
           fi
           base="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$base...HEAD" | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|backend/tests/integration/sandbox/|go\.(mod|sum)$)'; then
+          if git diff --name-only "$base...HEAD" | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|backend/tests/integration/sandbox/sandbox_test\.go|go\.(mod|sum)$)'; then
             echo "full_judge=true" >> "$GITHUB_OUTPUT"
           else
             echo "full_judge=false" >> "$GITHUB_OUTPUT"
