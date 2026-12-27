@@ -247,7 +247,8 @@ jobs:
             exit 0
           fi
           base="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$base...HEAD" | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|backend/tests/integration/sandbox/sandbox_test\.go|go\.(mod|sum)$)'; then
+          if git diff --name-only "$base...HEAD" | grep -vE '_test\.go$' | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|go\.(mod|sum)$)' || \
+             git diff --name-only "$base...HEAD" | grep -qE '^backend/tests/integration/sandbox/sandbox_test\.go$'; then
             echo "full_judge=true" >> "$GITHUB_OUTPUT"
           else
             echo "full_judge=false" >> "$GITHUB_OUTPUT"
@@ -260,9 +261,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {suite: api, pkg: ./backend/tests/integration, querywork: false}
-          - {suite: postgres, pkg: ./backend/tests/integration/postgres, querywork: true}
-          - {suite: sandbox, pkg: ./backend/tests/integration/sandbox, querywork: false}
+          - {suite: api-packages, args: "./backend/tests/integration -run '^TestIntegrationSuite/(TestAuthorPackagesImportAndBuild|TestEjudgeContestImport)$'"}
+          - {suite: api-suite, args: "./backend/tests/integration -run '^TestIntegrationSuite$' -skip '^TestIntegrationSuite/(TestAuthorPackagesImportAndBuild|TestEjudgeContestImport)$'"}
+          - {suite: api-e2e, args: "./backend/tests/integration -skip '^TestIntegrationSuite$'"}
+          - {suite: postgres, args: "./backend/tests/integration/postgres"}
+          - {suite: sandbox, args: "./backend/tests/integration/sandbox"}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -283,10 +286,19 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run integration tests
-        run: task be:test:integration -- ${{ matrix.pkg }}
+        run: task be:test:integration -- ${{ matrix.args }}
+
+  backend-querywork:
+    name: Backend Query Work
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up project tools
+        uses: ./.github/actions/setup-go
 
       - name: Check query work
-        if: matrix.querywork
         run: task be:querywork
 
   full-judge-tests:
@@ -378,6 +390,7 @@ jobs:
       - backend-lint
       - backend-unit-tests
       - backend-integration-tests
+      - backend-querywork
       - full-judge-tests
       - deploy-lint
       - frontend-checks
@@ -392,6 +405,7 @@ jobs:
           echo "Backend Lint: ${{ needs.backend-lint.result }}"
           echo "Backend Unit Tests: ${{ needs.backend-unit-tests.result }}"
           echo "Backend Integration Tests: ${{ needs.backend-integration-tests.result }}"
+          echo "Backend Query Work: ${{ needs.backend-querywork.result }}"
           echo "Full Judge Image Tests: ${{ needs.full-judge-tests.result }}"
           echo "Deploy Lint: ${{ needs.deploy-lint.result }}"
           echo "Frontend Checks: ${{ needs.frontend-checks.result }}"
@@ -402,6 +416,7 @@ jobs:
                 "${{ needs.backend-lint.result }}" != "success" || \
                 "${{ needs.backend-unit-tests.result }}" != "success" || \
                 "${{ needs.backend-integration-tests.result }}" != "success" || \
+                "${{ needs.backend-querywork.result }}" != "success" || \
                 ( "${{ needs.full-judge-tests.result }}" != "success" && "${{ needs.full-judge-tests.result }}" != "skipped" ) || \
                 "${{ needs.deploy-lint.result }}" != "success" || \
                 "${{ needs.frontend-checks.result }}" != "success" || \
