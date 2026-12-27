@@ -277,10 +277,10 @@ type currentData struct {
 
 func (d *currentData) config(dir string, args arguments) (*GroupConfig, arguments, error) {
 	name := path.Join(dir, "test_group.yaml")
-	if !regular(d.fsys, name) {
+	if !spec.IsRegularFile(d.fsys, name) {
 		name = path.Join(dir, "testdata.yaml")
 	}
-	if !regular(d.fsys, name) {
+	if !spec.IsRegularFile(d.fsys, name) {
 		return nil, args, nil
 	}
 	var c GroupConfig
@@ -366,7 +366,7 @@ func (d *currentData) secret(inherited arguments) (spec.Group, error) {
 	}
 	var groups []string
 	for _, e := range entries {
-		if e.IsDir() && (regular(d.fsys, path.Join(dir, e.Name(), "test_group.yaml")) || regular(d.fsys, path.Join(dir, e.Name(), "testdata.yaml"))) {
+		if e.IsDir() && (spec.IsRegularFile(d.fsys, path.Join(dir, e.Name(), "test_group.yaml")) || spec.IsRegularFile(d.fsys, path.Join(dir, e.Name(), "testdata.yaml"))) {
 			groups = append(groups, e.Name())
 		}
 	}
@@ -487,7 +487,7 @@ func (d *currentData) tests(dir string, sample bool) ([]spec.Test, error) {
 			return fs.SkipDir
 		case err != nil:
 			return err
-		case e.IsDir() && name != dir && (regular(d.fsys, path.Join(name, "test_group.yaml")) || regular(d.fsys, path.Join(name, "testdata.yaml"))):
+		case e.IsDir() && name != dir && (spec.IsRegularFile(d.fsys, path.Join(name, "test_group.yaml")) || spec.IsRegularFile(d.fsys, path.Join(name, "testdata.yaml"))):
 			nested = spec.Fail(pkg.ErrPackageLayout, name, "", "%s: test data groups cannot nest", name)
 			return fs.SkipAll
 		case e.Type().IsRegular() && strings.HasSuffix(name, ".in"):
@@ -509,18 +509,18 @@ func (d *currentData) tests(dir string, sample bool) ([]spec.Test, error) {
 		}
 		d.count++
 		test := spec.Test{Input: stem + ".in", Sample: sample, Ordinal: d.count}
-		if regular(d.fsys, stem+".ans") {
+		if spec.IsRegularFile(d.fsys, stem+".ans") {
 			test.Answer = stem + ".ans"
 		}
 		if sample {
 			if err := sampleInteraction(d.fsys, stem, &test); err != nil {
 				return nil, err
 			}
-			if regular(d.fsys, stem+".in.statement") {
+			if spec.IsRegularFile(d.fsys, stem+".in.statement") {
 				test.StatementInput = stem + ".in.statement"
 			}
 			for _, output := range []string{stem + ".ans.statement", stem + ".out"} {
-				if regular(d.fsys, output) && test.StatementOutput == "" {
+				if spec.IsRegularFile(d.fsys, output) && test.StatementOutput == "" {
 					test.StatementOutput = output
 				}
 			}
@@ -533,11 +533,11 @@ func (d *currentData) tests(dir string, sample bool) ([]spec.Test, error) {
 // sampleInteraction shows stem.interaction in the statement; the spec forbids other statement files beside it.
 func sampleInteraction(fsys fs.FS, stem string, t *spec.Test) error {
 	name := stem + ".interaction"
-	if !regular(fsys, name) {
+	if !spec.IsRegularFile(fsys, name) {
 		return nil
 	}
 	for _, other := range []string{".in.statement", ".ans.statement", ".out"} {
-		if regular(fsys, stem+other) {
+		if spec.IsRegularFile(fsys, stem+other) {
 			return spec.Fail(pkg.ErrInconsistent, name, "", "%s: a sample with an interaction cannot have %s", stem, stem+other)
 		}
 	}
@@ -551,7 +551,7 @@ func (d *currentData) testConfig(stem string) error {
 		return spec.Fail(pkg.ErrUnsupported, stem+".files", "", "%s: input files are not supported", stem)
 	}
 	name := stem + ".yaml"
-	if !regular(d.fsys, name) {
+	if !spec.IsRegularFile(d.fsys, name) {
 		return nil
 	}
 	var c TestConfig

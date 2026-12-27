@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -92,7 +93,7 @@ func (s *Server) handleMirroredSubmit(w http.ResponseWriter, r *http.Request) {
 
 	problemID := strings.TrimSpace(r.FormValue("problem_id"))
 	// xelez/gate's WT_draw_compiler_selector uses "_compiler"; also accept common fork names.
-	compilerID := firstNonEmpty(
+	compilerID := cmp.Or(
 		strings.TrimSpace(r.FormValue("_compiler")),
 		strings.TrimSpace(r.FormValue("compiler_id")),
 		strings.TrimSpace(r.FormValue("compiler")),
@@ -175,15 +176,6 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.InfoContext(r.Context(), "events_replayed", "count", replayed)
 	writeJSON(w, http.StatusOK, map[string]any{"replayed": replayed})
-}
-
-func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func writeJSON(w http.ResponseWriter, code int, payload any) {

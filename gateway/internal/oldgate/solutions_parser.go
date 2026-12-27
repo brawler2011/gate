@@ -9,13 +9,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-// ParseSolutionsHTML parses xelez/gate's <table class="list"> solutions status page
-// (inc/templates/front/tester/modules/Informatics/solutions_form) into normalized Submission rows.
-func ParseSolutionsHTML(r io.Reader) ([]Submission, error) {
-	subs, _, err := ParseSolutionsPageHTML(r)
-	return subs, err
-}
-
 // ParseSolutionsPageHTML parses a single solutions page and also returns the highest pageid found in pagination links.
 func ParseSolutionsPageHTML(r io.Reader) ([]Submission, int, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, 8<<20))

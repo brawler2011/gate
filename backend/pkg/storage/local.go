@@ -100,7 +100,6 @@ func (s *LocalStorage) ListObjects(ctx context.Context, bucket, prefix string) (
 	bucketDir := filepath.Join(s.basePath, bucket)
 
 	if _, statErr := os.Stat(bucketDir); os.IsNotExist(statErr) {
-		_ = statErr
 		return nil, nil
 	}
 

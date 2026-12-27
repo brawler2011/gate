@@ -350,7 +350,7 @@ func convertTest(fsys fs.FS, testset Testset, number int, t Test, generators map
 		return spec.Test{}, err
 	}
 	test := spec.Test{Points: weight, Sample: t.Sample, Ordinal: number}
-	if input := fmt.Sprintf(testset.InputPathPattern, number); t.Method != "generated" || exists(fsys, input) {
+	if input := fmt.Sprintf(testset.InputPathPattern, number); t.Method != "generated" || spec.IsRegularFile(fsys, input) {
 		test.Input = input
 	}
 	if t.Method == "generated" {
@@ -361,7 +361,7 @@ func convertTest(fsys fs.FS, testset Testset, number int, t Test, generators map
 		test.Steps, test.File = steps, t.FromFile
 		return test, nil
 	}
-	if answer := fmt.Sprintf(testset.AnswerPathPattern, number); exists(fsys, answer) {
+	if answer := fmt.Sprintf(testset.AnswerPathPattern, number); spec.IsRegularFile(fsys, answer) {
 		test.Answer = answer
 	}
 	return test, nil
@@ -447,7 +447,7 @@ func markPretests(fsys fs.FS, main Testset, testsets []Testset, root *spec.Group
 				return t.Method == "generated" && err == nil && t.FromFile == pre.FromFile && slices.EqualFunc(argv, other, slices.Equal)
 			})
 		}
-		if name := fmt.Sprintf(pretests.InputPathPattern, number); match < 0 && (pre.Method != "generated" || exists(fsys, name)) {
+		if name := fmt.Sprintf(pretests.InputPathPattern, number); match < 0 && (pre.Method != "generated" || spec.IsRegularFile(fsys, name)) {
 			input, err := spec.ReadFile(fsys, name)
 			if err != nil {
 				return err
@@ -485,11 +485,6 @@ func includedHeaders(fsys fs.FS, p *spec.Problem) error {
 		}
 	}
 	return nil
-}
-
-func exists(fsys fs.FS, name string) bool {
-	info, err := fs.Stat(fsys, name)
-	return err == nil && info.Mode().IsRegular()
 }
 
 func images(fsys fs.FS, p *spec.Problem, dir string) {

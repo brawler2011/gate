@@ -76,13 +76,13 @@ func detect(fsys fs.FS) (string, error) {
 		}
 		return "polygon", nil
 	}
-	if exists(fsys, "problem.json") && exists(fsys, "subtasks.json") {
+	if spec.IsRegularFile(fsys, "problem.json") && spec.IsRegularFile(fsys, "subtasks.json") {
 		return "tps", nil
 	}
-	if exists(fsys, ejudge.ContestConfig) || exists(fsys, ejudge.ProblemConfig) {
+	if spec.IsRegularFile(fsys, ejudge.ContestConfig) || spec.IsRegularFile(fsys, ejudge.ProblemConfig) {
 		return "ejudge", nil
 	}
-	if exists(fsys, "task.yaml") && !exists(fsys, "problem.yaml") {
+	if spec.IsRegularFile(fsys, "task.yaml") && !spec.IsRegularFile(fsys, "problem.yaml") {
 		return "", spec.Fail(pkg.ErrUnsupported, "task.yaml", "", "This is a CMS task in the Italian format (task.yaml), which Gate does not import: its statements follow each organizer's own templates. Import the task's TPS, Polygon or ICPC package instead")
 	}
 	if _, err := fs.Stat(fsys, "problem.yaml"); err != nil {
@@ -215,11 +215,6 @@ func read(fsys fs.FS, format string) (*spec.Problem, error) {
 	default:
 		return icpc.Read(fsys)
 	}
-}
-
-func exists(fsys fs.FS, name string) bool {
-	info, err := fs.Stat(fsys, name)
-	return err == nil && info.Mode().IsRegular()
 }
 
 // renamed serves a file under another name.

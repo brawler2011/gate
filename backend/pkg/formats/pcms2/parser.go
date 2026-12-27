@@ -169,7 +169,7 @@ func samples(fsys fs.FS) int {
 	files := 0
 	for _, language := range languages {
 		n := 0
-		for language.IsDir() && regular(fsys, path.Join("statements", language.Name(), fmt.Sprintf("example.%02d", n+1))) {
+		for language.IsDir() && spec.IsRegularFile(fsys, path.Join("statements", language.Name(), fmt.Sprintf("example.%02d", n+1))) {
 			n++
 		}
 		files = max(files, n)
@@ -191,11 +191,6 @@ func examplesIn(text string) int {
 	return strings.Count(clean, "\\exmp{") + strings.Count(clean, "\\exmpfile{")
 }
 
-func regular(fsys fs.FS, name string) bool {
-	info, err := fs.Stat(fsys, name)
-	return err == nil && info.Mode().IsRegular()
-}
-
 // Named groups score together; ungrouped tests stay in the root and score one by one.
 func groups(fsys fs.FS, testset Testset, samples int) (spec.Group, error) {
 	root := spec.Group{}
@@ -214,7 +209,7 @@ func groups(fsys fs.FS, testset Testset, samples int) (spec.Group, error) {
 		if test.Answer == "" {
 			test.Answer = fmt.Sprintf(testset.AnswerPathPattern, number)
 		}
-		if !regular(fsys, test.Answer) {
+		if !spec.IsRegularFile(fsys, test.Answer) {
 			test.Answer = ""
 		}
 		if t.Group == "" {
@@ -265,13 +260,13 @@ func statements(fsys fs.FS, p *spec.Problem, list []Statement) []spec.Statement 
 		languages, _ := fs.ReadDir(fsys, "statements")
 		for _, language := range languages {
 			file := path.Join("statements", language.Name(), "problem.tex")
-			if regular(fsys, file) && !strings.HasPrefix(language.Name(), ".") {
+			if spec.IsRegularFile(fsys, file) && !strings.HasPrefix(language.Name(), ".") {
 				sources[spec.LanguageCode(language.Name())] = file
 			}
 		}
 	}
 	for language, s := range rendered {
-		if _, ok := sources[language]; !ok && regular(fsys, s.File) {
+		if _, ok := sources[language]; !ok && spec.IsRegularFile(fsys, s.File) {
 			sources[language] = s.File
 		}
 	}

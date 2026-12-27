@@ -88,6 +88,21 @@ inline int run(const std::vector<std::string> &args, const char *in, const char 
     exit(POINTS);
 }
 
+// verdict reads an ICPC result: 42 accepts, 43 rejects, and score.txt counts against worth when worth is positive.
+[[noreturn]] inline void verdict(int code, double worth) {
+    std::string message = slurp("feedback/judgemessage.txt");
+    if (message.empty()) message = slurp("wrapped.err");
+    if (code == 43) quit(WA, message);
+    if (code != 42) quit(FAIL, "exit code " + std::to_string(code) + ": " + slurp("wrapped.err"));
+    std::ifstream file("feedback/score.txt");
+    if (worth <= 0 || !file) quit(OK, message);
+    double score;
+    std::string rest;
+    if (!(file >> score) || file >> rest) quit(FAIL, "score.txt holds no single number");
+    if (score < 0 || score > worth) quit(FAIL, "score.txt gives " + std::to_string(score) + " of " + std::to_string(worth));
+    points(score / worth, message);
+}
+
 // An ICPC feedback directory lasts the whole multi-pass test, so Gate's state file carries it from pass to pass
 // as a sequence of framed entries: <relative-path>\0 <uint64 LE size> <raw bytes>.
 
