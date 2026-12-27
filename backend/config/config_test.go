@@ -21,13 +21,31 @@ func setSecrets(t *testing.T) {
 	}
 }
 
+var prodTemplate = strings.NewReplacer(
+	"${DOMAIN}", "example.org",
+	"${EMAIL_FROM}", "Gate <no-reply@mail.example.org>",
+)
+
+func loadEnvConfig(t *testing.T, env string, mode Mode) (Config, error) {
+	t.Helper()
+	src := filepath.Join("..", "..", "deploy", env, "config.yaml")
+	if env != "prod" {
+		return Load(src, mode)
+	}
+	data, err := os.ReadFile(src)
+	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(prodTemplate.Replace(string(data))), 0o600))
+	return Load(path, mode)
+}
+
 func TestEnvironmentConfigsLoad(t *testing.T) {
 	setSecrets(t)
 	envModes := map[string][]Mode{"local": {ModeAll}, "prod": {ModeAll, ModeAPI, ModeWorker}}
 	for env, modes := range envModes {
 		for _, mode := range modes {
 			t.Run(env+"/"+string(mode), func(t *testing.T) {
-				cfg, err := Load(filepath.Join("..", "..", "deploy", env, "config.yaml"), mode)
+				cfg, err := loadEnvConfig(t, env, mode)
 				require.NoError(t, err)
 				assert.Equal(t, "postgres://db:5432/app", cfg.Secrets.PostgresDSN)
 				assert.Equal(t, 30*time.Second, cfg.Problems.Lease)
@@ -46,7 +64,7 @@ func loadModifiedAs(t *testing.T, mode Mode, edit func(string) string) error {
 	data, err := os.ReadFile(filepath.Join("..", "..", "deploy", "prod", "config.yaml"))
 	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	require.NoError(t, os.WriteFile(path, []byte(edit(string(data))), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte(edit(prodTemplate.Replace(string(data)))), 0o600))
 	_, err = Load(path, mode)
 	return err
 }
