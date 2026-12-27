@@ -1,10 +1,12 @@
-# Schema
+# Migrations
 
-Edit `20261112000000_init.sql` in place; do not add migrations.
+Gate uses incremental, non-destructive [Goose](https://pressly.github.io/goose/) migrations.
 
-`backend --migrate` (the Helm migrate Job or local `task be:migrate`) compares the
-migration hash with the database. An unchanged hash preserves data. A changed or
-missing hash empties all S3 buckets and recreates the PostgreSQL `public`
-schema. Startup recreates buckets.
+## Adding a migration
 
-Replace this reset policy with rollback-safe migrations before retaining user data.
+1. Never edit a migration that has already been applied to production (`20261112000000_init.sql` or any later file).
+2. Add a new timestamped SQL file in this directory: `YYYYMMDDHHMMSS_<description>.sql` with `-- +goose Up` (and `-- +goose Down` when reversible).
+3. Keep migrations backward-compatible with the currently running release whenever possible so deploys and rollbacks stay safe.
+4. Run `task gen` so `sqlc` regenerates queries against the updated schema.
+
+`backend -migrate` (used by `deploy.yml` and local `task be:migrate`) applies only pending migrations and preserves all PostgreSQL and S3 data.

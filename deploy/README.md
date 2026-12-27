@@ -18,7 +18,7 @@ Prepare a server once:
 
 On each release, GitHub Actions uploads `prod/compose.yaml`, `prod/config.yaml`, `prod/Caddyfile`, `prod/backup.sh`, `prod/restore.sh`, and `.env` to `/opt/gate`, pulls the promoted `ghcr.io` images (public, no registry login needed), runs `backend -migrate`, and applies `docker compose up -d --remove-orphans`.
 
-See [schema reset behavior](../backend/migrations/README.md) before changing the schema. If migration fails, `docker compose up` does not run. To roll back, run Deploy Production with an earlier commit SHA.
+See [migrations](../backend/migrations/README.md) before changing the schema. If migration fails, `docker compose up` does not run. To roll back, run Deploy Production with an earlier commit SHA.
 
 ## Problem search
 
