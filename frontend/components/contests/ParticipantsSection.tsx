@@ -4,6 +4,7 @@ import {IconCheck, IconEdit, IconMail, IconSend, IconTrash, IconUser, IconUserCh
 import {useQuery} from "@tanstack/react-query";
 import {useCallback, useState} from "react";
 
+import {ChangeRoleModal} from "@/components/shared/ChangeRoleModal";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
 import {StatusMessage} from '@/components/shared/StatusMessage';
@@ -13,7 +14,6 @@ import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import {ChangeRoleModal} from "./ChangeRoleModal";
 import {ContestTeamsManagement} from "./ContestTeamsManagement";
 
 import type * as corev1 from "@/contracts/core/v1/schema";

@@ -166,7 +166,7 @@ export const SubmissionSanctionsModal = ({
             params: {path: {submission_id: submissionId}},
           }).queryKey,
         });
-        void queryClient.invalidateQueries({queryKey: [["submission-details", submissionId]]});
+        void queryClient.invalidateQueries({queryKey: ["submission-details", submissionId]});
       }
       void revalidator.revalidate();
     }

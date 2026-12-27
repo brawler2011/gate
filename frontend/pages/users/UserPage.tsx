@@ -1,7 +1,8 @@
+import {Container, Stack} from "@mantine/core";
 import {useLoaderData} from "react-router-dom";
 
 import {DefaultLayout} from "@/components/shared";
-import {ProfileContainer, ProfileHeader} from "@/components/users";
+import {ProfileHeader} from "@/components/users";
 import {api, unwrap} from "@/lib/api";
 
 import type {ReactNode} from "react";
@@ -28,17 +29,19 @@ const Page = (): ReactNode => {
   return (
     <DefaultLayout headerUser={currentUser}>
       <title>@{user.username}</title>
-      <ProfileContainer>
-        <ProfileHeader
-          username={user.username}
-          role={user.role}
-          imgId={user.img_id}
-          createdAt={user.created_at}
-          expiresAt={user.expires_at}
-          claimedAt={user.claimed_at}
-          isOwnProfile={currentUser?.id === user.id}
-        />
-      </ProfileContainer>
+      <Container size="md" px={0}>
+        <Stack gap="lg">
+          <ProfileHeader
+            username={user.username}
+            role={user.role}
+            imgId={user.img_id}
+            createdAt={user.created_at}
+            expiresAt={user.expires_at}
+            claimedAt={user.claimed_at}
+            isOwnProfile={currentUser?.id === user.id}
+          />
+        </Stack>
+      </Container>
     </DefaultLayout>
   );
 };

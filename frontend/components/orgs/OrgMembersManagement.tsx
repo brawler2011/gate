@@ -11,7 +11,6 @@ import {EditDisplayName} from "@/components/orgs/EditDisplayName";
 import {ApproveJoinRequestModal, InviteOrgMemberModal} from "@/components/orgs/OrgMemberModals";
 import {ResetManagedPassword} from "@/components/orgs/ResetManagedPassword";
 import tableClasses from "@/components/shared/DataTable.module.css";
-import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
 import {api, unwrap} from "@/lib/api";
@@ -54,11 +53,6 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
 
   const [inviteModalOpened, {open: openInviteModal, close: closeInviteModal}] = useDisclosure(false);
   const [batchModalOpened, setBatchModalOpened] = useState(false);
-
-  const [status, setStatus] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const {
     data: membersData, isPending: loadingMembers, refetch: loadMembers, page, setPage, error: membersError,
@@ -546,12 +540,6 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
         onClose={() => setBatchModalOpened(false)}
         orgLogin={orgLogin}
         onSuccess={loadMembers}
-      />
-      <StatusMessage
-        type={status?.type ?? "success"}
-        message={status?.message ?? ""}
-        opened={!!status}
-        onClose={() => setStatus(null)}
       />
     </>
   );

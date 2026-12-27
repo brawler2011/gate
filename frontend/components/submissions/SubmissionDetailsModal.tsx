@@ -28,21 +28,25 @@ export const SubmissionDetailsModal = ({
   onRejudge,
   isRejudging,
 }: SubmissionDetailsModalProps): ReactNode => {
-  const {data, error, isLoading} = useQuery({queryKey: [opened && submissionId ? ["submission-details", submissionId] : null], queryFn: async () => {
-    if (!submissionId) {
-      return null;
-    }
-    const {data: res, error: err} = await api.GET(
-      "/submissions/{submission_id}",
-      {
-        params: {path: {submission_id: submissionId}},
-      },
-    );
-    if (err) {
-      throw new Error(problemMessage(err, "Не удалось загрузить данные посылки"));
-    }
-    return res?.submission ?? null;
-  }, enabled: Boolean(opened && submissionId ? ["submission-details", submissionId] : null)});
+  const {data, error, isLoading} = useQuery({
+    queryKey: ["submission-details", submissionId],
+    enabled: opened && Boolean(submissionId),
+    queryFn: async () => {
+      if (!submissionId) {
+        return null;
+      }
+      const {data: res, error: err} = await api.GET(
+        "/submissions/{submission_id}",
+        {
+          params: {path: {submission_id: submissionId}},
+        },
+      );
+      if (err) {
+        throw new Error(problemMessage(err, "Не удалось загрузить данные посылки"));
+      }
+      return res?.submission ?? null;
+    },
+  });
 
   return (
     <Modal

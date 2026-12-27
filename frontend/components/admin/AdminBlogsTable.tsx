@@ -4,10 +4,9 @@ import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
 import classes from "@/components/shared/DataTable.module.css";
+import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationModal";
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {formatDate} from "@/lib/lib";
-
-import {DeleteBlogPostModal} from "./DeleteBlogPostModal";
 
 import type {PostModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -146,16 +145,16 @@ export const AdminBlogsTable = ({posts, onDeletePost, onEditPost}: AdminBlogsTab
       </Box>
 
       {postToDelete && (
-        <DeleteBlogPostModal
+        <DeleteConfirmationModal
           opened={deleteModalOpened}
           onClose={() => {
             setDeleteModalOpened(false);
             setPostToDelete(null);
           }}
-          post={{
-            id: postToDelete.id,
-            title: postToDelete.title,
-          }}
+          title="Удалить пост"
+          label="Пост"
+          name={postToDelete.title}
+          warning="Пост будет удалён безвозвратно."
           onSubmit={handleDeleteConfirm}
         />
       )}

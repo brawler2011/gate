@@ -5,11 +5,10 @@ import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
 import classes from "@/components/shared/DataTable.module.css";
+import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationModal";
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
-
-import {DeleteContestModal} from "./DeleteContestModal";
 
 import type {ContestModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
@@ -214,16 +213,16 @@ export const AdminContestsTable = ({contests, onDeleteContest}: AdminContestsTab
       </Box>
 
       {contestToDelete && (
-        <DeleteContestModal
+        <DeleteConfirmationModal
           opened={deleteModalOpened}
           onClose={() => {
             setDeleteModalOpened(false);
             setContestToDelete(null);
           }}
-          contest={{
-            id: contestToDelete.id,
-            title: contestToDelete.title,
-          }}
+          title="Удалить контест"
+          label="Контест"
+          name={contestToDelete.title}
+          warning="Все данные контеста будут удалены."
           onSubmit={handleDeleteConfirm}
         />
       )}

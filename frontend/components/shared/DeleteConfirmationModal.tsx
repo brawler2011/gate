@@ -3,23 +3,29 @@ import {useState} from "react";
 
 import type {ReactNode} from "react";
 
-interface DeleteOrgModalProps {
+interface DeleteConfirmationModalProps {
   opened: boolean;
   onClose: () => void;
-  org: {
-    id: string;
-    name: string;
-  };
   onSubmit: () => Promise<void>;
+  title: string;
+  label: string;
+  name: string;
+  warning: string;
+  lockWhileSubmitting?: boolean;
 }
 
-export const DeleteOrgModal = ({
+export const DeleteConfirmationModal = ({
   opened,
   onClose,
-  org,
   onSubmit,
-}: DeleteOrgModalProps): ReactNode => {
+  title,
+  label,
+  name,
+  warning,
+  lockWhileSubmitting = false,
+}: DeleteConfirmationModalProps): ReactNode => {
   const [loading, setLoading] = useState(false);
+  const locked = loading && lockWhileSubmitting;
 
   const handleSubmit = async () => {
     try {
@@ -27,7 +33,7 @@ export const DeleteOrgModal = ({
       await onSubmit();
       onClose();
     } catch (error) {
-      console.error("Failed to delete organization:", error);
+      console.error("Deletion failed:", error);
     } finally {
       setLoading(false);
     }
@@ -37,7 +43,10 @@ export const DeleteOrgModal = ({
     <Modal
       opened={opened}
       onClose={onClose}
-      title="Удалить организацию"
+      withCloseButton={!locked}
+      closeOnEscape={!locked}
+      closeOnClickOutside={!locked}
+      title={title}
       centered
       size="md"
       radius="md"
@@ -46,16 +55,15 @@ export const DeleteOrgModal = ({
       <Stack gap="md">
         <div>
           <Text size="sm" c="dimmed" mb={4}>
-            Организация
+            {label}
           </Text>
           <Text size="md" fw={500}>
-            {org.name}
+            {name}
           </Text>
         </div>
 
         <Text size="sm" c="dimmed">
-          Это действие нельзя отменить. Все данные организации, включая команды,
-          контесты и участников, будут безвозвратно удалены.
+          Это действие нельзя отменить. {warning}
         </Text>
 
         <Group justify="flex-end" gap="sm">

@@ -1,7 +1,7 @@
 import {Container, Group, Skeleton, Stack} from "@mantine/core";
 
+import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
 import {UsersRoleFilter} from '@/components/users/UsersRoleFilter';
-import {UsersSearchInput} from '@/components/users/UsersSearchInput';
 
 import type {ReactNode} from "react";
 
@@ -10,7 +10,7 @@ export const UsersContentSkeleton = (): ReactNode => {
     <Container size="xl" pb="xl">
       <Stack gap="lg">
         <Group grow>
-          <UsersSearchInput />
+          <UrlSearchInput placeholder="Поиск по пользователям..." />
           <UsersRoleFilter />
         </Group>
 

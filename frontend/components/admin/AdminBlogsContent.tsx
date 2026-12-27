@@ -27,7 +27,6 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
 
   const [formOpened, setFormOpened] = useState(false);
   const [editingPost, setEditingPost] = useState<PostModel | null>(null);
-  const [_submitting, setSubmitting] = useState(false);
 
   const {data, error, refetch: mutate, isLoading} = useQuery({
     queryKey: ["admin-blogs", page],
@@ -58,7 +57,6 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
     text: string;
     preview_image?: File | null;
   }) => {
-    setSubmitting(true);
     const formData = data as unknown as Record<string, unknown>;
     try {
       if (editingPost) {
@@ -106,8 +104,6 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
         message: "Произошла непредвиденная ошибка",
         color: "red",
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 

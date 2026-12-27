@@ -2,10 +2,9 @@ import "./setup-dom";
 
 import {afterEach, beforeEach, describe, expect, it, jest, spyOn} from "bun:test";
 
-import {AdminContestsSearchInput} from "@/components/admin/AdminContestsSearchInput";
 import {AdminOrgsContent} from "@/components/admin/AdminOrgsContent";
 import {AdminSubmissionsContent} from "@/components/admin/AdminSubmissionsContent";
-import {UsersSearchInput} from "@/components/users/UsersSearchInput";
+import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
 import {useProblemImportEvents} from "@/hooks/useProblemImportEvents";
 import {env} from "@/lib/env";
 import {SubmissionState} from "@/lib/lib";
@@ -20,7 +19,10 @@ describe("Admin search inputs", () => {
   });
 
   it("keeps typed input and navigates after debounce instead of resetting to urlSearch", async () => {
-    const {router, getByPlaceholderText} = renderWithProviders(<AdminContestsSearchInput />, {route: "/admin/contests"});
+    const {router, getByPlaceholderText} = renderWithProviders(
+      <UrlSearchInput placeholder="Поиск контестов..." maxWidth={400} />,
+      {route: "/admin/contests"},
+    );
     const input = getByPlaceholderText("Поиск контестов...") as HTMLInputElement;
 
     fireEvent.focus(input);
@@ -35,8 +37,11 @@ describe("Admin search inputs", () => {
     expect(input.value).toBe("round");
   });
 
-  it("keeps typed input in UsersSearchInput", async () => {
-    const {router, getByPlaceholderText} = renderWithProviders(<UsersSearchInput />, {route: "/admin/users"});
+  it("resets pagination and preserves other filters when searching users", async () => {
+    const {router, getByPlaceholderText} = renderWithProviders(
+      <UrlSearchInput placeholder="Поиск по пользователям..." />,
+      {route: "/admin/users?page=3&role=admin"},
+    );
     const input = getByPlaceholderText("Поиск по пользователям...") as HTMLInputElement;
 
     fireEvent.focus(input);
@@ -46,7 +51,7 @@ describe("Admin search inputs", () => {
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/admin/users");
-      expect(router.state.location.search).toBe("?search=alice");
+      expect(router.state.location.search).toBe("?role=admin&search=alice");
     });
   });
 });

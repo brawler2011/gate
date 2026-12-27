@@ -2,10 +2,10 @@ import {Box, Container} from "@mantine/core";
 import {IconPuzzle, IconSettings, IconUsers} from "@tabler/icons-react";
 import {useLoaderData} from "react-router-dom";
 
-import {MobileNav, SidebarNav} from "@/components/contests";
 import {ParticipantsSection} from "@/components/contests/ParticipantsSection";
 import {ProblemsSection} from "@/components/contests/ProblemsSection";
 import {SettingsSection} from "@/components/contests/SettingsSection";
+import {SettingsNav} from "@/components/shared/SettingsNav";
 import {api, unwrap} from "@/lib/api";
 
 import classes from "./styles.module.css";
@@ -64,10 +64,10 @@ const ContestManagePage = (): ReactNode => {
     <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}}>
       <title>Настройки</title>
       <Box className={classes.manageLayout}>
-        <SidebarNav activeSection={activeSection} sections={NAV_SECTIONS} />
+        <SettingsNav activeSection={activeSection} sections={NAV_SECTIONS} />
 
         <Box className={classes.manageContent}>
-          <MobileNav activeSection={activeSection} sections={NAV_SECTIONS} />
+          <SettingsNav mobile activeSection={activeSection} sections={NAV_SECTIONS} />
 
           <Box className={classes.contentPanel}>
             {activeSection === SECTIONS.SETTINGS && <SettingsSection contest={contest} />}
