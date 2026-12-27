@@ -27,6 +27,9 @@ Thumbs.db
 
 coverage/
 __tests__/
+**/*_test.go
+backend/tests/
+frontend/tests/
 
 *.md
 !README.md

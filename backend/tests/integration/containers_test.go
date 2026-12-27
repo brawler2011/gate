@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
@@ -75,7 +76,15 @@ func newValkey(t *testing.T) valkey.Client {
 		valkeyAddr, err = c.PortEndpoint(ctx, "6379/tcp", "")
 		require.NoError(t, err)
 	}
-	client, err := ratelimit.OpenValkey(valkeyAddr, password)
+	var client valkey.Client
+	var err error
+	for range 5 {
+		client, err = ratelimit.OpenValkey(valkeyAddr, password)
+		if err == nil {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
 	require.NoError(t, err)
 	t.Cleanup(client.Close)
 	return client

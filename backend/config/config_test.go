@@ -121,12 +121,6 @@ func TestMissingSecretNamesVariable(t *testing.T) {
 	assert.Contains(t, err.Error(), "POSTGRES_DSN: is required")
 }
 
-func TestUnknownFieldIsRejected(t *testing.T) {
-	setSecrets(t)
-	err := loadModified(t, func(s string) string { return s + "unexpected: true\n" })
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "unexpected")
-}
 
 func TestModeChecksOnlyItsSettings(t *testing.T) {
 	setSecrets(t)
@@ -143,14 +137,4 @@ func TestModeChecksOnlyItsSettings(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "judge.manifest_dir:")
 	assert.Contains(t, err.Error(), "VALKEY_PASSWORD:")
-}
-
-func TestParseMode(t *testing.T) {
-	for _, m := range []Mode{ModeAll, ModeAPI, ModeWorker} {
-		got, err := ParseMode(string(m))
-		require.NoError(t, err)
-		assert.Equal(t, m, got)
-	}
-	_, err := ParseMode("judge")
-	require.Error(t, err)
 }

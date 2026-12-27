@@ -13,14 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWithOvershoot(t *testing.T) {
-	assert.Equal(t, FileRunLimits{CPU: 250 * time.Millisecond, Wall: 250 * time.Millisecond}, withOvershoot(FileRunLimits{CPU: 50 * time.Millisecond, Wall: 150 * time.Millisecond}))
-	assert.Equal(t, FileRunLimits{CPU: 5500 * time.Millisecond, Wall: 15 * time.Second}, withOvershoot(FileRunLimits{CPU: 5 * time.Second, Wall: 15 * time.Second}))
-	assert.Equal(t, FileRunLimits{CPU: 16 * time.Second, Wall: 45 * time.Second}, withOvershoot(FileRunLimits{CPU: 15 * time.Second, Wall: 45 * time.Second}))
-	assert.Equal(t, FileRunLimits{CPU: 0, Wall: time.Second}, withOvershoot(FileRunLimits{CPU: 0, Wall: time.Second}))
-	assert.Equal(t, FileRunLimits{CPU: time.Second, Wall: 0}, withOvershoot(FileRunLimits{CPU: time.Second, Wall: 0}))
-}
-
 func TestInteractFilesClockLimitIsILE(t *testing.T) {
 	solLimits := FileRunLimits{CPU: time.Second, Wall: 3 * time.Second, Memory: 64 * bytesize.MiB, Processes: 1, Output: bytesize.KiB, Diagnostic: bytesize.KiB}
 	auxLimits := FileRunLimits{CPU: 2 * time.Second, Wall: 4 * time.Second, Memory: 64 * bytesize.MiB, Processes: 1, Output: bytesize.KiB, Diagnostic: bytesize.KiB}

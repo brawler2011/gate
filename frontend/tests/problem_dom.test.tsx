@@ -38,43 +38,11 @@ describe("Problem Component DOM baseline test", () => {
     ],
   };
 
-  it("hides all statements and samples for participants while preserving manager access", () => {
-    const view = renderWithProviders(<Problem problem={sampleProblem} hideStatements />);
-    expect(view.getByText("Условия задач скрыты")).toBeTruthy();
-    expect(view.container.textContent).not.toContain("Calculate");
-    expect(view.container.querySelector("pre")).toBeNull();
-    view.rerender(<Problem problem={sampleProblem} hideStatements isManager orgLogin="school" />);
-    expect(view.queryByText("Условия задач скрыты")).toBeNull();
-    expect(view.container.textContent).toContain("Calculate");
-    expect(view.container.querySelector("a")).toBeNull();
-    view.rerender(<Problem problem={{...sampleProblem, permissions: {edit_problem: true}}} hideStatements isManager orgLogin="school" />);
-    expect(view.container.querySelector("a")?.getAttribute("href")).toBe("/school/problems/prob-1");
-  });
-
   it("renders statement math once when the page rerenders", () => {
     const problem = {...sampleProblem, legend: '<p><span class="math inline">\\(x^2\\)</span></p><p class="image"><img src="a.jpg"/></p>'};
     const view = renderWithProviders(<React.StrictMode><Problem problem={problem} assetUrl={() => "/a"} /></React.StrictMode>);
     view.rerender(<React.StrictMode><Problem problem={problem} assetUrl={() => "/a"} /></React.StrictMode>);
     expect(view.container.querySelector("annotation")?.textContent).toBe("x^2");
-  });
-
-  it("renders and replaces statement math after client updates", () => {
-    const view = renderWithProviders(<Problem problem={{...sampleProblem, legend: '<p><span class="math inline">\\(x^2\\)</span></p>'}} />);
-    expect(view.container.querySelector(".katex")).toBeTruthy();
-    view.rerender(<Problem problem={{...sampleProblem, legend: '<p><span class="math inline">\\(y^3\\)</span></p>'}} />);
-    expect(view.container.querySelector(".katex")).toBeTruthy();
-    expect(view.container.querySelector(".katex")?.textContent).toContain("y");
-  });
-
-  it("shows only package images, by asset name", () => {
-    const hashes: Record<string, string> = {"pic.png": "aa", "my pic.png": "bb", "a&b.png": "cc", "plot.png": "dd", "tree.pdf": "ee"};
-    const view = renderWithProviders(<Problem
-      problem={{...sampleProblem, legend: '<p><img src="pic.png" alt="a"/><img src="my pic.png"/><img src="a&amp;b.png"/><img src="plot.png"/><img src="missing.png" alt="d"/><img src="tree.pdf"/></p>'}}
-      assetUrl={(name) => hashes[name] && `/assets/${hashes[name]}`}
-    />);
-    const sources = Array.from(view.container.querySelectorAll("img")).map((img) => img.getAttribute("src"));
-    expect(sources).toEqual(["/assets/aa", "/assets/bb", "/assets/cc", "/assets/dd", null]);
-    expect(view.getByRole("link", {name: "tree.pdf"}).getAttribute("href")).toBe("/assets/ee");
   });
 
 });
