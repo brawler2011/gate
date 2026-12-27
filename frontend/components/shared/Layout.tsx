@@ -1,14 +1,11 @@
-import {AppShell, AppShellFooter, AppShellHeader, AppShellMain, Box} from "@mantine/core";
+import {AppShell, AppShellHeader, AppShellMain, Box} from "@mantine/core";
 import React, {type ReactNode} from "react";
-
-import {Footer} from '@/components/shared/Footer';
 
 import type {AppShellProps} from "@mantine/core";
 
 type LayoutProps = {
     children: React.ReactNode;
     headerConfig?: AppShellProps["header"];
-    footerConfig?: AppShellProps["footer"];
     asideConfig?: AppShellProps["aside"];
     navbarConfig?: AppShellProps["navbar"];
     stylesConfig?: AppShellProps["styles"];
@@ -19,18 +16,11 @@ type LayoutProps = {
 const Layout = ({
   children,
   headerConfig = undefined,
-  footerConfig = {height: 0},
   navbarConfig = undefined,
   asideConfig = undefined,
   stylesConfig = {
     header: {
       position: "static",
-    },
-    footer: {
-      position: "static",
-      bottom: "auto",
-      width: "100%",
-      zIndex: "auto",
     },
     main: {
       paddingTop: `var(--gate-page-pt, 16px)`,
@@ -42,7 +32,6 @@ const Layout = ({
   return (
     <AppShell
       header={headerConfig}
-      footer={footerConfig}
       aside={asideConfig}
       navbar={navbarConfig}
       styles={stylesConfig}
@@ -64,9 +53,6 @@ const DefaultLayoutClient = ({children, header, ...props}: LayoutProps): ReactNo
           {children}
         </Box>
       </AppShellMain>
-      <AppShellFooter withBorder={false}>
-        <Footer/>
-      </AppShellFooter>
     </Layout>
   );
 };

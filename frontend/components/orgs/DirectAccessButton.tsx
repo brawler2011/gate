@@ -1,12 +1,12 @@
-import {Badge, Button, Drawer, Group, Loader, SegmentedControl, Stack, Switch, Table, Text, TextInput} from "@mantine/core";
+import {Anchor, Badge, Button, Drawer, Group, Loader, SegmentedControl, Stack, Switch, Table, Text, TextInput} from "@mantine/core";
 import {useDebouncedValue, useDisclosure} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconSearch} from "@tabler/icons-react";
 import {useQueryClient} from "@tanstack/react-query";
 import {useState, type ReactNode} from "react";
+import {Link} from "react-router-dom";
 
 import {getContestStatus} from "@/components/orgs/TeamContestsTab";
-import {LinkAnchor} from "@/components/shared";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {api} from "@/lib/api";
@@ -86,9 +86,9 @@ export const AccessList = ({login, target, contest, team = false, canRevokeModer
               {list.data.items.map((item) => (
                 <Table.Tr key={item.id}>
                   <Table.Td>
-                    <LinkAnchor href={contest ? `/${login}/${item.contest_login}` : `/${login}/problems/${item.id}`} size="sm">
+                    <Anchor component={Link} to={contest ? `/${login}/${item.contest_login}` : `/${login}/problems/${item.id}`} size="sm">
                       {item.title}
-                    </LinkAnchor>
+                    </Anchor>
                     {item.role === "moderator" && <Text size="xs" c="dimmed">Модератор</Text>}
                   </Table.Td>
                   {contest && <Table.Td>{getContestStatus(item, list.dataUpdatedAt)}</Table.Td>}

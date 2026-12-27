@@ -3,6 +3,7 @@ import {notifications} from "@mantine/notifications";
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 
+import {RESERVED_CONTEST_LOGINS} from "@/components/contests/contestSettingsOptions";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
@@ -17,17 +18,6 @@ type Props = {
   lockOrganization?: boolean;
   folderId?: string | null;
 };
-
-const RESERVED_CONTEST_LOGINS = new Set([
-  "problems",
-  "teams",
-  "members",
-  "settings",
-  "submit",
-  "mysubmissions",
-  "submissions",
-  "monitor",
-]);
 
 export const CreateContestModal = ({
   opened,

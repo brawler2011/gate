@@ -3,8 +3,6 @@ import {useLocation, Link} from "react-router-dom";
 
 import {loginPath} from "@/lib/routes";
 
-import {RefreshButton} from "./RefreshButton";
-
 import type {ReactNode} from "react";
 
 type Props = {
@@ -67,7 +65,9 @@ export const ErrorDisplay = ({error}: Props): ReactNode => {
                 </Button>
               </Link>
             ) : (
-              <RefreshButton />
+              <Button onClick={() => window.location.reload()} variant="filled">
+                Обновить страницу
+              </Button>
             )}
             <Link to="/" style={{textDecoration: 'none'}}>
               <Button variant="light">

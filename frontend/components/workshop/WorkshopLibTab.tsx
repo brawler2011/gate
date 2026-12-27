@@ -241,6 +241,103 @@ const AddFilePopover = ({placeholder, saving, onCreate, systemFiles, onAddSystem
   );
 };
 
+type LibraryFileEditorProps = {
+  problemId: string;
+  owner: FilesOwner;
+  name: string;
+  file: ProblemDraftLibraryFile;
+  systemVersion?: string;
+  saving: boolean;
+  save: ReturnType<typeof useSaveDraft>["save"];
+  onRenamed: (nextName: string) => void;
+};
+
+const LibraryFileEditor = ({
+  problemId,
+  owner,
+  name,
+  file,
+  systemVersion,
+  saving,
+  save,
+  onRenamed,
+}: LibraryFileEditorProps): ReactNode => {
+  const handleRename = async (nextName: string) => {
+    if (await save((current) => renameLibraryFile(current, name, nextName, owner))) {
+      onRenamed(nextName);
+    }
+  };
+
+  if (file.auto_update) {
+    return (
+      <SystemFile
+        key={name}
+        name={name}
+        saving={saving}
+        onStop={(text) => void save((current) => stopAutoUpdate(current, name, text, owner))}
+        onDelete={() => void save((current) => removeLibraryFile(current, name, owner))}
+      />
+    );
+  }
+  if (file.object_id) {
+    return (
+      <Stack gap="md">
+        <RenameFile
+          key={`rename:lib:${name}`}
+          name={name}
+          saving={saving}
+          onRename={(nextName) => void handleRename(nextName)}
+        />
+        <Group justify="space-between">
+          <Text size="xs" c="dimmed">
+            Двоичный файл
+          </Text>
+          <Group gap="xs">
+            <Button size="xs" variant="subtle" color="red" loading={saving} onClick={() => void save((current) => removeLibraryFile(current, name, owner))}>
+              Удалить
+            </Button>
+            <Anchor href={objectUrl(problemId, file.object_id)} target="_blank" rel="noreferrer" size="sm">
+              Скачать
+            </Anchor>
+          </Group>
+        </Group>
+      </Stack>
+    );
+  }
+  return (
+    <Stack gap="md">
+      <Group justify="space-between" align="flex-end" wrap="wrap" gap="xs">
+        <div style={{flex: 1, minWidth: 220}}>
+          <RenameFile
+            key={`rename:lib:${name}`}
+            name={name}
+            saving={saving}
+            onRename={(nextName) => void handleRename(nextName)}
+          />
+        </div>
+        {systemVersion !== undefined && (
+          <StartAutoUpdate
+            name={name}
+            version={systemVersion}
+            saving={saving}
+            onStart={() => void save((current) => startAutoUpdate(current, name, owner))}
+          />
+        )}
+      </Group>
+      <SourceEditor
+        key={`source:lib:${name}`}
+        label={name}
+        content={file.content}
+        saving={saving}
+        onSave={(content) =>
+          void save((current) => updateLibraryFile(current, name, {content}, owner))
+        }
+        onDelete={() => void save((current) => removeLibraryFile(current, name, owner))}
+      />
+    </Stack>
+  );
+};
+
 type FileMapProps = {
   draft: ProblemDraft;
   problemId: string;
@@ -258,7 +355,7 @@ export const FileMapPanel = ({draft, problemId, owner, title, empty, param}: Fil
   const files = filesOf(draft, owner);
   const names = Object.keys(files).sort();
   const name = names.find((n) => n === params.get(param)) ?? names[0];
-  const selected = name === undefined ? undefined : {name, ...files[name]};
+  const selectedFile = name === undefined ? undefined : files[name];
 
   const open = (target: string) => {
     const next = new URLSearchParams(params);
@@ -274,15 +371,9 @@ export const FileMapPanel = ({draft, problemId, owner, title, empty, param}: Fil
     }
   };
 
-  const handleRename = async (from: string, to: string) => {
-    if (await save((current) => renameLibraryFile(current, from, to, owner))) {
-      open(to);
-    }
-  };
-
   const system = useSystemLibrary() ?? [];
   const missing = system.filter((s) => !(s.name in files));
-  const systemCopy = system.find((s) => s.name === selected?.name);
+  const systemCopy = system.find((s) => s.name === name);
 
   const handleAddSystem = async (sysName: string) => {
     if (await save((current) => addSystemFile(current, sysName, owner))) {
@@ -315,8 +406,8 @@ export const FileMapPanel = ({draft, problemId, owner, title, empty, param}: Fil
             <Button
               key={item}
               size="xs"
-              variant={item === selected?.name ? "filled" : "light"}
-              color={item === selected?.name ? "blue" : "gray"}
+              variant={item === name ? "filled" : "light"}
+              color={item === name ? "blue" : "gray"}
               ff="monospace"
               onClick={() => open(item)}
             >
@@ -341,67 +432,18 @@ export const FileMapPanel = ({draft, problemId, owner, title, empty, param}: Fil
             {empty}
           </Text>
         ) : (
-          <>
-            {selected?.auto_update && (
-              <SystemFile
-                key={selected.name}
-                name={selected.name}
-                saving={isSaving}
-                onStop={(text) => void save((current) => stopAutoUpdate(current, selected.name, text, owner))}
-                onDelete={() => void save((current) => removeLibraryFile(current, selected.name, owner))}
-              />
-            )}
-            {selected?.object_id && (
-              <Stack gap="md">
-                <RenameFile key={`rename:${selected.name}`} name={selected.name} saving={isSaving} onRename={(nextName) => void handleRename(selected.name, nextName)} />
-                <Group justify="space-between">
-                  <Text size="xs" c="dimmed">
-                    Двоичный файл
-                  </Text>
-                  <Group gap="xs">
-                    <Button size="xs" variant="subtle" color="red" loading={isSaving} onClick={() => void save((current) => removeLibraryFile(current, selected.name, owner))}>
-                      Удалить
-                    </Button>
-                    <Anchor href={objectUrl(problemId, selected.object_id)} target="_blank" rel="noreferrer" size="sm">
-                      Скачать
-                    </Anchor>
-                  </Group>
-                </Group>
-              </Stack>
-            )}
-            {selected && !selected.auto_update && !selected.object_id && (
-              <Stack gap="md">
-                <Group justify="space-between" align="flex-end" wrap="wrap" gap="xs">
-                  <div style={{flex: 1, minWidth: 220}}>
-                    <RenameFile
-                      key={`rename:${selected.name}`}
-                      name={selected.name}
-                      saving={isSaving}
-                      onRename={(nextName) => void handleRename(selected.name, nextName)}
-                    />
-                  </div>
-                  {systemCopy && (
-                    <StartAutoUpdate
-                      name={selected.name}
-                      version={systemCopy.version}
-                      saving={isSaving}
-                      onStart={() => void save((current) => startAutoUpdate(current, selected.name, owner))}
-                    />
-                  )}
-                </Group>
-                <SourceEditor
-                  key={`source:${selected.name}`}
-                  label={selected.name}
-                  content={selected.content}
-                  saving={isSaving}
-                  onSave={(content) =>
-                    void save((current) => updateLibraryFile(current, selected.name, {content}, owner))
-                  }
-                  onDelete={() => void save((current) => removeLibraryFile(current, selected.name, owner))}
-                />
-              </Stack>
-            )}
-          </>
+          name !== undefined && selectedFile && (
+            <LibraryFileEditor
+              problemId={problemId}
+              owner={owner}
+              name={name}
+              file={selectedFile}
+              systemVersion={systemCopy?.version}
+              saving={isSaving}
+              save={save}
+              onRenamed={open}
+            />
+          )
         )}
       </Stack>
     </SectionPaper>
@@ -505,81 +547,17 @@ const LibWorkspace = ({draft, problemId}: {draft: ProblemDraft; problemId: strin
         return null;
       }
       const systemCopy = system.find((s) => s.name === selected.name);
-      if (file.auto_update) {
-        return (
-          <SystemFile
-            key={selected.name}
-            name={selected.name}
-            saving={isSaving}
-            onStop={(text) => void save((current) => stopAutoUpdate(current, selected.name, text, LIBRARY))}
-            onDelete={() => void save((current) => removeLibraryFile(current, selected.name, LIBRARY))}
-          />
-        );
-      }
-      if (file.object_id) {
-        return (
-          <Stack gap="md">
-            <RenameFile
-              key={`rename:lib:${selected.name}`}
-              name={selected.name}
-              saving={isSaving}
-              onRename={async (nextName) => {
-                if (await save((current) => renameLibraryFile(current, selected.name, nextName, LIBRARY))) {
-                  open({kind: "library", name: nextName});
-                }
-              }}
-            />
-            <Group justify="space-between">
-              <Text size="xs" c="dimmed">
-                Двоичный файл
-              </Text>
-              <Group gap="xs">
-                <Button size="xs" variant="subtle" color="red" loading={isSaving} onClick={() => void save((current) => removeLibraryFile(current, selected.name, LIBRARY))}>
-                  Удалить
-                </Button>
-                <Anchor href={objectUrl(problemId, file.object_id)} target="_blank" rel="noreferrer" size="sm">
-                  Скачать
-                </Anchor>
-              </Group>
-            </Group>
-          </Stack>
-        );
-      }
       return (
-        <Stack gap="md">
-          <Group justify="space-between" align="flex-end" wrap="wrap" gap="xs">
-            <div style={{flex: 1, minWidth: 220}}>
-              <RenameFile
-                key={`rename:lib:${selected.name}`}
-                name={selected.name}
-                saving={isSaving}
-                onRename={async (nextName) => {
-                  if (await save((current) => renameLibraryFile(current, selected.name, nextName, LIBRARY))) {
-                    open({kind: "library", name: nextName});
-                  }
-                }}
-              />
-            </div>
-            {systemCopy && (
-              <StartAutoUpdate
-                name={selected.name}
-                version={systemCopy.version}
-                saving={isSaving}
-                onStart={() => void save((current) => startAutoUpdate(current, selected.name, LIBRARY))}
-              />
-            )}
-          </Group>
-          <SourceEditor
-            key={`source:lib:${selected.name}`}
-            label={selected.name}
-            content={file.content}
-            saving={isSaving}
-            onSave={(content) =>
-              void save((current) => updateLibraryFile(current, selected.name, {content}, LIBRARY))
-            }
-            onDelete={() => void save((current) => removeLibraryFile(current, selected.name, LIBRARY))}
-          />
-        </Stack>
+        <LibraryFileEditor
+          problemId={problemId}
+          owner={LIBRARY}
+          name={selected.name}
+          file={file}
+          systemVersion={systemCopy?.version}
+          saving={isSaving}
+          save={save}
+          onRenamed={(nextName) => open({kind: "library", name: nextName})}
+        />
       );
     }
 

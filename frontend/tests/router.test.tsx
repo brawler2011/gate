@@ -50,8 +50,8 @@ describe('SPA route tree', () => {
     }, {preconnect: () => {}}));
     try {
       const view = renderWithProviders(<></>, {routes: appRoutes, route: '/@alice'});
-      await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === '/api/users/alice')).toBe(true));
       await waitFor(() => expect(view.queryByRole('heading', {name: '@alice'})).toBeTruthy());
+      expect(fetch.mock.calls.filter(([url]) => String(url) === '/api/users/alice')).toHaveLength(1);
       expect(fetch.mock.calls.some(([url]) => String(url).includes('/organizations/'))).toBe(false);
       view.unmount();
       fetch.mockClear();
@@ -76,27 +76,6 @@ describe('SPA route tree', () => {
         await waitFor(() => expect(Boolean(view.queryByRole('heading', {name: title}))).toBe(true));
       }
       expect(fetch.mock.calls.some(([url]) => String(url) === '/api/posts/missing')).toBe(true);
-    } finally {
-      fetch.mockRestore();
-    }
-  });
-
-  it('loads the user profile route and renders the profile heading', async () => {
-    const fetch = spyOn(globalThis, 'fetch').mockImplementation(Object.assign(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input), 'http://localhost');
-      if (url.pathname === '/api/users/alice') {
-        return Response.json({user: {id: 'alice', username: 'alice', role: 'user',
-          created_at: '2026-10-01', updated_at: '2026-10-01'}});
-      }
-      if (url.pathname === '/api/users/me') {
-        return Response.json({message: 'Unauthorized'}, {status: 401});
-      }
-      throw new Error(`Unexpected API request ${url.pathname}`);
-    }, {preconnect: () => {}}));
-    try {
-      const view = renderWithProviders(<></>, {routes: appRoutes, route: '/@alice'});
-      await waitFor(() => expect(Boolean(view.queryByRole('heading', {name: '@alice'}))).toBe(true));
-      expect(fetch.mock.calls.filter(([url]) => String(url) === '/api/users/alice')).toHaveLength(1);
     } finally {
       fetch.mockRestore();
     }

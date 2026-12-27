@@ -13,12 +13,10 @@ export type DefaultLayoutProps = {
   headerUser?: UserModel | null;
   headerSecondaryNav?: ReactNode;
   headerSecondaryNavItems?: AdaptiveTabItem[];
-  headerOrganizationId?: string;
   headerOrganization?: HeaderOrganization;
   headerContest?: HeaderContest;
   headerProblem?: HeaderProblem;
   headerConfig?: AppShellProps["header"];
-  footerConfig?: AppShellProps["footer"];
   asideConfig?: AppShellProps["aside"];
   navbarConfig?: AppShellProps["navbar"];
   stylesConfig?: AppShellProps["styles"];
@@ -30,7 +28,6 @@ export const DefaultLayout = ({
   headerUser,
   headerSecondaryNav,
   headerSecondaryNavItems,
-  headerOrganizationId: _headerOrganizationId,
   headerOrganization,
   headerContest,
   headerProblem,
