@@ -163,6 +163,9 @@ jobs:
           host="$(awk 'NR==1 {print $1}' "$ENV_DIR/Caddyfile")"
           curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://$host/health"
 
+      - name: Prune old unused images
+        run: ssh gate-server "docker image prune -af --filter 'until=168h'"
+
       - name: Show the release state
         if: always()
         run: ssh gate-server "cd $DEPLOY_DIR && docker compose ps" || true
