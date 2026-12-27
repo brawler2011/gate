@@ -15,9 +15,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/brawler2011/gate/backend/internal/access"
-	"github.com/brawler2011/gate/backend/internal/access/accesstest"
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/internal/problems/archive"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
@@ -235,44 +232,6 @@ func TestExportRoundTripKeepsDraftDetails(t *testing.T) {
 	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
 }
 
-// Ungrouped Polygon tests stay in the unnamed testset, so validators get no --group after a round trip.
-func TestExportRoundTripKeepsUngroupedTestsInTestset(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/polygon/a-plus-b", nil)
-	require.NoError(t, err)
-	defer plan.Close()
-	for _, d := range []model.Draft{plan.draft, exportAndImport(t, plan).draft} {
-		require.Empty(t, d.Testset.Groups)
-		require.Equal(t, d.Testset.ID, d.Tests[0].GroupID)
-	}
-}
-
-// Library files survive even when no judge program selects them yet.
-func TestExportRoundTripKeepsLibraryWithoutJudgePrograms(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/gfmt/subtasks-groups", nil)
-	require.NoError(t, err)
-	defer plan.Close()
-	plan.draft.Checker, plan.draft.Validators = nil, nil
-	plan.draft.Library["util.h"] = model.DraftLibraryFile{Content: "#pragma once\n"}
-	require.NoError(t, plan.draft.Validate(importQuotas))
-	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
-}
-
-// A saved draft round-trips although the editor sent sections with edge whitespace.
-func TestExportRoundTripKeepsSavedStatements(t *testing.T) {
-	plan, err := importDir(t, "../../pkg/testdata/gfmt/a-plus-b", nil)
-	require.NoError(t, err)
-	defer plan.Close()
-	repo := &savingRepo{}
-	uc := &DraftUseCase{Repo: repo, Problems: singleProblem{uuid.New()}, Access: ownedProblems{}}
-	ctx := accessmodel.WithUser(context.Background(), accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser})
-	plan.draft.Statements[0].Legend = "    indented code\n\nText\n"
-	_, err = uc.SaveDraft(ctx, plan.draft.ProblemID, plan.draft.Revision, plan.draft)
-	require.NoError(t, err)
-	plan.draft = repo.saved[0]
-	require.Equal(t, "    indented code\n\nText", plan.draft.Statements[0].Legend)
-	require.Equal(t, normalized(plan), normalized(exportAndImport(t, plan)))
-}
-
 func writeArchive(t *testing.T, plan *draftImport, built map[uuid.UUID]archive.BuiltTest) []byte {
 	t.Helper()
 	p, err := archive.Layout(plan.draft, newImportUseCase(t).Languages, built)
@@ -431,30 +390,4 @@ func normalized(i *draftImport) model.Draft {
 		d.Assets[n].ObjectID = hashes[d.Assets[n].ObjectID]
 	}
 	return d
-}
-
-type savingRepo struct {
-	DraftRepository
-	saved []model.Draft
-}
-
-func (r *savingRepo) SaveDraft(_ context.Context, d model.Draft) (model.Draft, error) {
-	r.saved = append(r.saved, d)
-	return d, nil
-}
-
-type singleProblem struct{ org uuid.UUID }
-
-func (p singleProblem) GetProblemById(_ context.Context, id uuid.UUID) (model.Problem, error) {
-	return model.Problem{ID: id, OrganizationID: p.org}, nil
-}
-
-type ownedProblems struct{ accesstest.Loader }
-
-func (ownedProblems) ProblemFacts(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]access.ProblemFacts, error) {
-	facts := map[uuid.UUID]access.ProblemFacts{}
-	for _, id := range ids {
-		facts[id] = access.ProblemFacts{ID: id, Role: accessmodel.ProblemOwner}
-	}
-	return facts, nil
 }

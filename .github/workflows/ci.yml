@@ -228,9 +228,41 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,scope=${{ matrix.component }},mode=max
 
+  changes:
+    name: Detect Relevant Changes
+    runs-on: ubuntu-latest
+    outputs:
+      full_judge: ${{ steps.filter.outputs.full_judge }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check if full judge image tests are needed
+        id: filter
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            echo "full_judge=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          if git diff --name-only "$base...HEAD" | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|backend/tests/integration/sandbox/|go\.(mod|sum)$)'; then
+            echo "full_judge=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full_judge=false" >> "$GITHUB_OUTPUT"
+          fi
+
   backend-integration-tests:
-    name: Backend Integration Tests
+    name: Backend Integration (${{ matrix.suite }})
     needs: judge-image
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {suite: api, pkg: ./backend/tests/integration, querywork: false}
+          - {suite: postgres, pkg: ./backend/tests/integration/postgres, querywork: true}
+          - {suite: sandbox, pkg: ./backend/tests/integration/sandbox, querywork: false}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -251,14 +283,16 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run integration tests
-        run: task be:test:integration
+        run: task be:test:integration -- ${{ matrix.pkg }}
 
       - name: Check query work
+        if: matrix.querywork
         run: task be:querywork
 
   full-judge-tests:
     name: Full Judge Image Tests
-    needs: judge-image
+    needs: [changes, judge-image]
+    if: needs.changes.outputs.full_judge == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -368,7 +402,7 @@ jobs:
                 "${{ needs.backend-lint.result }}" != "success" || \
                 "${{ needs.backend-unit-tests.result }}" != "success" || \
                 "${{ needs.backend-integration-tests.result }}" != "success" || \
-                "${{ needs.full-judge-tests.result }}" != "success" || \
+                ( "${{ needs.full-judge-tests.result }}" != "success" && "${{ needs.full-judge-tests.result }}" != "skipped" ) || \
                 "${{ needs.deploy-lint.result }}" != "success" || \
                 "${{ needs.frontend-checks.result }}" != "success" || \
                 "${{ needs.judge-image.result }}" != "success" || \

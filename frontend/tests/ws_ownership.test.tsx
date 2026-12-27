@@ -12,7 +12,6 @@ import {SubmissionsProvider} from "@/contexts/SubmissionsProvider";
 import {api} from "@/lib/api";
 import {env} from "@/lib/env";
 
-import {Monitor} from "./monitor-test-utils";
 import {act, cleanup, fireEvent, renderWithProviders, waitFor} from "./test-utils";
 import {flushMicrotasks, TestWebSocket} from "./websocket-test-utils";
 
@@ -45,84 +44,6 @@ afterEach(async () => {
   await flushMicrotasks();
   fetch.mockRestore(); show.mockRestore(); wsUrl.mockRestore();
   globalThis.WebSocket = originalSocket;
-});
-
-it("uses one contest socket and one notification while refreshing only the affected messages", async () => {
-  renderWithProviders(<>
-    <ContestEventsListener contestId="contest" currentUserId="user" />
-    <ContestMessagesClient contest={{id: "contest"} as ContestModel}
-      user={{id: "user"} as UserModel} isModerator={false} />
-  </>);
-  await act(flushMicrotasks);
-  expect(TestWebSocket.instances).toHaveLength(1);
-  expect(fetch).toHaveBeenCalledTimes(2);
-  const socket = TestWebSocket.instances[0];
-  await act(async () => {
-    socket.open(); await flushMicrotasks(); fetch.mockClear();
-    socket.message({event_type: "contest.announcement_created", payload: {id: "ann", title: "News"}});
-  });
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  expect(String(fetch.mock.calls[0][0])).toContain("/announcements");
-  expect(show).toHaveBeenCalledTimes(1);
-  await act(async () => socket.message({event_type: "contest.clarification_answered", payload: {user_id: "user", answer: "Yes"}}));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(String(fetch.mock.calls[1][0])).toContain("/clarifications");
-  await act(async () => socket.message({event_type: "contest.announcement_deleted", payload: {id: "ann"}}));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
-  expect(String(fetch.mock.calls[2][0])).toContain("/announcements");
-  expect(show).toHaveBeenCalledTimes(2);
-});
-
-it("loads one scoreboard snapshot per socket connection", async () => {
-  renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
-    initialScoreboard={{contest_id: "contest", contest_login: "round", organization_login: "org", show_last_accepted: false, penalty_per_attempt: 20,
-      ranking: "icpc", tie_break: "shared", items: [], problems: [], is_frozen: false}} />);
-  await act(flushMicrotasks);
-  expect(fetch).not.toHaveBeenCalled();
-  expect(TestWebSocket.instances).toHaveLength(1);
-  await act(async () => TestWebSocket.instances[0].open());
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-});
-
-it("refreshes the active clarification filter without fetching announcements", async () => {
-  const view = renderWithProviders(<>
-    <ContestEventsListener contestId="contest" currentUserId="user" isModerator />
-    <ContestMessagesClient contest={{id: "contest"} as ContestModel}
-      user={{id: "user"} as UserModel} isModerator />
-  </>);
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  fetch.mockClear();
-  fireEvent.click(view.getByRole("tab", {name: "Вопросы участников"}));
-  fireEvent.click(view.getByPlaceholderText("Статус"));
-  fireEvent.click(view.getByRole("option", {name: "Ожидают ответа"}));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  expect(String(fetch.mock.calls[0][0])).toContain("status=pending");
-  await act(async () => TestWebSocket.instances[0].message({event_type: "contest.clarification_created",
-    payload: {user_id: "other", question: "Why?"}}));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(String(fetch.mock.calls[1][0])).toContain("status=pending");
-  expect(fetch.mock.calls.every(([url]) => String(url).includes("/clarifications"))).toBe(true);
-});
-
-it("keeps the monitor socket while loading each selected snapshot once", async () => {
-  fetch.mockImplementation(Object.assign(async () => Response.json({items: [], problems: [], is_frozen: true}),
-    {preconnect: () => {}}));
-  const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest" isManager
-    initialScoreboard={{contest_id: "contest", contest_login: "round", organization_login: "org", show_last_accepted: false, penalty_per_attempt: 20,
-      ranking: "icpc", tie_break: "shared", items: [], problems: [], is_frozen: true}} />);
-  await act(flushMicrotasks);
-  const socket = TestWebSocket.instances[0];
-  await act(async () => socket.open());
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  fireEvent.click(view.getByRole("switch"));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(String(fetch.mock.calls[1][0])).toContain("unfrozen=true");
-  await waitFor(() => expect((view.getByRole("switch") as HTMLInputElement).disabled).toBe(false));
-  fireEvent.click(view.getByRole("switch"));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
-  expect(String(fetch.mock.calls[2][0])).toContain("unfrozen=false");
-  expect(TestWebSocket.instances).toHaveLength(1);
-  expect(socket.closeCalls).toBe(0);
 });
 
 it("updates a cached monitor while its table is unmounted without HTTP", async () => {

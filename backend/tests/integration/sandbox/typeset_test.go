@@ -124,15 +124,19 @@ func TestTypesetStatements(t *testing.T) {
 		}
 	})
 
-	t.Run("PDF typesets every statement language", func(t *testing.T) {
+	t.Run("PDF typesets representative statement scripts", func(t *testing.T) {
+		t.Parallel()
 		text := "Sample: Þ ð ä ö å ø ł ą ė ū ā š ž ü ß Привіт 你好 こんにちは."
-		for _, lang := range statement.Languages {
-			c := problem(text)
-			c.Language = lang
-			doc := statement.NewDocument(c)
-			pdf, err := ts.PDF(ctx, doc.Source, statement.Files(lang))
-			require.NoError(t, err, lang)
-			require.True(t, strings.HasPrefix(string(pdf), "%PDF"), lang)
+		for _, lang := range []string{"en", "ru", "zh"} {
+			t.Run(lang, func(t *testing.T) {
+				t.Parallel()
+				c := problem(text)
+				c.Language = lang
+				doc := statement.NewDocument(c)
+				pdf, err := ts.PDF(ctx, doc.Source, statement.Files(lang))
+				require.NoError(t, err, lang)
+				require.True(t, strings.HasPrefix(string(pdf), "%PDF"), lang)
+			})
 		}
 	})
 

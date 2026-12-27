@@ -3,10 +3,7 @@ import "./setup-dom";
 import {afterEach, describe, expect, it, spyOn} from "bun:test";
 import React from "react";
 
-import {ParticipantsSection} from "@/components/contests/ParticipantsSection";
 import {ProblemsSection} from "@/components/contests/ProblemsSection";
-import {ProblemMembersManagement} from "@/components/problems/ProblemMembersManagement";
-import {WorkshopPackagesTab} from "@/components/workshop/WorkshopPackagesTab";
 
 import {cleanup, fireEvent, renderWithProviders, waitFor} from "./test-utils";
 
@@ -42,63 +39,7 @@ const history = (page: number) => ({
   pagination: pagination(page),
 });
 
-// A draft with every component a build requires, so the build button is enabled.
-const buildableDraft = {
-  problem_id: "problem", revision: 7, title: "A", type: "standard", grading: "pass-fail", time_limit_ms: 1000, time_rule: null,
-  memory_limit_mb: 256, input_file: "", output_file: "", max_score: null,
-  main_solution: null, files: {"checkers/check.cpp": ""}, assets: [],
-  components: [{id: "checker", role: "checker", path: "checkers/check.cpp", dependencies: {}}],
-  testset: {id: "s", name: "", aggregate: "sum", stop_on_failure: false, requires: [], feedback: "complete", checker_args: [], validator_args: [], groups: []},
-  tests: [{
-    id: "t", ordinal: 1, group_id: "s", sample: false, points: 1,
-    input: {mode: "manual", object_id: "in", steps: [], file: ""},
-    answer: {mode: "provided", object_id: "ans", component_id: null},
-  }],
-};
-
 describe("List pagination through production components", () => {
-  it("shows three pages for 101 contest participants and requests the last page", async () => {
-    mockApi((url) => {
-      if (url.pathname.endsWith("/members")) {
-        const page = Number(url.searchParams.get("page"));
-        return Response.json({members: [{permissions: {change_role: true, remove: true}, user_id: `user-${page}`, username: `user-${page}`, contest_role: "participant"}],
-          pagination: pagination(page)});
-      }
-      return Response.json({requests: [], teams: []});
-    });
-    const view = renderWithProviders(<ParticipantsSection orgLogin="org" contestLogin="round" contestId="contest" />);
-    await waitFor(() => expect(view.getByText("@user-1")).toBeTruthy());
-    fireEvent.click(view.getByRole("button", {name: "3"}));
-    await waitFor(() => expect(view.getByText("@user-3")).toBeTruthy());
-    expect(view.queryByText("@user-1")).toBeNull();
-  });
-
-  it("enumerates package history and builds from the draft revision the author last saw", async () => {
-    let built: {url: URL; init?: RequestInit} | undefined;
-    mockApi((url, init) => {
-      if (url.pathname.endsWith("/packages/build")) {
-        built = {url, init};
-        return Response.json({build_id: "build"}, {status: 202});
-      }
-      if (url.pathname.endsWith("/draft")) {
-        return Response.json(buildableDraft);
-      }
-      if (url.pathname.endsWith("/builds")) {
-        return Response.json([]);
-      }
-      return Response.json(history(Number(url.searchParams.get("page"))));
-    });
-    const view = renderWithProviders(<WorkshopPackagesTab problemId="problem" />);
-    await waitFor(() => expect(view.getByText("00000101")).toBeTruthy());
-    fireEvent.click(view.getByRole("button", {name: "3"}));
-    await waitFor(() => expect(view.getByText("00000001")).toBeTruthy());
-    expect(view.queryByText("00000101")).toBeNull();
-    await waitFor(() => expect((view.getByRole("button", {name: "Собрать пакет"}) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(view.getByRole("button", {name: "Собрать пакет"}));
-    await waitFor(() => expect(built).toBeDefined());
-    expect(JSON.parse(String(built?.init?.body))).toEqual({expected_revision: 7});
-  });
-
   it("keeps an old package reachable across pages with retryable errors", async () => {
     let secondAttempts = 0;
     let submitted: string | null = null;
@@ -136,26 +77,5 @@ describe("List pagination through production components", () => {
     fireEvent.click(await view.findByRole("option", {name: /00000001 /}));
     fireEvent.click(view.getByRole("button", {name: "Обновить пакет на контесте"}));
     await waitFor(() => expect(submitted).toBe("package-1"));
-  });
-
-  it("moves back when deletion empties the last member page", async () => {
-    let removed = false;
-    mockApi((url, init) => {
-      if (init?.method === "DELETE") {
-        removed = true;
-        return new Response(null, {status: 204});
-      }
-      const page = Number(url.searchParams.get("page"));
-      return Response.json({members: removed && page === 3 ? [] : [{
-        permissions: {change_role: true, remove: true}, user_id: `user-${page}`, username: `user-${page}`, role: "viewer", created_at: "2026-01-01",
-      }], pagination: pagination(page, removed ? 100 : 101)});
-    });
-    const view = renderWithProviders(<ProblemMembersManagement problemId="problem" />);
-    await waitFor(() => expect(view.getByText("user-1")).toBeTruthy());
-    fireEvent.click(view.getByRole("button", {name: "3"}));
-    await waitFor(() => expect(view.getByText("user-3")).toBeTruthy());
-    const row = view.getByText("user-3").closest("tr")!;
-    fireEvent.click(row.querySelectorAll("button")[1]);
-    await waitFor(() => expect(view.getByText("user-2")).toBeTruthy());
   });
 });

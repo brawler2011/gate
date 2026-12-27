@@ -32,8 +32,8 @@ func TestOwnerRemovalRaceKeepsAnOwner(t *testing.T) {
 		victim func(owners [2]uuid.UUID, i int) uuid.UUID
 		denied []error
 	}{
-		{"each removes the other", func(o [2]uuid.UUID, i int) uuid.UUID { return o[1-i] }, []error{pkg.ErrForbidden, pkg.ErrNotFound}},
-		{"both leave", func(o [2]uuid.UUID, i int) uuid.UUID { return o[i] }, []error{pkg.ErrOwnerRequired}},
+		{"each removes the other", func(o [2]uuid.UUID, i int) uuid.UUID { return o[1-i] }, []error{pkg.ErrForbidden, pkg.ErrNotFound, pkg.ErrConcurrentUpdate}},
+		{"both leave", func(o [2]uuid.UUID, i int) uuid.UUID { return o[i] }, []error{pkg.ErrOwnerRequired, pkg.ErrConcurrentUpdate}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for range 10 {

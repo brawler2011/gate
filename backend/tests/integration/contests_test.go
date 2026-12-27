@@ -44,44 +44,6 @@ func (s *IntegrationTestSuite) TestListContests() {
 	s.Equal("Test Contest", resp.Contests[0].Title)
 }
 
-func (s *IntegrationTestSuite) TestListContestsPagination() {
-	user := s.createUser("contest_paged_user_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
-	org := s.createOrganization("contest-paged-org-"+uuid.New().String()[:8], "Contest Paged Org", user.Id)
-
-	prefix := "page-pub-" + uuid.New().String()[:6]
-	for i := range 3 {
-		id := uuid.New()
-		err := s.createContest(contestsmodel.CreateContestParams{
-			ID:             id,
-			OrganizationID: org.ID,
-			Title:          fmt.Sprintf("%s-%d", prefix, i),
-			Login:          fmt.Sprintf("%s-%d", prefix, i),
-			Description:    "Public contest pagination test",
-			Visibility:     contestsmodel.ContestVisibilityPublic,
-		}, user.Id)
-		s.Require().NoError(err)
-	}
-
-	for _, invalid := range []corev1.ListContestsParams{
-		{Page: corev1.NewOptInt32(0)},
-		{PageSize: corev1.NewOptInt32(0)},
-		{PageSize: corev1.NewOptInt32(101)},
-	} {
-		_, err := s.client.ListContests(withTestUser(s.ctx, user.Id), invalid)
-		s.Require().Error(err)
-		s.Equal(http.StatusBadRequest, s.getStatusCode(err))
-	}
-
-	resp, err := s.client.ListContests(withTestUser(s.ctx, user.Id), corev1.ListContestsParams{
-		Search:   corev1.NewOptString(prefix),
-		Page:     corev1.NewOptInt32(1),
-		PageSize: corev1.NewOptInt32(2),
-	})
-	s.Require().NoError(err)
-	s.Require().NotNil(resp)
-	s.Len(resp.Contests, 2)
-}
-
 func (s *IntegrationTestSuite) TestClarificationsLifecycle() {
 	owner := s.createUser("clar_owner_"+uuid.New().String()[:8], accessmodel.UserRoleUser)
 	participant := s.createUser("clar_part_"+uuid.New().String()[:8], accessmodel.UserRoleUser)

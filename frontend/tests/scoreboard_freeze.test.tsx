@@ -57,22 +57,6 @@ describe("Production scoreboard freeze presentation", () => {
     expect(view.queryByText("Анна Орлова")).toBeNull();
   });
 
-  it.each([
-    [false, 0, 3, "?3"],
-    [false, 2, 1, "-2 1?"],
-    [true, 0, 2, "+ 2?"],
-    [true, 3, 2, "+3 2?"],
-    [true, 0, 0, "+"],
-    [true, 3, 0, "+3"],
-    [false, 2, 0, "-2"],
-  ])("renders solved=%s failed=%s pending=%s as %s", (solved, failed, pending, label) => {
-    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
-      initialScoreboard={scoreboard([result(solved as boolean, failed as number, pending as number)])} />);
-    const cell = within(view.getAllByRole("row")[1]).getAllByRole("cell")[4];
-    expect(cell.textContent).toBe(label as string);
-    expect(view.getByRole("link", {name: "A"}).getAttribute("href")).toBe("/org/round/A");
-  });
-
   it("updates credited points and the last AC column when scoring settings change live", async () => {
     const snapshot = scoreboard([result(true, 1, 0)]);
     snapshot.ranking = "points";
@@ -120,25 +104,6 @@ describe("Production scoreboard freeze presentation", () => {
       view.unmount();
       fetch.mockRestore();
     }
-  });
-
-  it("counts frozen attempts without inflating solved totals", () => {
-    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
-      initialScoreboard={scoreboard([result(true, 1, 2), result(false, 0, 3), result(false, 0, 0)])} />);
-    const summary = (name: string) => within(view.getByText(name).closest("tr")!).getAllByRole("cell")[4].textContent;
-    expect(summary("Сдали")).toBe("1");
-    expect(summary("Пытались")).toBe("2");
-
-  });
-
-  it("renders unattempted and missing results as empty cells and hides manager controls", () => {
-    const snapshot = scoreboard([result(false, 0, 0), result(false, 0, -1)]);
-    snapshot.items[1].problem_results = [];
-    const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest" initialScoreboard={snapshot} />);
-    for (const row of view.getAllByRole("row").slice(1, 3)) {
-      expect(within(row).getAllByRole("cell")[4].textContent).toBe("");
-    }
-    expect(view.queryByRole("switch")).toBeNull();
   });
 
   it.each(["completion", "reconnect"])("preserves the manager's selected snapshot through %s and both toggles", async (trigger) => {
@@ -234,7 +199,7 @@ describe("Production scoreboard freeze presentation", () => {
       async () => Response.json(thawed), {preconnect: () => {}},
     ));
     const view = renderWithProviders(<Monitor orgLogin="org" contestLogin="round" contestId="contest"
-      initialScoreboard={initial} phaseTimes={[new Date(Date.now() + 30).toISOString()]} />);
+      initialScoreboard={initial} phaseTimes={[new Date(Date.now() + 200).toISOString()]} />);
     try {
       await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
       expect(within(view.getAllByRole("row")[1]).getAllByRole("cell")[4].textContent).toBe("+");

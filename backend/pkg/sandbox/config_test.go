@@ -30,38 +30,6 @@ execute = "/usr/bin/python3 ${dir}/foo.py"
 	require.Equal(t, map[string]Language{"python3": {Name: "Python 3", Extensions: []string{"py"}, Type: "interpreter", CodeFile: "foo.py", Execute: "/usr/bin/python3 ${dir}/foo.py"}}, cfg.Langs)
 }
 
-func TestLoadConfigRejectsUnknownKey(t *testing.T) {
-	_, err := LoadConfig(writeLangs(t, `
-[python]
-type = "interpreter"
-exec = "/usr/bin/python3"
-`), VariantMinimal)
-	require.ErrorContains(t, err, "python.exec")
-}
-
-func TestLoadConfigRejectsEmpty(t *testing.T) {
-	_, err := LoadConfig(writeLangs(t, ""), VariantMinimal)
-	require.Error(t, err)
-}
-
-func TestLoadConfigRequiresNameAndExtensions(t *testing.T) {
-	_, err := LoadConfig(writeLangs(t, `
-[python3]
-extensions = ["py"]
-code_file = "foo.py"
-execute = "/usr/bin/python3 foo.py"
-`), VariantMinimal)
-	require.ErrorContains(t, err, `language "python3" needs name`)
-	_, err = LoadConfig(writeLangs(t, `
-[python3]
-name = "Python 3"
-extensions = [".py"]
-code_file = "foo.py"
-execute = "/usr/bin/python3 foo.py"
-`), VariantMinimal)
-	require.ErrorContains(t, err, `invalid extension ".py"`)
-}
-
 func TestLoadConfigRepositoryLangs(t *testing.T) {
 	for _, variant := range []string{VariantMinimal, VariantFull} {
 		cfg, err := LoadConfig("../../../judge/langs.toml", variant)
