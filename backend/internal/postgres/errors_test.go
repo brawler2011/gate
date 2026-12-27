@@ -3,6 +3,8 @@ package postgres
 import (
 	"errors"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -44,18 +46,32 @@ func TestRetryable(t *testing.T) {
 	require.NotErrorIs(t, retryable(errors.New("x")), pkg.ErrConcurrentUpdate)
 }
 
-func TestConstraintErrorsNameSchemaConstraints(t *testing.T) {
-	schema, err := os.ReadFile("../../migrations/20261112000000_init.sql")
+func readAllMigrations(t *testing.T) string {
+	t.Helper()
+	paths, err := filepath.Glob("../../migrations/*.sql")
 	require.NoError(t, err)
+	require.NotEmpty(t, paths)
+	sort.Strings(paths)
+	var b strings.Builder
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		require.NoError(t, err)
+		b.Write(data)
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+func TestConstraintErrorsNameSchemaConstraints(t *testing.T) {
+	schema := readAllMigrations(t)
 	for name := range constraintErrors {
-		require.Contains(t, string(schema), name+" ", "constraint %s is not in the schema", name)
+		require.Contains(t, schema, name+" ", "constraint %s is not in the schema", name)
 	}
 }
 
 func TestForeignKeysSpecifyOnDelete(t *testing.T) {
-	schema, err := os.ReadFile("../../migrations/20261112000000_init.sql")
-	require.NoError(t, err)
-	for line := range strings.SplitSeq(string(schema), "\n") {
+	schema := readAllMigrations(t)
+	for line := range strings.SplitSeq(schema, "\n") {
 		if strings.Contains(line, "FOREIGN KEY") {
 			require.Contains(t, line, "ON DELETE", "foreign key without explicit ON DELETE defaults to NO ACTION (SQLSTATE 23503 instead of 23001): %s", strings.TrimSpace(line))
 		}

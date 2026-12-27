@@ -58,7 +58,7 @@ tasks:
       - air -c .air.toml
 
   be:migrate:
-    desc: Apply the schema, resetting local data if it changed
+    desc: Apply pending database migrations
     deps: [gen]
     cmds:
       - go run ./backend -config=deploy/local/config.yaml -env=deploy/local/.env -migrate

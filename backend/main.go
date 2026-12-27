@@ -20,7 +20,7 @@ func main() {
 	flag.StringVar(&configFile, "config", "", "path to the YAML config file")
 	flag.StringVar(&envFile, "env", "", "path to an environment file with secrets for local runs")
 	flag.StringVar(&modeName, "mode", string(config.ModeAll), "what to run: all, api (HTTP and WebSocket) or worker (judging, problem builds, booklets)")
-	flag.BoolVar(&migrate, "migrate", false, "apply the schema, resetting all data if it changed, and exit")
+	flag.BoolVar(&migrate, "migrate", false, "apply pending database migrations and exit")
 	flag.StringVar(&judgeArgsFile, "judge-args", "", "write the go-judge flags the config implies to this file and exit")
 	flag.StringVar(&healthcheckURL, "healthcheck", "", "probe the given HTTP health URL and exit 0 on 2xx")
 	flag.Parse()

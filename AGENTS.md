@@ -28,9 +28,9 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 - Frontend: React Router for routing, TanStack Query for server state, Mantine
   for UI. Call the backend through `api` (and `unwrap` when needed) from
   `@/lib/api`; browsers use same-origin `/api` and `/ws`.
-- Database schema lives only in `backend/migrations/20261112000000_init.sql`.
-  Edit it in place; do not add migrations. Changing it wipes all data on the next
-  deploy (see `backend/migrations/README.md`).
+- Database migrations use incremental Goose SQL files in `backend/migrations/`
+  (`YYYYMMDDHHMMSS_<description>.sql`). Never edit applied migrations in place;
+  add a new non-destructive migration instead (see `backend/migrations/README.md`).
 - No env var overrides or fallback values in code. Local settings go in
   `deploy/local/.env`; list new variables in `deploy/local/.env.example`.
 - Generated code: edit the source and run the generator (`task gen` or the
