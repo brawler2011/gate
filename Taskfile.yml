@@ -186,7 +186,7 @@ tasks:
         JUDGE_IMAGE=lint TYPESET_IMAGE=lint
         docker compose -f deploy/local/compose.yaml config -q
       - >-
-        IMAGE_TAG=lint POSTGRES_PASSWORD=lint VALKEY_PASSWORD=lint POSTGRES_DSN=lint
+        IMAGE_TAG=lint DOMAIN=lint.example POSTGRES_PASSWORD=lint VALKEY_PASSWORD=lint POSTGRES_DSN=lint
         S3_ACCESS_KEY=lint S3_SECRET_KEY=lint RESEND_API_KEY=lint
         OPS_BASIC_AUTH_HASH=lint BESZEL_AGENT_KEY=lint
         docker compose -f deploy/prod/compose.yaml config -q

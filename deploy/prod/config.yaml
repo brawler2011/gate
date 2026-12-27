@@ -16,8 +16,8 @@ storage:
   s3_endpoint: http://seaweedfs:8333
 email:
   provider: resend
-  from: Gate <no-reply@mail.steins.ru>
-  app_base_url: https://steins.ru
+  from: ${EMAIL_FROM}
+  app_base_url: https://${DOMAIN}
 judge:
   # The VPS is a shared vCPU (deploy/strict-judging.md).
   mode: dirty

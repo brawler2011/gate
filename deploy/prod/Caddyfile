@@ -1,4 +1,4 @@
-steins.ru {
+{$DOMAIN} {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options "nosniff"
@@ -9,7 +9,7 @@ steins.ru {
 	reverse_proxy backend:8080
 }
 
-metrics.steins.ru {
+metrics.{$DOMAIN} {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options "nosniff"
@@ -20,7 +20,7 @@ metrics.steins.ru {
 	reverse_proxy beszel:8090
 }
 
-logs.steins.ru {
+logs.{$DOMAIN} {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options "nosniff"

@@ -19,6 +19,7 @@ services:
     mem_limit: 256m
     logging: *default-logging
     environment:
+      DOMAIN: ${DOMAIN:?}
       OPS_BASIC_AUTH_HASH: ${OPS_BASIC_AUTH_HASH:?}
     networks:
       proxy:
@@ -46,7 +47,7 @@ services:
     logging: *default-logging
     networks: [proxy]
     environment:
-      APP_URL: https://metrics.steins.ru
+      APP_URL: https://metrics.${DOMAIN:?}
     volumes:
       - beszel-data:/beszel_data
       - beszel-socket:/beszel_socket
