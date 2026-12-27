@@ -190,7 +190,7 @@ func (s *IntegrationTestSuite) initApp() {
 	notificationsUC := notifications.NewNotificationsUseCase(notificationsRepo, s.usersRepo, emailService)
 	contestsUC.SetNotificationsUC(notificationsUC)
 
-	organizationsUC := organizations.NewOrganizationsUseCase(s.organizationsRepo, s.usersRepo, loader, pgstore.NewOrganizationTransactions(s.dbPool), notificationsUC)
+	organizationsUC := organizations.NewOrganizationsUseCase(s.organizationsRepo, loader, pgstore.NewOrganizationTransactions(s.dbPool), notificationsUC)
 	teamsUC := organizations.NewTeamsUseCase(s.teamsRepo, loader, pgstore.NewTeamTransactions(s.dbPool))
 	invitationsUC := invitations.NewUseCase(pgstore.NewInvitationsRepo(s.dbPool), loader, pgstore.NewInvitationTransactions(s.dbPool), notificationsUC)
 	blogsUC := blogs.NewBlogsUseCase(pgstore.NewBlogTransactions(s.dbPool), nil, "")
@@ -215,7 +215,6 @@ func (s *IntegrationTestSuite) initApp() {
 		Teams:             teamsUC,
 		Invitations:       invitationsUC,
 		Contests:          contestsUC,
-		Access:            loader,
 		ContestDetails:    contestDetails,
 		Booklets:          &contests.Booklets{Store: s.booklets, Files: objectStore, Bucket: bucket, Access: loader},
 		Drafts:            draftsUC,

@@ -7,7 +7,6 @@ import (
 
 	"github.com/brawler2011/gate/backend/internal/access"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
-	"github.com/brawler2011/gate/backend/pkg"
 )
 
 // Loader returns the caller from the context unless Users overrides it; Roles grants per resource and actor.
@@ -35,17 +34,14 @@ func (l *Loader) Grant(resource, actor uuid.UUID, role string) {
 }
 
 func (l Loader) Actor(ctx context.Context) (m.User, error) {
-	id := m.UserFromContext(ctx).Id
+	actor := m.UserFromContext(ctx)
 	if l.Err != nil {
 		return m.User{}, l.Err
 	}
-	if u, ok := l.Users[id]; ok {
+	if u, ok := l.Users[actor.Id]; ok {
 		return u, nil
 	}
-	if u := m.UserFromContext(ctx); u.Id == id {
-		return u, nil
-	}
-	return m.User{}, pkg.ErrNotFound
+	return actor, nil
 }
 
 func facts[F any](l Loader, all map[uuid.UUID]F, actor uuid.UUID, ids []uuid.UUID, role func(*F, string)) (map[uuid.UUID]F, error) {

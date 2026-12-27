@@ -151,29 +151,6 @@ type RejudgeFilter struct {
 	UserID       *uuid.UUID
 }
 
-type SubmissionListItem struct {
-	ID                uuid.UUID    `json:"id"`
-	UserID            uuid.UUID    `json:"user_id"`
-	Username          string       `json:"username"`
-	State             State        `json:"state"`
-	Score             points.Value `json:"score"`
-	Penalty           int32        `json:"penalty"`
-	TimeStat          int32        `json:"time_stat"`
-	MemoryStat        int32        `json:"memory_stat"`
-	Language          string       `json:"language"`
-	FailedTest        *int32       `json:"failed_test,omitempty"`
-	BanReason         *string      `json:"ban_reason,omitempty"`
-	ProblemID         uuid.UUID    `json:"problem_id"`
-	ProblemTitle      string       `json:"problem_title"`
-	Position          int32        `json:"position"`
-	ContestID         uuid.UUID    `json:"contest_id"`
-	ContestLogin      string       `json:"contest_login"`
-	ContestTitle      string       `json:"contest_title"`
-	OrganizationLogin string       `json:"organization_login"`
-	UpdatedAt         string       `json:"updated_at"`
-	CreatedAt         string       `json:"created_at"`
-}
-
 type Submission struct {
 	Revision     int64                  `json:"revision"`
 	ResultHidden bool                   `json:"-"`

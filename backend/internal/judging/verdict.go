@@ -44,7 +44,6 @@ type TestResult struct {
 	Time          int64 // nanoseconds
 	Memory        int64 // bytes
 	Message       string
-	Error         string
 	Input         string
 	Output        string
 	Answer        string

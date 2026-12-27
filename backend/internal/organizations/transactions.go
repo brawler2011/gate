@@ -15,7 +15,6 @@ import (
 
 type TeamTxStore interface {
 	access.Loader
-	GetTeamByID(context.Context, uuid.UUID) (*organizationsmodel.Team, error)
 	GetTeamMember(context.Context, uuid.UUID, uuid.UUID) (*organizationsmodel.TeamMember, error)
 	GetMember(context.Context, uuid.UUID, uuid.UUID) (*organizationsmodel.OrganizationMember, error)
 	UpdateTeam(context.Context, uuid.UUID, *organizationsmodel.UpdateTeamInput) error

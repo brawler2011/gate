@@ -46,7 +46,7 @@ func TestBatchAccounts(t *testing.T) {
 	classroom := m.WithUser(ctx, teacher)
 	users := postgres.NewUsersRepo(pool)
 	access := postgres.NewAccess(pool)
-	orgs := organizations.NewOrganizationsUseCase(postgres.NewOrganizationsRepo(pool), users, access, postgres.NewOrganizationTransactions(pool), nil)
+	orgs := organizations.NewOrganizationsUseCase(postgres.NewOrganizationsRepo(pool), access, postgres.NewOrganizationTransactions(pool), nil)
 	tx := postgres.NewIdentityTransactions(pool)
 	mail := &unavailableMail{}
 	auth := identity.NewAuthUseCase(users, postgres.NewAuthRepo(pool), tx, mail, nil)

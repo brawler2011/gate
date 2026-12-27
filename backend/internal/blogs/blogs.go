@@ -215,11 +215,7 @@ func (uc *BlogsUseCase) withinAdmin(ctx context.Context, fn func(TxStore, access
 		if !actor.IsAdmin() {
 			return pkg.ErrForbidden
 		}
-		user, err := store.GetUserById(ctx, actor.Id)
-		if err != nil {
-			return err
-		}
-		return fn(store, user)
+		return fn(store, actor)
 	})
 }
 func (uc *BlogsUseCase) deleteImage(ctx context.Context, key string) {

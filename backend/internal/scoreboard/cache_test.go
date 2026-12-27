@@ -271,7 +271,7 @@ func TestSnapshotInvalidationDuringBuildDoesNotCacheStaleResult(t *testing.T) {
 		},
 	})
 	store.mu.Unlock()
-	svc.InvalidateContest(contest.ID)
+	svc.InvalidateTarget("scoreboard_data:" + contest.ID.String())
 	close(release)
 
 	require.NoError(t, <-done)

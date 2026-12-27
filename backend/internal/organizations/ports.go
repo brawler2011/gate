@@ -6,7 +6,6 @@ import (
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 )
@@ -19,10 +18,6 @@ type OrganizationsRepo interface {
 	GetOrganizationByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.Organization, error)
 	GetOrganizationByLogin(ctx context.Context, login string) (*organizationsmodel.Organization, error)
 	ListOrganizations(ctx context.Context, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error)
-
-	GetMember(ctx context.Context, orgID, userID uuid.UUID) (*organizationsmodel.OrganizationMember, error)
-	ListMembers(ctx context.Context, orgID uuid.UUID) ([]organizationsmodel.OrganizationMember, error)
-	ResolveUserOrganizationID(ctx context.Context, userID uuid.UUID, requestedOrgID *uuid.UUID) (uuid.UUID, bool, error)
 
 	ListMembersPage(ctx context.Context, orgID uuid.UUID, request paging.Request) ([]organizationsmodel.OrganizationMember, int32, error)
 
@@ -38,10 +33,5 @@ type TeamsRepo interface {
 
 	ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter, userID uuid.UUID) ([]organizationsmodel.Team, int32, error)
 
-	GetTeamMember(ctx context.Context, teamID, userID uuid.UUID) (*organizationsmodel.TeamMember, error)
 	ListTeamMembers(ctx context.Context, teamID uuid.UUID, request paging.Request) ([]organizationsmodel.TeamMember, int32, error)
-}
-
-type UsersRepo interface {
-	GetUserById(ctx context.Context, id uuid.UUID) (accessmodel.User, error)
 }

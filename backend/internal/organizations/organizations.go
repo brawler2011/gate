@@ -23,7 +23,6 @@ import (
 
 type OrganizationsUseCase struct {
 	repo            OrganizationsRepo
-	usersRepo       UsersRepo
 	access          access.Loader
 	transactor      OrganizationTransactions
 	notificationsUC NotificationsUC
@@ -31,14 +30,12 @@ type OrganizationsUseCase struct {
 
 func NewOrganizationsUseCase(
 	repo OrganizationsRepo,
-	usersRepo UsersRepo,
 	loader access.Loader,
 	transactor OrganizationTransactions,
 	notificationsUC NotificationsUC,
 ) *OrganizationsUseCase {
 	return &OrganizationsUseCase{
 		repo:            repo,
-		usersRepo:       usersRepo,
 		access:          loader,
 		transactor:      transactor,
 		notificationsUC: notificationsUC,

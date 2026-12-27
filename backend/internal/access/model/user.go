@@ -66,10 +66,6 @@ func (u User) IsGuest() bool {
 	return u.Role == UserRoleGuest
 }
 
-func (u User) IsUser() bool {
-	return u.Role == UserRoleUser
-}
-
 func (u User) IsAdmin() bool {
 	return u.Role == UserRoleAdmin
 }

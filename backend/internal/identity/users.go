@@ -2,7 +2,6 @@ package identity
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"time"
@@ -270,31 +269,17 @@ func (u *UsersUseCase) AdminChangeEmail(ctx context.Context, username, newEmail 
 		})
 	}
 
-	token, tokenHash, err := generateSecureToken()
-	if err != nil {
-		return pkg.Wrap(pkg.ErrInternal, err, "failed to generate token")
-	}
-
-	payloadBytes, err := json.Marshal(emailChangePayload{NewEmail: newEmail})
-	if err != nil {
-		return pkg.Wrap(pkg.ErrInternal, err, "failed to marshal payload")
-	}
-
-	err = u.replaceAdminAuthToken(ctx, identitymodel.CreateAuthTokenParams{
-		ID:        uuid.New(),
-		UserID:    user.Id,
-		TokenType: identitymodel.AuthTokenTypeEmailChange,
-		TokenHash: tokenHash,
-		Payload:   payloadBytes,
-		ExpiresAt: time.Now().Add(emailChangeTokenTTL),
+	var token string
+	err = withinAccount(ctx, u.txManager, user.Id, true, func(store IdentityTxStore) error {
+		var err error
+		token, err = createEmailChangeToken(ctx, store, user.Id, newEmail)
+		return err
 	})
 	if err != nil {
 		return err
 	}
 
-	if err := u.emailService.SendEmailChangeVerification(ctx, newEmail, user.Username, token); err != nil {
-		slog.ErrorContext(ctx, "failed to send email change verification", "error", err, "user_id", user.Id)
-	}
+	sendChangeVerification(ctx, u.emailService, user, newEmail, token)
 
 	if user.Email != nil && *user.Email != "" {
 		if err := u.emailService.SendEmailChangeAlert(ctx, *user.Email, user.Username, newEmail); err != nil {

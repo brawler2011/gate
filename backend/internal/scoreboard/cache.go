@@ -159,11 +159,6 @@ func (s *Service) SetCacheReady(ready bool) {
 	s.cache.setReady(ready)
 }
 
-// InvalidateContest drops all cached scoreboard variants for a contest.
-func (s *Service) InvalidateContest(contestID uuid.UUID) {
-	s.cache.invalidateContest(contestID)
-}
-
 // InvalidateTarget processes a Postgres gate_access notification target.
 func (s *Service) InvalidateTarget(target string) {
 	s.cache.invalidateTarget(target)

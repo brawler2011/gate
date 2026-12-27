@@ -73,7 +73,7 @@ func TestRegistrationUsesCurrentOrganizationState(t *testing.T) {
 			user := accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleUser}
 			store := &registrationStore{org: organizationsmodel.Organization{ID: id, JoinPolicy: tc.policy}, member: tc.member}
 			reader := registrationReader{org: organizationsmodel.Organization{ID: id, Login: "org", JoinPolicy: accessmodel.JoinOpen}}
-			uc := NewOrganizationsUseCase(reader, nil, nil, registrationTransactions{store}, nil)
+			uc := NewOrganizationsUseCase(reader, nil, registrationTransactions{store}, nil)
 			_, joined, err := uc.CreateJoinRequest(accessmodel.WithUser(context.Background(), user), "org", nil)
 			if tc.joined {
 				require.NoError(t, err)
