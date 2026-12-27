@@ -2,15 +2,12 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -45,9 +42,6 @@ func (r *AnnouncementsRepo) CreateAnnouncement(ctx context.Context, authorID uui
 func (r *AnnouncementsRepo) GetAnnouncementByID(ctx context.Context, id uuid.UUID) (*contestsmodel.ContestAnnouncement, error) {
 	row, err := r.queries.GetContestAnnouncementByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("get contest announcement by id", err)
 	}
 

@@ -2,15 +2,12 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,9 +40,6 @@ func (r *ClarificationsRepo) CreateClarification(ctx context.Context, userID uui
 func (r *ClarificationsRepo) GetClarificationByID(ctx context.Context, id uuid.UUID) (*contestsmodel.ContestClarification, error) {
 	row, err := r.queries.GetContestClarificationByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("get contest clarification by id", err)
 	}
 
@@ -189,9 +183,6 @@ func (r *ClarificationsRepo) AnswerClarification(ctx context.Context, id, contes
 		ContestID:  contestID,
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("answer contest clarification", err)
 	}
 

@@ -44,17 +44,8 @@ func (r *OrganizationsRepo) CreateOrganization(ctx context.Context, input *organ
 		return nil, dbError("create organization", err)
 	}
 
-	return &organizationsmodel.Organization{
-		ID:          org.ID,
-		Login:       org.Login,
-		Name:        org.Name,
-		Description: org.Description,
-		AvatarURL:   org.AvatarUrl,
-		JoinPolicy:  accessmodel.JoinPolicy(org.JoinPolicy),
-		TimeZone:    org.TimeZone,
-		CreatedAt:   org.CreatedAt,
-		UpdatedAt:   org.UpdatedAt,
-	}, nil
+	mapped := mapOrganization(org)
+	return &mapped, nil
 }
 
 func (r *OrganizationsRepo) GetOrganizationByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.Organization, error) {
@@ -66,17 +57,8 @@ func (r *OrganizationsRepo) GetOrganizationByID(ctx context.Context, id uuid.UUI
 		return nil, dbError("get organization by ID", err)
 	}
 
-	return &organizationsmodel.Organization{
-		ID:          org.ID,
-		Login:       org.Login,
-		Name:        org.Name,
-		Description: org.Description,
-		AvatarURL:   org.AvatarUrl,
-		JoinPolicy:  accessmodel.JoinPolicy(org.JoinPolicy),
-		TimeZone:    org.TimeZone,
-		CreatedAt:   org.CreatedAt,
-		UpdatedAt:   org.UpdatedAt,
-	}, nil
+	mapped := mapOrganization(org)
+	return &mapped, nil
 }
 
 func (r *OrganizationsRepo) GetOrganizationByLogin(ctx context.Context, login string) (*organizationsmodel.Organization, error) {
@@ -88,7 +70,37 @@ func (r *OrganizationsRepo) GetOrganizationByLogin(ctx context.Context, login st
 		return nil, dbError("get organization by login", err)
 	}
 
-	return &organizationsmodel.Organization{
+	mapped := mapOrganization(org)
+	return &mapped, nil
+}
+
+func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error) {
+	var orgID *uuid.UUID
+	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
+		if !k.OrganizationsRead {
+			return nil, 0, pkg.ErrForbidden
+		}
+		orgID = &k.OrganizationID
+	}
+	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: orgID,
+		Column1: filter.Search,
+		Limit:   filter.PageSize,
+		Offset:  Offset(filter.Page, filter.PageSize),
+	})
+	if err != nil {
+		return nil, 0, dbError("list organizations", err)
+	}
+
+	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: orgID, Column1: filter.Search})
+	if err != nil {
+		return nil, 0, dbError("count organizations", err)
+	}
+
+	return mapOrganizations(orgs), safeInt32(count), nil
+}
+
+func mapOrganization(org sqlc.Organization) organizationsmodel.Organization {
+	return organizationsmodel.Organization{
 		ID:          org.ID,
 		Login:       org.Login,
 		Name:        org.Name,
@@ -98,75 +110,27 @@ func (r *OrganizationsRepo) GetOrganizationByLogin(ctx context.Context, login st
 		TimeZone:    org.TimeZone,
 		CreatedAt:   org.CreatedAt,
 		UpdatedAt:   org.UpdatedAt,
-	}, nil
+	}
 }
 
-func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error) {
-	search := ""
-	if filter.Search != "" {
-		search = filter.Search
-	}
-
-	var orgID *uuid.UUID
-	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.OrganizationsRead {
-			return nil, 0, pkg.ErrForbidden
-		}
-		orgID = &k.OrganizationID
-	}
-	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: orgID,
-		Column1: search,
-		Limit:   filter.PageSize,
-		Offset:  Offset(filter.Page, filter.PageSize),
-	})
-	if err != nil {
-		return nil, 0, dbError("list organizations", err)
-	}
-
-	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: orgID, Column1: search})
-	if err != nil {
-		return nil, 0, dbError("count organizations", err)
-	}
-
+func mapOrganizations(orgs []sqlc.Organization) []organizationsmodel.Organization {
 	result := make([]organizationsmodel.Organization, len(orgs))
 	for i, org := range orgs {
-		result[i] = organizationsmodel.Organization{
-			ID:          org.ID,
-			Login:       org.Login,
-			Name:        org.Name,
-			Description: org.Description,
-			AvatarURL:   org.AvatarUrl,
-			JoinPolicy:  accessmodel.JoinPolicy(org.JoinPolicy),
-			TimeZone:    org.TimeZone,
-			CreatedAt:   org.CreatedAt,
-			UpdatedAt:   org.UpdatedAt,
-		}
+		result[i] = mapOrganization(org)
 	}
-
-	return result, safeInt32(count), nil
+	return result
 }
 
 func (r *OrganizationsRepo) UpdateOrganization(ctx context.Context, id uuid.UUID, input *organizationsmodel.UpdateOrganizationInput) error {
 	params := sqlc.UpdateOrganizationParams{
-		ID: id,
+		ID:          id,
+		Login:       input.Login,
+		Name:        input.Name,
+		Description: input.Description,
+		AvatarUrl:   input.AvatarURL,
+		JoinPolicy:  input.JoinPolicy,
+		TimeZone:    input.TimeZone,
 	}
-
-	if input.Login != nil {
-		params.Login = input.Login
-	}
-	if input.Name != nil {
-		params.Name = input.Name
-	}
-	if input.Description != nil {
-		params.Description = input.Description
-	}
-	if input.AvatarURL != nil {
-		params.AvatarUrl = input.AvatarURL
-	}
-	if input.JoinPolicy != nil {
-		params.JoinPolicy = input.JoinPolicy
-	}
-	params.TimeZone = input.TimeZone
 
 	if err := r.q.UpdateOrganization(ctx, params); err != nil {
 		return dbError("update organization", err)
@@ -327,45 +291,7 @@ func (r *OrganizationsRepo) GetUserOrganizations(ctx context.Context, userID uui
 		return nil, dbError("get user organizations", err)
 	}
 
-	result := make([]organizationsmodel.Organization, len(orgs))
-	for i, org := range orgs {
-		result[i] = organizationsmodel.Organization{
-			ID:          org.ID,
-			Login:       org.Login,
-			Name:        org.Name,
-			Description: org.Description,
-			AvatarURL:   org.AvatarUrl,
-			JoinPolicy:  accessmodel.JoinPolicy(org.JoinPolicy),
-			TimeZone:    org.TimeZone,
-			CreatedAt:   org.CreatedAt,
-			UpdatedAt:   org.UpdatedAt,
-		}
-	}
-
-	return result, nil
-}
-
-func (r *OrganizationsRepo) ResolveUserOrganizationID(ctx context.Context, userID uuid.UUID, requestedOrgID *uuid.UUID) (uuid.UUID, bool, error) {
-	var orgID uuid.UUID
-	var err error
-
-	if requestedOrgID == nil {
-		orgID, err = r.q.GetLatestUserOrganizationID(ctx, userID)
-	} else {
-		orgID, err = r.q.GetSpecificUserOrganizationID(ctx, sqlc.GetSpecificUserOrganizationIDParams{
-			UserID:         userID,
-			OrganizationID: *requestedOrgID,
-		})
-	}
-
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil(), false, nil
-		}
-		return uuid.Nil(), false, dbError("resolve user organization", err)
-	}
-
-	return orgID, true, nil
+	return mapOrganizations(orgs), nil
 }
 
 func (r *OrganizationsRepo) CreateJoinRequest(ctx context.Context, input *organizationsmodel.CreateOrganizationJoinRequestInput) (*organizationsmodel.OrganizationJoinRequest, error) {

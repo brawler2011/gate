@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"uuid"
 
@@ -10,7 +9,6 @@ import (
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -150,9 +148,6 @@ func (r *NotificationsRepo) GetNotificationByID(ctx context.Context, id, userID 
 		UserID: userID,
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("get notification by id", err)
 	}
 

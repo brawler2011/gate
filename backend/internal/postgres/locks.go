@@ -31,10 +31,7 @@ func (r *DraftsRepo) LockDraftOwner(ctx context.Context, contest, user uuid.UUID
 	return dbError("take advisory lock", r.queries.AdvisoryTransactionLock(ctx, advisoryKey("gate:draft-owner:", contest, user)))
 }
 
-// Call only on transaction-bound repositories; acquire before reading or changing order/versions.
+// Call only on transaction-bound repositories; acquire before reading or changing order.
 func (r *ContestsRepo) LockContestProblemOrder(ctx context.Context, contest uuid.UUID) error {
 	return dbError("take advisory lock", r.queries.AdvisoryTransactionLock(ctx, advisoryKey("gate:contest-problem-order:", contest)))
-}
-func (r *PackagesRepo) LockPackageVersions(ctx context.Context, problem uuid.UUID) error {
-	return dbError("take advisory lock", r.queries.AdvisoryTransactionLock(ctx, advisoryKey("gate:package-versions:", problem)))
 }
