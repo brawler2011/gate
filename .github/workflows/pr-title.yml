@@ -16,18 +16,39 @@ jobs:
     name: Validate PR Title
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Set up project tools
-        uses: ./.github/actions/setup-tools
-        with:
-          tools: bun
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
       - name: Validate PR Title Format & Length
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" | bun run commit:validate
+        run: |
+          node -e '
+            const title = (process.env.PR_TITLE || "").trim();
+            const errors = [];
+            if (title.length > 65) {
+              errors.push(`header must not be longer than 65 characters, current length is ${title.length}`);
+            }
+            const m = /^([a-z]+)(?:\(([^)]+)\))?(!)?:\s+(.+)$/.exec(title);
+            const types = new Set(["build","chore","ci","docs","feat","fix","perf","refactor","revert","style","test"]);
+            if (!m) {
+              errors.push("header must follow conventional commits format: <type>(<scope>): <subject>");
+            } else {
+              const [, type, scope, , subject] = m;
+              if (!types.has(type)) {
+                errors.push(`type must be one of [${[...types].join(", ")}]`);
+              }
+              if (scope && scope !== scope.toLowerCase()) {
+                errors.push("scope must be lower-case");
+              }
+              if (!subject.trim()) {
+                errors.push("subject may not be empty");
+              }
+              if (subject.endsWith(".")) {
+                errors.push("subject may not end with full stop");
+              }
+            }
+            if (errors.length) {
+              console.error(`Invalid PR title: "${title}"`);
+              for (const err of errors) console.error(`  - ${err}`);
+              process.exit(1);
+            }
+            console.log(`Valid PR title: "${title}"`);
+          '

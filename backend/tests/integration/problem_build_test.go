@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 	"uuid"
 
@@ -23,21 +24,54 @@ import (
 
 func (s *IntegrationTestSuite) buildPackage(userID, problemID uuid.UUID) uuid.UUID {
 	s.T().Helper()
+	return s.buildPackages(userID, []uuid.UUID{problemID})[0]
+}
+
+// buildPackages queues and claims builds sequentially (so ClaimBuild matches deterministically),
+// then executes the heavy sandbox build pipelines concurrently.
+func (s *IntegrationTestSuite) buildPackages(userID uuid.UUID, problemIDs []uuid.UUID) []uuid.UUID {
+	s.T().Helper()
 	ctx := withTestUser(s.ctx, userID)
-	draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problemID})
-	s.Require().NoError(err)
-	accepted, err := s.client.BuildProblemPackage(ctx, &corev1.BuildProblemPackageReq{ExpectedRevision: draft.Revision},
-		corev1.BuildProblemPackageParams{ID: problemID})
-	s.Require().NoError(err)
+	builds := make([]problemsmodel.ProblemBuild, len(problemIDs))
+	for i, problemID := range problemIDs {
+		draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problemID})
+		s.Require().NoError(err)
+		accepted, err := s.client.BuildProblemPackage(ctx, &corev1.BuildProblemPackageReq{ExpectedRevision: draft.Revision},
+			corev1.BuildProblemPackageParams{ID: problemID})
+		s.Require().NoError(err)
+		// Without a heartbeat, the lease must cover the whole build under parallel test load.
+		build, err := s.problemDrafts.ClaimBuild(s.ctx, 5*time.Minute)
+		s.Require().NoError(err)
+		s.Require().Equal(accepted.BuildID, build.ID)
+		builds[i] = build
+	}
 	client, files := newGoJudge(s.T())
-	// Without a heartbeat, the lease must cover the whole build under parallel test load.
-	build, err := s.problemDrafts.ClaimBuild(s.ctx, 5*time.Minute)
-	s.Require().NoError(err)
-	s.Require().Equal(accepted.BuildID, build.ID)
-	pipeline := builder.Pipeline{Repo: s.problemDrafts, Store: s.objectStore, Bucket: s.bucket, TempDir: dbfixtures.DiskTempDir(s.T()), Client: client, Typeset: dbfixtures.Typesetter(s.T()), Files: files, Languages: testLanguages(s.T()), Programs: sandbox.NewProgramCache(dbfixtures.Programs(s.T()), client, files, sandbox.Image{Config: testLanguages(s.T())}), Parallelism: judgeParallelism(s.T()), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	packageID, err := pipeline.Execute(s.ctx, build)
-	s.Require().NoError(err)
-	return packageID
+	typeset := dbfixtures.Typesetter(s.T())
+	langs := testLanguages(s.T())
+	programs := dbfixtures.Programs(s.T())
+	parallelism := judgeParallelism(s.T())
+	packageIDs := make([]uuid.UUID, len(builds))
+	errs := make([]error, len(builds))
+	var wg sync.WaitGroup
+	for i, build := range builds {
+		tempDir := dbfixtures.DiskTempDir(s.T())
+		wg.Add(1)
+		go func(idx int, b problemsmodel.ProblemBuild, dir string) {
+			defer wg.Done()
+			pipeline := builder.Pipeline{
+				Repo: s.problemDrafts, Store: s.objectStore, Bucket: s.bucket,
+				TempDir: dir, Client: client, Typeset: typeset, Files: files,
+				Languages: langs, Programs: sandbox.NewProgramCache(programs, client, files, sandbox.Image{Config: langs}),
+				Parallelism: parallelism, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			}
+			packageIDs[idx], errs[idx] = pipeline.Execute(s.ctx, b)
+		}(i, build, tempDir)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		s.Require().NoError(err)
+	}
+	return packageIDs
 }
 
 // onlyMainSolution drops the other solutions for tests that do not judge them; the template's TLE and MLE ones dominate a build.

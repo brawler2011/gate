@@ -20,8 +20,88 @@ env:
   PUSH_IMAGES: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
+  changes:
+    name: Detect Relevant Changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      contracts: ${{ steps.filter.outputs.contracts }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+      full_judge: ${{ steps.filter.outputs.full_judge }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Detect affected areas
+        id: filter
+        run: |
+          set -euo pipefail
+          fail_open() {
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "contracts=true" >> "$GITHUB_OUTPUT"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "full_judge=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            files="$(git diff --name-only "$base...HEAD")" || fail_open
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            before="${{ github.event.before }}"
+            if [[ -z "$before" || "$before" == "0000000000000000000000000000000000000000" ]] || ! git cat-file -e "$before^{commit}" 2>/dev/null; then
+              fail_open
+            fi
+            files="$(git diff --name-only "$before..HEAD")" || fail_open
+          else
+            fail_open
+          fi
+
+          if [[ -z "$files" ]]; then
+            fail_open
+          fi
+
+          match() { printf '%s\n' "$files" | grep -qE "$1"; }
+
+          if match '^(backend/|cmd/|contracts/|go\.(mod|sum)$|sqlc\.yaml$|ogen\.yaml$|mise\.toml$|Taskfile\.yml$|\.golangci\.yml$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(frontend/|contracts/|package\.json$|bun\.lock$|vite\.config\.ts$|tsconfig\.json$|postcss\.config\.cjs$|eslint\.config\.mjs$|stylelint\.config\.mjs$|knip\.json$|index\.html$|mise\.toml$|tools/generate-observer\.ts$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(contracts/|vacuum\.yaml$|ogen\.yaml$|tools/generate-observer\.ts$|package\.json$|bun\.lock$|mise\.toml$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
+            echo "contracts=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "contracts=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(deploy/|Taskfile\.yml$|\.github/workflows/ci\.yml$)'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if printf '%s\n' "$files" | grep -vE '_test\.go$' | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|go\.(mod|sum)$)' || \
+             match '^(backend/tests/integration/sandbox/sandbox_test\.go$|\.github/workflows/ci\.yml$)'; then
+            echo "full_judge=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "full_judge=false" >> "$GITHUB_OUTPUT"
+          fi
+
   contracts-lint:
     name: Contract Validation
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -32,6 +112,14 @@ jobs:
         with:
           tools: go bun task go:github.com/daveshanley/vacuum
 
+      - name: Cache bun downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -40,6 +128,8 @@ jobs:
 
   backend-lint:
     name: Backend Lint
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -55,6 +145,8 @@ jobs:
 
   backend-unit-tests:
     name: Backend Unit Tests
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -67,15 +159,14 @@ jobs:
         run: task be:test
 
   # Use content tags so deploy promotes the exact images CI tested.
+  # Split minimal/typeset from full so integration tests never wait on the full image.
   judge-image:
     name: Image (${{ matrix.image }})
     strategy:
       matrix:
         include:
-          - {image: minimal, source: judge, output: minimal, cache: true}
-          # The full store would crowd the other entries out of the repository's Actions cache.
-          - {image: full, source: judge, output: full, cache: false}
-          - {image: typeset, source: typeset, output: default, cache: true}
+          - {image: minimal, source: judge, output: minimal}
+          - {image: typeset, source: typeset, output: default}
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -118,19 +209,25 @@ jobs:
         env:
           IMAGE: ${{ steps.tag.outputs.image }}
 
-      - name: Free disk space
-        if: matrix.image == 'full' && env.PUSH_IMAGES == 'true' && (steps.existing.outputs.found != 'true' || github.ref == 'refs/heads/main')
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      # Avoid downloading the multi-GB Nix store on main when the primary cache key already exists.
+      - name: Check main Nix cache
+        id: nix-cache-check
+        if: env.PUSH_IMAGES == 'true' && github.ref == 'refs/heads/main' && steps.existing.outputs.found == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: /nix
+          key: ${{ matrix.image }}-nix-store-${{ hashFiles(format('{0}/**', matrix.source)) }}
+          lookup-only: true
 
       # Forks cannot push, so integration tests build their image locally.
       - name: Install Nix
-        if: env.PUSH_IMAGES == 'true' && (steps.existing.outputs.found != 'true' || github.ref == 'refs/heads/main')
+        if: env.PUSH_IMAGES == 'true' && (steps.existing.outputs.found != 'true' || (github.ref == 'refs/heads/main' && steps.nix-cache-check.outputs.cache-hit != 'true'))
         uses: cachix/install-nix-action@v31
 
       # Restore earlier Nix stores to reuse unchanged toolchains.
       - name: Cache Nix store
         id: nix-cache
-        if: matrix.cache && env.PUSH_IMAGES == 'true' && (steps.existing.outputs.found != 'true' || github.ref == 'refs/heads/main')
+        if: env.PUSH_IMAGES == 'true' && (steps.existing.outputs.found != 'true' || (github.ref == 'refs/heads/main' && steps.nix-cache-check.outputs.cache-hit != 'true'))
         uses: nix-community/cache-nix-action@v7
         with:
           primary-key: ${{ matrix.image }}-nix-store-${{ hashFiles(format('{0}/**', matrix.source)) }}
@@ -143,7 +240,7 @@ jobs:
 
       # Warm main's cache without replacing a tested tag during a concurrent deploy.
       - name: Warm main Nix cache
-        if: matrix.cache && env.PUSH_IMAGES == 'true' && github.ref == 'refs/heads/main' && steps.existing.outputs.found == 'true' && steps.nix-cache.outputs.hit-primary-key != 'true'
+        if: env.PUSH_IMAGES == 'true' && github.ref == 'refs/heads/main' && steps.existing.outputs.found == 'true' && steps.nix-cache-check.outputs.cache-hit != 'true' && steps.nix-cache.outputs.hit-primary-key != 'true'
         run: |
           started=$SECONDS
           nix build --no-link ./$SOURCE#$OUTPUT ./$SOURCE#$OUTPUT.copyTo
@@ -164,6 +261,73 @@ jobs:
           IMAGE: ${{ steps.tag.outputs.image }}
           SOURCE: ${{ matrix.source }}
           OUTPUT: ${{ matrix.output }}
+
+  # The full store is not cached in Actions; keep it separate so integration tests never block on it.
+  judge-image-full:
+    name: Image (full)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up project tools
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: go
+
+      - name: Compute image name
+        id: tag
+        run: echo "image=$(go run ./tools/judgeimage full)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUSH_IMAGES == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check for an existing image
+        id: existing
+        if: env.PUSH_IMAGES == 'true'
+        run: |
+          media="$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' 2> /dev/null | jq -r .mediaType || true)"
+          case "$media" in
+            application/vnd.oci.image.manifest.v1+json|application/vnd.docker.distribution.manifest.v2+json)
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              echo "$IMAGE already exists." ;;
+            "") echo "$IMAGE does not exist yet." ;;
+            *) echo "$IMAGE is a $media; rebuilding it as a single manifest." ;;
+          esac
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
+
+      - name: Free disk space
+        if: env.PUSH_IMAGES == 'true' && steps.existing.outputs.found != 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android &
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /opt/ghc &
+          sudo rm -rf /usr/local/.ghcup &
+          sudo rm -rf /opt/hostedtoolcache/CodeQL &
+          wait
+
+      - name: Install Nix
+        if: env.PUSH_IMAGES == 'true' && steps.existing.outputs.found != 'true'
+        uses: cachix/install-nix-action@v31
+
+      - name: Build and push image
+        if: env.PUSH_IMAGES == 'true' && steps.existing.outputs.found != 'true'
+        run: |
+          started=$SECONDS
+          nix run ./judge#full.copyTo -- --dest-compress-format zstd --dest-compress-level 3 "docker://$IMAGE"
+          echo "full image build and push: $((SECONDS - started)) seconds (ref: $GITHUB_REF)." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
 
   backend-image:
     name: Image (${{ matrix.component }})
@@ -228,35 +392,10 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,scope=${{ matrix.component }},mode=max
 
-  changes:
-    name: Detect Relevant Changes
-    runs-on: ubuntu-latest
-    outputs:
-      full_judge: ${{ steps.filter.outputs.full_judge }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Check if full judge image tests are needed
-        id: filter
-        run: |
-          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
-            echo "full_judge=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$base...HEAD" | grep -vE '_test\.go$' | grep -qE '^(judge/|backend/pkg/sandbox/|backend/pkg/syslib/|go\.(mod|sum)$)' || \
-             git diff --name-only "$base...HEAD" | grep -qE '^backend/tests/integration/sandbox/sandbox_test\.go$'; then
-            echo "full_judge=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "full_judge=false" >> "$GITHUB_OUTPUT"
-          fi
-
   backend-integration-tests:
     name: Backend Integration (${{ matrix.suite }})
-    needs: judge-image
+    needs: [changes, judge-image]
+    if: needs.changes.outputs.backend == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -290,6 +429,8 @@ jobs:
 
   backend-querywork:
     name: Backend Query Work
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -303,21 +444,31 @@ jobs:
 
   full-judge-tests:
     name: Full Judge Image Tests
-    needs: [changes, judge-image]
+    needs: [changes, judge-image-full]
     if: needs.changes.outputs.full_judge == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: read
     steps:
+      # Overlap parallel disk cleanup with checkout and Go tool setup.
+      - name: Start freeing disk space
+        run: |
+          (
+            sudo rm -rf /usr/local/lib/android &
+            sudo rm -rf /usr/share/dotnet &
+            sudo rm -rf /opt/ghc &
+            sudo rm -rf /usr/local/.ghcup &
+            sudo rm -rf /opt/hostedtoolcache/CodeQL &
+            wait
+            echo "done" > "$RUNNER_TEMP/disk-free-done"
+          ) > /dev/null 2>&1 < /dev/null &
+
       - name: Checkout repository
         uses: actions/checkout@v5
 
       - name: Set up project tools
         uses: ./.github/actions/setup-go
-
-      - name: Free disk space
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
 
       - name: Log in to GitHub Container Registry
         if: env.PUSH_IMAGES == 'true'
@@ -327,14 +478,24 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Wait for disk cleanup
+        run: |
+          for _ in $(seq 180); do
+            [ -s "$RUNNER_TEMP/disk-free-done" ] && exit 0
+            sleep 1
+          done
+          echo "::warning::Background disk cleanup still running after 180s; continuing."
+
       - name: Run every language and testlib4j checkers in the full image
         run: |
           task gen
           task judge:image VARIANT=full
-          go test -v -timeout 15m -tags=integration ./backend/tests/integration/sandbox -run 'TestIntegrationSandbox/(catalog_configurations|testlib4j_checkers)' -args -variant=full
+          go test -v -timeout 15m -tags=integration ./backend/tests/integration/sandbox -run '^TestIntegrationSandbox$/^(catalog_configurations|testlib4j_checkers)$' -args -variant=full
 
   deploy-lint:
     name: Deploy Lint
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -350,6 +511,8 @@ jobs:
 
   frontend-checks:
     name: Frontend Typecheck & Lint
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -360,28 +523,50 @@ jobs:
         with:
           tools: bun
 
+      - name: Cache bun downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Generate frontend contracts
         run: bun run contracts:gen
 
-      - name: Run typecheck
-        run: bun run typecheck
+      - name: Run typecheck, lint, knip, tests, and build in parallel
+        run: |
+          log_dir=$(mktemp -d)
+          pids=() titles=()
+          start() {
+            titles+=("$1")
+            shift
+            "$@" > "$log_dir/${#pids[@]}" 2>&1 &
+            pids+=($!)
+          }
 
-      - name: Run linter
-        run: bun run lint
+          start "Typecheck" bun run typecheck
+          start "Lint" bun run lint
+          start "Dead code check (Knip)" bun run knip
+          start "Frontend tests" bun run test
+          start "Production build" env NODE_ENV=production bun run build
 
-      - name: Run dead code check (Knip)
-        run: bun run knip
-
-      - name: Run frontend tests
-        run: bun run test
-
-      - name: Run production build check
-        run: bun run build
-        env:
-          NODE_ENV: production
+          failed=0
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::${titles[$i]} (exit $status, ${SECONDS}s)"
+            cat "$log_dir/$i"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${titles[$i]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   ci-status:
     name: All CI Checks Passed
@@ -395,6 +580,7 @@ jobs:
       - deploy-lint
       - frontend-checks
       - judge-image
+      - judge-image-full
       - backend-image
     if: always()
     runs-on: ubuntu-latest
@@ -410,18 +596,22 @@ jobs:
           echo "Deploy Lint: ${{ needs.deploy-lint.result }}"
           echo "Frontend Checks: ${{ needs.frontend-checks.result }}"
           echo "Judge Image: ${{ needs.judge-image.result }}"
+          echo "Judge Image (full): ${{ needs.judge-image-full.result }}"
           echo "Backend Image: ${{ needs.backend-image.result }}"
 
-          if [[ "${{ needs.contracts-lint.result }}" != "success" || \
-                "${{ needs.backend-lint.result }}" != "success" || \
-                "${{ needs.backend-unit-tests.result }}" != "success" || \
-                "${{ needs.backend-integration-tests.result }}" != "success" || \
-                "${{ needs.backend-querywork.result }}" != "success" || \
-                ( "${{ needs.full-judge-tests.result }}" != "success" && "${{ needs.full-judge-tests.result }}" != "skipped" ) || \
-                "${{ needs.deploy-lint.result }}" != "success" || \
-                "${{ needs.frontend-checks.result }}" != "success" || \
-                "${{ needs.judge-image.result }}" != "success" || \
-                "${{ needs.backend-image.result }}" != "success" ]]; then
+          ok_or_skipped() { [[ "$1" == "success" || "$1" == "skipped" ]]; }
+
+          if ! ok_or_skipped "${{ needs.contracts-lint.result }}" || \
+             ! ok_or_skipped "${{ needs.backend-lint.result }}" || \
+             ! ok_or_skipped "${{ needs.backend-unit-tests.result }}" || \
+             ! ok_or_skipped "${{ needs.backend-integration-tests.result }}" || \
+             ! ok_or_skipped "${{ needs.backend-querywork.result }}" || \
+             ! ok_or_skipped "${{ needs.full-judge-tests.result }}" || \
+             ! ok_or_skipped "${{ needs.deploy-lint.result }}" || \
+             ! ok_or_skipped "${{ needs.frontend-checks.result }}" || \
+             [[ "${{ needs.judge-image.result }}" != "success" ]] || \
+             [[ "${{ needs.judge-image-full.result }}" != "success" ]] || \
+             [[ "${{ needs.backend-image.result }}" != "success" ]]; then
             echo "ERROR: One or more CI checks failed!"
             exit 1
           fi
