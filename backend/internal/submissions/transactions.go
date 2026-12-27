@@ -22,6 +22,7 @@ type SubmissionTxStore interface {
 	ContestProblemReader
 	GetContestUserProblemBlock(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*contestsmodel.ContestUserProblemBlock, error)
 	FindDuplicateSubmission(context.Context, *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
+	FindSubmissionByIdempotencyKey(ctx context.Context, contestID uuid.UUID, key string) (uuid.UUID, error)
 	CountAttempts(context.Context, *submissionsmodel.SubmissionCreation, bool) (int64, error)
 	LockSubmissionTuple(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)

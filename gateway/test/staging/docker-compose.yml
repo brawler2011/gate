@@ -1,0 +1,37 @@
+services:
+  oldgate-db:
+    image: mariadb:10.5
+    environment:
+      MYSQL_ROOT_PASSWORD: oldgate
+      MYSQL_DATABASE: gate
+    command: --character-set-server=utf8 --collation-server=utf8_general_ci
+    ports:
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-poldgate"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  oldgate-php:
+    build:
+      context: .
+      dockerfile: Dockerfile.oldgate
+    depends_on:
+      oldgate-db:
+        condition: service_healthy
+    volumes:
+      - ./xelez-gate:/var/www/html
+      - ./config.php:/var/www/html/inc/common/config.php:ro
+      - ./xelez-gate/inc/logick/tester/config/wt.template.php:/var/www/html/inc/logick/tester/config/wt.php:ro
+      - ./xelez-gate/inc/logick/tester/config/ipc.template.php:/var/www/html/inc/logick/tester/config/ipc.php:ro
+    ports:
+      - "127.0.0.1:8081:80"
+
+  oldgate-nginx:
+    image: nginx:alpine
+    depends_on:
+      - oldgate-php
+    network_mode: host
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro

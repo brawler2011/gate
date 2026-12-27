@@ -65,6 +65,9 @@ func (f *outputFixture) GetContestUserProblemBlock(context.Context, uuid.UUID, u
 func (*outputFixture) FindDuplicateSubmission(context.Context, *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	return uuid.Nil(), pkg.ErrNotFound
 }
+func (*outputFixture) FindSubmissionByIdempotencyKey(context.Context, uuid.UUID, string) (uuid.UUID, error) {
+	return uuid.Nil(), pkg.ErrNotFound
+}
 
 func (f *outputFixture) CreateSubmission(_ context.Context, input *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	f.writes++

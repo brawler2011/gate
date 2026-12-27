@@ -411,11 +411,19 @@ func TestOrganizationKeyScopes(t *testing.T) {
 	if !problem.Can(m.ProblemEdit) || !contest.Can(m.ContestManage) || !contest.Submission(access.SubmissionOther, false).Open {
 		t.Fatal("missing explicit grants")
 	}
-	if organization.Can(m.OrganizationCreate) || contest.Can(m.ContestDelete) || contest.Can(m.ContestSubmit) || contest.Participates() || problem.Can(m.ProblemManage) || problem.Can(m.ProblemDelete) {
-		t.Fatal("a key cannot create, own or compete")
+	if organization.Can(m.OrganizationCreate) || contest.Can(m.ContestDelete) || contest.Can(m.ContestSubmit) || contest.Can(m.ContestImportSubmissions) || contest.Participates() || problem.Can(m.ProblemManage) || problem.Can(m.ProblemDelete) {
+		t.Fatal("a key cannot create, own, compete, or import without submissions:import")
+	}
+	key.SubmissionsImport = true
+	if !contest.Can(m.ContestImportSubmissions) {
+		t.Fatal("submissions:import must grant ContestImportSubmissions within the organization")
+	}
+	humanAdmin := access.ContestAccess{Actor: m.User{Id: uuid.New(), Role: m.UserRoleAdmin}, Facts: contest.Facts}
+	if humanAdmin.Can(m.ContestImportSubmissions) {
+		t.Fatal("human users must not be allowed to import submissions")
 	}
 	key.OrganizationID = uuid.New()
-	if organization.Can(m.OrganizationView) || problem.Can(m.ProblemView) || contest.Can(m.ContestView) || contest.Submission(access.SubmissionOther, false).Open {
+	if organization.Can(m.OrganizationView) || problem.Can(m.ProblemView) || contest.Can(m.ContestView) || contest.Can(m.ContestImportSubmissions) || contest.Submission(access.SubmissionOther, false).Open {
 		t.Fatal("key reached a public resource outside its organization")
 	}
 }

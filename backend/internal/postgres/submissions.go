@@ -44,6 +44,14 @@ func (r *SubmissionsRepo) FindDuplicateSubmission(ctx context.Context, c *submis
 	return id, dbError("find duplicate submission", err)
 }
 
+func (r *SubmissionsRepo) FindSubmissionByIdempotencyKey(ctx context.Context, contestID uuid.UUID, key string) (uuid.UUID, error) {
+	id, err := r.queries.FindSubmissionByIdempotencyKey(ctx, sqlc.FindSubmissionByIdempotencyKeyParams{
+		ContestID:      contestID,
+		IdempotencyKey: &key,
+	})
+	return id, dbError("find submission by idempotency key", err)
+}
+
 func (r *SubmissionsRepo) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	id, err := r.queries.CreateSubmission(ctx, sqlc.CreateSubmissionParams{
 		ContestID:   creation.ContestId,
@@ -55,8 +63,10 @@ func (r *SubmissionsRepo) CreateSubmission(ctx context.Context, creation *submis
 		Language:    creation.Language,
 		Penalty:     int32(creation.Penalty),
 		State:       creation.State,
-		BanReason:   creation.BanReason,
-		Outputs:     creation.Outputs,
+		BanReason:      creation.BanReason,
+		Outputs:        creation.Outputs,
+		CreatedAt:      creation.CreatedAt,
+		IdempotencyKey: creation.IdempotencyKey,
 	})
 	if err != nil {
 		return uuid.Nil(), dbError("create submission", err)

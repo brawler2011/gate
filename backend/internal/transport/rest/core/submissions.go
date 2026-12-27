@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"strings"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/outputs"
@@ -49,6 +50,55 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 	}
 
 	solutionID, err := h.Submissions.CreateSubmission(ctx, solutionCreation)
+	if err != nil {
+		return nil, err
+	}
+
+	return &corev1.CreationResponseModel{ID: solutionID}, nil
+}
+
+func (h *CoreServer) ImportContestSubmission(ctx context.Context, req *corev1.ImportContestSubmissionRequestModel, params corev1.ImportContestSubmissionParams) (*corev1.CreationResponseModel, error) {
+	if req == nil {
+		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
+	}
+
+	solutionSize := int64(len(req.Submission))
+	if solutionSize == 0 {
+		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrRequired, "solution is empty", nil))
+	}
+	if solutionSize > maxSolutionSize {
+		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrTooLarge, "solution is too large", map[string]any{"max": maxSolutionSize}))
+	}
+
+	if _, err := h.languages.Lookup(req.Language); err != nil {
+		return nil, pkg.Invalid(pkg.ErrUnknownLanguage, err.Error(), map[string]any{"id": req.Language})
+	}
+
+	contest, err := h.Contests.GetContest(ctx, params.ContestID)
+	if err != nil {
+		return nil, err
+	}
+	if !contest.Settings.AllowsLanguage(req.Language) {
+		return nil, pkg.Invalid(pkg.ErrLanguageNotAllowed, "language configuration is not allowed in this contest", map[string]any{"id": req.Language})
+	}
+
+	creation := &submissionsmodel.SubmissionCreation{
+		UserId:    req.UserID,
+		ProblemId: req.ProblemID,
+		ContestId: contest.ID,
+		Language:  req.Language,
+		Solution:  req.Submission,
+	}
+	if createdAt, ok := req.CreatedAt.Get(); ok {
+		creation.CreatedAt = &createdAt
+	}
+	if key, ok := params.IdempotencyKey.Get(); ok {
+		if trimmed := strings.TrimSpace(key); trimmed != "" {
+			creation.IdempotencyKey = &trimmed
+		}
+	}
+
+	solutionID, err := h.Submissions.ImportSubmission(ctx, creation)
 	if err != nil {
 		return nil, err
 	}

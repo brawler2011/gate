@@ -185,6 +185,8 @@ func (s contestState) can(action m.ContestAction) bool {
 			return k.Moderate
 		case m.ContestListSubmissions:
 			return k.SubmissionsRead
+		case m.ContestImportSubmissions:
+			return k.SubmissionsImport
 		}
 		return false
 	}
