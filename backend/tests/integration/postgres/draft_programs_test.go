@@ -8,12 +8,8 @@ import (
 
 var testlib = model.DraftJury{}
 
-func program(language, source string) *model.DraftProgram {
-	return &model.DraftProgram{Language: language, Source: source}
-}
-
 func checker(language, source string) *model.DraftChecker {
-	return &model.DraftChecker{DraftProgram: *program(language, source), DraftJury: testlib}
+	return &model.DraftChecker{DraftProgram: model.DraftProgram{Language: language, Source: source}, DraftJury: testlib}
 }
 
 func named(name, language, source string) model.DraftNamedProgram {

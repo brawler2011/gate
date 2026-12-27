@@ -78,19 +78,17 @@ type IntegrationTestSuite struct {
 	suite.Suite
 	ctx        context.Context
 	dbPool     *pgxpool.Pool
-	handler    http.Handler
-	transport  *testTransport
-	testServer *httptest.Server
-	client     *corev1.Client
+	handler   http.Handler
+	transport *testTransport
+	client    *corev1.Client
 
 	usersRepo         *pgstore.UsersRepo
 	contestsRepo      *pgstore.ContestsRepo
 	organizationsRepo *pgstore.OrganizationsRepo
 	teamsRepo         *pgstore.TeamsRepo
 	problemsRepo      *pgstore.ProblemsRepo
-	encoderErr        error
-	storage           storage.Storage
-	objectStore       *storage.S3Storage
+	encoderErr    error
+	objectStore   *storage.S3Storage
 	bucket            string
 	problemDrafts     *pgstore.ProblemDraftsRepo
 	booklets          *pgstore.BookletsRepo
@@ -162,7 +160,6 @@ func (s *IntegrationTestSuite) initApp() {
 	blogsRepo := pgstore.NewBlogsRepo(s.dbPool)
 	tempStoragePath := s.T().TempDir()
 	testStorage := storage.NewLocalStorage(tempStoragePath)
-	s.storage = testStorage
 
 	authRepo := pgstore.NewAuthRepo(s.dbPool)
 	emailService := &email.LogEmailService{}
@@ -176,7 +173,7 @@ func (s *IntegrationTestSuite) initApp() {
 	objectStore, bucket := newSeaweedBackedS3Storage(s.T())
 	s.objectStore, s.bucket, s.problemDrafts = objectStore, bucket, problemDrafts
 	packageContent := &problems.PackageContent{Repo: problemDrafts, Store: objectStore, Bucket: bucket}
-	draftUC := &problems.DraftUseCase{DraftQuotas: quotas, Organizations: s.organizationsRepo, Templates: packagesRepo, PackageContent: packageContent, Repo: problemDrafts, Transactor: pgstore.NewProblemDraftTransactions(s.dbPool, quotas), Problems: s.problemsRepo, Access: loader, Store: objectStore, Bucket: bucket, TempDir: diskTempDir(s.T()), UploadTTL: time.Minute, BuildOptions: testBuildOptions(s.T()), Languages: testLanguages(s.T()), Typeset: dbfixtures.Typesetter(s.T())}
+	draftUC := &problems.DraftUseCase{DraftQuotas: quotas, Organizations: s.organizationsRepo, Templates: packagesRepo, PackageContent: packageContent, Repo: problemDrafts, Transactor: pgstore.NewProblemDraftTransactions(s.dbPool, quotas), Problems: s.problemsRepo, Access: loader, Store: objectStore, Bucket: bucket, TempDir: dbfixtures.DiskTempDir(s.T()), UploadTTL: time.Minute, BuildOptions: testBuildOptions(s.T()), Languages: testLanguages(s.T()), Typeset: dbfixtures.Typesetter(s.T())}
 	encode := func(context.Context, string) ([]float32, error) {
 		v := make([]float32, 768)
 		v[0] = 1

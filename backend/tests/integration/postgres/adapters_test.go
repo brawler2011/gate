@@ -5,12 +5,7 @@ package postgres_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"fmt"
-	"net/url"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -28,98 +23,28 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 // Template database clones let top-level tests run in parallel.
 var (
-	templateOnce sync.Once
-	adminDSN     string
-	templateErr  error
-
 	testDBsMu sync.Mutex
 	testDBs   = map[string]string{} // top-level test name -> DSN of its database
 )
 
-const templateDatabase = "gate_template"
-
 // Subtests share the top-level database; repeated runs with -count reuse it.
 func testDSN(t *testing.T) string {
 	t.Helper()
-	ctx := context.Background()
-	templateOnce.Do(func() { adminDSN, templateErr = startTemplate(ctx) })
-	require.NoError(t, templateErr)
-
 	root, _, _ := strings.Cut(t.Name(), "/")
 	testDBsMu.Lock()
 	defer testDBsMu.Unlock()
 	if dsn, ok := testDBs[root]; ok {
 		return dsn
 	}
-	name := "t_" + strings.ReplaceAll(uuid.New().String(), "-", "")
-	conn, err := pgx.Connect(ctx, adminDSN)
-	require.NoError(t, err)
-	_, err = conn.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+templateDatabase)
-	require.NoError(t, errors.Join(err, conn.Close(ctx)))
-	dsn, err := withDatabase(adminDSN, name)
-	require.NoError(t, err)
+	dsn := dbfixtures.ClonePostgresDB(t)
 	testDBs[root] = dsn
 	return dsn
-}
-
-func startTemplate(ctx context.Context) (string, error) {
-	container, err := tcpostgres.Run(ctx,
-		"paradedb/paradedb:0.28.2-pg18",
-		tcpostgres.WithDatabase(templateDatabase),
-		tcpostgres.WithUsername("postgres"),
-		tcpostgres.WithPassword("postgres"),
-		// Every parallel test holds its own pools; durability is irrelevant for throwaway data.
-		testcontainers.WithCmd("postgres", "-c", "max_connections=1000", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(60*time.Second),
-		),
-	)
-	if err != nil {
-		return "", fmt.Errorf("start postgres container: %w", err)
-	}
-	template, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		return "", fmt.Errorf("get container dsn: %w", err)
-	}
-
-	_, b, _, _ := runtime.Caller(0)
-	migrationsPath := filepath.Join(filepath.Dir(b), "../../../migrations")
-	db, err := sql.Open("pgx", template)
-	if err != nil {
-		return "", fmt.Errorf("open sql db for migrations: %w", err)
-	}
-	if err := goose.SetDialect("postgres"); err != nil {
-		return "", errors.Join(fmt.Errorf("set goose dialect: %w", err), db.Close())
-	}
-	if err := goose.Up(db, migrationsPath); err != nil {
-		return "", errors.Join(fmt.Errorf("run goose migrations: %w", err), db.Close())
-	}
-	// A template database cannot be cloned while anyone is connected to it.
-	if err := db.Close(); err != nil {
-		return "", fmt.Errorf("close migration db: %w", err)
-	}
-	return withDatabase(template, "postgres")
-}
-
-func withDatabase(dsn, database string) (string, error) {
-	u, err := url.Parse(dsn)
-	if err != nil {
-		return "", fmt.Errorf("parse dsn: %w", err)
-	}
-	u.Path = "/" + database
-	return u.String(), nil
 }
 
 func getTestPool(t *testing.T) *pgxpool.Pool {
@@ -148,13 +73,6 @@ func helperOrgOwner(t *testing.T, ctx context.Context, pool *pgxpool.Pool, org u
 	var owner uuid.UUID
 	require.NoError(t, pool.QueryRow(ctx, `SELECT user_id FROM organization_members WHERE organization_id = $1 AND role = 'owner' LIMIT 1`, org).Scan(&owner))
 	return owner
-}
-
-func helperCreatePackage(t *testing.T, ctx context.Context, pool *pgxpool.Pool, problemID, orgID uuid.UUID) uuid.UUID {
-	t.Helper()
-	pkgID, err := dbfixtures.InsertPackage(ctx, pool, problemID, orgID, time.Time{})
-	require.NoError(t, err)
-	return pkgID
 }
 
 func TestUsersRepo_Integration(t *testing.T) {
@@ -258,7 +176,6 @@ func TestProblemsRepo_Integration(t *testing.T) {
 	require.Equal(t, new(1000), prob.TimeLimitMs)
 	require.Equal(t, 256, prob.MemoryLimitMb)
 
-	// Missing organizations map to ErrBadInput.
 	err = repo.CreateProblem(ctx, &problemsmodel.CreateProblemParams{
 		ID:             uuid.New(),
 		OrganizationID: uuid.New(),
@@ -335,7 +252,6 @@ func TestContestsRepo_Integration(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, errors.Is(err, pkg.ErrConflict), "expected ErrConflict on duplicate contest login, got: %v", err)
 
-	// Missing contest organizations map to ErrBadInput.
 	err = dbfixtures.CreateContest(ctx, pool, contestsmodel.CreateContestParams{
 		ID:             uuid.New(),
 		OrganizationID: uuid.New(),
@@ -426,7 +342,8 @@ func TestSubmissionsRepo_Integration(t *testing.T) {
 	err = dbfixtures.InsertProblem(ctx, pool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: orgID, Owner: helperOrgOwner(t, ctx, pool, orgID), Title: "Sub Problem"})
 	require.NoError(t, err)
 
-	pkgID := helperCreatePackage(t, ctx, pool, problemID, orgID)
+	pkgID, err := dbfixtures.InsertPackage(ctx, pool, problemID, orgID, time.Time{})
+	require.NoError(t, err)
 	_, err = pool.Exec(ctx,
 		`INSERT INTO contest_problems (contest_id, problem_id, package_id, ordinal) VALUES ($1, $2, $3, 1)`,
 		contestID, problemID, pkgID,
@@ -486,7 +403,6 @@ func TestSubmissionsRepo_Integration(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, errors.Is(err, pkg.ErrNotFound), "expected ErrNotFound, got: %v", err)
 
-	// Missing submission contests map to ErrBadInput.
 	_, err = repo.CreateSubmission(ctx, &submissionsmodel.SubmissionCreation{
 		Kind:      submissionsmodel.KindContest,
 		ContestId: uuid.New(),

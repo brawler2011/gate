@@ -9,12 +9,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -23,15 +20,11 @@ import (
 	"github.com/brawler2011/gate/backend/internal/problems"
 	"github.com/brawler2011/gate/backend/internal/problems/builder"
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
-	"github.com/brawler2011/gate/backend/pkg/cpus"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
-	"github.com/brawler2011/gate/backend/tests/judgeimage"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 type pipelineServices struct {
@@ -44,67 +37,13 @@ type pipelineServices struct {
 	typeset *sandbox.Typesetter
 }
 
-// Tests share one SeaweedFS and one go-judge and get their own bucket.
-var shared struct {
-	sync.Mutex
-	containers []testcontainers.Container
-	endpoint   string
-	client     *sandbox.Client
-	files      *sandbox.FileTransport
-}
-
 func startPipelineServices(t *testing.T) pipelineServices {
 	t.Helper()
-	ctx := context.Background()
-	shared.Lock()
-	defer shared.Unlock()
-	if shared.client == nil {
-		s3container, err := startShared(ctx, testcontainers.ContainerRequest{
-			Image: "ghcr.io/chrislusf/seaweedfs:4.53_full", ExposedPorts: []string{"8333/tcp"},
-			Cmd:        []string{"server", "-s3", "-filer", "-ip.bind=0.0.0.0", "-volume.max=1000", "-master.volumeSizeLimitMB=1024", "-dir=/data"},
-			WaitingFor: wait.ForHTTP("/").WithPort("8333/tcp").WithStartupTimeout(time.Minute)})
-		require.NoError(t, err)
-		s3host, err := s3container.Host(ctx)
-		require.NoError(t, err)
-		s3port, err := s3container.MappedPort(ctx, "8333/tcp")
-		require.NoError(t, err)
-		image, err := judgeimage.Ref()
-		require.NoError(t, err)
-		parallelism, err := cpus.Physical()
-		require.NoError(t, err)
-		judge, err := startShared(ctx, testcontainers.ContainerRequest{
-			Image:        image,
-			ExposedPorts: []string{"5050/tcp"}, Privileged: true,
-			Cmd:        []string{"-http-addr=0.0.0.0:5050", "-dir=/tmp/gate-files", fmt.Sprintf("-parallelism=%d", parallelism), "-no-fallback"},
-			WaitingFor: wait.ForHTTP("/version").WithPort("5050/tcp")})
-		require.NoError(t, err)
-		host, err := judge.Host(ctx)
-		require.NoError(t, err)
-		hp, err := judge.MappedPort(ctx, "5050/tcp")
-		require.NoError(t, err)
-		client, err := sandbox.NewClient("http://"+host+":"+hp.Port(), &http.Client{})
-		require.NoError(t, err)
-		files, err := sandbox.NewFileTransport("http://"+host+":"+hp.Port(), &http.Client{Timeout: time.Minute})
-		require.NoError(t, err)
-		shared.endpoint, shared.client, shared.files = fmt.Sprintf("http://%s:%s", s3host, s3port.Port()), client, files
-	}
-	store := storage.NewS3Storage(storage.S3Config{Endpoint: shared.endpoint, AccessKey: "test", SecretKey: "test", Region: "us-east-1"})
-	bucket := "t-" + uuid.New().String()
-	require.NoError(t, store.EnsureBucket(ctx, bucket))
+	store, bucket := dbfixtures.NewS3Bucket(t)
+	client, files := dbfixtures.GoJudge(t)
 	cfg, err := sandbox.LoadConfig("../../../../judge/langs.toml", sandbox.VariantMinimal)
 	require.NoError(t, err)
-	return pipelineServices{store: store, bucket: bucket, client: shared.client, files: shared.files, langs: cfg.Langs, typeset: dbfixtures.Typesetter(t)}
-}
-
-func startShared(ctx context.Context, request testcontainers.ContainerRequest) (testcontainers.Container, error) {
-	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: request, Started: true})
-	if c != nil {
-		shared.containers = append(shared.containers, c)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("start %s: %w", request.Image, err)
-	}
-	return c, nil
+	return pipelineServices{store: store, bucket: bucket, client: client, files: files, langs: cfg.Langs, typeset: dbfixtures.Typesetter(t)}
 }
 
 func TestProblemPipelineRealServices(t *testing.T) {
@@ -158,7 +97,7 @@ func TestProblemPipelineRealServices(t *testing.T) {
 // Every validator that applies to a test checks it; a group validator sees only its group; testset tests pass no --group.
 func TestProblemPipelineRunsEveryValidator(t *testing.T) {
 	t.Parallel()
-	ctx, _, repo, org, d := draftFixture(t)
+	ctx, _, repo, _, d := draftFixture(t)
 	services := startPipelineServices(t)
 	cfg := &sandbox.Config{Langs: services.langs}
 	generator, solution, small, large := "gen", "main", uuid.New(), uuid.New()
@@ -176,7 +115,7 @@ func TestProblemPipelineRunsEveryValidator(t *testing.T) {
 	}
 	build := func(tests ...model.DraftTest) error {
 		d.Tests = tests
-		_, err := buildDraft(t, ctx, repo, org, &d, services, cfg)
+		_, _, err := buildPackage(t, ctx, repo, &d, services, cfg)
 		return err
 	}
 
@@ -191,14 +130,7 @@ func TestProblemPipelineRunsEveryValidator(t *testing.T) {
 	}
 }
 
-// buildDraft saves the draft and runs one build of it, returning the build's ID.
-func buildDraft(t *testing.T, ctx context.Context, repo *postgres.ProblemDraftsRepo, org uuid.UUID, d *model.Draft, services pipelineServices, cfg *sandbox.Config) (uuid.UUID, error) {
-	t.Helper()
-	id, _, err := buildPackage(t, ctx, repo, d, services, cfg)
-	return id, err
-}
-
-// buildPackage is buildDraft that also returns the package the build made.
+// buildPackage saves the draft and runs one build of it, returning the build and package IDs.
 func buildPackage(t *testing.T, ctx context.Context, repo *postgres.ProblemDraftsRepo, d *model.Draft, services pipelineServices, cfg *sandbox.Config) (uuid.UUID, uuid.UUID, error) {
 	t.Helper()
 	limits := dbfixtures.BuildLimits(t)
@@ -296,7 +228,7 @@ func TestProblemPipelineGeneratesPipelinesAndFiles(t *testing.T) {
 // The build judges every solution that runs and fails when one misses its expected verdicts.
 func TestProblemPipelineChecksExpectedVerdicts(t *testing.T) {
 	t.Parallel()
-	ctx, _, repo, org, d := draftFixture(t)
+	ctx, _, repo, _, d := draftFixture(t)
 	services := startPipelineServices(t)
 	cfg := &sandbox.Config{Langs: services.langs}
 	generator, main, group := "gen", "main", uuid.New()
@@ -321,7 +253,7 @@ func TestProblemPipelineChecksExpectedVerdicts(t *testing.T) {
 		if slow == "TLE" {
 			d.Tests = append(d.Tests, test(3, "50", "50"))
 		}
-		id, err := buildDraft(t, ctx, repo, org, &d, services, cfg)
+		id, _, err := buildPackage(t, ctx, repo, &d, services, cfg)
 		require.NoError(t, err)
 		b, err := repo.GetBuild(ctx, id)
 		require.NoError(t, err)
@@ -334,7 +266,7 @@ func TestProblemPipelineChecksExpectedVerdicts(t *testing.T) {
 
 	d.Solutions[1].Source = "print(sum(map(int, input().split())))\n"
 	d.Tests = []model.DraftTest{test(1, "1", "2")}
-	id, err := buildDraft(t, ctx, repo, org, &d, services, cfg)
+	id, _, err := buildPackage(t, ctx, repo, &d, services, cfg)
 	var failure *builder.Failure
 	require.ErrorAs(t, err, &failure)
 	require.Equal(t, "solutions", failure.Stage)

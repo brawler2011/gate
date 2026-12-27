@@ -44,11 +44,6 @@ func (s *IntegrationTestSuite) TestHiddenOwnResultsUntilTheEnd() {
 	_, err = s.dbPool.Exec(s.ctx, `UPDATE submissions SET state=200, test_details=$2 WHERE id=$1`, created.ID,
 		`{"tests":[{"test_index":1,"verdict":"OK","sample":true},{"test_index":2,"verdict":"OK"}]}`)
 	s.Require().NoError(err)
-	status := func(err error) int {
-		var problemErr *corev1.ProblemStatusCodeWithHeaders
-		s.Require().ErrorAs(err, &problemErr)
-		return problemErr.StatusCode
-	}
 
 	own, err := s.client.GetSubmission(as, corev1.GetSubmissionParams{SubmissionID: created.ID})
 	s.Require().NoError(err)
@@ -58,11 +53,11 @@ func (s *IntegrationTestSuite) TestHiddenOwnResultsUntilTheEnd() {
 	s.False(own.Submission.TestDetails.IsSet())
 	_, err = s.client.ListContestSubmissions(as, corev1.ListContestSubmissionsParams{ContestID: contestID,
 		UserId: corev1.NewOptUUID(participant.Id), State: corev1.NewOptInt32(200)})
-	s.Equal(http.StatusForbidden, status(err), "a state filter would reveal the verdict")
+	s.Equal(http.StatusForbidden, s.getStatusCode(err), "a state filter would reveal the verdict")
 	_, err = s.client.ListSubmissions(as, corev1.ListSubmissionsParams{UserId: corev1.NewOptUUID(participant.Id), State: corev1.NewOptInt32(200)})
-	s.Equal(http.StatusForbidden, status(err), "nor may it span contests")
+	s.Equal(http.StatusForbidden, s.getStatusCode(err), "nor may it span contests")
 	_, err = s.client.GetContestScoreboard(as, corev1.GetContestScoreboardParams{ContestID: contestID})
-	s.Equal(http.StatusForbidden, status(err), "the scoreboard would reveal the verdict")
+	s.Equal(http.StatusForbidden, s.getStatusCode(err), "the scoreboard would reveal the verdict")
 
 	setEnd(time.Now().Add(-time.Minute))
 	own, err = s.client.GetSubmission(as, corev1.GetSubmissionParams{SubmissionID: created.ID})

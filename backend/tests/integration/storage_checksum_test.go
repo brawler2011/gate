@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
+	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,7 +25,7 @@ func TestSeaweedUploadChecksumEnforcement(t *testing.T) {
 	client := s3.NewFromConfig(aws.Config{
 		Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("any", "any", ""),
 	}, func(o *s3.Options) {
-		o.BaseEndpoint = aws.String(shared.s3Endpoint)
+		o.BaseEndpoint = aws.String(dbfixtures.SeaweedEndpoint(t))
 		o.UsePathStyle = true
 	})
 	const original = "validated archive bytes"
