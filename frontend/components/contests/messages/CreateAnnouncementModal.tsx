@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import {api} from "@/lib/api";
+import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestProblemListItemModel} from "@/contracts/core/v1/schema";
@@ -33,7 +34,7 @@ export const CreateAnnouncementModal = ({
   const problemOptions = [
     {value: "", label: "Общее объявление (без привязки к задаче)"},
     ...problems.map((p) => {
-      const letter = String.fromCharCode(65 + (p.position ?? 0));
+      const letter = numberToLetters(p.position);
       return {
         value: p.problem_id,
         label: `${letter}. ${p.title || "Задача"}`,

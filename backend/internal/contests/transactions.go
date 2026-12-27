@@ -62,7 +62,6 @@ type CommandTxStore interface {
 	FinishVirtualRun(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 
 	access.Loader
-	GetContest(context.Context, uuid.UUID) (contestsmodel.Contest, error)
 	GetContestMember(context.Context, *contestsmodel.ContestPermissionGet) (contestsmodel.ContestMember, error)
 	eventdata.Writer
 	CreateContest(context.Context, *contestsmodel.CreateContestParams) error
@@ -72,7 +71,6 @@ type CommandTxStore interface {
 	DeleteContestUserProblemBlock(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 	BlockUserProblemSubmissions(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *string) ([]submissionsmodel.SubmissionReset, error)
 	ResetSubmissionsState(context.Context, submissionsmodel.RejudgeFilter) ([]submissionsmodel.SubmissionReset, error)
-	GetSubmission(context.Context, uuid.UUID) (submissionsmodel.Submission, error)
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)
 }
 

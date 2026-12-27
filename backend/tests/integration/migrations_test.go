@@ -9,12 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"testing/fstest"
-	"uuid"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
 )
@@ -22,7 +20,7 @@ import (
 func TestIncrementalMigrationsPreserveData(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	db := newMigrationDB(t, ctx)
+	db := newMigrationDB(t)
 
 	_, file, _, _ := runtime.Caller(0)
 	baseMigrations := os.DirFS(filepath.Join(filepath.Dir(file), "../../migrations"))
@@ -87,16 +85,9 @@ func copyMigrations(t *testing.T, src fs.FS) fstest.MapFS {
 	return out
 }
 
-func newMigrationDB(t *testing.T, ctx context.Context) *sql.DB {
+func newMigrationDB(t *testing.T) *sql.DB {
 	t.Helper()
-	admin := sharedPostgres(t)
-	name := "t_" + strings.ReplaceAll(uuid.New().String(), "-", "")
-	conn, err := pgx.Connect(ctx, admin)
-	require.NoError(t, err)
-	_, err = conn.Exec(ctx, "CREATE DATABASE "+name)
-	require.NoError(t, err)
-	require.NoError(t, conn.Close(ctx))
-	db, err := sql.Open("pgx", withDatabase(t, admin, name))
+	db, err := sql.Open("pgx", dbfixtures.CreateEmptyPostgresDB(t))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	return db

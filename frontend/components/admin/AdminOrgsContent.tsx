@@ -1,18 +1,19 @@
-import {ActionIcon, Box, Center, Container, Group, Skeleton, Stack, Table, Text, TextInput, Title} from "@mantine/core";
+import {ActionIcon, Box, Center, Container, Group, Skeleton, Stack, Table, Text, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconSearch, IconTrash} from "@tabler/icons-react";
+import {IconTrash} from "@tabler/icons-react";
 import {useQuery} from "@tanstack/react-query";
-import {useEffect, useRef, useState} from "react";
-import {useNavigate, useSearchParams} from "react-router-dom";
+import {useState} from "react";
+import {useNavigate} from "react-router-dom";
 
 import classes from "@/components/shared/DataTable.module.css";
+import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationModal";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
+import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
 import {api, unwrap} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
-import {DeleteOrgModal} from "./DeleteOrgModal";
 import {CreateOrgButton} from "../orgs/CreateOrgButton";
 
 import type {OrganizationModel} from "@/contracts/core/v1/schema";
@@ -25,47 +26,9 @@ type AdminOrgsContentProps = {
 
 export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNode => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
-  const [searchInput, setSearchInput] = useState(search || "");
-  const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
-  const isFirstRender = useRef(true);
-
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [orgToDelete, setOrgToDelete] = useState<OrganizationModel | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSearchInput(search || "");
-  }, [search]);
-
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-
-    searchTimeoutRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams);
-      params.delete("page");
-      if (searchInput) {
-        params.set("search", searchInput);
-      } else {
-        params.delete("search");
-      }
-      navigate(`/admin/orgs?${params.toString()}`);
-    }, 300);
-
-    return () => {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-    };
-  }, [searchInput, navigate, searchParams]);
 
   const {data, error, isLoading, refetch: mutate} = useQuery({
     queryKey: ["admin-orgs", page, search],
@@ -145,13 +108,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
           <CreateOrgButton />
         </Group>
 
-        <TextInput
-          placeholder="Поиск организаций..."
-          leftSection={<IconSearch size={16} />}
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.currentTarget.value)}
-          style={{maxWidth: 400}}
-        />
+        <UrlSearchInput placeholder="Поиск организаций..." maxWidth={400} />
 
         {isLoading && (
           <Stack gap="sm">
@@ -236,16 +193,16 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
       </Stack>
 
       {orgToDelete && (
-        <DeleteOrgModal
+        <DeleteConfirmationModal
           opened={deleteModalOpened}
           onClose={() => {
             setDeleteModalOpened(false);
             setOrgToDelete(null);
           }}
-          org={{
-            id: orgToDelete.id,
-            name: orgToDelete.name,
-          }}
+          title="Удалить организацию"
+          label="Организация"
+          name={orgToDelete.name}
+          warning="Все данные организации, включая команды, контесты и участников, будут безвозвратно удалены."
           onSubmit={handleDeleteConfirm}
         />
       )}

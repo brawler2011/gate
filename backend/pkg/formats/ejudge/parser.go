@@ -4,6 +4,7 @@
 package ejudge
 
 import (
+	"cmp"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -273,7 +274,7 @@ func (p *problem) read() (*spec.Problem, error) {
 		case p.on(stream):
 			return ""
 		}
-		return cmpOr(p.str(name), fallback)
+		return cmp.Or(p.str(name), fallback)
 	}
 	result.InputFile = file("use_stdin", "input_file", "combined_stdin", "input")
 	result.OutputFile = file("use_stdout", "output_file", "combined_stdout", "output")
@@ -294,7 +295,7 @@ func (p *problem) read() (*spec.Problem, error) {
 		for name, rel := range program.Dependencies {
 			if !slices.ContainsFunc(result.Library, func(f spec.File) bool { return f.Path == rel }) {
 				// A dependency missing from the archive is Gate's own testlib.h.
-				result.Library = append(result.Library, spec.File{Name: name, Path: rel, System: !regular(p.c.fsys, rel)})
+				result.Library = append(result.Library, spec.File{Name: name, Path: rel, System: !spec.IsRegularFile(p.c.fsys, rel)})
 			}
 		}
 	}
@@ -326,13 +327,6 @@ func (p *problem) read() (*spec.Problem, error) {
 		result.Title = p.short
 	}
 	return result, nil
-}
-
-func cmpOr(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }
 
 func (p *problem) number(key string) (int, bool, error) {
@@ -586,7 +580,7 @@ func (p *problem) testDirs() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	tests, err := p.join(base, cmpOr(p.str("test_dir"), p.short))
+	tests, err := p.join(base, cmp.Or(p.str("test_dir"), p.short))
 	if err != nil {
 		return "", "", err
 	}
@@ -619,13 +613,13 @@ func (p *problem) tests() (spec.Group, error) {
 	}
 	for n := 1; n <= MaxTests; n++ {
 		input := path.Join(testDir, fmt.Sprintf(inputs, n))
-		if !regular(p.c.fsys, input) {
+		if !spec.IsRegularFile(p.c.fsys, input) {
 			break
 		}
 		test := spec.Test{Input: input, Ordinal: n}
 		if p.on("use_corr") {
 			test.Answer = path.Join(corrDir, fmt.Sprintf(answers, n))
-			if !regular(p.c.fsys, test.Answer) {
+			if !spec.IsRegularFile(p.c.fsys, test.Answer) {
 				return root, p.fail(pkg.ErrPackageLayout, test.Answer, "", "answer %s of test %d is missing", test.Answer, n)
 			}
 		}
@@ -635,11 +629,6 @@ func (p *problem) tests() (spec.Group, error) {
 		return root, p.fail(pkg.ErrPackageLayout, testDir, inputs, "no tests: %s has no file %s", testDir, fmt.Sprintf(inputs, 1))
 	}
 	return root, nil
-}
-
-func regular(fsys fs.FS, name string) bool {
-	info, err := fs.Stat(fsys, name)
-	return err == nil && info.Mode().IsRegular()
 }
 
 // scoring gives tests points that add up to what ejudge awards; a valuer's score replaces ejudge's own.
@@ -674,17 +663,7 @@ func maxScore(g *spec.Group) points.Value {
 	for i := range g.Groups {
 		scores = append(scores, maxScore(&g.Groups[i]))
 	}
-	if g.Aggregate == "min" {
-		if len(scores) == 0 {
-			return 0
-		}
-		return slices.Min(scores)
-	}
-	var sum points.Value
-	for _, s := range scores {
-		sum += s
-	}
-	return sum
+	return spec.Aggregate(g.Aggregate, scores)
 }
 
 // points scores tests by the groups of gvaluer's valuer.cfg, by test_score_list in the kirov and olympiad systems, or not at all.
@@ -748,7 +727,7 @@ func (p *problem) statements(result *spec.Problem) error {
 	if err != nil {
 		return err
 	}
-	if !regular(p.c.fsys, full) {
+	if !spec.IsRegularFile(p.c.fsys, full) {
 		return nil
 	}
 	if html {

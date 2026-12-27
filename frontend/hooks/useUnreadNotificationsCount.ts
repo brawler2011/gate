@@ -5,9 +5,7 @@ import {api} from "@/lib/api";
 const NOTIFICATIONS_UPDATED_EVENT = "gate:notifications_updated";
 
 export const dispatchNotificationsUpdated = (): void => {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UPDATED_EVENT));
-  }
+  window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UPDATED_EVENT));
 };
 
 type UseUnreadNotificationsCountResult = {
@@ -40,21 +38,13 @@ export const useUnreadNotificationsCount = (
 
     const interval = setInterval(fetchCount, 45000);
 
-    const handleUpdate = () => {
-      fetchCount();
-    };
-
-    const handleFocus = () => {
-      fetchCount();
-    };
-
-    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdate);
-    window.addEventListener("focus", handleFocus);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, fetchCount);
+    window.addEventListener("focus", fetchCount);
 
     return () => {
       clearInterval(interval);
-      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdate);
-      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, fetchCount);
+      window.removeEventListener("focus", fetchCount);
     };
   }, [fetchCount, isAuthenticated]);
 

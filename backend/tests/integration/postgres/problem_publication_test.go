@@ -407,7 +407,7 @@ func TestPublicationSupportedTypes(t *testing.T) {
 				if kind == "interactive" {
 					d.Type = "interactive"
 					solution := "main"
-					d.Interactor = &model.DraftInteractor{DraftProgram: *program("python3", "print('hello', flush=True)\n"), DraftJury: model.DraftJury{}}
+					d.Interactor = &model.DraftInteractor{DraftProgram: model.DraftProgram{Language: "python3", Source: "print('hello', flush=True)\n"}, DraftJury: model.DraftJury{}}
 					d.Solutions = append(d.Solutions, solutionProgram(solution, "python3", "input()\n"))
 					d.MainSolution = &solution
 					for i := range d.Tests {

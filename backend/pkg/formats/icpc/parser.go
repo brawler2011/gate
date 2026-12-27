@@ -49,7 +49,7 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		return p, err
 	}
 	// problemtools and BAPCtools keep the limit they settled on in .timelimit.
-	if info, err := fs.Stat(fsys, ".timelimit"); err == nil && info.Mode().IsRegular() {
+	if spec.IsRegularFile(fsys, ".timelimit") {
 		text, err := spec.ReadFile(fsys, ".timelimit")
 		if err != nil {
 			return nil, err
@@ -207,7 +207,7 @@ func hasTests(fsys fs.FS, root *spec.Group) error {
 		}
 	}
 	for _, generator := range []string{"generators/generators.yaml", "data/generator.sh", "data/generator", "data/generate.sh"} {
-		if regular(fsys, generator) {
+		if spec.IsRegularFile(fsys, generator) {
 			return spec.Fail(pkg.ErrUnsupported, generator, "", "data/ has no test cases because %s makes them, and Gate does not run it: generate the tests and import the package with them", generator)
 		}
 	}
@@ -423,7 +423,7 @@ func submissions(fsys fs.FS, collect func(string) ([]spec.Program, error), scori
 		return nil, "", fmt.Errorf("read submissions: %w", err)
 	}
 	rules := map[string]expectation{}
-	if regular(fsys, "submissions/submissions.yaml") {
+	if spec.IsRegularFile(fsys, "submissions/submissions.yaml") {
 		data, err := spec.ReadFile(fsys, "submissions/submissions.yaml")
 		if err != nil {
 			return nil, "", err
@@ -596,9 +596,4 @@ func statements(fsys fs.FS, p *spec.Problem) []spec.Statement {
 		spec.AddTutorial(result, language, tutorials[language])
 	}
 	return result
-}
-
-func regular(fsys fs.FS, name string) bool {
-	info, err := fs.Stat(fsys, name)
-	return err == nil && info.Mode().IsRegular()
 }

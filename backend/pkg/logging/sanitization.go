@@ -63,14 +63,6 @@ var exactSensitiveKeys = map[string]struct{}{
 }
 
 var sensitiveSuffixes = []string{
-	"_password",
-	"-password",
-	"_passwd",
-	"-passwd",
-	"_secret",
-	"-secret",
-	"_token",
-	"-token",
 	"_api_key",
 	"-api_key",
 	"_apikey",
@@ -85,21 +77,9 @@ var sensitiveSuffixes = []string{
 	"-sessionid",
 	"_session",
 	"-session",
-	"_credentials",
-	"-credentials",
-	"_credential",
-	"-credential",
 }
 
 var sensitivePrefixes = []string{
-	"password_",
-	"password-",
-	"passwd_",
-	"passwd-",
-	"secret_",
-	"secret-",
-	"token_",
-	"token-",
 	"api_key_",
 	"api_key-",
 	"apikey_",
@@ -116,10 +96,6 @@ var sensitivePrefixes = []string{
 	"sessionid-",
 	"auth_",
 	"auth-",
-	"credentials_",
-	"credentials-",
-	"credential_",
-	"credential-",
 }
 
 var sensitiveSegments = map[string]struct{}{
@@ -176,7 +152,7 @@ func IsSensitiveKey(key string) bool {
 	}
 
 	normalized := strings.ReplaceAll(clean, "-", "_")
-	if _, exists := exactSensitiveKeys[normalized]; exists {
+	if _, exists := exactSensitiveKeys[normalized]; exists || containsSensitiveKey(normalized) {
 		return true
 	}
 
@@ -191,7 +167,7 @@ func IsSensitiveKey(key string) bool {
 			return true
 		}
 		snakeNorm := strings.ReplaceAll(snake, "-", "_")
-		if _, exists := exactSensitiveKeys[snakeNorm]; exists {
+		if _, exists := exactSensitiveKeys[snakeNorm]; exists || containsSensitiveKey(snakeNorm) {
 			return true
 		}
 	}
@@ -208,29 +184,19 @@ func IsSensitiveKey(key string) bool {
 		}
 	}
 
-	if strings.Contains(normalized, "_session_id_") ||
-		strings.Contains(normalized, "_private_key_") ||
-		strings.Contains(normalized, "_api_key_") ||
-		strings.Contains(normalized, "_secret_key_") ||
-		strings.Contains(normalized, "_client_secret_") {
-		return true
-	}
-	if snake != clean {
-		snakeNorm := strings.ReplaceAll(snake, "-", "_")
-		if strings.Contains(snakeNorm, "_session_id_") ||
-			strings.Contains(snakeNorm, "_private_key_") ||
-			strings.Contains(snakeNorm, "_api_key_") ||
-			strings.Contains(snakeNorm, "_secret_key_") ||
-			strings.Contains(snakeNorm, "_client_secret_") {
-			return true
-		}
-	}
-
 	if hasSensitiveSegment(clean) || (snake != clean && hasSensitiveSegment(snake)) {
 		return true
 	}
 
 	return false
+}
+
+func containsSensitiveKey(key string) bool {
+	return strings.Contains(key, "_session_id_") ||
+		strings.Contains(key, "_private_key_") ||
+		strings.Contains(key, "_api_key_") ||
+		strings.Contains(key, "_secret_key_") ||
+		strings.Contains(key, "_client_secret_")
 }
 
 func SanitizeString(val string) string {

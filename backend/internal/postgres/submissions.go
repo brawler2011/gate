@@ -54,15 +54,15 @@ func (r *SubmissionsRepo) FindSubmissionByIdempotencyKey(ctx context.Context, co
 
 func (r *SubmissionsRepo) CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
 	id, err := r.queries.CreateSubmission(ctx, sqlc.CreateSubmissionParams{
-		ContestID:   creation.ContestId,
-		ProblemID:   creation.ProblemId,
-		OwnerID:     creation.UserId,
-		Kind:        creation.Kind,
-		Source:      creation.Solution,
-		ContentHash: creation.Hash(),
-		Language:    creation.Language,
-		Penalty:     int32(creation.Penalty),
-		State:       creation.State,
+		ContestID:      creation.ContestId,
+		ProblemID:      creation.ProblemId,
+		OwnerID:        creation.UserId,
+		Kind:           creation.Kind,
+		Source:         creation.Solution,
+		ContentHash:    creation.Hash(),
+		Language:       creation.Language,
+		Penalty:        int32(creation.Penalty),
+		State:          creation.State,
 		BanReason:      creation.BanReason,
 		Outputs:        creation.Outputs,
 		CreatedAt:      creation.CreatedAt,
@@ -209,115 +209,47 @@ func statePtrToInt32Ptr(s *submissionsmodel.State) *int32 {
 }
 
 func mapGetSubmissionRow(row sqlc.GetSubmissionRow) submissionsmodel.Submission {
-	createdBy := row.OwnerID
-
-	problemID := row.ProblemID
-
-	contestID := row.ContestID
-
-	var position *int32
-	if row.ProblemOrdinal != nil {
-		position = row.ProblemOrdinal
-	}
-
-	var username string
-	if row.Username != nil {
-		username = *row.Username
-	}
-
-	var problemTitle string
-	if row.ProblemTitle != nil {
-		problemTitle = *row.ProblemTitle
-	}
-
-	var contestTitle string
-	var contestLogin string
-	if row.ContestTitle != nil {
-		contestTitle = *row.ContestTitle
-	} else if row.ContestLogin != nil {
-		contestTitle = *row.ContestLogin
-	}
-	if row.ContestLogin != nil {
-		contestLogin = *row.ContestLogin
-	}
-
-	var testDetails *submissionsmodel.SubmissionTestDetails
-	if len(row.TestDetails) > 0 {
-		var td submissionsmodel.SubmissionTestDetails
-		if err := json.Unmarshal(row.TestDetails, &td); err == nil {
-			testDetails = &td
-		}
-	}
-
-	var failedTest *int32
-	if row.FailedTest > 0 {
-		ft := row.FailedTest
-		failedTest = &ft
-	}
-
-	return submissionsmodel.Submission{
-		Revision:          row.Revision,
+	sub := mapListSubmissionsRow(sqlc.ListSubmissionsRow{
 		ID:                row.ID,
+		OwnerID:           row.OwnerID,
 		Kind:              row.Kind,
-		CreatedBy:         createdBy,
-		Username:          username,
-		Submission:        row.Source,
+		Username:          row.Username,
 		State:             row.State,
 		Score:             row.Score,
 		Penalty:           row.Penalty,
 		TimeStat:          row.TimeStat,
 		MemoryStat:        row.MemoryStat,
 		Language:          row.Language,
-		FailedTest:        failedTest,
-		TestDetails:       testDetails,
+		FailedTest:        row.FailedTest,
 		BanReason:         row.BanReason,
-		ProblemID:         problemID,
-		ProblemTitle:      problemTitle,
-		Position:          position,
-		ContestID:         contestID,
-		ContestLogin:      contestLogin,
-		ContestTitle:      contestTitle,
+		ProblemID:         row.ProblemID,
+		ProblemTitle:      row.ProblemTitle,
+		ProblemOrdinal:    row.ProblemOrdinal,
+		ContestID:         row.ContestID,
+		ContestTitle:      row.ContestTitle,
+		ContestLogin:      row.ContestLogin,
 		OrganizationLogin: row.OrganizationLogin,
 		UpdatedAt:         row.UpdatedAt,
+		Revision:          row.Revision,
 		CreatedAt:         row.CreatedAt,
 		Pretests:          row.Pretests,
-		Outputs:           row.Outputs,
+	})
+	sub.Submission = row.Source
+	sub.Outputs = row.Outputs
+	if len(row.TestDetails) > 0 {
+		var td submissionsmodel.SubmissionTestDetails
+		if err := json.Unmarshal(row.TestDetails, &td); err == nil {
+			sub.TestDetails = &td
+		}
 	}
+	return sub
 }
 
 func mapListSubmissionsRow(row sqlc.ListSubmissionsRow) submissionsmodel.Submission {
-	createdBy := row.OwnerID
-
-	problemID := row.ProblemID
-
-	contestID := row.ContestID
-
-	var position *int32
-	if row.ProblemOrdinal != nil {
-		position = row.ProblemOrdinal
-	}
-
-	var username string
-	if row.Username != nil {
-		username = *row.Username
-	}
-
-	var problemTitle string
-	if row.ProblemTitle != nil {
-		problemTitle = *row.ProblemTitle
-	}
-
-	var contestTitle string
-	var contestLogin string
+	contestTitle := deref(row.ContestLogin)
 	if row.ContestTitle != nil {
 		contestTitle = *row.ContestTitle
-	} else if row.ContestLogin != nil {
-		contestTitle = *row.ContestLogin
 	}
-	if row.ContestLogin != nil {
-		contestLogin = *row.ContestLogin
-	}
-
 	var failedTest *int32
 	if row.FailedTest > 0 {
 		ft := row.FailedTest
@@ -328,9 +260,8 @@ func mapListSubmissionsRow(row sqlc.ListSubmissionsRow) submissionsmodel.Submiss
 		Revision:           row.Revision,
 		ID:                 row.ID,
 		Kind:               row.Kind,
-		CreatedBy:          createdBy,
-		Username:           username,
-		Submission:         "",
+		CreatedBy:          row.OwnerID,
+		Username:           deref(row.Username),
 		State:              row.State,
 		Score:              row.Score,
 		Penalty:            row.Penalty,
@@ -340,11 +271,11 @@ func mapListSubmissionsRow(row sqlc.ListSubmissionsRow) submissionsmodel.Submiss
 		FailedTest:         failedTest,
 		FailedTestFeedback: row.FailedTestFeedback,
 		BanReason:          row.BanReason,
-		ProblemID:          problemID,
-		ProblemTitle:       problemTitle,
-		Position:           position,
-		ContestID:          contestID,
-		ContestLogin:       contestLogin,
+		ProblemID:          row.ProblemID,
+		ProblemTitle:       deref(row.ProblemTitle),
+		Position:           row.ProblemOrdinal,
+		ContestID:          row.ContestID,
+		ContestLogin:       deref(row.ContestLogin),
 		ContestTitle:       contestTitle,
 		OrganizationLogin:  row.OrganizationLogin,
 		UpdatedAt:          row.UpdatedAt,

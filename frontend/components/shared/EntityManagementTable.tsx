@@ -1,6 +1,6 @@
-import {ActionIcon, Badge, Center, Group, Loader, Stack, Table, Text} from "@mantine/core";
+import {ActionIcon, Center, Group, Loader, Stack, Table, Text} from "@mantine/core";
 import {IconEdit, IconTrash} from "@tabler/icons-react";
-import React, {type ReactNode} from "react";
+import {type ReactNode} from "react";
 
 import tableClasses from "./DataTable.module.css";
 
@@ -18,17 +18,12 @@ export interface EntityManagementTableProps<T> {
   emptyMessage?: string;
   emptyIcon?: ReactNode;
   getItemKey: (item: T) => string;
-  columns?: EntityColumn<T>[];
-  getTitle?: (item: T) => ReactNode;
-  getSubtitle?: (item: T) => ReactNode;
-  getRoleBadge?: (item: T) => {label: string; color: string} | null;
+  columns: EntityColumn<T>[];
   onEdit?: (item: T) => void;
   onDelete?: (item: T) => void;
   deletingId?: string | null;
   canEdit?: (item: T) => boolean;
   canDelete?: (item: T) => boolean;
-  editTooltip?: string;
-  deleteTooltip?: string;
 }
 
 export const EntityManagementTable = <T,>({
@@ -38,16 +33,11 @@ export const EntityManagementTable = <T,>({
   emptyIcon,
   getItemKey,
   columns,
-  getTitle,
-  getSubtitle,
-  getRoleBadge,
   onEdit,
   onDelete,
   deletingId,
   canEdit,
   canDelete,
-  editTooltip: _editTooltip = "Изменить роль",
-  deleteTooltip: _deleteTooltip = "Удалить",
 }: EntityManagementTableProps<T>): ReactNode => {
   if (loading) {
     return (
@@ -88,18 +78,11 @@ export const EntityManagementTable = <T,>({
         <Table className={tableClasses.table}>
           <Table.Thead className={tableClasses.thead}>
             <Table.Tr>
-              {columns ? (
-                columns.map((col, index) => (
-                  <Table.Th key={index} style={{width: col.width, textAlign: col.align}}>
-                    {col.header}
-                  </Table.Th>
-                ))
-              ) : (
-                <>
-                  <Table.Th>Название / Пользователь</Table.Th>
-                  {getRoleBadge && <Table.Th>Роль / Доступ</Table.Th>}
-                </>
-              )}
+              {columns.map((col, index) => (
+                <Table.Th key={index} style={{width: col.width, textAlign: col.align}}>
+                  {col.header}
+                </Table.Th>
+              ))}
               {hasActions && <Table.Th style={{width: 100, textAlign: "right"}}>Действия</Table.Th>}
             </Table.Tr>
           </Table.Thead>
@@ -109,43 +92,14 @@ export const EntityManagementTable = <T,>({
               const isDeleting = deletingId === key;
               const allowEdit = canEdit ? canEdit(item) : Boolean(onEdit);
               const allowDelete = canDelete ? canDelete(item) : Boolean(onDelete);
-              const roleBadge = getRoleBadge ? getRoleBadge(item) : null;
 
               return (
                 <Table.Tr key={key}>
-                  {columns ? (
-                    columns.map((col, colIdx) => (
-                      <Table.Td key={colIdx} style={{textAlign: col.align}}>
-                        {renderCellContent(col, item)}
-                      </Table.Td>
-                    ))
-                  ) : (
-                    <>
-                      <Table.Td>
-                        <Stack gap={2}>
-                          {getTitle ? (
-                            <Text fw={500} size="sm">
-                              {getTitle(item)}
-                            </Text>
-                          ) : null}
-                          {getSubtitle ? (
-                            <Text size="xs" c="dimmed">
-                              {getSubtitle(item)}
-                            </Text>
-                          ) : null}
-                        </Stack>
-                      </Table.Td>
-                      {getRoleBadge && (
-                        <Table.Td>
-                          {roleBadge && (
-                            <Badge color={roleBadge.color} variant="light" size="sm">
-                              {roleBadge.label}
-                            </Badge>
-                          )}
-                        </Table.Td>
-                      )}
-                    </>
-                  )}
+                  {columns.map((col, colIdx) => (
+                    <Table.Td key={colIdx} style={{textAlign: col.align}}>
+                      {renderCellContent(col, item)}
+                    </Table.Td>
+                  ))}
                   {hasActions && (
                     <Table.Td style={{textAlign: "right"}}>
                       <Group gap="xs" justify="flex-end" wrap="nowrap">

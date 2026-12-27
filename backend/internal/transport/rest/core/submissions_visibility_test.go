@@ -38,7 +38,7 @@ func (m *visibilityStub) GetSubmission(context.Context, uuid.UUID) (submissionsm
 
 func (m *visibilityStub) ListSubmissions(context.Context, submissionsmodel.SubmissionsFilter) (*submissionsmodel.SubmissionsList, error) {
 	m.listed = true
-	return &submissionsmodel.SubmissionsList{Submissions: []submissionsmodel.Submission{m.submission}}, nil
+	return &submissionsmodel.SubmissionsList{TotalCount: 73, Submissions: []submissionsmodel.Submission{m.submission}}, nil
 }
 
 func TestSubmissionRESTMaskAndStateFilter(t *testing.T) {
@@ -120,4 +120,11 @@ func (r *visibilityRepo) GetSubmission(context.Context, uuid.UUID) (submissionsm
 func (r *visibilityRepo) ListSubmissions(context.Context, submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
 	r.stub.listed = true
 	return []submissionsmodel.Submission{r.stub.submission}, 1, nil
+}
+
+func TestListSubmissionsPreservesTotalCount(t *testing.T) {
+	h := NewCoreServer(Services{Submissions: &visibilityStub{}}, false)
+	list, err := h.ListSubmissions(t.Context(), corev1.ListSubmissionsParams{})
+	require.NoError(t, err)
+	require.Equal(t, int32(73), list.TotalCount)
 }

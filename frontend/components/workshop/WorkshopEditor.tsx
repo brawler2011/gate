@@ -1,6 +1,7 @@
-import {Stack} from "@mantine/core";
+import {Box, Stack} from "@mantine/core";
 
-import {WorkshopAccessTab} from "./WorkshopAccessTab";
+import {ProblemMembersManagement} from "@/components/problems/ProblemMembersManagement";
+
 import {WorkshopComponentsTab} from "./WorkshopComponentsTab";
 import classes from "./WorkshopEditor.module.css";
 import {WorkshopGeneralTab} from "./WorkshopGeneralTab";
@@ -40,7 +41,11 @@ export const WorkshopEditor = ({problemId, activeTab}: Props): ReactNode => {
       case "lib":
         return <WorkshopLibTab problemId={problemId} />;
       case "access":
-        return <WorkshopAccessTab problemId={problemId} />;
+        return (
+          <Box maw={960} mx="auto" w="100%">
+            <ProblemMembersManagement problemId={problemId} />
+          </Box>
+        );
       case "packages":
         return <WorkshopPackagesTab problemId={problemId} />;
       case "invocations":

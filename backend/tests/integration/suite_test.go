@@ -78,19 +78,17 @@ type IntegrationTestSuite struct {
 	suite.Suite
 	ctx        context.Context
 	dbPool     *pgxpool.Pool
-	handler    http.Handler
-	transport  *testTransport
-	testServer *httptest.Server
-	client     *corev1.Client
+	handler   http.Handler
+	transport *testTransport
+	client    *corev1.Client
 
 	usersRepo         *pgstore.UsersRepo
 	contestsRepo      *pgstore.ContestsRepo
 	organizationsRepo *pgstore.OrganizationsRepo
 	teamsRepo         *pgstore.TeamsRepo
 	problemsRepo      *pgstore.ProblemsRepo
-	encoderErr        error
-	storage           storage.Storage
-	objectStore       *storage.S3Storage
+	encoderErr    error
+	objectStore   *storage.S3Storage
 	bucket            string
 	problemDrafts     *pgstore.ProblemDraftsRepo
 	booklets          *pgstore.BookletsRepo
@@ -162,7 +160,6 @@ func (s *IntegrationTestSuite) initApp() {
 	blogsRepo := pgstore.NewBlogsRepo(s.dbPool)
 	tempStoragePath := s.T().TempDir()
 	testStorage := storage.NewLocalStorage(tempStoragePath)
-	s.storage = testStorage
 
 	authRepo := pgstore.NewAuthRepo(s.dbPool)
 	emailService := &email.LogEmailService{}
@@ -176,7 +173,7 @@ func (s *IntegrationTestSuite) initApp() {
 	objectStore, bucket := newSeaweedBackedS3Storage(s.T())
 	s.objectStore, s.bucket, s.problemDrafts = objectStore, bucket, problemDrafts
 	packageContent := &problems.PackageContent{Repo: problemDrafts, Store: objectStore, Bucket: bucket}
-	draftUC := &problems.DraftUseCase{DraftQuotas: quotas, Organizations: s.organizationsRepo, Templates: packagesRepo, PackageContent: packageContent, Repo: problemDrafts, Transactor: pgstore.NewProblemDraftTransactions(s.dbPool, quotas), Problems: s.problemsRepo, Access: loader, Store: objectStore, Bucket: bucket, TempDir: diskTempDir(s.T()), UploadTTL: time.Minute, BuildOptions: testBuildOptions(s.T()), Languages: testLanguages(s.T()), Typeset: dbfixtures.Typesetter(s.T())}
+	draftUC := &problems.DraftUseCase{DraftQuotas: quotas, Organizations: s.organizationsRepo, Templates: packagesRepo, PackageContent: packageContent, Repo: problemDrafts, Transactor: pgstore.NewProblemDraftTransactions(s.dbPool, quotas), Problems: s.problemsRepo, Access: loader, Store: objectStore, Bucket: bucket, TempDir: dbfixtures.DiskTempDir(s.T()), UploadTTL: time.Minute, BuildOptions: testBuildOptions(s.T()), Languages: testLanguages(s.T()), Typeset: dbfixtures.Typesetter(s.T())}
 	encode := func(context.Context, string) ([]float32, error) {
 		v := make([]float32, 768)
 		v[0] = 1
@@ -184,13 +181,13 @@ func (s *IntegrationTestSuite) initApp() {
 	}
 	problemsUC := problems.NewProblemsUseCase(s.problemsRepo, pgstore.NewProblemTransactions(s.dbPool), s.organizationsRepo, loader, packagesRepo, encode)
 	packagesUC := &problems.PackageUseCase{Repo: packagesRepo, Content: packageContent, Access: loader}
-	contestsUC := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
+	contestsUC := contests.NewContestsUseCase(s.contestsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
 	submissionsUC := submissions.NewSubmissionsUseCase(submissionsRepo, s.contestsRepo, pgstore.NewSubmissionTransactions(s.dbPool), loader, submissions.OutputsStore{Store: objectStore, Bucket: bucket})
 	notificationsRepo := pgstore.NewNotificationsRepo(s.dbPool)
 	notificationsUC := notifications.NewNotificationsUseCase(notificationsRepo, s.usersRepo, emailService)
 	contestsUC.SetNotificationsUC(notificationsUC)
 
-	organizationsUC := organizations.NewOrganizationsUseCase(s.organizationsRepo, s.usersRepo, loader, pgstore.NewOrganizationTransactions(s.dbPool), notificationsUC)
+	organizationsUC := organizations.NewOrganizationsUseCase(s.organizationsRepo, loader, pgstore.NewOrganizationTransactions(s.dbPool), notificationsUC)
 	teamsUC := organizations.NewTeamsUseCase(s.teamsRepo, loader, pgstore.NewTeamTransactions(s.dbPool))
 	invitationsUC := invitations.NewUseCase(pgstore.NewInvitationsRepo(s.dbPool), loader, pgstore.NewInvitationTransactions(s.dbPool), notificationsUC)
 	blogsUC := blogs.NewBlogsUseCase(pgstore.NewBlogTransactions(s.dbPool), nil, "")
@@ -215,7 +212,6 @@ func (s *IntegrationTestSuite) initApp() {
 		Teams:             teamsUC,
 		Invitations:       invitationsUC,
 		Contests:          contestsUC,
-		Access:            loader,
 		ContestDetails:    contestDetails,
 		Booklets:          &contests.Booklets{Store: s.booklets, Files: objectStore, Bucket: bucket, Access: loader},
 		Drafts:            draftsUC,

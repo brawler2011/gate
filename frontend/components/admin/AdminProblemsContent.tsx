@@ -1,14 +1,15 @@
-import {ActionIcon, Badge, Box, Center, Container, Group, Skeleton, Stack, Table, Text, TextInput, Title, Tooltip} from "@mantine/core";
+import {ActionIcon, Badge, Box, Center, Container, Group, Skeleton, Stack, Table, Text, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconFileCode, IconSearch, IconTrash} from "@tabler/icons-react";
+import {IconFileCode, IconTrash} from "@tabler/icons-react";
 import {useQuery} from "@tanstack/react-query";
-import {useEffect, useRef, useState} from "react";
-import {useNavigate, useSearchParams} from "react-router-dom";
+import {useState} from "react";
+import {useNavigate} from "react-router-dom";
 
-import {DeleteProblemModal} from "@/components/problems/DeleteProblemModal";
 import classes from "@/components/shared/DataTable.module.css";
+import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationModal";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
+import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
 import {api, unwrap} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
@@ -23,47 +24,9 @@ type AdminProblemsContentProps = {
 
 export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps): ReactNode => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
-  const [searchInput, setSearchInput] = useState(search || "");
-  const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
-  const isFirstRender = useRef(true);
-
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [problemToDelete, setProblemToDelete] = useState<ProblemsListItemModel | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSearchInput(search || "");
-  }, [search]);
-
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-
-    searchTimeoutRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams);
-      params.delete("page");
-      if (searchInput) {
-        params.set("search", searchInput);
-      } else {
-        params.delete("search");
-      }
-      navigate(`/admin/problems?${params.toString()}`);
-    }, 300);
-
-    return () => {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-    };
-  }, [searchInput, navigate, searchParams]);
 
   const {data, error, isLoading, refetch: mutate} = useQuery({
     queryKey: ["admin-problems", page, search],
@@ -139,13 +102,7 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
   return (
     <Container size="xl" pb="md">
       <Stack gap="md">
-        <TextInput
-          placeholder="Поиск задач..."
-          leftSection={<IconSearch size={16} />}
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.currentTarget.value)}
-          style={{maxWidth: 400}}
-        />
+        <UrlSearchInput placeholder="Поиск задач..." maxWidth={400} />
 
         {isLoading && (
           <Stack gap="sm">
@@ -251,16 +208,17 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
       </Stack>
 
       {problemToDelete && (
-        <DeleteProblemModal
+        <DeleteConfirmationModal
           opened={deleteModalOpened}
           onClose={() => {
             setDeleteModalOpened(false);
             setProblemToDelete(null);
           }}
-          problem={{
-            id: problemToDelete.id,
-            title: problemToDelete.title,
-          }}
+          title="Удалить задачу"
+          label="Задача"
+          name={problemToDelete.title}
+          warning="Все данные задачи, включая тесты, решения и генераторы, будут безвозвратно удалены."
+          lockWhileSubmitting
           onSubmit={handleDeleteConfirm}
         />
       )}

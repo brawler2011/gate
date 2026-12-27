@@ -30,7 +30,6 @@ type SubmissionTxStore interface {
 	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)
 	eventdata.Writer
 	ResetSubmissionsState(ctx context.Context, filter submissionsmodel.RejudgeFilter) ([]submissionsmodel.SubmissionReset, error)
-	UpdateSubmission(ctx context.Context, id uuid.UUID, update *submissionsmodel.SubmissionUpdate) (submissionsmodel.SubmissionChange, error)
 	BlockSubmission(ctx context.Context, id uuid.UUID, reason *string) error
 }
 

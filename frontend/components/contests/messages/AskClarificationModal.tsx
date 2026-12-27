@@ -3,6 +3,7 @@ import {notifications} from "@mantine/notifications";
 import {useState, type ReactNode} from "react";
 
 import {api} from "@/lib/api";
+import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestProblemListItemModel} from "@/contracts/core/v1/schema";
@@ -29,7 +30,7 @@ export const AskClarificationModal = ({
   const problemOptions = [
     {value: "", label: "Общий вопрос (не по конкретной задаче)"},
     ...problems.map((p) => {
-      const letter = String.fromCharCode(65 + (p.position ?? 0));
+      const letter = numberToLetters(p.position);
       return {
         value: p.problem_id,
         label: `${letter}. ${p.title || "Задача"}`,

@@ -101,10 +101,6 @@ export const useEntitySearch = <T,>({
     performSearch(debouncedQuery);
   }, [debouncedQuery, performSearch]);
 
-  const selectOption = useCallback((id: string | null) => {
-    setSelectedId(id);
-  }, []);
-
   const reset = useCallback(() => {
     requestIdRef.current++;
     setSearchQuery("");
@@ -122,7 +118,7 @@ export const useEntitySearch = <T,>({
     rawResults,
     searching,
     selectedId,
-    selectOption,
+    selectOption: setSelectedId,
     reset,
   };
 };

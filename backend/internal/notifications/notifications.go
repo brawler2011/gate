@@ -78,6 +78,11 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 			slog.ErrorContext(ctx, "failed to send org join rejected email", "error", err, "user_id", targetUserID)
 		}
 
+	case notificationsmodel.NotificationTypeContestInvitation:
+		if err := uc.emailService.SendContestInvitationEmail(ctx, userEmail, username, n.Title, n.Body); err != nil {
+			slog.ErrorContext(ctx, "failed to send contest invitation email", "error", err, "user_id", targetUserID)
+		}
+
 	case notificationsmodel.NotificationTypeContestJoinRequest:
 		contestTitle, _ := n.Data["contest_title"].(string)
 		orgLogin, _ := n.Data["organization_login"].(string)

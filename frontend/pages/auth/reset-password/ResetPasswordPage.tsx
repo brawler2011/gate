@@ -1,29 +1,12 @@
-import {Alert, Anchor, Box, Button, Center, Group, Loader, Paper, PasswordInput, Stack, Text, ThemeIcon, Title} from "@mantine/core";
+import {Alert, Anchor, Button, PasswordInput, Stack, Text, ThemeIcon, Title} from "@mantine/core";
 import {IconAlertCircle, IconCheck} from "@tabler/icons-react";
-import {Suspense, useState, type ReactNode} from "react";
+import {useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
-import logoUrl from "@/assets/gate_logo.svg?no-inline";
-import Image from "@/components/shared/Image";
 import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const ResetPasswordPage = (): ReactNode => {
-  return (
-    <Suspense
-      fallback={
-        <Center h="100vh">
-          <Loader size="lg" />
-        </Center>
-      }
-    >
-      <title>Сброс пароля</title>
-      <ResetPasswordContent />
-    </Suspense>
-  );
-};
-
-const ResetPasswordContent = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
 
@@ -71,120 +54,100 @@ const ResetPasswordContent = () => {
   };
 
   return (
-    <Box
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "1rem",
-      }}
-    >
-      <Stack align="center" gap={32} style={{width: "min(550px, calc(100vw - 2rem))"}}>
-        <Link to="/" style={{textDecoration: "none", color: "inherit"}}>
-          <Group justify="center" gap="md">
-            <Image src={logoUrl} alt="Gate" width={56} height={56} priority />
-            <Title order={1} fz={36}>
-              Gate
-            </Title>
-          </Group>
-        </Link>
+    <>
+      <title>Сброс пароля</title>
+      {success ? (
+        <Stack align="center" gap="md" ta="center">
+          <ThemeIcon size={64} radius="xl" color="green" variant="light">
+            <IconCheck size={36} />
+          </ThemeIcon>
 
-        <Paper radius="md" p={32} withBorder shadow="sm" style={{width: "100%"}}>
-          {success ? (
-            <Stack align="center" gap="md" ta="center">
-              <ThemeIcon size={64} radius="xl" color="green" variant="light">
-                <IconCheck size={36} />
-              </ThemeIcon>
+          <Title order={2} fz={22}>
+            Пароль успешно изменён!
+          </Title>
 
-              <Title order={2} fz={22}>
-                Пароль успешно изменён!
-              </Title>
+          <Text c="dimmed" fz={15}>
+            Теперь вы можете войти в свой аккаунт, используя новый пароль.
+          </Text>
 
-              <Text c="dimmed" fz={15}>
-                Теперь вы можете войти в свой аккаунт, используя новый пароль.
-              </Text>
+          <Button component={Link} to="/auth/login" variant="filled" size="sm" mt="md">
+            Перейти ко входу
+          </Button>
+        </Stack>
+      ) : (
+        <>
+          <Title order={2} ta="center" mb={12} fz={22}>
+            Установка нового пароля
+          </Title>
 
-              <Button component={Link} to="/auth/login" variant="filled" size="sm" mt="md">
-                Перейти ко входу
+          <Text c="dimmed" ta="center" mb={24} fz={14}>
+            Придумайте новый надёжный пароль для вашей учётной записи.
+          </Text>
+
+          {!token && (
+            <Alert
+              icon={<IconAlertCircle size={18} />}
+              color="red"
+              mb={20}
+              title="Ссылка недействительна"
+              radius="md"
+            >
+              Токен сброса пароля отсутствует в адресе страницы. Пожалуйста, запросите сброс пароля
+              заново.
+            </Alert>
+          )}
+
+          {error && (
+            <Alert icon={<IconAlertCircle size={18} />} color="red" mb={20} title="Ошибка" radius="md">
+              {error}
+            </Alert>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <Stack gap={16}>
+              <PasswordInput
+                label="Новый пароль"
+                placeholder="Введите новый пароль"
+                required
+                size="md"
+                radius="md"
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+              />
+
+              <PasswordInput
+                label="Подтверждение пароля"
+                placeholder="Повторите новый пароль"
+                required
+                size="md"
+                radius="md"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.currentTarget.value)}
+              />
+
+              <Button
+                type="submit"
+                fullWidth
+                size="md"
+                radius="md"
+                loading={loading}
+                disabled={!token}
+                mt={8}
+              >
+                Сохранить новый пароль
               </Button>
             </Stack>
-          ) : (
-            <>
-              <Title order={2} ta="center" mb={12} fz={22}>
-                Установка нового пароля
-              </Title>
+          </form>
 
-              <Text c="dimmed" ta="center" mb={24} fz={14}>
-                Придумайте новый надёжный пароль для вашей учётной записи.
-              </Text>
-
-              {!token && (
-                <Alert
-                  icon={<IconAlertCircle size={18} />}
-                  color="red"
-                  mb={20}
-                  title="Ссылка недействительна"
-                  radius="md"
-                >
-                  Токен сброса пароля отсутствует в адресе страницы. Пожалуйста, запросите сброс пароля
-                  заново.
-                </Alert>
-              )}
-
-              {error && (
-                <Alert icon={<IconAlertCircle size={18} />} color="red" mb={20} title="Ошибка" radius="md">
-                  {error}
-                </Alert>
-              )}
-
-              <form onSubmit={handleSubmit}>
-                <Stack gap={16}>
-                  <PasswordInput
-                    label="Новый пароль"
-                    placeholder="Введите новый пароль"
-                    required
-                    size="md"
-                    radius="md"
-                    value={password}
-                    onChange={(e) => setPassword(e.currentTarget.value)}
-                  />
-
-                  <PasswordInput
-                    label="Подтверждение пароля"
-                    placeholder="Повторите новый пароль"
-                    required
-                    size="md"
-                    radius="md"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.currentTarget.value)}
-                  />
-
-                  <Button
-                    type="submit"
-                    fullWidth
-                    size="md"
-                    radius="md"
-                    loading={loading}
-                    disabled={!token}
-                    mt={8}
-                  >
-                    Сохранить новый пароль
-                  </Button>
-                </Stack>
-              </form>
-
-              <Text c="dimmed" ta="center" mt={24} fz={14}>
-                Вспомнили старый пароль?{" "}
-                <Anchor component={Link} to="/auth/login" fz={14} fw={600} underline="hover">
-                  Войти
-                </Anchor>
-              </Text>
-            </>
-          )}
-        </Paper>
-      </Stack>
-    </Box>
+          <Text c="dimmed" ta="center" mt={24} fz={14}>
+            Вспомнили старый пароль?{" "}
+            <Anchor component={Link} to="/auth/login" fz={14} fw={600} underline="hover">
+              Войти
+            </Anchor>
+          </Text>
+        </>
+      )}
+    </>
   );
 };
 

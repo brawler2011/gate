@@ -13,13 +13,11 @@ import (
 )
 
 type PackagesRepo struct {
-	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
 
 func NewPackagesRepo(pool *pgxpool.Pool) *PackagesRepo {
 	return &PackagesRepo{
-		pool:    pool,
 		queries: sqlc.New(pool),
 	}
 }

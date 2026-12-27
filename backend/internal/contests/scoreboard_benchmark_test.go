@@ -59,7 +59,7 @@ func BenchmarkScoreboardProjection(b *testing.B) {
 							)
 						}
 					}
-					uc := contests.NewContestsUseCase(r, nil, nil, nil)
+					uc := contests.NewContestsUseCase(r, nil, nil)
 					ctx := accessmodel.WithReadTime(context.Background(), start.Add(90*time.Minute))
 					operation := func() {
 						result, err := uc.ProjectScoreboard(ctx, r.contest, unfrozen)

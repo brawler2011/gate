@@ -1,10 +1,9 @@
 import {QueryClient} from "@tanstack/react-query";
 import {afterEach, expect, it, spyOn} from "bun:test";
 
-const originalEnv = {...process.env};
 const originalFetch = globalThis.fetch;
 afterEach(() => {
-  process.env = {...originalEnv}; globalThis.fetch = originalFetch;
+  globalThis.fetch = originalFetch;
 });
 
 it("API errors retain requestId and log only safe operation metadata", async () => {

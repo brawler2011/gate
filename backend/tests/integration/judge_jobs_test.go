@@ -268,39 +268,33 @@ func (s *IntegrationTestSuite) TestJudgeWorkerTakesQueuedJobAndNotifies() {
 
 func (s *IntegrationTestSuite) TestJudgeRecoversAfterRelatedEntityDeletion() {
 	// Deleting a contest must not strand its in-flight jobs.
-	{
-		s.Run("pinned problem cannot be deleted", func() {
-			_, _, problem, _ := s.newJobSubmission()
-			_, err := s.dbPool.Exec(s.ctx, "DELETE FROM problems WHERE id=$1", problem)
-			s.Error(err)
-		})
-	}
-	for _, deleted := range []string{"contest"} {
-		s.Run(deleted, func() {
-			sub, contest, _, _ := s.newJobSubmission()
-			jobs := pgstore.NewJudgeJobs(s.dbPool)
-			scheduled, err := jobs.ScheduleJob(s.ctx, sub)
-			s.Require().NoError(err)
-			abandoned := s.claimNext(jobs)
-			s.Require().Equal(scheduled.ID, abandoned.ID)
-			if deleted == "contest" {
-				_, err = s.dbPool.Exec(s.ctx, "DELETE FROM contests WHERE id=$1", contest)
-				s.Require().NoError(err)
-			}
-			s.expireJob(abandoned.ID)
-			_, err = judging.NewJudgeRecovery(jobs, pgstore.NewJudgeTransactions(s.dbPool), 3, 10, time.Second).RecoverStalledJobs(s.ctx)
-			s.Require().NoError(err)
-			retry := s.claimNext(jobs)
-			s.EqualValues(2, retry.Attempt)
-			judge := judging.NewJudgeUseCase(jobs, pgstore.NewJudgeTransactions(s.dbPool), pgstore.NewSubmissionsRepo(s.dbPool), s.unreadablePackageLoader(), nil, silentJudgeProgress{})
-			s.Require().NoError(judge.JudgeSubmission(s.ctx, retry))
-			saved, err := pgstore.NewSubmissionsRepo(s.dbPool).GetSubmission(s.ctx, sub)
-			s.Require().NoError(err)
-			s.Equal(submissionsmodel.GotIE, saved.State)
-			s.EqualValues(2, saved.Revision)
-			s.Zero(s.judgeJobCount(sub))
-		})
-	}
+	s.Run("pinned problem cannot be deleted", func() {
+		_, _, problem, _ := s.newJobSubmission()
+		_, err := s.dbPool.Exec(s.ctx, "DELETE FROM problems WHERE id=$1", problem)
+		s.Error(err)
+	})
+	s.Run("contest", func() {
+		sub, contest, _, _ := s.newJobSubmission()
+		jobs := pgstore.NewJudgeJobs(s.dbPool)
+		scheduled, err := jobs.ScheduleJob(s.ctx, sub)
+		s.Require().NoError(err)
+		abandoned := s.claimNext(jobs)
+		s.Require().Equal(scheduled.ID, abandoned.ID)
+		_, err = s.dbPool.Exec(s.ctx, "DELETE FROM contests WHERE id=$1", contest)
+		s.Require().NoError(err)
+		s.expireJob(abandoned.ID)
+		_, err = judging.NewJudgeRecovery(jobs, pgstore.NewJudgeTransactions(s.dbPool), 3, 10, time.Second).RecoverStalledJobs(s.ctx)
+		s.Require().NoError(err)
+		retry := s.claimNext(jobs)
+		s.EqualValues(2, retry.Attempt)
+		judge := judging.NewJudgeUseCase(jobs, pgstore.NewJudgeTransactions(s.dbPool), pgstore.NewSubmissionsRepo(s.dbPool), s.unreadablePackageLoader(), nil, silentJudgeProgress{})
+		s.Require().NoError(judge.JudgeSubmission(s.ctx, retry))
+		saved, err := pgstore.NewSubmissionsRepo(s.dbPool).GetSubmission(s.ctx, sub)
+		s.Require().NoError(err)
+		s.Equal(submissionsmodel.GotIE, saved.State)
+		s.EqualValues(2, saved.Revision)
+		s.Zero(s.judgeJobCount(sub))
+	})
 }
 
 func (s *IntegrationTestSuite) TestJudgeLeaseExpirationDuringApplyResultDoesNotAckSilently() {
@@ -454,5 +448,5 @@ func (s *IntegrationTestSuite) packageHash(packages *pgstore.PackagesRepo, id uu
 
 // Fixture packages have no archive, forcing internal errors without a sandbox.
 func (s *IntegrationTestSuite) unreadablePackageLoader() *judging.PackageLoader {
-	return &judging.PackageLoader{Store: s.objectStore, Bucket: s.bucket, Cache: diskCache(s.T()), Packages: s.problemDrafts, Limits: testBuildOptions(s.T()).Limits}
+	return &judging.PackageLoader{Store: s.objectStore, Bucket: s.bucket, Cache: dbfixtures.DiskCache(s.T()), Packages: s.problemDrafts, Limits: testBuildOptions(s.T()).Limits}
 }

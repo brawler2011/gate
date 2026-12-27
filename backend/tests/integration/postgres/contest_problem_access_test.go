@@ -47,7 +47,7 @@ func newContestProblemFixture(t *testing.T) *contestProblemFixture {
 	}
 	f.original = f.pack(t, f.problem, time.Now().Add(-time.Hour))
 	f.loader = postgres.NewAccess(f.pool)
-	f.uc = contests.NewContestsUseCase(f.repo, postgres.NewOrganizationsRepo(f.pool), postgres.NewContestCommandTransactions(f.pool), f.loader)
+	f.uc = contests.NewContestsUseCase(f.repo, postgres.NewContestCommandTransactions(f.pool), f.loader)
 	return f
 }
 
@@ -230,7 +230,7 @@ func TestContestProblemCommandsWorkWithSingleConnectionPool(t *testing.T) {
 	require.NoError(t, err)
 	defer pool.Close()
 	repo := postgres.NewContestsRepo(pool)
-	uc := contests.NewContestsUseCase(repo, postgres.NewOrganizationsRepo(pool), postgres.NewContestCommandTransactions(pool), postgres.NewAccess(pool))
+	uc := contests.NewContestsUseCase(repo, postgres.NewContestCommandTransactions(pool), postgres.NewAccess(pool))
 	ctx, cancel := context.WithTimeout(f.ctx, 5*time.Second)
 	defer cancel()
 	require.NoError(t, uc.CreateContestProblem(ctx, contestsmodel.ContestProblemCreation{ContestId: f.contest, ProblemId: f.problem, PackageId: f.original}))

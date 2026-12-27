@@ -21,22 +21,15 @@ const ProblemLayout = (): ReactNode => {
       </DefaultLayout>
     );
   }
-  const problemResponse = problem.data;
+  const {id, title, permissions} = problem.data.problem;
   const org = organization.data?.organization;
-  const canRead = problemResponse.problem.permissions.read;
+  const canRead = permissions.read;
 
   return (
     <DefaultLayout
       headerUser={user}
       headerOrganization={org ? {id: org.id, login: org.login, name: org.name} : undefined}
-      headerProblem={
-        problemResponse?.problem
-          ? {
-            id: problemResponse.problem.id,
-            title: problemResponse.problem.title,
-          }
-          : undefined
-      }
+      headerProblem={{id, title}}
       stylesConfig={{
         header: {
           position: "static",
@@ -58,8 +51,8 @@ const ProblemLayout = (): ReactNode => {
           <WorkshopShell
             slug={slug}
             problemId={problem_id}
-            problemTitle={problemResponse.problem.title}
-            canDelete={problemResponse.problem.permissions.delete}
+            problemTitle={title}
+            canDelete={permissions.delete}
           >
             <Outlet />
           </WorkshopShell>

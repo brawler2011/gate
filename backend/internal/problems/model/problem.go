@@ -7,25 +7,8 @@ import (
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
 
-	"github.com/brawler2011/gate/backend/pkg/points"
-
 	paging "github.com/brawler2011/gate/backend/internal/page"
 )
-
-type ProblemManifest struct {
-	// Revision identifies the file package read by the caller; it is not persisted metadata.
-	Revision    string    `json:"-"`
-	LastUpdated time.Time `json:"last_updated"`
-	ProblemType string    `json:"problem_type"`
-
-	MaxScore      *points.Value  `json:"max_score"` // nil for pass-fail problems
-	FilesMetadata []FileMetadata `json:"meta_files"`
-
-	TimeLimitMs   int `json:"time_limit_ms"`
-	MemoryLimitMb int `json:"memory_limit_mb"`
-
-	Statement Statement `json:"statement"`
-}
 
 // Statement sections are sanitized HTML.
 type Statement struct {
@@ -40,49 +23,6 @@ type Statement struct {
 	Scoring      string `json:"scoring"`
 	Tutorial     string `json:"tutorial"`
 	PDF          string `json:"pdf,omitempty"`
-}
-
-type Dependency struct {
-	Filename string `json:"filename"`
-	Version  string `json:"version"`
-}
-
-type FileMetadata struct {
-	Type         string       `json:"type"`
-	Filename     string       `json:"filename"`
-	Compiler     string       `json:"compiler"`
-	BinarySha256 *string      `json:"binary_sha256"`
-	Dependencies []Dependency `json:"dependencies"`
-}
-
-type TestsMetadata struct {
-	Groups []TestGroup `json:"groups"`
-	Tests  []TestCase  `json:"tests"`
-}
-
-type TestGroup struct {
-	Ordinal      int          `json:"ordinal"`
-	Name         string       `json:"name"`
-	Points       points.Value `json:"points"`
-	PointsPolicy string       `json:"points_policy"`
-	DependsOn    []int        `json:"depends_on"`
-	Tests        [2]int       `json:"tests"` // range [start, end]
-}
-
-type TestCase struct {
-	Filename  string  `json:"filename"` // input name relative to tests/; empty for generated tests
-	Ordinal   int     `json:"ordinal"`
-	Method    string  `json:"method"`
-	Generator *string `json:"generator"` // generator name followed by arguments
-	IsSample  bool    `json:"is_sample"`
-}
-
-type Media struct {
-	Images []Image `json:"images"`
-}
-
-type Image struct {
-	Filename string `json:"filename"`
 }
 
 const (
@@ -244,10 +184,4 @@ type ProblemDetails struct {
 	Problem   Problem
 	Statement *Statement
 	Samples   []Sample
-}
-
-type LocalizedStatement struct {
-	Statement Statement
-	Languages []string
-	Language  string
 }

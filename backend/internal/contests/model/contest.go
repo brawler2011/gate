@@ -197,12 +197,6 @@ type ContestPermissionGet struct {
 	UserId    uuid.UUID
 }
 
-type CreateContestMemberInput struct {
-	ContestId uuid.UUID
-	UserId    uuid.UUID
-	Role      string
-}
-
 type CreateContestMemberParams struct {
 	ContestId uuid.UUID
 	UserId    uuid.UUID

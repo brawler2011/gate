@@ -573,8 +573,13 @@ func ExampleDir(fsys fs.FS, root string) string {
 	return ""
 }
 
+func IsRegularFile(fsys fs.FS, name string) bool {
+	info, err := fs.Stat(fsys, name)
+	return err == nil && info.Mode().IsRegular()
+}
+
 func regularFile(fsys fs.FS, name string) string {
-	if info, err := fs.Stat(fsys, name); err == nil && info.Mode().IsRegular() {
+	if IsRegularFile(fsys, name) {
 		return name
 	}
 	return ""

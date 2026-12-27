@@ -29,15 +29,11 @@ type IdentityTxStore interface {
 	ListUserContestMemberships(ctx context.Context, userID uuid.UUID) ([]contestsmodel.UserContestMembership, error)
 	AddContestMemberIfNotExists(ctx context.Context, contestID, userID uuid.UUID, role accessmodel.ContestRole) error
 	CreateSession(ctx context.Context, sessionID uuid.UUID, userID uuid.UUID, expiresAt time.Time) error
-	DeleteSession(ctx context.Context, sessionID uuid.UUID) error
 	DeleteSessionsByUserID(ctx context.Context, userID uuid.UUID) error
-	UpdateSessionExpiry(ctx context.Context, sessionID uuid.UUID, expiresAt time.Time) error
-	CleanupExpiredSessions(ctx context.Context, hardLimitCutoff time.Time) error
 	CreateAuthToken(ctx context.Context, params identitymodel.CreateAuthTokenParams) error
 	GetAuthTokenByHash(ctx context.Context, tokenHash string, tokenType identitymodel.AuthTokenType) (identitymodel.AuthToken, error)
 	DeleteAuthToken(ctx context.Context, id uuid.UUID) error
 	DeleteAuthTokensByUserIdAndType(ctx context.Context, userID uuid.UUID, tokenType identitymodel.AuthTokenType) error
-	CleanupExpiredAuthTokens(ctx context.Context) error
 }
 
 type IdentityTransactions interface {

@@ -84,7 +84,7 @@ func TestParseMonitorHTML_Kirov(t *testing.T) {
 	}
 }
 
-func TestParseSolutionsHTML(t *testing.T) {
+func TestParseSolutionsPageHTML(t *testing.T) {
 	const sample = `
 <table class="list" width="100%">
   <tr class="h"><th class="first">Время</th><th>Участник</th><th>Задача</th><th>Попытка</th><th>Результат</th><th>Балл</th><th class="last"></th></tr>
@@ -108,9 +108,9 @@ func TestParseSolutionsHTML(t *testing.T) {
   </tr>
 </table>`
 
-	subs, err := ParseSolutionsHTML(strings.NewReader(sample))
+	subs, _, err := ParseSolutionsPageHTML(strings.NewReader(sample))
 	if err != nil {
-		t.Fatalf("ParseSolutionsHTML error = %v", err)
+		t.Fatalf("ParseSolutionsPageHTML error = %v", err)
 	}
 	if len(subs) != 2 {
 		t.Fatalf("got %d submissions, want 2", len(subs))

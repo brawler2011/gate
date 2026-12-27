@@ -22,17 +22,15 @@ import (
 
 type ContestsUseCase struct {
 	contestRepo     ContestsRepo
-	orgsRepo        OrganizationsRepo
 	transactions    CommandTransactions
 	access          access.Loader
 	scoreboard      *scoreboard.Service
 	notificationsUC NotificationsUC
 }
 
-func NewContestsUseCase(contestRepo ContestsRepo, orgsRepo OrganizationsRepo, transactions CommandTransactions, loader access.Loader) *ContestsUseCase {
+func NewContestsUseCase(contestRepo ContestsRepo, transactions CommandTransactions, loader access.Loader) *ContestsUseCase {
 	return &ContestsUseCase{
 		contestRepo:  contestRepo,
-		orgsRepo:     orgsRepo,
 		transactions: transactions,
 		access:       loader,
 		scoreboard:   scoreboard.NewService(contestRepo),
@@ -453,21 +451,9 @@ func (uc *ContestsUseCase) CancelJoinRequest(
 }
 
 func (uc *ContestsUseCase) ResolveJoinRequest(ctx context.Context, contestID, requestID uuid.UUID, approve bool) error {
-	if approve {
-		return uc.approveJoinRequest(ctx, contestID, requestID)
-	}
-	return uc.rejectJoinRequest(ctx, contestID, requestID)
-}
-
-func (uc *ContestsUseCase) approveJoinRequest(
-	ctx context.Context,
-	contestID uuid.UUID,
-	requestID uuid.UUID,
-) error {
-
 	reviewerID := accessmodel.UserFromContext(ctx).UserID()
 
-	var pendingNotifications []notificationsmodel.Notification
+	var notification *notificationsmodel.Notification
 	err := access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestManage, func(tx CommandTxStore, a access.ContestAccess) error {
 		contest := a.Facts.Contest
 		req, err := tx.GetContestJoinRequestByID(ctx, requestID)
@@ -480,29 +466,40 @@ func (uc *ContestsUseCase) approveJoinRequest(
 		if req.Status != organizationsmodel.RequestStatusPending {
 			return pkg.Wrap(pkg.ErrRequestResolved, nil, "the request is already resolved")
 		}
-		if err := a.ChangeMember(req.UserID, "", accessmodel.ContestParticipant); err != nil {
-			return err
-		}
+		status := organizationsmodel.RequestStatusRejected
+		notificationType := notificationsmodel.NotificationTypeContestJoinRejected
+		title := fmt.Sprintf("Заявка на контест %s отклонена", contest.Title)
+		message := fmt.Sprintf("Ваша заявка на участие в контесте %s была отклонена.", contest.Title)
+		if approve {
+			if err := a.ChangeMember(req.UserID, "", accessmodel.ContestParticipant); err != nil {
+				return err
+			}
 
-		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusApproved, reviewerID); err != nil {
+			status = organizationsmodel.RequestStatusApproved
+			notificationType = notificationsmodel.NotificationTypeContestJoinApproved
+			title = fmt.Sprintf("Заявка на контест %s одобрена", contest.Title)
+			message = fmt.Sprintf("Ваша заявка на участие в контесте %s была одобрена!", contest.Title)
+		}
+		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, status, reviewerID); err != nil {
 			return fmt.Errorf("update join request status: %w", err)
 		}
-
-		err = tx.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{
-			ContestId: contest.ID,
-			UserId:    req.UserID,
-			Role:      accessmodel.ContestParticipant,
-		})
-		if err != nil {
-			return fmt.Errorf("create contest member: %w", err)
+		if approve {
+			err = tx.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{
+				ContestId: contest.ID,
+				UserId:    req.UserID,
+				Role:      accessmodel.ContestParticipant,
+			})
+			if err != nil {
+				return fmt.Errorf("create contest member: %w", err)
+			}
 		}
 
 		link := fmt.Sprintf("/%s/%s", contest.OrganizationLogin, contest.Login)
-		notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
+		notification, err = tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
 			UserID: req.UserID,
-			Type:   notificationsmodel.NotificationTypeContestJoinApproved,
-			Title:  fmt.Sprintf("Заявка на контест %s одобрена", contest.Title),
-			Body:   fmt.Sprintf("Ваша заявка на участие в контесте %s была одобрена!", contest.Title),
+			Type:   notificationType,
+			Title:  title,
+			Body:   message,
 			Link:   &link,
 			Data: map[string]interface{}{
 				"contest_id":         contest.ID.String(),
@@ -512,83 +509,14 @@ func (uc *ContestsUseCase) approveJoinRequest(
 				"request_id":         req.ID.String(),
 			},
 		})
-		if err != nil {
-			return err
-		}
-		pendingNotifications = append(pendingNotifications, *notification)
-
-		return nil
+		return err
 	})
 	if err != nil {
 		return err
 	}
-
-	for _, notification := range pendingNotifications {
-		if uc.notificationsUC != nil {
-			uc.notificationsUC.SendEmail(ctx, notification)
-		}
+	if uc.notificationsUC != nil {
+		uc.notificationsUC.SendEmail(ctx, *notification)
 	}
-
-	return nil
-}
-
-func (uc *ContestsUseCase) rejectJoinRequest(
-	ctx context.Context,
-	contestID uuid.UUID,
-	requestID uuid.UUID,
-) error {
-
-	reviewerID := accessmodel.UserFromContext(ctx).UserID()
-
-	var pendingNotifications []notificationsmodel.Notification
-	if err := access.WithinContest(ctx, uc.transactions, contestID, accessmodel.ContestManage, func(tx CommandTxStore, a access.ContestAccess) error {
-		contest := a.Facts.Contest
-		req, err := tx.GetContestJoinRequestByID(ctx, requestID)
-		if err != nil {
-			return err
-		}
-		if req.ContestID != contest.ID {
-			return pkg.Wrap(pkg.ErrNotFound, nil, "request does not belong to this contest")
-		}
-		if req.Status != organizationsmodel.RequestStatusPending {
-			return pkg.Wrap(pkg.ErrRequestResolved, nil, "the request is already resolved")
-		}
-
-		if err := tx.UpdateContestJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusRejected, reviewerID); err != nil {
-			return err
-		}
-
-		link := fmt.Sprintf("/%s/%s", contest.OrganizationLogin, contest.Login)
-		notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
-			UserID: req.UserID,
-			Type:   notificationsmodel.NotificationTypeContestJoinRejected,
-			Title:  fmt.Sprintf("Заявка на контест %s отклонена", contest.Title),
-			Body:   fmt.Sprintf("Ваша заявка на участие в контесте %s была отклонена.", contest.Title),
-			Link:   &link,
-			Data: map[string]interface{}{
-				"contest_id":         contest.ID.String(),
-				"contest_title":      contest.Title,
-				"contest_login":      contest.Login,
-				"organization_login": contest.OrganizationLogin,
-				"request_id":         req.ID.String(),
-			},
-		})
-		if err != nil {
-			return err
-		}
-		pendingNotifications = append(pendingNotifications, *notification)
-
-		return nil
-	}); err != nil {
-		return err
-	}
-
-	for _, notification := range pendingNotifications {
-		if uc.notificationsUC != nil {
-			uc.notificationsUC.SendEmail(ctx, notification)
-		}
-	}
-
 	return nil
 }
 

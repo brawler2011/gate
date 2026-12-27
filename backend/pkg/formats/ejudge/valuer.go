@@ -30,7 +30,7 @@ func (p *problem) valuer(result *spec.Problem, cmd string) error {
 		}
 		config = path.Join(path.Dir(full), "valuer.cfg")
 	}
-	if path.Base(cmd) != "gvaluer" || !regular(p.c.fsys, config) {
+	if path.Base(cmd) != "gvaluer" || !spec.IsRegularFile(p.c.fsys, config) {
 		return p.fail(pkg.ErrUnsupported, p.c.config, cmd, "valuer_cmd %s scores by a program: Gate imports only gvaluer with valuer.cfg", cmd)
 	}
 	data, err := spec.ReadFile(p.c.fsys, config)

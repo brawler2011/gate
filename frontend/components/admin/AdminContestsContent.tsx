@@ -5,10 +5,10 @@ import {useState} from "react";
 
 import {RoutePagination} from '@/components/shared/Pagination';
 import {StatusMessage} from '@/components/shared/StatusMessage';
+import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import {AdminContestsSearchInput} from "./AdminContestsSearchInput";
 import {AdminContestsTable} from "./AdminContestsTable";
 
 import type {ReactNode} from "react";
@@ -83,7 +83,7 @@ export const AdminContestsContent = ({page, search}: AdminContestsContentProps):
   return (
     <Container size="xl" pb="md">
       <Stack gap="md">
-        <AdminContestsSearchInput />
+        <UrlSearchInput placeholder="Поиск контестов..." maxWidth={400} />
 
         {isLoading && (
           <Stack gap="sm">

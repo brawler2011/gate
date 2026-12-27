@@ -54,7 +54,6 @@ type RunResult struct {
 	Time       time.Duration
 	Wall       time.Duration
 	Memory     int64 // in bytes
-	Stdout     []byte
 	Stderr     []byte
 }
 

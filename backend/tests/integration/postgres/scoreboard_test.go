@@ -87,7 +87,7 @@ func TestScoreboardBatchedHistoryPostgres(t *testing.T) {
 			// Count actual history queries, including any accidental per-problem reads.
 			recordingPool, recorder := newRecordingPool(t)
 			history := func() int { return recorder.count("FROM submissions") }
-			uc := contests.NewContestsUseCase(postgres.NewContestsRepo(recordingPool), nil, nil, nil)
+			uc := contests.NewContestsUseCase(postgres.NewContestsRepo(recordingPool), nil, nil)
 			current, err := repo.GetContest(ctx, contest)
 			require.NoError(t, err)
 			recorder.reset()
@@ -172,7 +172,7 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 
 	current, err := repo.GetContest(ctx, contest)
 	require.NoError(t, err)
-	sb, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(accessmodel.WithReadTime(ctx, end.Add(-time.Nanosecond)), current, false)
+	sb, err := contests.NewContestsUseCase(repo, nil, nil).ProjectScoreboard(accessmodel.WithReadTime(ctx, end.Add(-time.Nanosecond)), current, false)
 	require.NoError(t, err)
 	require.Equal(t, []points.Value{30 * points.Unit, 80 * points.Unit}, []points.Value{sb.Problems[0].MaxScore, sb.Problems[1].MaxScore})
 	require.Len(t, sb.Items, 1)
@@ -184,7 +184,7 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 	require.NoError(t, repo.UpdateContestProblemSettings(ctx, contest, problems[0], contestsmodel.ContestProblemPatch{Bonus: new(5 * points.Unit)}))
 	current, err = repo.GetContest(ctx, contest)
 	require.NoError(t, err)
-	live, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(ctx, current, false)
+	live, err := contests.NewContestsUseCase(repo, nil, nil).ProjectScoreboard(ctx, current, false)
 	require.NoError(t, err)
 	require.True(t, live.ShowLastAccepted)
 	require.Equal(t, 113*points.Unit, *live.Items[0].Score)
@@ -193,7 +193,7 @@ func TestScoreboardPointsRankingPostgres(t *testing.T) {
 	other, err := dbfixtures.InsertPackage(ctx, pool, problems[1], org, time.Time{})
 	require.NoError(t, err)
 	exec(`UPDATE submissions SET package_id=$2 WHERE contest_id=$1 AND score=40`, contest, other)
-	board, err := contests.NewContestsUseCase(repo, nil, nil, nil).ProjectScoreboard(ctx, current, false)
+	board, err := contests.NewContestsUseCase(repo, nil, nil).ProjectScoreboard(ctx, current, false)
 	require.NoError(t, err)
 	require.Equal(t, 9050*points.Unit/100, *board.Items[0].Score)
 }

@@ -11,22 +11,16 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 
 export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
   const {username} = routeParams as {username: string};
-  const decoded = username;
 
   const {data: meData, error: meError} = await api.GET("/users/me");
   if (meError || !meData?.user || meData.user.role !== "admin") {
-    throw redirect("/auth/login?return_to=/admin/users/" + encodeURIComponent(decoded));
+    throw redirect("/auth/login?return_to=/admin/users/" + encodeURIComponent(username));
   }
 
   const {data, error, response} = await api.GET("/users/{username}", {
-    params: {path: {username: decoded}},
+    params: {path: {username}},
   });
-  const err = error
-    ? {
-      status: response.status,
-      message: (error as {message?: string})?.message || response.statusText,
-    }
-    : null;
+  const err = error ? {status: response.status} : null;
   return {error: err, data};
 }) satisfies LoaderFunction;
 

@@ -19,10 +19,6 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
     api.GET("/users/me"),
   ]);
 
-  if (!contestResponse?.contest) {
-    throw {status: 404, message: "Контест не найден"};
-  }
-
   const user = me?.user ?? null;
 
   const isModerator =

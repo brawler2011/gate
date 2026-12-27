@@ -54,7 +54,6 @@ type ReconcilerConfig struct {
 	Enabled     bool     `yaml:"enabled"`
 	Interval    Duration `yaml:"interval"`
 	GracePeriod Duration `yaml:"grace_period"`
-	Timeout     Duration `yaml:"timeout"`
 }
 
 type MappingsConfig struct {
@@ -163,9 +162,6 @@ func applyDefaults(c *Config) {
 	}
 	if c.Reconciler.GracePeriod.Duration == 0 {
 		c.Reconciler.GracePeriod.Duration = 90 * time.Second
-	}
-	if c.Reconciler.Timeout.Duration == 0 {
-		c.Reconciler.Timeout.Duration = 15 * time.Second
 	}
 	if c.Mappings.Compilers == nil {
 		c.Mappings.Compilers = map[string]string{}

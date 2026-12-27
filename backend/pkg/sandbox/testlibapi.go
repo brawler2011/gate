@@ -41,11 +41,7 @@ func parseScore(output string) *float64 {
 	if trimmed == "" {
 		return nil
 	}
-	var firstLine string
-	for line := range strings.Lines(trimmed) {
-		firstLine = strings.TrimSpace(line)
-		break
-	}
+	firstLine, _, _ := strings.Cut(trimmed, "\n")
 	firstLine = strings.TrimSpace(firstLine)
 	lower := strings.ToLower(firstLine)
 

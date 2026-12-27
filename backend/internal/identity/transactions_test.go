@@ -30,12 +30,8 @@ type ContestsRepo interface {
 type identityAuthStore interface {
 	GetAuthTokenByHash(context.Context, string, identitymodel.AuthTokenType) (identitymodel.AuthToken, error)
 	DeleteAuthToken(context.Context, uuid.UUID) error
-	CleanupExpiredAuthTokens(context.Context) error
 	CreateSession(ctx context.Context, sessionID uuid.UUID, userID uuid.UUID, expiresAt time.Time) error
-	DeleteSession(ctx context.Context, sessionID uuid.UUID) error
 	DeleteSessionsByUserID(ctx context.Context, userID uuid.UUID) error
-	UpdateSessionExpiry(ctx context.Context, sessionID uuid.UUID, expiresAt time.Time) error
-	CleanupExpiredSessions(ctx context.Context, hardLimitCutoff time.Time) error
 
 	CreateAuthToken(ctx context.Context, params identitymodel.CreateAuthTokenParams) error
 

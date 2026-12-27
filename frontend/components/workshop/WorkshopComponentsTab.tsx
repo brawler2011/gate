@@ -144,8 +144,6 @@ const ValidatorGroupsControl = ({
 const AdapterNote = ({adapter}: {adapter?: string}): ReactNode =>
   adapter ? <Text size="xs" c="dimmed">Запускается через системный переходник {adapter}</Text> : null;
 
-const ownFilesNote = (): string => "Файлов нет.";
-
 const NewProgramForm = ({withName, saving, onCreate}: {
   withName: boolean;
   saving: boolean;
@@ -244,7 +242,7 @@ const SinglePanel = ({draft, problemId, role}: PanelProps<SingleRole>): ReactNod
       >
         <AdapterNote adapter={draft[role]?.adapter} />
       </ProgramEditor>
-      <FileMapPanel draft={draft} problemId={problemId} owner={{role}} title="Файлы программы" empty={ownFilesNote()} param="program-file" />
+      <FileMapPanel draft={draft} problemId={problemId} owner={{role}} title="Файлы программы" empty="Файлов нет." param="program-file" />
       {checker && <CheckerTests draft={draft} problemId={problemId} />}
     </Stack>
   );
@@ -439,7 +437,7 @@ const ListPanel = ({draft, problemId, role}: PanelProps<ListRole>): ReactNode =>
               problemId={problemId}
               owner={{role, name: selected.name}}
               title="Файлы программы"
-              empty={ownFilesNote()}
+              empty="Файлов нет."
               param="program-file"
             />
             {role === "validator" && (

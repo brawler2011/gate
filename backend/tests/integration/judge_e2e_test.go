@@ -42,16 +42,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	seaweedS3Port    = "8333/tcp"
-	goJudgeHTTPPort  = "5050/tcp"
-	e2eSandboxTimout = 90 * time.Second
-)
-
-func setupE2EEnvironment(t *testing.T) (context.Context, *pgxpool.Pool) {
-	t.Helper()
-	return context.Background(), newTestDB(t)
-}
+const e2eSandboxTimout = 90 * time.Second
 
 // judgeNow schedules and judges a submission in place of a worker.
 func judgeNow(t *testing.T, ctx context.Context, pool *pgxpool.Pool, judge *judging.JudgeUseCase, id uuid.UUID) {
@@ -71,78 +62,38 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 		t.Skip("Skipping E2E test in short mode")
 	}
 	t.Parallel()
-	ctx, dbPool := setupE2EEnvironment(t)
-	store, bucket := newSeaweedBackedS3Storage(t)
-	client, files := newGoJudge(t)
-	imageCtx, cancel := context.WithTimeout(ctx, e2eSandboxTimout)
-	image, err := sandbox.ReadImage(imageCtx, client)
-	cancel()
+	h := newJudgeHarness(t)
+	problemID, packageID, err := h.build(t, "Sum of Two Numbers", func(d *problemsmodel.Draft) {
+		generator, solution, group := "gen", "main", uuid.New()
+		d.Checker = &problemsmodel.DraftChecker{DraftJury: problemsmodel.DraftJury{}, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <fstream>\nint main(int n,char**v){\n#ifdef REJECT_ALL\nreturn 1;\n#endif\nlong long a,b;std::ifstream out(v[2]),ans(v[3]);return !(out>>a) || !(ans>>b) || a!=b;}"}}
+		d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1], sys.argv[2])\n"}}}
+		d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;std::cout<<a+b<<'\\n';}"}}, Verdicts: []string{}}}
+		d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Print a+b."}}
+		d.MainSolution = &solution
+		d.Testset = problemsmodel.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []problemsmodel.DraftGroup{{ID: group, Name: "All", Aggregate: "sum", Feedback: "complete"}}}
+		test := func(ordinal int, weight points.Value, a, b string) problemsmodel.DraftTest {
+			return problemsmodel.DraftTest{ID: uuid.New(), Ordinal: ordinal, GroupID: group, Points: weight,
+				Input:  problemsmodel.DraftInput{Mode: "generator", Steps: []problemsmodel.DraftStep{{Generator: generator, Args: []string{a, b}}}},
+				Answer: problemsmodel.DraftAnswer{Mode: "generated", Solution: &solution}}
+		}
+		d.Tests = []problemsmodel.DraftTest{test(1, 40*points.Unit, "1", "2"), test(2, 60*points.Unit, "3", "2")}
+	})
 	require.NoError(t, err)
-	source, err := sandbox.LoadConfig("../../../judge/langs.toml", sandbox.VariantMinimal)
-	require.NoError(t, err)
-	require.Equal(t, source.Langs, image.Config.Langs)
-	cfg := image.Config
-
-	orgsRepo := pgstore.NewOrganizationsRepo(dbPool)
-	usersRepo := pgstore.NewUsersRepo(dbPool)
-	contestsRepo := pgstore.NewContestsRepo(dbPool)
-	submissionsRepo := pgstore.NewSubmissionsRepo(dbPool)
-	drafts := pgstore.NewProblemDraftsRepo(dbPool, problemsmodel.DraftQuotas{FileBytes: 1 << 20, TextBytes: 4 << 20, Files: 100, Tests: 100, Components: 10, Groups: 10})
-
-	userID := uuid.New()
-	email := "test@example.com"
-	require.NoError(t, usersRepo.CreateUser(ctx, identitymodel.CreateUserParams{Id: userID, Username: "testuser", Email: &email, PasswordHash: "hashed_password", Role: accessmodel.UserRoleUser}))
-	orgID := uuid.New()
-	require.NoError(t, dbfixtures.InsertOrganization(ctx, dbPool, orgID, "test-org", "Test Org", userID))
-	org, err := orgsRepo.GetOrganizationByID(ctx, orgID)
-	require.NoError(t, err)
-	ctx = accessmodel.WithUser(ctx, accessmodel.User{Id: userID, Role: accessmodel.UserRoleUser})
-
-	problemID := uuid.New()
-	require.NoError(t, dbfixtures.InsertProblem(ctx, dbPool, dbfixtures.ProblemSpec{ID: problemID, OrganizationID: org.ID, Owner: userID, Visibility: "public", Title: "Sum of Two Numbers"}))
-	d, err := drafts.GetDraft(ctx, problemID)
-	require.NoError(t, err)
-	generator, solution, group := "gen", "main", uuid.New()
-	d.Checker = &problemsmodel.DraftChecker{DraftJury: problemsmodel.DraftJury{}, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <fstream>\nint main(int n,char**v){\n#ifdef REJECT_ALL\nreturn 1;\n#endif\nlong long a,b;std::ifstream out(v[2]),ans(v[3]);return !(out>>a) || !(ans>>b) || a!=b;}"}}
-	d.Generators = []problemsmodel.DraftNamedProgram{{Name: generator, DraftProgram: problemsmodel.DraftProgram{Language: "python3", Source: "import sys\nprint(sys.argv[1], sys.argv[2])\n"}}}
-	d.Solutions = []problemsmodel.DraftSolution{{DraftNamedProgram: problemsmodel.DraftNamedProgram{Name: solution, DraftProgram: problemsmodel.DraftProgram{Language: "cpp17", Source: "#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;std::cout<<a+b<<'\\n';}"}}, Verdicts: []string{}}}
-	d.Statements = []problemsmodel.DraftStatement{{Language: "en", Legend: "Print a+b."}}
-	d.MainSolution = &solution
-	d.Testset = problemsmodel.DraftGroup{ID: uuid.New(), Aggregate: "sum", Feedback: "complete", Groups: []problemsmodel.DraftGroup{{ID: group, Name: "All", Aggregate: "sum", Feedback: "complete"}}}
-	test := func(ordinal int, weight points.Value, a, b string) problemsmodel.DraftTest {
-		return problemsmodel.DraftTest{ID: uuid.New(), Ordinal: ordinal, GroupID: group, Points: weight,
-			Input:  problemsmodel.DraftInput{Mode: "generator", Steps: []problemsmodel.DraftStep{{Generator: generator, Args: []string{a, b}}}},
-			Answer: problemsmodel.DraftAnswer{Mode: "generated", Solution: &solution}}
-	}
-	d.Tests = []problemsmodel.DraftTest{test(1, 40*points.Unit, "1", "2"), test(2, 60*points.Unit, "3", "2")}
-	_, err = drafts.SaveDraft(ctx, d)
-	require.NoError(t, err)
-	d, err = drafts.GetDraft(ctx, problemID)
-	require.NoError(t, err)
-
-	limits := dbfixtures.BuildLimits(t)
-	_, err = drafts.EnqueueBuild(ctx, problemID, d.Revision, problemsmodel.BuildOptions{Languages: cfg.Langs, Limits: limits, MaxAttempts: 3, Duration: 2 * time.Minute, Lease: time.Minute})
-	require.NoError(t, err)
-	build, err := drafts.ClaimBuild(ctx, 5*time.Minute)
-	require.NoError(t, err)
-	work := diskTempDir(t)
-	pipeline := builder.Pipeline{Repo: drafts, Store: store, Bucket: bucket, TempDir: work, Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, sandbox.Image{Config: cfg}), Parallelism: judgeParallelism(t), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	packageID, err := pipeline.Execute(ctx, build)
-	require.NoError(t, err)
+	require.NoError(t, h.contests.CreateContestProblem(h.ctx, contestsmodel.ContestProblemCreation{ContestId: h.contestID, ProblemId: problemID, PackageId: packageID}))
 
 	// The checker cache is keyed by the judge image digest.
-	cacheDir := diskTempDir(t)
+	cacheDir := dbfixtures.DiskTempDir(t)
 	cache, err := diskcache.Open(cacheDir, 1<<30)
 	require.NoError(t, err)
 	packages, workDir := judgeCache(t)
-	reads := &countingStorage{Storage: store, reads: map[string]int{}}
+	reads := &countingStorage{Storage: h.store, reads: map[string]int{}}
 	newJudge := func(image sandbox.Image) *judging.JudgeUseCase {
-		executor := &judging.PackageJudge{Client: client, Files: files, Languages: image.Config, Programs: sandbox.NewProgramCache(cache, client, files, image), Limits: limits, WorkDir: workDir, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-		return judging.NewJudgeUseCase(pgstore.NewJudgeJobs(dbPool), pgstore.NewJudgeTransactions(dbPool), submissionsRepo,
-			&judging.PackageLoader{Store: reads, Bucket: bucket, Cache: packages, Packages: drafts, Limits: limits},
-			executor, pgstore.NewNotifier(dbPool))
+		executor := &judging.PackageJudge{Client: h.client, Files: h.files, Languages: image.Config, Programs: sandbox.NewProgramCache(cache, h.client, h.files, image), Limits: h.limits, WorkDir: workDir, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		return judging.NewJudgeUseCase(pgstore.NewJudgeJobs(h.pool), pgstore.NewJudgeTransactions(h.pool), h.submissions,
+			&judging.PackageLoader{Store: reads, Bucket: h.bucket, Cache: packages, Packages: h.drafts, Limits: h.limits},
+			executor, pgstore.NewNotifier(h.pool))
 	}
-	judgeUC := newJudge(image)
+	h.judge = newJudge(h.image)
 	cached := func(t *testing.T) []string {
 		t.Helper()
 		entries, err := os.ReadDir(cacheDir)
@@ -156,29 +107,13 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 		return names
 	}
 
-	contestID := uuid.New()
-	start, end := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
-	require.NoError(t, dbfixtures.CreateContest(ctx, dbPool, contestsmodel.CreateContestParams{ID: contestID, OrganizationID: org.ID, Title: "E2E Contest", Login: "e2e-contest", Description: "E2E", Visibility: contestsmodel.ContestVisibilityPublic, StartTime: &start, EndTime: &end}, contestOwner(t, ctx, dbPool)))
-	require.NoError(t, contestsRepo.CreateContestProblem(ctx, contestsmodel.ContestProblemCreation{ContestId: contestID, ProblemId: problemID, PackageId: packageID}))
-	require.NoError(t, contestsRepo.CreateContestMember(ctx, &contestsmodel.CreateContestMemberParams{ContestId: contestID, UserId: userID, Role: accessmodel.ContestParticipant}))
-
-	judge := func(t *testing.T, problem uuid.UUID, language string, source string) submissionsmodel.Submission {
-		t.Helper()
-		id, err := submissionsRepo.CreateSubmission(ctx, &submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, Solution: source, ProblemId: problem, ContestId: contestID, UserId: userID, Language: language})
-		require.NoError(t, err)
-		judgeNow(t, ctx, dbPool, judgeUC, id)
-		sub, err := submissionsRepo.GetSubmission(ctx, id)
-		require.NoError(t, err)
-		return sub
-	}
-
 	t.Run("CorrectSolutionScoresEveryWeight", func(t *testing.T) {
-		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split())))")
+		sub := h.submit(t, problemID, "python3", "print(sum(map(int, input().split())))")
 		assert.Equal(t, submissionsmodel.Accepted, sub.State)
 		assert.Equal(t, 100*points.Unit, sub.Score)
 	})
 	t.Run("WrongSolutionIsRejected", func(t *testing.T) {
-		sub := judge(t, problemID, "python3", "print(42)")
+		sub := h.submit(t, problemID, "python3", "print(42)")
 		assert.Equal(t, submissionsmodel.GotWA, sub.State)
 		assert.Equal(t, points.Value(0), sub.Score)
 		require.NotNil(t, sub.FailedTest)
@@ -190,7 +125,7 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 		entry := filepath.Join(cacheDir, programs[0], "entry")
 		before, err := os.Stat(entry)
 		require.NoError(t, err)
-		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split()))) # cached checker")
+		sub := h.submit(t, problemID, "python3", "print(sum(map(int, input().split()))) # cached checker")
 		assert.Equal(t, submissionsmodel.Accepted, sub.State)
 		after, err := os.Stat(entry)
 		require.NoError(t, err)
@@ -199,43 +134,43 @@ func TestJudgeFullFlowE2E(t *testing.T) {
 	})
 	t.Run("ChangedJudgeImageCompilesItsOwnChecker", func(t *testing.T) {
 		// A different judge image recompiles the checker instead of reusing cached binaries.
-		langs := maps.Clone(image.Config.Langs)
+		langs := maps.Clone(h.image.Config.Langs)
 		cpp := langs["cpp17"]
 		cpp.Compile = strings.Replace(cpp.Compile, "g++ ", "g++ -DREJECT_ALL ", 1)
 		langs["cpp17"] = cpp
-		changed := sandbox.Image{Identity: image.Identity, Config: &sandbox.Config{Langs: langs}}
-		judgeUC = newJudge(changed)
-		sub := judge(t, problemID, "python3", "print(sum(map(int, input().split()))) # changed image")
+		changed := sandbox.Image{Identity: h.image.Identity, Config: &sandbox.Config{Langs: langs}}
+		h.judge = newJudge(changed)
+		sub := h.submit(t, problemID, "python3", "print(sum(map(int, input().split()))) # changed image")
 		assert.Equal(t, submissionsmodel.GotWA, sub.State, "the checker compiled with the changed configuration rejects everything")
 		assert.Len(t, cached(t), 2, "each image keeps its own compiled checker")
-		judgeUC = newJudge(image)
-		sub = judge(t, problemID, "python3", "print(sum(map(int, input().split()))) # original image")
+		h.judge = newJudge(h.image)
+		sub = h.submit(t, problemID, "python3", "print(sum(map(int, input().split()))) # original image")
 		assert.Equal(t, submissionsmodel.Accepted, sub.State)
 	})
 	t.Run("MissingCompilerArtifactIsInternal", func(t *testing.T) {
-		langs := maps.Clone(cfg.Langs)
+		langs := maps.Clone(h.image.Config.Langs)
 		cpp := langs["cpp17"]
 		cpp.Compile = "/bin/true"
 		langs["cpp17"] = cpp
-		judgeUC = newJudge(sandbox.Image{Identity: image.Identity, Config: &sandbox.Config{Langs: langs}})
-		defer func() { judgeUC = newJudge(image) }()
-		sub := judge(t, problemID, "cpp17", "int main() {}")
+		h.judge = newJudge(sandbox.Image{Identity: h.image.Identity, Config: &sandbox.Config{Langs: langs}})
+		defer func() { h.judge = newJudge(h.image) }()
+		sub := h.submit(t, problemID, "cpp17", "int main() {}")
 		require.Equal(t, submissionsmodel.GotIE, sub.State)
 		require.Empty(t, sub.TestDetails)
 	})
 	t.Run("PackageDownloadedOnce", func(t *testing.T) {
-		descriptor, err := drafts.GetPackageDescriptor(ctx, packageID)
+		descriptor, err := h.drafts.GetPackageDescriptor(h.ctx, packageID)
 		require.NoError(t, err)
 		assert.Equal(t, 1, reads.count(descriptor.Object.Key), "later jobs judge from the cached package")
 	})
 	t.Run("UnreadablePackageIsInternalError", func(t *testing.T) {
 		// A Package whose archive object was never uploaded cannot be loaded.
 		brokenProblem := uuid.New()
-		require.NoError(t, dbfixtures.InsertProblem(ctx, dbPool, dbfixtures.ProblemSpec{ID: brokenProblem, OrganizationID: org.ID, Owner: userID, Visibility: "public", Title: "Broken"}))
-		brokenPackage, err := dbfixtures.InsertPackage(ctx, dbPool, brokenProblem, org.ID, time.Time{})
+		require.NoError(t, dbfixtures.InsertProblem(h.ctx, h.pool, dbfixtures.ProblemSpec{ID: brokenProblem, OrganizationID: h.orgID, Owner: h.userID, Visibility: "public", Title: "Broken"}))
+		brokenPackage, err := dbfixtures.InsertPackage(h.ctx, h.pool, brokenProblem, h.orgID, time.Time{})
 		require.NoError(t, err)
-		require.NoError(t, contestsRepo.CreateContestProblem(ctx, contestsmodel.ContestProblemCreation{ContestId: contestID, ProblemId: brokenProblem, PackageId: brokenPackage}))
-		sub := judge(t, brokenProblem, "python3", "print(1)")
+		require.NoError(t, h.contests.CreateContestProblem(h.ctx, contestsmodel.ContestProblemCreation{ContestId: h.contestID, ProblemId: brokenProblem, PackageId: brokenPackage}))
+		sub := h.submit(t, brokenProblem, "python3", "print(1)")
 		assert.Equal(t, submissionsmodel.GotIE, sub.State)
 	})
 }
@@ -273,11 +208,14 @@ type judgeHarness struct {
 	contestID   uuid.UUID
 	store       *storage.S3Storage
 	bucket      string
+	client      *sandbox.Client
+	files       *sandbox.FileTransport
+	image       sandbox.Image
 }
 
 func newJudgeHarness(t *testing.T) *judgeHarness {
 	t.Helper()
-	ctx, dbPool := setupE2EEnvironment(t)
+	ctx, dbPool := context.Background(), newTestDB(t)
 	store, bucket := newSeaweedBackedS3Storage(t)
 	client, files := newGoJudge(t)
 	imageCtx, cancel := context.WithTimeout(ctx, e2eSandboxTimout)
@@ -289,7 +227,7 @@ func newJudgeHarness(t *testing.T) *judgeHarness {
 	require.Equal(t, source.Langs, image.Config.Langs)
 	cfg := image.Config
 
-	h := &judgeHarness{pool: dbPool, userID: uuid.New(), contestID: uuid.New(), store: store, bucket: bucket}
+	h := &judgeHarness{pool: dbPool, userID: uuid.New(), contestID: uuid.New(), store: store, bucket: bucket, client: client, files: files, image: image}
 	orgsRepo := pgstore.NewOrganizationsRepo(dbPool)
 	usersRepo := pgstore.NewUsersRepo(dbPool)
 	h.contests = pgstore.NewContestsRepo(dbPool)
@@ -306,7 +244,7 @@ func newJudgeHarness(t *testing.T) *judgeHarness {
 
 	h.limits = dbfixtures.BuildLimits(t)
 	programs := sandbox.NewProgramCache(dbfixtures.Programs(t), client, files, image)
-	h.pipeline = builder.Pipeline{Repo: h.drafts, Store: store, Bucket: bucket, TempDir: diskTempDir(t), Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: programs, Parallelism: judgeParallelism(t), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	h.pipeline = builder.Pipeline{Repo: h.drafts, Store: store, Bucket: bucket, TempDir: dbfixtures.DiskTempDir(t), Client: client, Typeset: dbfixtures.Typesetter(t), Files: files, Languages: cfg, Programs: programs, Parallelism: judgeParallelism(t), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	packages, workDir := judgeCache(t)
 	executor := &judging.PackageJudge{Client: client, Files: files, Languages: cfg, Programs: programs, Limits: h.limits, WorkDir: workDir, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	h.judge = judging.NewJudgeUseCase(pgstore.NewJudgeJobs(dbPool), pgstore.NewJudgeTransactions(dbPool), h.submissions,

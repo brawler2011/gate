@@ -69,7 +69,7 @@ func Read(fsys fs.FS) (*spec.Problem, error) {
 		if p.Processes < 1 || p.Processes > spec.MaxProcesses {
 			return nil, spec.Fail(pkg.ErrRange, "problem.json", strconv.Itoa(p.Processes), "num_processes must be from 1 to %d", spec.MaxProcesses)
 		}
-		if !regular(fsys, "grader/manager.cpp") {
+		if !spec.IsRegularFile(fsys, "grader/manager.cpp") {
 			return nil, spec.Fail(pkg.ErrPackageLayout, "grader/manager.cpp", "", "a communication task needs grader/manager.cpp")
 		}
 		p.Interactor = &spec.Program{File: spec.File{Name: "manager.cpp", Path: "grader/manager.cpp"}, Dependencies: headers(fsys, "grader"), Adapter: "tps-interactor", Args: []string{}}
@@ -170,7 +170,7 @@ func testSets(fsys fs.FS, generators []spec.Program) (map[string][]*spec.Test, e
 	}
 	if _, err := fs.Stat(fsys, "gen/data"); err == nil {
 		for _, frame := range []string{"gen/input.header", "gen/input.footer"} {
-			if regular(fsys, frame) {
+			if spec.IsRegularFile(fsys, frame) {
 				return nil, spec.Fail(pkg.ErrUnsupported, frame, "", "%s, which TPS adds to every generated input, is not supported; ship the generated tests with tests/mapping instead", frame)
 			}
 		}
@@ -328,7 +328,7 @@ func headers(fsys fs.FS, dir string) map[string]string {
 // checker is nil for a task without checker/checker.cpp or checker.py, which compares outputs.
 func checker(fsys fs.FS) *spec.Program {
 	for _, name := range []string{"checker.cpp", "checker.py"} {
-		if rel := path.Join("checker", name); regular(fsys, rel) {
+		if rel := path.Join("checker", name); spec.IsRegularFile(fsys, rel) {
 			program := &spec.Program{File: spec.File{Name: name, Path: rel}, Dependencies: headers(fsys, "checker"), Adapter: "cms-checker"}
 			if upstreamTestlib(fsys) {
 				program.Adapter = ""
@@ -587,9 +587,4 @@ func share(tests []spec.Test, score points.Value, aggregate string, samples bool
 			}
 		}
 	}
-}
-
-func regular(fsys fs.FS, name string) bool {
-	info, err := fs.Stat(fsys, name)
-	return err == nil && info.Mode().IsRegular()
 }

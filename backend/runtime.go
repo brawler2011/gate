@@ -52,66 +52,34 @@ import (
 const serviceShutdownTimeout = 5 * time.Second
 
 const (
-	defaultS3ObjectBucket   = "problem-objects"
-	defaultS3Region         = "us-east-1"
-	defaultS3AvatarBucket   = "avatars"
-	defaultS3PackageBucket  = "problem-packages"
-	defaultS3WorkshopBucket = "problem-workspaces"
-	defaultS3BlogBucket     = "blog-images"
+	defaultS3ObjectBucket = "problem-objects"
+	defaultS3Region       = "us-east-1"
+	defaultS3AvatarBucket = "avatars"
+	defaultS3BlogBucket   = "blog-images"
 )
 
-type appService interface {
-	Name() string
-	Start(ctx context.Context) error
-	Stop(ctx context.Context) error
-}
-
-type serviceFunc struct {
+type appService struct {
 	name  string
 	start func(ctx context.Context) error
 	stop  func(ctx context.Context) error
 }
 
-func (s serviceFunc) Name() string {
-	return s.name
-}
-
-func (s serviceFunc) Start(ctx context.Context) error {
-	return s.start(ctx)
-}
-
-func (s serviceFunc) Stop(ctx context.Context) error {
-	return s.stop(ctx)
-}
-
-func newService(
-	name string,
-	start func(ctx context.Context) error,
-	stop func(ctx context.Context) error,
-) appService {
-	return serviceFunc{
-		name:  name,
-		start: start,
-		stop:  stop,
-	}
-}
-
 func newHTTPService(name string, server *http.Server) appService {
-	return newService(
-		name,
-		func(context.Context) error {
+	return appService{
+		name: name,
+		start: func(context.Context) error {
 			if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				return fmt.Errorf("http server ListenAndServe: %w", err)
 			}
 			return nil
 		},
-		func(ctx context.Context) error {
+		stop: func(ctx context.Context) error {
 			if err := server.Shutdown(ctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				return fmt.Errorf("http server Shutdown: %w", err)
 			}
 			return nil
 		},
-	)
+	}
 }
 
 func runApp(configFile, envFile string, mode config.Mode) error {
@@ -292,30 +260,25 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		judging.DefaultRecoveryInterval,
 	)
 
-	noStop := func(context.Context) error { return nil }
 	services := []appService{
-		newService("problem build worker", buildWorker.Run, noStop),
-		newService("problem object GC", problemGC.Run, noStop),
-		newService("booklet worker", bookletWorker.Run, noStop),
-		newService("booklet listener", func(ctx context.Context) error {
+		{name: "problem build worker", start: buildWorker.Run},
+		{name: "problem object GC", start: problemGC.Run},
+		{name: "booklet worker", start: bookletWorker.Run},
+		{name: "booklet listener", start: func(ctx context.Context) error {
 			return pgstore.Listen(ctx, d.pool, pgstore.BookletsChannel, wakeBooklets, func(*pgconn.Notification) { wakeBooklets() })
-		}, noStop),
-		newService("judge worker", judgeWorker.Run, noStop),
-		newService("judge job listener", func(ctx context.Context) error {
+		}},
+		{name: "judge worker", start: judgeWorker.Run},
+		{name: "judge job listener", start: func(ctx context.Context) error {
 			return pgstore.Listen(ctx, d.pool, pgstore.JudgeJobsChannel,
 				func() { wakeWorkers(d.cfg.Judge.Workers) }, func(*pgconn.Notification) { wakeWorkers(1) })
-		}, noStop),
-		newService(
-			"judge recovery worker",
-			func(ctx context.Context) error {
-				judgeRecovery.Start(ctx)
-				return nil
-			},
-			noStop,
-		),
+		}},
+		{name: "judge recovery worker", start: func(ctx context.Context) error {
+			judgeRecovery.Start(ctx)
+			return nil
+		}},
 	}
 	if hostMonitor != nil {
-		services = append(services, newService("judging host monitor", hostMonitor.Run, noStop))
+		services = append(services, appService{name: "judging host monitor", start: hostMonitor.Run})
 	}
 	hostname, _ := os.Hostname()
 	if hostname == "" {
@@ -341,7 +304,7 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		Wake:             heartbeatWake,
 		Logger:           d.logger.With("component", "worker_heartbeat"),
 	}
-	services = append(services, newService("worker heartbeat", workerHeartbeat.Run, noStop))
+	services = append(services, appService{name: "worker heartbeat", start: workerHeartbeat.Run})
 	return services, status, nil
 }
 
@@ -418,11 +381,11 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	avatarsUC := identity.NewAvatarsUseCase(usersRepo, pgstore.NewIdentityTransactions(pool), store, defaultS3AvatarBucket)
 	accessLoader := pgstore.NewAccess(pool)
 	apiKeysUC := identity.NewAPIKeysUseCase(apiKeysRepo, pgstore.NewAPIKeyTransactions(pool), accessLoader, apiKeysRepo)
-	contestsUC := contests.NewContestsUseCase(contestsRepo, orgsRepo, pgstore.NewContestCommandTransactions(pool), accessLoader)
+	contestsUC := contests.NewContestsUseCase(contestsRepo, pgstore.NewContestCommandTransactions(pool), accessLoader)
 	contestsUC.SetNotificationsUC(notificationsUC)
 
 	blogsUC := blogs.NewBlogsUseCase(pgstore.NewBlogTransactions(pool), store, defaultS3BlogBucket)
-	orgsUC := organizations.NewOrganizationsUseCase(orgsRepo, usersRepo, accessLoader, pgstore.NewOrganizationTransactions(pool), notificationsUC)
+	orgsUC := organizations.NewOrganizationsUseCase(orgsRepo, accessLoader, pgstore.NewOrganizationTransactions(pool), notificationsUC)
 	teamsUC := organizations.NewTeamsUseCase(teamsRepo, accessLoader, pgstore.NewTeamTransactions(pool))
 	invitationsUC := invitations.NewUseCase(pgstore.NewInvitationsRepo(pool), accessLoader, pgstore.NewInvitationTransactions(pool), notificationsUC)
 	submissionsUC := submissions.NewSubmissionsUseCase(submissionsRepo, contestsRepo, pgstore.NewSubmissionTransactions(pool), accessLoader, submissions.OutputsStore{Store: store, Bucket: defaultS3ObjectBucket})
@@ -468,7 +431,6 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		Teams:             teamsUC,
 		Invitations:       invitationsUC,
 		Contests:          contestsUC,
-		Access:            accessLoader,
 		ContestDetails:    contestDetails,
 		Booklets:          booklets,
 		Drafts:            draftsUC,
@@ -525,8 +487,8 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	}
 
 	services := []appService{
-		newService("problem embeddings", problemsUC.RunIndexer, func(context.Context) error { return nil }),
-		newService("observer access listener", func(ctx context.Context) error {
+		{name: "problem embeddings", start: problemsUC.RunIndexer},
+		{name: "observer access listener", start: func(ctx context.Context) error {
 			return pgstore.ListenAccess(ctx, pool,
 				func(ready bool) {
 					observer.AccessReady(ready)
@@ -537,37 +499,31 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 					contestsUC.InvalidateScoreboard(target)
 				},
 			)
-		}, func(context.Context) error { return nil }),
-		newService("event listener", func(ctx context.Context) error {
+		}},
+		{name: "event listener", start: func(ctx context.Context) error {
 			return pgstore.Listen(ctx, pool, pgstore.EventsChannel, feed.Resync,
 				func(n *pgconn.Notification) { feed.Handle(ctx, n.Payload) })
-		}, func(context.Context) error { return nil }),
-		newService(
-			"session cleanup worker",
-			func(ctx context.Context) error {
-				ticker := time.NewTicker(10 * time.Minute)
-				defer ticker.Stop()
+		}},
+		{name: "session cleanup worker", start: func(ctx context.Context) error {
+			ticker := time.NewTicker(10 * time.Minute)
+			defer ticker.Stop()
 
-				if err := authUC.CleanupExpiredSessions(ctx); err != nil && ctx.Err() == nil {
-					slog.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
-				}
+			if err := authUC.CleanupExpiredSessions(ctx); err != nil && ctx.Err() == nil {
+				slog.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
+			}
 
-				for {
-					select {
-					case <-ctx.Done():
-						return nil
-					case <-ticker.C:
-						if err := authUC.CleanupExpiredSessions(ctx); err != nil && ctx.Err() == nil {
-							slog.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
-						}
+			for {
+				select {
+				case <-ctx.Done():
+					return nil
+				case <-ticker.C:
+					if err := authUC.CleanupExpiredSessions(ctx); err != nil && ctx.Err() == nil {
+						slog.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
 					}
 				}
-			},
-			func(context.Context) error {
-				return nil
-			},
-		),
-		newService("system testing", func(ctx context.Context) error {
+			}
+		}},
+		{name: "system testing", start: func(ctx context.Context) error {
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
 			for {
@@ -582,7 +538,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 				case <-ticker.C:
 				}
 			}
-		}, func(context.Context) error { return nil }),
+		}},
 		newHTTPService("public server", publicServer),
 	}
 	return services, nil
@@ -620,9 +576,9 @@ func runServices(ctx context.Context, logger *slog.Logger, services []appService
 	for _, svc := range services {
 		svc := svc
 		g.Go(func() error {
-			logger.Info("starting service", slog.String("service", svc.Name()))
-			if err := svc.Start(runCtx); err != nil && !errors.Is(err, context.Canceled) {
-				return fmt.Errorf("%s: %w", svc.Name(), err)
+			logger.Info("starting service", slog.String("service", svc.name))
+			if err := svc.start(runCtx); err != nil && !errors.Is(err, context.Canceled) {
+				return fmt.Errorf("%s: %w", svc.name, err)
 			}
 			return nil
 		})
@@ -650,9 +606,12 @@ func stopServices(logger *slog.Logger, services []appService) error {
 	var shutdownErrs []error
 	for i := len(services) - 1; i >= 0; i-- {
 		svc := services[i]
-		logger.Info("stopping service", slog.String("service", svc.Name()))
-		if err := svc.Stop(shutdownCtx); err != nil && !errors.Is(err, context.Canceled) {
-			shutdownErrs = append(shutdownErrs, fmt.Errorf("%s: %w", svc.Name(), err))
+		if svc.stop == nil {
+			continue
+		}
+		logger.Info("stopping service", slog.String("service", svc.name))
+		if err := svc.stop(shutdownCtx); err != nil && !errors.Is(err, context.Canceled) {
+			shutdownErrs = append(shutdownErrs, fmt.Errorf("%s: %w", svc.name, err))
 		}
 	}
 

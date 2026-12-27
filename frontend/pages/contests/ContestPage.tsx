@@ -1,6 +1,6 @@
 import {Center, Container, Stack, Text, Title} from "@mantine/core";
 import {IconClock, IconFileText} from "@tabler/icons-react";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {useParams} from "react-router-dom";
 
 import {ContestCountdown} from "@/components/contests/ContestCountdown";
@@ -23,10 +23,27 @@ type ContestProps = {
 };
 
 const Contest = ({contest, orgLogin, problems, isManager, isAuthenticated, hasAccess}: ContestProps) => {
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const startMs = contest.start_time ? Date.parse(contest.start_time) : null;
   const hasStarted = startMs !== null && Number.isFinite(startMs) && startMs <= now;
   const isWaiting = !isManager && !hasStarted;
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      const current = Date.now();
+      setNow(current);
+      if (startMs !== null && Number.isFinite(startMs) && startMs > current) {
+        timer = setTimeout(sync, Math.min(startMs - current, 2_147_483_647));
+      }
+    };
+    sync();
+    return () => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [startMs]);
 
   return (
     <Container size="lg" pb={{base: "md", sm: "lg", md: "xl"}}>

@@ -708,9 +708,6 @@ func (r *ContestsRepo) CreateContestJoinRequest(ctx context.Context, input *cont
 func (r *ContestsRepo) GetContestJoinRequestByID(ctx context.Context, id uuid.UUID) (*contestsmodel.ContestJoinRequest, error) {
 	row, err := r.queries.GetContestJoinRequestByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("get contest join request by id", err)
 	}
 

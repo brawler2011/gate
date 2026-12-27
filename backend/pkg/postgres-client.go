@@ -63,5 +63,3 @@ type DBTX interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
-
-type RepoFactory func(db DBTX) any

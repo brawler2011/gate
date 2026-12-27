@@ -4,7 +4,6 @@ import (
 	"context"
 
 	corev1 "github.com/brawler2011/gate/backend/contracts/core/v1"
-	"github.com/brawler2011/gate/backend/internal/access"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 )
@@ -23,7 +22,6 @@ type Services struct {
 	Invitations   InvitationsUC
 
 	Contests       ContestsUC
-	Access         access.Loader
 	ContestDetails ContestDetails
 	Booklets       BookletsReader
 	Drafts         DraftsUC

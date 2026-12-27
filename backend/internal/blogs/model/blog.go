@@ -38,9 +38,3 @@ type ListPostsParams struct {
 	PageSize  int
 	SortOrder string // "asc" or "desc"
 }
-
-type ListPostsResponse struct {
-	Posts      []Post
-	TotalPages int
-	Page       int
-}

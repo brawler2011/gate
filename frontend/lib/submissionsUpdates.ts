@@ -33,7 +33,6 @@ export const applySubmissionEvent = (data: LiveSubmissions | undefined, event: S
     case 'submissions.compiling_started': progress = {phase: 'compiling'}; break;
     case 'submissions.testing_started': progress = {phase: 'testing'}; break;
     case 'submissions.test_started': progress = {phase: 'testing', testNumber: event.payload.number}; break;
-    default: return data;
   }
   return {...data, submissions: data.submissions.map(s => s.id === payload.id ? {...s, progress} : s)};
 };

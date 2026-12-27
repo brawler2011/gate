@@ -5,7 +5,6 @@ import {CreateOrgButton, OrgCard} from "@/components/orgs";
 import {DefaultLayout} from "@/components/shared";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {api} from "@/lib/api";
-import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction} from "react-router-dom";
@@ -16,12 +15,7 @@ export const loader = (async () => {
     api.GET("/organizations", {params: {query: {page: 1, pageSize: 50}}}),
   ]);
   const user = me?.user ?? null;
-  const error = orgsErr
-    ? {
-      status: orgsResponse.status,
-      message: problemMessage(orgsErr),
-    }
-    : null;
+  const error = orgsErr ? {status: orgsResponse.status} : null;
   return {user, error, data};
 }) satisfies LoaderFunction;
 

@@ -357,7 +357,7 @@ func (uc *AuthUseCase) login(ctx context.Context, identifier, password string, s
 	}
 
 	if token != "" {
-		uc.sendChangeVerification(ctx, user, setup.email, token)
+		sendChangeVerification(ctx, uc.emailService, user, setup.email, token)
 	}
 	return user, sessionID, nil
 }
@@ -691,7 +691,7 @@ func (uc *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID,
 		return err
 	}
 
-	uc.sendChangeVerification(ctx, user, newEmail, token)
+	sendChangeVerification(ctx, uc.emailService, user, newEmail, token)
 	if user.Email != nil && *user.Email != "" {
 		if err := uc.emailService.SendEmailChangeAlert(ctx, *user.Email, user.Username, newEmail); err != nil {
 			slog.ErrorContext(ctx, "failed to send email change alert", "error", err, "user_id", userID)
@@ -792,8 +792,8 @@ func createEmailChangeToken(ctx context.Context, store IdentityTxStore, userID u
 	return token, err
 }
 
-func (uc *AuthUseCase) sendChangeVerification(ctx context.Context, user accessmodel.User, newEmail, token string) {
-	if err := uc.emailService.SendEmailChangeVerification(ctx, newEmail, user.Username, token); err != nil {
+func sendChangeVerification(ctx context.Context, service email.EmailService, user accessmodel.User, newEmail, token string) {
+	if err := service.SendEmailChangeVerification(ctx, newEmail, user.Username, token); err != nil {
 		slog.ErrorContext(ctx, "failed to send email change verification", "error", err, "user_id", user.Id)
 	}
 }

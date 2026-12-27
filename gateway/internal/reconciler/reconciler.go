@@ -328,8 +328,6 @@ func normalizeOldVerdict(v string) string {
 		return "ML"
 	case "RTE", "RE":
 		return "RE"
-	case "WA", "CE", "PE", "IE", "OL", "IL":
-		return v
 	default:
 		return v
 	}

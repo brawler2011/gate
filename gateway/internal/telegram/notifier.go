@@ -33,11 +33,6 @@ func New(botToken, chatID string) *Client {
 	}
 }
 
-func (c *Client) WithBaseURL(url string) *Client {
-	c.baseURL = url
-	return c
-}
-
 func (c *Client) Enabled() bool {
 	return c != nil && c.botToken != "" && c.chatID != ""
 }

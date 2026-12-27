@@ -20,7 +20,6 @@ const (
 	NotificationTypeContestJoinRequest  NotificationType = "contest_join_request"
 	NotificationTypeContestJoinApproved NotificationType = "contest_join_approved"
 	NotificationTypeContestJoinRejected NotificationType = "contest_join_rejected"
-	NotificationTypeSystem              NotificationType = "system"
 )
 
 type Notification struct {

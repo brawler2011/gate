@@ -93,7 +93,7 @@ func fail(stage string, test int, kind string, err error) error {
 	text := err.Error()
 	truncated := len(text) > 8192
 	if truncated {
-		text = text[:8192]
+		text = strings.ToValidUTF8(text[:8192], "")
 	}
 	return &Failure{Stage: stage, Test: test, Kind: kind, Message: text, Truncated: truncated, cause: err}
 }
@@ -1052,7 +1052,7 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 			if r.By == "solution" {
 				message = fmt.Sprintf("exit %d: %s", r.ExitStatus, r.Stderr)
 			}
-			return tr, fail(stage, test.Ordinal, string(r.Verdict), answerFailure(answerer, string(r.Verdict), message))
+			return tr, fail(stage, test.Ordinal, string(r.Verdict), answerFailure(*answerer, string(r.Verdict), message))
 		}
 		if answerID == "" {
 			answerID = r.AnswerID
@@ -1087,11 +1087,8 @@ func (e *execution) test(ctx context.Context, test model.DraftTest, judged func(
 }
 
 // answerFailure names the solution whose output had to earn the test's points to serve as its answer.
-func answerFailure(solution *string, verdict, message string) error {
-	if solution == nil {
-		return errors.New(message)
-	}
-	return fmt.Errorf("solution %s gets %s, but answers come from a solution with the full score; choose another main solution: %s", *solution, verdict, message)
+func answerFailure(solution, verdict, message string) error {
+	return fmt.Errorf("solution %s gets %s, but answers come from a solution with the full score; choose another main solution: %s", solution, verdict, message)
 }
 
 // judge runs a solution on a test as the judge runs submissions. Dirty builds re-run a TLE once,
@@ -1305,10 +1302,6 @@ func diagnostic(err error) json.RawMessage {
 		redacted := *failure
 		redacted.Message, redacted.Truncated = "internal error", false
 		failure = &redacted
-	}
-	if len(failure.Message) > 8192 {
-		failure.Message = strings.ToValidUTF8(failure.Message[:8192], "�")
-		failure.Truncated = true
 	}
 	data, _ := json.Marshal(failure)
 	return data

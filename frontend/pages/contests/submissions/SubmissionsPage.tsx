@@ -1,91 +1,42 @@
 import {Container, Stack} from "@mantine/core";
 import {useLoaderData, redirect} from "react-router-dom";
 
-import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {SubmissionsListClient} from "@/components/submissions";
 import {api, unwrap} from "@/lib/api";
-import {parsePage} from "@/lib/lib";
+
+import {parseSubmissionParams} from "../submissionParams";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 
 export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs) => {
-  const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const {slug, contestLogin} = routeParams as {slug: string; contestLogin: string};
-  const queryParams = searchParams;
+  const parsedParams = parseSubmissionParams(request, PAGE_SIZE, `/${slug}/${contestLogin}/submissions`);
 
-  const page = parsePage(queryParams.page);
-  if (!page) {
-    throw redirect(`/${slug}/${contestLogin}/submissions`);
-  }
+  const {contest} = await unwrap(
+    api.GET("/organizations/{org_login}/contests/{contest_login}", {
+      params: {path: {org_login: slug, contest_login: contestLogin}},
+    }),
+  );
 
-  const parsedParams: {
-    page: number;
-    pageSize: number;
-    userId?: string;
-    problemId?: string;
-    state?: number;
-    sortOrder: "asc" | "desc";
-    language?: string;
-  } = {
-    page,
-    pageSize: PAGE_SIZE,
-    sortOrder: "desc",
-  };
-
-  if (queryParams.userId) {
-    parsedParams.userId = queryParams.userId;
-  }
-  if (queryParams.problemId) {
-    parsedParams.problemId = queryParams.problemId;
-  }
-  if (queryParams.state) {
-    parsedParams.state = Number(queryParams.state);
-  }
-  if (queryParams.order === "asc" || queryParams.order === "desc") {
-    parsedParams.sortOrder = queryParams.order;
-  }
-  if (queryParams.language) {
-    parsedParams.language = queryParams.language;
-  }
-
-  const [contestData] = await Promise.all([
-    unwrap(
-      api.GET("/organizations/{org_login}/contests/{contest_login}", {
-        params: {path: {org_login: slug, contest_login: contestLogin}},
-      }),
-    ),
-  ]);
-
-  if (!contestData.contest.permissions.list_submissions) {
+  if (!contest.permissions.list_submissions) {
     throw redirect(`/${slug}/${contestLogin}`);
   }
 
-  const canRejudge = contestData.contest.permissions.manage;
-
-  const selection = {orgLogin: slug, contestLogin, contestId: contestData.contest.id, ...parsedParams};
-  return {slug, contestLogin, contestData, canRejudge, selection};
+  const selection = {orgLogin: slug, contestLogin, contestId: contest.id, ...parsedParams};
+  return {canRejudge: contest.permissions.manage, selection};
 }) satisfies LoaderFunction;
 
 const PAGE_SIZE = 15;
 
 const Page = (): ReactNode => {
-  const data = useLoaderData<typeof loader>();
-  const {contestData, canRejudge, selection} =
-    data;
+  const {canRejudge, selection} = useLoaderData<typeof loader>();
   return (
     <Container size="xl" pb="xl">
       <title>Посылки</title>
-      {contestData?.contest ? (
-        <Stack gap="md">
-          <SubmissionsListClient
-            selection={selection}
-            canRejudge={canRejudge}
-          />
-        </Stack>
-      ) : (
-        <ErrorDisplay error={{status: 404}} />
-      )}
+      <Stack gap="md">
+        <SubmissionsListClient selection={selection} canRejudge={canRejudge} />
+      </Stack>
     </Container>
   );
 };

@@ -14,14 +14,9 @@ import (
 	"github.com/brawler2011/gate/backend/internal/judging"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/internal/templates"
-	"github.com/brawler2011/gate/backend/pkg/formats/gfmt"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
 )
-
-func (s *IntegrationTestSuite) loadBuiltPackage(id uuid.UUID) *gfmt.Problem {
-	return s.loadPackage(id).Format.Problem
-}
 
 func (s *IntegrationTestSuite) loadPackage(id uuid.UUID) *judging.LoadedPackage {
 	s.T().Helper()
@@ -81,7 +76,7 @@ func (s *IntegrationTestSuite) TestBuiltinTemplatesBuildAndJudge() {
 			language := main.Language
 			client, files := newGoJudge(s.T())
 			cfg := &sandbox.Config{Langs: testBuildOptions(s.T()).Languages}
-			judge := &judging.PackageJudge{Client: client, Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(s.T()), client, files, sandbox.Image{Config: cfg}), Limits: testBuildOptions(s.T()).Limits, WorkDir: sandbox.SharedDir{Local: shared.judgeDir, Sandbox: judgeMount}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+			judge := &judging.PackageJudge{Client: client, Files: files, Languages: cfg, Programs: sandbox.NewProgramCache(dbfixtures.Programs(s.T()), client, files, sandbox.Image{Config: cfg}), Limits: testBuildOptions(s.T()).Limits, WorkDir: dbfixtures.JudgeWorkDir(s.T()), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 			verdict, err := judge.Judge(s.ctx, pkg, uuid.New(), main.Source, language, false, silentJudgeProgress{})
 			s.Require().NoError(err)
 			s.Equal(submissionsmodel.Accepted, verdict.State, "%+v", verdict)
@@ -108,7 +103,7 @@ func (s *IntegrationTestSuite) TestCheckerLanguageChangeKeepsComponent() {
 	s.Require().NoError(err)
 	s.Require().Equal(draft.Tests, saved.Tests)
 
-	built := s.loadBuiltPackage(s.buildPackage(admin.Id, problem.ID))
+	built := s.loadPackage(s.buildPackage(admin.Id, problem.ID)).Format.Problem
 	path, source, ok := built.Program("checker")
 	s.Require().True(ok, "package has the checker")
 	s.Equal("python3", source.Language)

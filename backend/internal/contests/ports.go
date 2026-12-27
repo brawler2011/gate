@@ -6,16 +6,12 @@ import (
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
-	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 )
 
 type ContestsRepo interface {
 	// History rows group by user and problem, chronologically within each group.
 	GetScoreboardSubmissions(context.Context, contestsmodel.ScoreboardFilter) ([]contestsmodel.ScoreboardSubmission, error)
 	GetContest(ctx context.Context, id uuid.UUID) (contestsmodel.Contest, error)
-	GetContestByOrgLoginAndContestLogin(ctx context.Context, orgLogin, contestLogin string) (contestsmodel.Contest, error)
-	GetContestMember(ctx context.Context, c *contestsmodel.ContestPermissionGet) (contestsmodel.ContestMember, error)
-	GetContestProblem(ctx context.Context, c contestsmodel.ContestProblemGet) (contestsmodel.ContestProblem, error)
 	GetContestProblems(ctx context.Context, contestId uuid.UUID) ([]contestsmodel.ContestProblem, error)
 	ListContestParticipants(ctx context.Context, contestID uuid.UUID) (map[uuid.UUID]contestsmodel.Participant, error)
 	GetContestUserProblemBlock(ctx context.Context, contestID, userID, problemID uuid.UUID) (*contestsmodel.ContestUserProblemBlock, error)
@@ -30,8 +26,4 @@ type ContestsRepo interface {
 
 type NotificationsUC interface {
 	SendEmail(context.Context, notificationsmodel.Notification)
-}
-
-type OrganizationsRepo interface {
-	GetMember(ctx context.Context, orgID, userID uuid.UUID) (*organizationsmodel.OrganizationMember, error)
 }

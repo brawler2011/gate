@@ -31,13 +31,6 @@ func (s *IntegrationTestSuite) TestListContests() {
 	}, user.Id)
 	s.Require().NoError(err)
 
-	visibility := contestsmodel.ContestVisibilityPublic
-	err = s.contestsRepo.UpdateContest(s.ctx, contestsmodel.ContestUpdateInput{
-		ID:         contestID,
-		Visibility: &visibility,
-	})
-	s.Require().NoError(err)
-
 	resp, err := s.client.ListContests(withTestUser(s.ctx, user.Id), corev1.ListContestsParams{
 		Page:       corev1.NewOptInt32(1),
 		PageSize:   corev1.NewOptInt32(10),

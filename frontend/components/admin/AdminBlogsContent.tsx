@@ -9,7 +9,6 @@ import {StatusMessage} from '@/components/shared/StatusMessage';
 import {api, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import {AdminBlogsSearchInput} from "./AdminBlogsSearchInput";
 import {AdminBlogsTable} from "./AdminBlogsTable";
 import {BlogPostForm} from "./BlogPostForm";
 
@@ -18,10 +17,9 @@ import type {ReactNode} from "react";
 
 type AdminBlogsContentProps = {
   page: number;
-  search?: string;
 };
 
-export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): ReactNode => {
+export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => {
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     message: string;
@@ -29,10 +27,9 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
 
   const [formOpened, setFormOpened] = useState(false);
   const [editingPost, setEditingPost] = useState<PostModel | null>(null);
-  const [_submitting, setSubmitting] = useState(false);
 
   const {data, error, refetch: mutate, isLoading} = useQuery({
-    queryKey: ["admin-blogs", page, search],
+    queryKey: ["admin-blogs", page],
     queryFn: () =>
       unwrap(
         api.GET("/posts", {
@@ -60,7 +57,6 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
     text: string;
     preview_image?: File | null;
   }) => {
-    setSubmitting(true);
     const formData = data as unknown as Record<string, unknown>;
     try {
       if (editingPost) {
@@ -108,8 +104,6 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
         message: "Произошла непредвиденная ошибка",
         color: "red",
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -149,16 +143,11 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
   }
 
   const totalPages = pagination.total_pages || 1;
-  const queryParams: Record<string, string | number | undefined> = {};
-  if (search) {
-    queryParams.search = search;
-  }
 
   return (
     <Container size="xl" pb="md">
       <Stack gap="md">
-        <Group justify="space-between" align="center" gap="md" wrap="wrap">
-          <AdminBlogsSearchInput />
+        <Group justify="flex-end" align="center" gap="md" wrap="wrap">
           <Button
             leftSection={<IconPlus size={16} />}
             onClick={handleCreatePost}
@@ -207,7 +196,6 @@ export const AdminBlogsContent = ({page, search}: AdminBlogsContentProps): React
                 <RoutePagination
                   pagination={pagination}
                   baseUrl="/admin/blogs"
-                  queryParams={queryParams}
                 />
               </Stack>
             )}

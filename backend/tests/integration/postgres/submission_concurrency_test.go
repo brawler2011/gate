@@ -224,7 +224,7 @@ func TestCompletionRacesAdministrativeMutation(t *testing.T) {
 				case "block submission":
 					return uc.SetSubmissionBlocked(f.userContext(0), job.SubmissionID, true, nil)
 				default:
-					return contests.NewContestsUseCase(postgres.NewContestsRepo(f.pool), nil, postgres.NewContestCommandTransactions(f.pool), f.loader).BlockProblemForUser(f.userContext(0), f.contest, f.users[1], f.problem, nil)
+					return contests.NewContestsUseCase(postgres.NewContestsRepo(f.pool), postgres.NewContestCommandTransactions(f.pool), f.loader).BlockProblemForUser(f.userContext(0), f.contest, f.users[1], f.problem, nil)
 				}
 			})
 			f.blockers.waitBlocked(t, f.ctx, 2)
@@ -255,7 +255,7 @@ func TestCreationRacesProblemBlock(t *testing.T) {
 		return err
 	})
 	block := asyncConcurrent(func() error {
-		return contests.NewContestsUseCase(postgres.NewContestsRepo(f.pool), nil, postgres.NewContestCommandTransactions(f.pool), f.loader).BlockProblemForUser(f.userContext(0), f.contest, f.users[1], f.problem, nil)
+		return contests.NewContestsUseCase(postgres.NewContestsRepo(f.pool), postgres.NewContestCommandTransactions(f.pool), f.loader).BlockProblemForUser(f.userContext(0), f.contest, f.users[1], f.problem, nil)
 	})
 	f.blockers.waitBlocked(t, f.ctx, 2)
 	require.NoError(t, release(true))

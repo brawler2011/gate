@@ -38,16 +38,8 @@ func (r *TeamsRepo) CreateTeam(ctx context.Context, input *organizationsmodel.Cr
 		return nil, dbError("create team", err)
 	}
 
-	return &organizationsmodel.Team{
-		ID:             team.ID,
-		OrganizationID: team.OrganizationID,
-		Name:           team.Name,
-		Slug:           team.Slug,
-		Description:    team.Description,
-		Archived:       team.Archived,
-		CreatedAt:      team.CreatedAt,
-		UpdatedAt:      team.UpdatedAt,
-	}, nil
+	mapped := mapTeam(team)
+	return &mapped, nil
 }
 
 func (r *TeamsRepo) GetTeamByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.Team, error) {
@@ -56,16 +48,8 @@ func (r *TeamsRepo) GetTeamByID(ctx context.Context, id uuid.UUID) (*organizatio
 		return nil, dbError("get team by ID", err)
 	}
 
-	return &organizationsmodel.Team{
-		ID:             team.ID,
-		OrganizationID: team.OrganizationID,
-		Name:           team.Name,
-		Slug:           team.Slug,
-		Description:    team.Description,
-		Archived:       team.Archived,
-		CreatedAt:      team.CreatedAt,
-		UpdatedAt:      team.UpdatedAt,
-	}, nil
+	mapped := mapTeam(team)
+	return &mapped, nil
 }
 
 func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug string) (*organizationsmodel.Team, error) {
@@ -77,19 +61,11 @@ func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug str
 		return nil, dbError("get team by slug", err)
 	}
 
-	return &organizationsmodel.Team{
-		ID:             team.ID,
-		OrganizationID: team.OrganizationID,
-		Name:           team.Name,
-		Slug:           team.Slug,
-		Description:    team.Description,
-		Archived:       team.Archived,
-		CreatedAt:      team.CreatedAt,
-		UpdatedAt:      team.UpdatedAt,
-	}, nil
+	mapped := mapTeam(team)
+	return &mapped, nil
 }
 
-func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter, userID uuid.UUID) ([]organizationsmodel.Team, int32, error) {
+func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error) {
 	actor, err := access.Actor(ctx, Access{q: r.q})
 	if err != nil {
 		return nil, 0, err
@@ -123,17 +99,10 @@ func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.Te
 
 func (r *TeamsRepo) UpdateTeam(ctx context.Context, id uuid.UUID, input *organizationsmodel.UpdateTeamInput) error {
 	params := sqlc.UpdateTeamParams{
-		ID: id,
-	}
-
-	if input.Name != nil {
-		params.Name = input.Name
-	}
-	if input.Description != nil {
-		params.Description = input.Description
-	}
-	if input.Archived != nil {
-		params.Archived = input.Archived
+		ID:          id,
+		Name:        input.Name,
+		Description: input.Description,
+		Archived:    input.Archived,
 	}
 
 	if err := r.q.UpdateTeam(ctx, params); err != nil {
@@ -248,19 +217,23 @@ func (r *TeamsRepo) GetUserTeamsByOrganization(ctx context.Context, userID, orgI
 	return mapTeams(teams), nil
 }
 
+func mapTeam(t sqlc.Team) organizationsmodel.Team {
+	return organizationsmodel.Team{
+		ID:             t.ID,
+		OrganizationID: t.OrganizationID,
+		Name:           t.Name,
+		Slug:           t.Slug,
+		Description:    t.Description,
+		Archived:       t.Archived,
+		CreatedAt:      t.CreatedAt,
+		UpdatedAt:      t.UpdatedAt,
+	}
+}
+
 func mapTeams(teams []sqlc.Team) []organizationsmodel.Team {
 	result := make([]organizationsmodel.Team, len(teams))
 	for i, t := range teams {
-		result[i] = organizationsmodel.Team{
-			ID:             t.ID,
-			OrganizationID: t.OrganizationID,
-			Name:           t.Name,
-			Slug:           t.Slug,
-			Description:    t.Description,
-			Archived:       t.Archived,
-			CreatedAt:      t.CreatedAt,
-			UpdatedAt:      t.UpdatedAt,
-		}
+		result[i] = mapTeam(t)
 	}
 
 	return result

@@ -2,15 +2,12 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
-	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,13 +40,15 @@ func (r *ClarificationsRepo) CreateClarification(ctx context.Context, userID uui
 func (r *ClarificationsRepo) GetClarificationByID(ctx context.Context, id uuid.UUID) (*contestsmodel.ContestClarification, error) {
 	row, err := r.queries.GetContestClarificationByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("get contest clarification by id", err)
 	}
 
-	return &contestsmodel.ContestClarification{
+	clarification := mapClarification(row)
+	return &clarification, nil
+}
+
+func mapClarification(row sqlc.GetContestClarificationByIDRow) contestsmodel.ContestClarification {
+	return contestsmodel.ContestClarification{
 		ID:                 row.ID,
 		ContestID:          row.ContestID,
 		ProblemID:          row.ProblemID,
@@ -66,7 +65,7 @@ func (r *ClarificationsRepo) GetClarificationByID(ctx context.Context, id uuid.U
 		CreatedAt:          row.CreatedAt,
 		AnsweredAt:         row.AnsweredAt,
 		UpdatedAt:          row.UpdatedAt,
-	}, nil
+	}
 }
 
 func (r *ClarificationsRepo) ListClarificationsForUser(ctx context.Context, contestID, userID uuid.UUID, page, pageSize int32) (*contestsmodel.ContestClarificationsList, error) {
@@ -92,24 +91,7 @@ func (r *ClarificationsRepo) ListClarificationsForUser(ctx context.Context, cont
 
 	clarifications := make([]contestsmodel.ContestClarification, len(rows))
 	for i, row := range rows {
-		clarifications[i] = contestsmodel.ContestClarification{
-			ID:                 row.ID,
-			ContestID:          row.ContestID,
-			ProblemID:          row.ProblemID,
-			ProblemTitle:       row.ProblemTitle,
-			ProblemLetter:      optionalProblemLetter(row.ProblemOrdinal),
-			UserID:             row.UserID,
-			DisplayName:        row.DisplayName,
-			Username:           row.Username,
-			Question:           row.Question,
-			Answer:             row.Answer,
-			AnsweredBy:         row.AnsweredBy,
-			AnsweredByUsername: row.AnsweredByUsername,
-			Status:             contestsmodel.ClarificationStatus(row.Status),
-			CreatedAt:          row.CreatedAt,
-			AnsweredAt:         row.AnsweredAt,
-			UpdatedAt:          row.UpdatedAt,
-		}
+		clarifications[i] = mapClarification(sqlc.GetContestClarificationByIDRow(row))
 	}
 
 	return &contestsmodel.ContestClarificationsList{
@@ -149,24 +131,7 @@ func (r *ClarificationsRepo) ListClarificationsForModerator(ctx context.Context,
 
 	clarifications := make([]contestsmodel.ContestClarification, len(rows))
 	for i, row := range rows {
-		clarifications[i] = contestsmodel.ContestClarification{
-			ID:                 row.ID,
-			ContestID:          row.ContestID,
-			ProblemID:          row.ProblemID,
-			ProblemTitle:       row.ProblemTitle,
-			ProblemLetter:      optionalProblemLetter(row.ProblemOrdinal),
-			UserID:             row.UserID,
-			DisplayName:        row.DisplayName,
-			Username:           row.Username,
-			Question:           row.Question,
-			Answer:             row.Answer,
-			AnsweredBy:         row.AnsweredBy,
-			AnsweredByUsername: row.AnsweredByUsername,
-			Status:             contestsmodel.ClarificationStatus(row.Status),
-			CreatedAt:          row.CreatedAt,
-			AnsweredAt:         row.AnsweredAt,
-			UpdatedAt:          row.UpdatedAt,
-		}
+		clarifications[i] = mapClarification(sqlc.GetContestClarificationByIDRow(row))
 	}
 
 	return &contestsmodel.ContestClarificationsList{
@@ -189,9 +154,6 @@ func (r *ClarificationsRepo) AnswerClarification(ctx context.Context, id, contes
 		ContestID:  contestID,
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, pkg.ErrNotFound
-		}
 		return nil, dbError("answer contest clarification", err)
 	}
 

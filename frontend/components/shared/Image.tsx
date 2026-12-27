@@ -2,12 +2,10 @@ import type {ImgHTMLAttributes, ReactNode} from "react";
 
 type Props = ImgHTMLAttributes<HTMLImageElement> & {
   priority?: boolean;
-  unoptimized?: boolean;
   fill?: boolean;
 };
 const Image = ({
   priority,
-  unoptimized: _unoptimized,
   fill,
   style,
   ...props

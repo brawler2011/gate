@@ -130,11 +130,9 @@ export const ContestsTable = ({contests}: ContestsTableProps): ReactNode => {
       <Table className={classes.table}>
         <Table.Thead className={classes.thead}>
           <Table.Tr>
-            <Table.Th style={{width: "40%"}}>Название</Table.Th>
-            <Table.Th style={{width: "24%"}}>Статус</Table.Th>
-            <Table.Th style={{width: "11%"}}>Участники</Table.Th>
-            <Table.Th style={{width: "11%"}}>Задачи</Table.Th>
-            <Table.Th style={{width: "14%"}}>Дата создания</Table.Th>
+            <Table.Th style={{width: "55%"}}>Название</Table.Th>
+            <Table.Th style={{width: "27%"}}>Статус</Table.Th>
+            <Table.Th style={{width: "18%"}}>Дата создания</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody className={`${classes.tbody} ${classes.tbodyClickable}`}>
@@ -149,12 +147,6 @@ export const ContestsTable = ({contests}: ContestsTableProps): ReactNode => {
                 </Text>
               </Table.Td>
               <Table.Td>{renderStatus(contest)}</Table.Td>
-              <Table.Td>
-                <Text className={classes.metaCell}>0</Text>
-              </Table.Td>
-              <Table.Td>
-                <Text className={classes.metaCell}>0</Text>
-              </Table.Td>
               <Table.Td>
                 <Text className={classes.metaCell}>
                   {new Date(contest.created_at).toLocaleDateString("ru-RU")}

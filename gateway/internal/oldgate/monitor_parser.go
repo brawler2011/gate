@@ -3,7 +3,6 @@ package oldgate
 import (
 	"fmt"
 	"io"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -160,16 +159,5 @@ func extractUserIDFromCell(td *html.Node) string {
 	if a == nil {
 		return ""
 	}
-	href := attr(a, "href")
-	if href == "" {
-		return ""
-	}
-	u, err := url.Parse(href)
-	if err != nil {
-		return ""
-	}
-	if id := u.Query().Get("id"); id != "" {
-		return id
-	}
-	return u.Query().Get("uid")
+	return extractQueryParam(attr(a, "href"), "id", "uid")
 }

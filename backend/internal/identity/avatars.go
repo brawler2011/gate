@@ -60,7 +60,6 @@ func (uc *AvatarsUseCase) UploadAvatar(
 	username string,
 	fileReader io.Reader,
 	filename string,
-	contentType string,
 ) (uuid.UUID, error) {
 	user, err := uc.usersRepo.GetUserByUsername(ctx, username)
 	if err != nil {
@@ -83,21 +82,9 @@ func (uc *AvatarsUseCase) UploadAvatar(
 		return uuid.Nil(), pkg.Wrap(pkg.ErrUnsupportedImage, nil, "invalid avatar file extension")
 	}
 
-	img, _, err := image.Decode(fileReader)
-	if err != nil {
-		return uuid.Nil(), pkg.Wrap(pkg.ErrUnsupportedImage, err, "failed to decode avatar image")
-	}
-
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return uuid.Nil(), fmt.Errorf("failed to encode avatar to PNG: %w", err)
-	}
-
 	imgID := uuid.New()
 	key := imgID.String()
-
-	err = uc.storage.UploadFile(ctx, uc.avatarBucket, key, bytes.NewReader(buf.Bytes()), "image/png")
-	if err != nil {
+	if err := UploadPNG(ctx, uc.storage, uc.avatarBucket, key, fileReader); err != nil {
 		return uuid.Nil(), fmt.Errorf("failed to upload avatar: %w", err)
 	}
 
@@ -120,6 +107,18 @@ func (uc *AvatarsUseCase) UploadAvatar(
 		uc.deleteAvatarFile(ctx, *oldAvatar)
 	}
 	return imgID, nil
+}
+
+func UploadPNG(ctx context.Context, store storage.Storage, bucket, key string, reader io.Reader) error {
+	img, _, err := image.Decode(reader)
+	if err != nil {
+		return pkg.Wrap(pkg.ErrUnsupportedImage, err, "failed to decode image")
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return fmt.Errorf("failed to encode image to PNG: %w", err)
+	}
+	return store.UploadFile(ctx, bucket, key, bytes.NewReader(buf.Bytes()), "image/png")
 }
 
 func (uc *AvatarsUseCase) DeleteAvatar(ctx context.Context, username string) error {

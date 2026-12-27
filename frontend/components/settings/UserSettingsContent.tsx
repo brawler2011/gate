@@ -17,10 +17,10 @@ import {useForm} from "@mantine/form";
 import {notifications} from "@mantine/notifications";
 import {IconCheck, IconKey, IconLink, IconShieldLock, IconTrash, IconUpload, IconUser} from "@tabler/icons-react";
 import {useRef, useState, type ReactNode} from "react";
-import {Link, useSearchParams} from "react-router-dom";
+import {useSearchParams} from "react-router-dom";
 
-import {getOrgSettingsNavTabStyles} from "@/components/orgs/OrgSettingsNavShared";
 import {ApiKeysSection} from "@/components/settings/ApiKeysSection";
+import {SettingsNav} from "@/components/shared/SettingsNav";
 import {ClaimTemporaryAccountSection} from "@/components/users/ClaimTemporaryAccountSection";
 import {useSession} from "@/contexts/SessionContext";
 import {api} from "@/lib/api";
@@ -35,7 +35,7 @@ type Props = {
 };
 
 const SECTIONS = [
-  {key: "account", label: "Аккаунт", icon: IconUser},
+  {key: "account", label: "Аккаунт", icon: IconUser, to: "/settings"},
   {key: "security", label: "Безопасность", icon: IconShieldLock},
   {key: "api-keys", label: "API-ключи", icon: IconKey},
   {key: "accounts", label: "Олимпиадные аккаунты", icon: IconLink},
@@ -281,54 +281,16 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
         <Title order={2}>Настройки</Title>
 
         <Group align="flex-start" gap="xl" wrap="nowrap">
-          <Box w={240} style={{flexShrink: 0}} visibleFrom="sm">
-            <Stack gap="xs">
-              {sections.map(({key, label, icon: Icon}) => {
-                const isActive = activeSection === key;
-                return (
-                  <Button
-                    key={key}
-                    component={Link}
-                    to={key === "account" ? "/settings" : `/settings?section=${key}`}
-                    style={{textDecoration: "none"}}
-                    variant="transparent"
-                    size="sm"
-                    leftSection={<Icon size={18} color="currentColor" />}
-                    fullWidth
-                    justify="flex-start"
-                    data-active={isActive || undefined}
-                    styles={getOrgSettingsNavTabStyles(isActive)}
-                  >
-                    {label}
-                  </Button>
-                );
-              })}
-            </Stack>
-          </Box>
+          <SettingsNav
+            sections={sections}
+            activeSection={activeSection}
+            basePath="/settings"
+            sidebarWidth={240}
+            iconSize={18}
+          />
 
           <Box style={{flex: 1, minWidth: 0}}>
-            <Box hiddenFrom="sm" mb="md">
-              <Group gap="xs" wrap="wrap">
-                {sections.map(({key, label, icon: Icon}) => {
-                  const isActive = activeSection === key;
-                  return (
-                    <Button
-                      key={key}
-                      component={Link}
-                      to={key === "account" ? "/settings" : `/settings?section=${key}`}
-                      style={{textDecoration: "none"}}
-                      variant="transparent"
-                      size="xs"
-                      leftSection={<Icon size={16} color="currentColor" />}
-                      data-active={isActive || undefined}
-                      styles={getOrgSettingsNavTabStyles(isActive)}
-                    >
-                      {label}
-                    </Button>
-                  );
-                })}
-              </Group>
-            </Box>
+            <SettingsNav mobile sections={sections} activeSection={activeSection} basePath="/settings" />
 
             {activeSection === "account" && (
               <Stack gap="lg" maw={600}>

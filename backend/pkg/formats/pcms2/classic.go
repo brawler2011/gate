@@ -86,10 +86,10 @@ func readClassic(fsys fs.FS, prob Problem) (*spec.Problem, error) {
 	input, answer := hrefPattern(ts.InputHref), hrefPattern(ts.AnswerHref)
 	for i := 1; i <= ts.TestCount; i++ {
 		test := spec.Test{Input: fmt.Sprintf(input, i), Answer: fmt.Sprintf(answer, i), Sample: i <= examples, Ordinal: i}
-		if !regular(fsys, test.Input) {
+		if !spec.IsRegularFile(fsys, test.Input) {
 			return nil, spec.Fail(pkg.ErrPackageLayout, test.Input, "", "test %d input %s is missing: the archive does not ship the generated tests", i, test.Input)
 		}
-		if !regular(fsys, test.Answer) {
+		if !spec.IsRegularFile(fsys, test.Answer) {
 			test.Answer = ""
 		}
 		p.Testset.Tests = append(p.Testset.Tests, test)

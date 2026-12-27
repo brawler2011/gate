@@ -1,12 +1,12 @@
-import {Pagination, ActionIcon, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
+import {Pagination, ActionIcon, Anchor, Badge, Button, Center, Group, Loader, Skeleton, Select, Stack, Table, Text} from "@mantine/core";
 import {useDebouncedValue} from "@mantine/hooks";
 import {notifications} from "@mantine/notifications";
 import {IconPlus, IconTrash, IconUsers} from "@tabler/icons-react";
 import {useState} from "react";
+import {Link} from "react-router-dom";
 
 import {EditDisplayName} from "@/components/orgs/EditDisplayName";
 import {ResetManagedPassword} from "@/components/orgs/ResetManagedPassword";
-import {LinkAnchor} from "@/components/shared";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {StatusMessage} from "@/components/shared/StatusMessage";
@@ -84,7 +84,7 @@ export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
     });
     setDeletingId(null);
     if (error) {
-      const msg = problemMessage(error, "Не удалось добавить участника");
+      const msg = problemMessage(error, "Не удалось удалить участника");
       notifications.show({title: "Ошибка", message: msg, color: "red"});
       setStatus({type: "error", message: msg});
       return;
@@ -165,9 +165,9 @@ export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
                 {members.map((m) => (
                   <Table.Tr key={m.user_id}>
                     <Table.Td>
-                      <LinkAnchor href={`/@${m.username}`} size="sm" fw={500}>
+                      <Anchor component={Link} to={`/@${m.username}`} size="sm" fw={500}>
                         {m.display_name && `${m.display_name} `}@{m.username}
-                      </LinkAnchor>
+                      </Anchor>
                     </Table.Td>
                     <Table.Td style={{textAlign: "center"}}>
                       {m.permissions.change_role ? (

@@ -100,7 +100,7 @@ func (t *testdata) group(dir string, parent settings, isRoot bool) (spec.Group, 
 		return spec.Group{}, false, fmt.Errorf("read %s: %w", dir, err)
 	}
 	s := parent
-	if config := path.Join(dir, "testdata.yaml"); regular(t.fsys, config) {
+	if config := path.Join(dir, "testdata.yaml"); spec.IsRegularFile(t.fsys, config) {
 		data, err := spec.ReadFile(t.fsys, config)
 		if err != nil {
 			return spec.Group{}, false, err
@@ -155,7 +155,7 @@ func (t *testdata) group(dir string, parent settings, isRoot bool) (spec.Group, 
 		if t.ignoreSample && sample {
 			test.Points = 0
 		}
-		if answer := path.Join(dir, stem+".ans"); regular(t.fsys, answer) {
+		if answer := path.Join(dir, stem+".ans"); spec.IsRegularFile(t.fsys, answer) {
 			test.Answer = answer
 		}
 		if sample {

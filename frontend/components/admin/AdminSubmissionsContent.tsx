@@ -2,7 +2,7 @@ import {ActionIcon, Badge, Box, Center, Container, Group, Select, Skeleton, Stac
 import {notifications} from "@mantine/notifications";
 import {IconRefresh, IconSearch, IconX} from "@tabler/icons-react";
 import {useQuery} from "@tanstack/react-query";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {useLocation, useNavigate, useSearchParams, Link} from "react-router-dom";
 
 import classes from "@/components/shared/DataTable.module.css";
@@ -10,7 +10,7 @@ import {RoutePagination} from '@/components/shared/Pagination';
 import {SubmissionDetailsModal} from '@/components/submissions';
 import {api, unwrap} from "@/lib/api";
 import {languageName, useLanguages} from "@/lib/languages";
-import {ShortVerdictString, StateColor, StateString, TimeBeautify} from "@/lib/lib";
+import {ShortVerdictString, StateColor, StateString, SubmissionState, TimeBeautify} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
 import type {SubmissionModel} from "@/contracts/core/v1/schema";
@@ -40,11 +40,34 @@ export const AdminSubmissionsContent = ({
   const [rejudgingId, setRejudgingId] = useState<string | null>(null);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
 
-  const [selectedState, setSelectedState] = useState<string>(state || "all");
+  const parsedState = state !== undefined && state !== "" ? Number(state) : undefined;
+  const stateFilter = parsedState !== undefined && Number.isInteger(parsedState) ? parsedState : undefined;
+
+  const [selectedState, setSelectedState] = useState<string>(stateFilter !== undefined ? String(stateFilter) : "all");
   const [selectedLanguage, setSelectedLanguage] = useState<string>(language || "all");
   const [contestFilter, setContestFilter] = useState<string>(contestId || "");
   const [problemFilter, setProblemFilter] = useState<string>(problemId || "");
   const [userFilter, setUserFilter] = useState<string>(userId || "");
+
+  useEffect(() => {
+    setSelectedState(stateFilter !== undefined ? String(stateFilter) : "all");
+  }, [stateFilter]);
+
+  useEffect(() => {
+    setSelectedLanguage(language || "all");
+  }, [language]);
+
+  useEffect(() => {
+    setContestFilter(contestId || "");
+  }, [contestId]);
+
+  useEffect(() => {
+    setProblemFilter(problemId || "");
+  }, [problemId]);
+
+  useEffect(() => {
+    setUserFilter(userId || "");
+  }, [userId]);
 
   const updateFilters = (updates: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -71,7 +94,7 @@ export const AdminSubmissionsContent = ({
   };
 
   const {data, error, isLoading, refetch: mutate} = useQuery({
-    queryKey: ["admin-submissions", page, state, language, contestId, problemId, userId],
+    queryKey: ["admin-submissions", page, stateFilter, language, contestId, problemId, userId],
     queryFn: () =>
       unwrap(
         api.GET("/submissions", {
@@ -81,7 +104,8 @@ export const AdminSubmissionsContent = ({
               pageSize: 10,
               contestId: contestId || undefined,
               problemId: problemId || undefined,
-              state: state ? Number(state) : undefined,
+              userId: userId || undefined,
+              state: stateFilter,
               language: language || undefined,
             },
           },
@@ -173,13 +197,19 @@ export const AdminSubmissionsContent = ({
             }}
             data={[
               {value: "all", label: "Все вердикты"},
-              {value: "OK", label: "OK (Успешно)"},
-              {value: "WA", label: "WA (Неверный ответ)"},
-              {value: "TLE", label: "TLE (Превышение времени)"},
-              {value: "MLE", label: "MLE (Превышение памяти)"},
-              {value: "CE", label: "CE (Ошибка компиляции)"},
-              {value: "RE", label: "RE (Ошибка выполнения)"},
-              {value: "SE", label: "SE (Ошибка системы)"},
+              {value: String(SubmissionState.ACCEPTED), label: "AC (Принято)"},
+              {value: String(SubmissionState.WRONG_ANSWER), label: "WA (Неверный ответ)"},
+              {value: String(SubmissionState.TIME_LIMIT), label: "TLE (Превышение времени)"},
+              {value: String(SubmissionState.MEMORY_LIMIT), label: "MLE (Превышение памяти)"},
+              {value: String(SubmissionState.COMPILATION_ERROR), label: "CE (Ошибка компиляции)"},
+              {value: String(SubmissionState.RUNTIME_ERROR), label: "RE (Ошибка выполнения)"},
+              {value: String(SubmissionState.PRESENTATION_ERROR), label: "PE (Ошибка форматирования)"},
+              {value: String(SubmissionState.OUTPUT_LIMIT), label: "OLE (Превышен лимит вывода)"},
+              {value: String(SubmissionState.IDLENESS_LIMIT), label: "ILE (Превышено время ожидания)"},
+              {value: String(SubmissionState.PARTIAL), label: "PT (Частичное решение)"},
+              {value: String(SubmissionState.INTERNAL_ERROR), label: "IE (Ошибка системы)"},
+              {value: String(SubmissionState.TESTING), label: "Тестируется"},
+              {value: String(SubmissionState.DISQUALIFIED), label: "DQ (Дисквалифицировано)"},
             ]}
             style={{width: 170}}
           />

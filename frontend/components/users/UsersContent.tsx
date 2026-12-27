@@ -1,7 +1,7 @@
 import {Center, Container, Group, Skeleton, Stack, Text, Title} from "@mantine/core";
 
+import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
 import {UsersRoleFilter} from '@/components/users/UsersRoleFilter';
-import {UsersSearchInput} from '@/components/users/UsersSearchInput';
 import {UsersTable} from '@/components/users/UsersTable';
 import {api} from "@/lib/api";
 
@@ -41,7 +41,7 @@ export const UsersContent = ({page, search, role}: UsersContentProps): ReactNode
       <Stack gap="lg">
 
         <Group grow>
-          <UsersSearchInput />
+          <UrlSearchInput placeholder="Поиск по пользователям..." />
           <UsersRoleFilter />
         </Group>
 

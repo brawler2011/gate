@@ -2,9 +2,7 @@ import {Alert, Stack, Title} from "@mantine/core";
 import {IconEyeOff} from "@tabler/icons-react";
 import {type ReactNode} from "react";
 
-import {ProblemCopyableBlock} from "./ProblemCopyableBlock";
 import {ProblemHeader} from "./ProblemHeader";
-import {ProblemLimits} from "./ProblemLimits";
 import {ProblemSamples} from "./ProblemSamples";
 import {type AssetUrl, StatementHtml} from "./StatementHtml";
 
@@ -56,7 +54,7 @@ const Section = ({title, html, assetUrl}: {title: string; html?: string; assetUr
     </Stack>
   ) : null;
 
-const ProblemComponent = ({
+export const Problem = ({
   problem,
   letter = "A",
   problemId,
@@ -123,10 +121,3 @@ const ProblemComponent = ({
     </Stack>
   );
 };
-
-export const Problem = Object.assign(ProblemComponent, {
-  Header: ProblemHeader,
-  Limits: ProblemLimits,
-  Samples: ProblemSamples,
-  CopyableBlock: ProblemCopyableBlock,
-});

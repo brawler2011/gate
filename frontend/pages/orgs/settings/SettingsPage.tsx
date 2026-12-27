@@ -1,13 +1,12 @@
 import {Box, Container, Stack} from "@mantine/core";
+import {IconAlertTriangle, IconKey, IconSettings} from "@tabler/icons-react";
 import {useLoaderData} from "react-router-dom";
 
 import {OrgDangerZone} from "@/components/orgs/OrgDangerZone";
 import {OrgProblemSharesSection} from "@/components/orgs/OrgProblemSharesSection";
 import {OrgSettingsForm} from "@/components/orgs/OrgSettingsForm";
-import {OrgSettingsMobileNav} from "@/components/orgs/OrgSettingsMobileNav";
-import {ORG_SETTINGS_NAV_SECTIONS} from "@/components/orgs/OrgSettingsNavShared";
-import {OrgSettingsSidebarNav} from "@/components/orgs/OrgSettingsSidebarNav";
 import {ApiKeysSection} from "@/components/settings/ApiKeysSection";
+import {SettingsNav} from "@/components/shared/SettingsNav";
 import {api, unwrap} from "@/lib/api";
 import NotFound from "@/pages/NotFoundPage";
 
@@ -19,9 +18,8 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs) => {
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const {slug} = routeParams as {slug: string};
-  const decoded = slug;
 
-  if (decoded.startsWith("@")) {
+  if (slug.startsWith("@")) {
     throw new Response("Страница не найдена", {status: 404});
   }
 
@@ -29,7 +27,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
 
   const data = await unwrap(
     api.GET("/organizations/{login}", {
-      params: {path: {login: decoded}},
+      params: {path: {login: slug}},
     }),
   );
   const org = data.organization;
@@ -45,6 +43,12 @@ const SECTIONS = {
 
 type Section = (typeof SECTIONS)[keyof typeof SECTIONS];
 
+const NAV_SECTIONS = [
+  {key: SECTIONS.SETTINGS, label: "Настройки", icon: IconSettings},
+  {key: SECTIONS.API_KEYS, label: "API-ключи", icon: IconKey},
+  {key: SECTIONS.DANGER, label: "Опасная зона", icon: IconAlertTriangle},
+] as const;
+
 const OrgSettingsPage = (): ReactNode => {
   const data = useLoaderData<typeof loader>();
   const {section, org, canManage} = data;
@@ -58,17 +62,18 @@ const OrgSettingsPage = (): ReactNode => {
       <title>Настройки</title>
       <Stack gap="md">
         <Box className={classes.manageLayout}>
-          <OrgSettingsSidebarNav
-            orgLogin={org.login}
+          <SettingsNav
+            basePath={`/${org.login}/settings`}
             activeSection={activeSection}
-            sections={ORG_SETTINGS_NAV_SECTIONS}
+            sections={NAV_SECTIONS}
           />
 
           <Box className={classes.manageContent}>
-            <OrgSettingsMobileNav
-              orgLogin={org.login}
+            <SettingsNav
+              mobile
+              basePath={`/${org.login}/settings`}
               activeSection={activeSection}
-              sections={ORG_SETTINGS_NAV_SECTIONS}
+              sections={NAV_SECTIONS}
             />
 
             <Box className={classes.contentPanel}>

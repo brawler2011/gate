@@ -1,7 +1,6 @@
 import "./setup-dom";
 
 import {afterAll, beforeAll, describe, expect, it, spyOn} from "bun:test";
-import React from "react";
 
 import {SubmissionDetailsContent} from "@/components/submissions/SubmissionDetailsContent";
 import {SubmissionsList} from "@/components/submissions/SubmissionsList";
@@ -12,10 +11,6 @@ import {Monitor} from "./monitor-test-utils";
 import {act, renderWithProviders, setupDOMEnvironment, waitFor} from "./test-utils";
 
 import type {ScoreboardResponseModel, SubmissionModel, SubmissionsListItemModel} from "@/contracts/core/v1/schema";
-
-const renderView = (ui: React.ReactElement) => renderWithProviders(
-  <>{ui}</>
-);
 
 describe("Observer visibility in production components", () => {
   let cleanupDOM: () => void;
@@ -34,13 +29,13 @@ describe("Observer visibility in production components", () => {
   };
 
   it("renders frozen submissions with absent verdict and resources", () => {
-    const view = renderView(<SubmissionsList submissions={[{...metadata, result_hidden: true}]} />);
+    const view = renderWithProviders(<SubmissionsList submissions={[{...metadata, result_hidden: true}]} />);
     expect(view.container.textContent).toContain("Скрыто");
     expect(view.container.textContent).not.toContain("Неизвестно");
     expect(view.container.textContent).not.toContain(" ms");
     view.unmount();
     const details: SubmissionModel = {...metadata, result_hidden: true};
-    const detailView = renderView(<SubmissionDetailsContent submission={details} />);
+    const detailView = renderWithProviders(<SubmissionDetailsContent submission={details} />);
     expect(detailView.container.textContent).toContain("Результат скрыт");
     expect(detailView.container.textContent).toContain("Исходный код скрыт");
     detailView.unmount();

@@ -17,7 +17,6 @@ import (
 func (s *IntegrationTestSuite) TestListPaginationAndPackageHistory() {
 	owner := s.createUser("pagination_owner", accessmodel.UserRoleUser)
 	org := s.createOrganization("list-pagination", "Pagination", owner.Id)
-	userIDs := []uuid.UUID{owner.Id}
 	// Organizations that own packages cannot be deleted by design; the suite database is disposable.
 	ctx := withTestUser(s.ctx, owner.Id)
 	teamID, problemID := uuid.New(), uuid.New()
@@ -29,7 +28,6 @@ func (s *IntegrationTestSuite) TestListPaginationAndPackageHistory() {
 		user := owner
 		if i > 0 {
 			user = s.createUser(fmt.Sprintf("pagination_member_%d", i), accessmodel.UserRoleUser)
-			userIDs = append(userIDs, user.Id)
 			s.Require().NoError(s.organizationsRepo.AddMember(s.ctx, org.ID, user.Id, accessmodel.OrganizationMember))
 		}
 		_, err = s.dbPool.Exec(s.ctx, `INSERT INTO team_members(team_id,user_id,role,created_at) VALUES ($1,$2,'member','2026-01-01')`, teamID, user.Id)

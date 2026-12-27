@@ -42,7 +42,7 @@ func buildableFixture(t *testing.T) (context.Context, *pgxpool.Pool, *postgres.P
 	return ctx, pool, repo, org, d, oid
 }
 
-func enqueue(t *testing.T, ctx context.Context, repo *postgres.ProblemDraftsRepo, org uuid.UUID, d model.Draft) {
+func enqueue(t *testing.T, ctx context.Context, repo *postgres.ProblemDraftsRepo, d model.Draft) {
 	t.Helper()
 	_, err := repo.EnqueueBuild(ctx, d.ProblemID, d.Revision, testBuildOptions())
 	require.NoError(t, err)
@@ -117,7 +117,7 @@ func packageObject(org uuid.UUID) model.StoredObject {
 func TestExpiredLeaseCannotPublish(t *testing.T) {
 	t.Parallel()
 	ctx, pool, repo, org, d, _ := buildableFixture(t)
-	enqueue(t, ctx, repo, org, d)
+	enqueue(t, ctx, repo, d)
 	build, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
 	expireLease(t, ctx, pool, build.ID)
@@ -132,7 +132,7 @@ func TestExpiredLeaseCannotPublish(t *testing.T) {
 func TestBuildRetryReport(t *testing.T) {
 	t.Parallel()
 	ctx, _, repo, org, d, _ := buildableFixture(t)
-	enqueue(t, ctx, repo, org, d)
+	enqueue(t, ctx, repo, d)
 	first, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
 	require.NoError(t, repo.RecordBuildSolutions(ctx, first.ID, *first.LeaseToken, []model.SolutionResult{{Name: "old"}}, []string{"old warning"}))
@@ -166,7 +166,7 @@ func TestBuildRetryReport(t *testing.T) {
 func TestStaleAttemptCannotPublish(t *testing.T) {
 	t.Parallel()
 	ctx, pool, repo, org, d, _ := buildableFixture(t)
-	enqueue(t, ctx, repo, org, d)
+	enqueue(t, ctx, repo, d)
 	first, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
 	expireLease(t, ctx, pool, first.ID)
@@ -210,7 +210,7 @@ func TestGCKeepsReferencedObjects(t *testing.T) {
 
 	d, err = repo.GetDraft(ctx, d.ProblemID)
 	require.NoError(t, err)
-	enqueue(t, ctx, repo, org, d)
+	enqueue(t, ctx, repo, d)
 	build, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
 	output := packageObject(org)
@@ -378,7 +378,7 @@ func claimedBuildWithAsset(t *testing.T) (context.Context, *pgxpool.Pool, *postg
 	require.NoError(t, err)
 	d, err = repo.GetDraft(ctx, d.ProblemID)
 	require.NoError(t, err)
-	enqueue(t, ctx, repo, org, d)
+	enqueue(t, ctx, repo, d)
 	build, err := repo.ClaimBuild(ctx, time.Minute)
 	require.NoError(t, err)
 	return ctx, pool, repo, org, d, build, packageObject(org), asset

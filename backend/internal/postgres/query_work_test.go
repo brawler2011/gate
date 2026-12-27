@@ -77,8 +77,6 @@ func (r *statementRecorder) stop() []recordedStatement {
 type workScenario struct {
 	name  string
 	write bool
-	// setup prepares a write's transaction; its statements are not measured.
-	setup func(ctx context.Context, tx pgx.Tx) error
 	run   func(ctx context.Context, tx pgx.Tx) error
 }
 
@@ -204,9 +202,6 @@ func measureQueryWork(t *testing.T, admin *pgx.Conn, pool *pgxpool.Pool, recorde
 				require.NoError(t, err)
 				defer func() { require.NoError(t, tx.Rollback(ctx)) }()
 				explainer = tx
-				if scenario.setup != nil {
-					require.NoError(t, scenario.setup(ctx, tx), scenario.name)
-				}
 			}
 			if measured {
 				_, err := admin.Exec(ctx, "SELECT pg_stat_statements_reset()")

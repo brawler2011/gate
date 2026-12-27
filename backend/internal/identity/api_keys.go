@@ -124,9 +124,6 @@ func (uc *APIKeysUseCase) ListPersonalAPIKeys(ctx context.Context) ([]identitymo
 	if err != nil {
 		return nil, err
 	}
-	if actor.IsExpired() {
-		return nil, pkg.ErrUnauthenticated
-	}
 	if actor.IsManaged() || actor.OrganizationKey != nil {
 		return nil, pkg.Wrap(pkg.ErrForbidden, nil, "this account cannot manage personal API keys")
 	}
