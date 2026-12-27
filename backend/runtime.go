@@ -381,7 +381,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	avatarsUC := identity.NewAvatarsUseCase(usersRepo, pgstore.NewIdentityTransactions(pool), store, defaultS3AvatarBucket)
 	accessLoader := pgstore.NewAccess(pool)
 	apiKeysUC := identity.NewAPIKeysUseCase(apiKeysRepo, pgstore.NewAPIKeyTransactions(pool), accessLoader, apiKeysRepo)
-	contestsUC := contests.NewContestsUseCase(contestsRepo, orgsRepo, pgstore.NewContestCommandTransactions(pool), accessLoader)
+	contestsUC := contests.NewContestsUseCase(contestsRepo, pgstore.NewContestCommandTransactions(pool), accessLoader)
 	contestsUC.SetNotificationsUC(notificationsUC)
 
 	blogsUC := blogs.NewBlogsUseCase(pgstore.NewBlogTransactions(pool), store, defaultS3BlogBucket)

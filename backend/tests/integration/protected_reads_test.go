@@ -72,7 +72,7 @@ func (s *IntegrationTestSuite) TestContestReadFiltersOrderingAndRosterPages() {
 		ids[i] = uuid.New()
 		s.Require().NoError(s.createContest(contestsmodel.CreateContestParams{ID: ids[i], OrganizationID: org.ID, Title: title, Login: ids[i].String(), Visibility: contestsmodel.ContestVisibilityPublic}, owner.Id))
 	}
-	reader := contests.NewContestsUseCase(s.contestsRepo, nil, nil, pgstore.NewAccess(s.dbPool))
+	reader := contests.NewContestsUseCase(s.contestsRepo, nil, pgstore.NewAccess(s.dbPool))
 	ctx := accessmodel.WithUser(s.ctx, owner)
 	for _, orgID := range []*uuid.UUID{nil, &org.ID} {
 		list, err := reader.ListContests(ctx, contestsmodel.ListContestsFilter{Search: "Needle", SortBy: "title", SortOrder: "asc", Page: 2, PageSize: 1, OrganizationID: orgID})

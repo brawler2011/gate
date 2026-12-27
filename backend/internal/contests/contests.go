@@ -22,17 +22,15 @@ import (
 
 type ContestsUseCase struct {
 	contestRepo     ContestsRepo
-	orgsRepo        OrganizationsRepo
 	transactions    CommandTransactions
 	access          access.Loader
 	scoreboard      *scoreboard.Service
 	notificationsUC NotificationsUC
 }
 
-func NewContestsUseCase(contestRepo ContestsRepo, orgsRepo OrganizationsRepo, transactions CommandTransactions, loader access.Loader) *ContestsUseCase {
+func NewContestsUseCase(contestRepo ContestsRepo, transactions CommandTransactions, loader access.Loader) *ContestsUseCase {
 	return &ContestsUseCase{
 		contestRepo:  contestRepo,
-		orgsRepo:     orgsRepo,
 		transactions: transactions,
 		access:       loader,
 		scoreboard:   scoreboard.NewService(contestRepo),

@@ -21,35 +21,12 @@ func (h *CoreServer) CreateSubmission(ctx context.Context, req *corev1.CreateSub
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
 	}
 
-	solutionSize := int64(len(req.Submission))
-	if solutionSize == 0 {
-		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrRequired, "solution is empty", nil))
-	}
-	if solutionSize > maxSolutionSize {
-		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrTooLarge, "solution is too large", map[string]any{"max": maxSolutionSize}))
-	}
-
-	if _, err := h.languages.Lookup(params.Language); err != nil {
-		return nil, pkg.Invalid(pkg.ErrUnknownLanguage, err.Error(), map[string]any{"id": params.Language})
-	}
-
-	contest, err := h.Contests.GetContest(ctx, params.ContestID)
+	creation, err := h.newSourceSubmission(ctx, params.ContestID, params.ProblemID, user.Id, params.Language, req.Submission)
 	if err != nil {
 		return nil, err
 	}
-	if !contest.Settings.AllowsLanguage(params.Language) {
-		return nil, pkg.Invalid(pkg.ErrLanguageNotAllowed, "language configuration is not allowed in this contest", map[string]any{"id": params.Language})
-	}
 
-	solutionCreation := &submissionsmodel.SubmissionCreation{
-		UserId:    user.Id,
-		ProblemId: params.ProblemID,
-		ContestId: contest.ID,
-		Language:  params.Language,
-		Solution:  req.Submission,
-	}
-
-	solutionID, err := h.Submissions.CreateSubmission(ctx, solutionCreation)
+	solutionID, err := h.Submissions.CreateSubmission(ctx, creation)
 	if err != nil {
 		return nil, err
 	}
@@ -62,32 +39,9 @@ func (h *CoreServer) ImportContestSubmission(ctx context.Context, req *corev1.Im
 		return nil, pkg.Wrap(pkg.ErrInvalid, nil, "missing request body")
 	}
 
-	solutionSize := int64(len(req.Submission))
-	if solutionSize == 0 {
-		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrRequired, "solution is empty", nil))
-	}
-	if solutionSize > maxSolutionSize {
-		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrTooLarge, "solution is too large", map[string]any{"max": maxSolutionSize}))
-	}
-
-	if _, err := h.languages.Lookup(req.Language); err != nil {
-		return nil, pkg.Invalid(pkg.ErrUnknownLanguage, err.Error(), map[string]any{"id": req.Language})
-	}
-
-	contest, err := h.Contests.GetContest(ctx, params.ContestID)
+	creation, err := h.newSourceSubmission(ctx, params.ContestID, req.ProblemID, req.UserID, req.Language, req.Submission)
 	if err != nil {
 		return nil, err
-	}
-	if !contest.Settings.AllowsLanguage(req.Language) {
-		return nil, pkg.Invalid(pkg.ErrLanguageNotAllowed, "language configuration is not allowed in this contest", map[string]any{"id": req.Language})
-	}
-
-	creation := &submissionsmodel.SubmissionCreation{
-		UserId:    req.UserID,
-		ProblemId: req.ProblemID,
-		ContestId: contest.ID,
-		Language:  req.Language,
-		Solution:  req.Submission,
 	}
 	if createdAt, ok := req.CreatedAt.Get(); ok {
 		creation.CreatedAt = &createdAt
@@ -104,6 +58,36 @@ func (h *CoreServer) ImportContestSubmission(ctx context.Context, req *corev1.Im
 	}
 
 	return &corev1.CreationResponseModel{ID: solutionID}, nil
+}
+
+func (h *CoreServer) newSourceSubmission(ctx context.Context, contestID, problemID, userID uuid.UUID, language, solution string) (*submissionsmodel.SubmissionCreation, error) {
+	solutionSize := int64(len(solution))
+	if solutionSize == 0 {
+		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrRequired, "solution is empty", nil))
+	}
+	if solutionSize > maxSolutionSize {
+		return nil, pkg.AtField("/submission", pkg.Invalid(pkg.ErrTooLarge, "solution is too large", map[string]any{"max": maxSolutionSize}))
+	}
+
+	if _, err := h.languages.Lookup(language); err != nil {
+		return nil, pkg.Invalid(pkg.ErrUnknownLanguage, err.Error(), map[string]any{"id": language})
+	}
+
+	contest, err := h.Contests.GetContest(ctx, contestID)
+	if err != nil {
+		return nil, err
+	}
+	if !contest.Settings.AllowsLanguage(language) {
+		return nil, pkg.Invalid(pkg.ErrLanguageNotAllowed, "language configuration is not allowed in this contest", map[string]any{"id": language})
+	}
+
+	return &submissionsmodel.SubmissionCreation{
+		UserId:    userID,
+		ProblemId: problemID,
+		ContestId: contest.ID,
+		Language:  language,
+		Solution:  solution,
+	}, nil
 }
 
 func (h *CoreServer) CreateOutputsSubmission(ctx context.Context, req *corev1.CreateOutputsSubmissionReq, params corev1.CreateOutputsSubmissionParams) (*corev1.CreationResponseModel, error) {

@@ -184,7 +184,7 @@ func (s *IntegrationTestSuite) initApp() {
 	}
 	problemsUC := problems.NewProblemsUseCase(s.problemsRepo, pgstore.NewProblemTransactions(s.dbPool), s.organizationsRepo, loader, packagesRepo, encode)
 	packagesUC := &problems.PackageUseCase{Repo: packagesRepo, Content: packageContent, Access: loader}
-	contestsUC := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
+	contestsUC := contests.NewContestsUseCase(s.contestsRepo, pgstore.NewContestCommandTransactions(s.dbPool), loader)
 	submissionsUC := submissions.NewSubmissionsUseCase(submissionsRepo, s.contestsRepo, pgstore.NewSubmissionTransactions(s.dbPool), loader, submissions.OutputsStore{Store: objectStore, Bucket: bucket})
 	notificationsRepo := pgstore.NewNotificationsRepo(s.dbPool)
 	notificationsUC := notifications.NewNotificationsUseCase(notificationsRepo, s.usersRepo, emailService)

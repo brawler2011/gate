@@ -18,11 +18,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func (*scoreboardRepo) QueueBooklets(context.Context, uuid.UUID) error { return nil }
-
 type scoreboardRepo struct {
 	historyErr error
-	ContestsRepo
+	contests.ContestsRepo
 	contest     contestsmodel.Contest
 	problems    []contestsmodel.ContestProblem
 	users       map[uuid.UUID]string
@@ -110,7 +108,7 @@ func newScoreboardFixture(names ...string) *scoreboardFixture {
 	for i, name := range []string{"A", "B"} {
 		r.problems = append(r.problems, contestsmodel.ContestProblem{ContestID: r.contest.ID, ProblemID: uuid.New(), Title: name, Ordinal: i + 1})
 	}
-	f := &scoreboardFixture{repo: r, uc: contests.NewContestsUseCase(r, nil, nil, nil), users: map[string]uuid.UUID{}}
+	f := &scoreboardFixture{repo: r, uc: contests.NewContestsUseCase(r, nil, nil), users: map[string]uuid.UUID{}}
 	for _, name := range names {
 		id := uuid.New()
 		f.users[name] = id

@@ -152,7 +152,7 @@ func (s *IntegrationTestSuite) TestUnblockProblemQueuesOneRevision() {
 	actor, err := s.usersRepo.GetUserById(s.ctx, userID)
 	s.Require().NoError(err)
 	ctx := accessmodel.WithUser(s.ctx, actor)
-	uc := contests.NewContestsUseCase(s.contestsRepo, s.organizationsRepo, pgstore.NewContestCommandTransactions(s.dbPool), pgstore.NewAccess(s.dbPool))
+	uc := contests.NewContestsUseCase(s.contestsRepo, pgstore.NewContestCommandTransactions(s.dbPool), pgstore.NewAccess(s.dbPool))
 	s.Require().NoError(uc.BlockProblemForUser(ctx, contestID, userID, problemID, nil))
 	repo := pgstore.NewSubmissionsRepo(s.dbPool)
 	before, err := repo.GetSubmission(s.ctx, sub)

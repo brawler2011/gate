@@ -409,16 +409,14 @@ func (d *Draft) Statement(language string) *DraftStatement {
 	return nil
 }
 
-func findProgram(list []DraftNamedProgram, name string) *DraftNamedProgram {
-	for i := range list {
-		if list[i].Name == name {
-			return &list[i]
+func (d *Draft) Generator(name string) *DraftNamedProgram {
+	for i := range d.Generators {
+		if d.Generators[i].Name == name {
+			return &d.Generators[i]
 		}
 	}
 	return nil
 }
-
-func (d *Draft) Generator(name string) *DraftNamedProgram { return findProgram(d.Generators, name) }
 
 func (d *Draft) Solution(name string) *DraftSolution {
 	for i := range d.Solutions {
@@ -694,7 +692,7 @@ func (d *Draft) Validate(q DraftQuotas) error {
 func (d *Draft) ValidateBuild(q DraftQuotas, languages map[string]sandbox.Language) error {
 	v := &validation{}
 	d.validate(v, q)
-	d.eachProgram(func(at string, p DraftProgram) {
+	d.Programs(func(at string, p *DraftProgram) {
 		if _, ok := languages[p.Language]; !ok {
 			v.fail(at+"/language", pkg.ErrUnknown, value(p.Language), "language %q is unavailable in the toolchain", p.Language)
 		}
@@ -1237,23 +1235,6 @@ func (d *Draft) juries() iter.Seq2[string, *DraftJury] {
 			if !yield(fmt.Sprintf("/validators/%d", i), &d.Validators[i].DraftJury) {
 				return
 			}
-		}
-	}
-}
-
-func (d *Draft) eachProgram(f func(at string, p DraftProgram)) {
-	if d.Checker != nil {
-		f("/checker", d.Checker.DraftProgram)
-	}
-	if d.Interactor != nil {
-		f("/interactor", d.Interactor.DraftProgram)
-	}
-	for _, list := range []struct {
-		role     string
-		programs []DraftNamedProgram
-	}{{"validators", d.ValidatorPrograms()}, {"generators", d.Generators}, {"solutions", d.SolutionPrograms()}} {
-		for i, p := range list.programs {
-			f(fmt.Sprintf("/%s/%d", list.role, i), p.DraftProgram)
 		}
 	}
 }
