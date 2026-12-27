@@ -23,6 +23,7 @@ type EmailService interface {
 	SendOrgInvitationEmail(ctx context.Context, toEmail, username, orgName, orgLogin, role, inviterUsername string) error
 	SendOrgJoinRequestEmail(ctx context.Context, toEmail, adminUsername, applicantUsername, orgName, orgLogin string) error
 	SendOrgJoinRequestResolvedEmail(ctx context.Context, toEmail, username, orgName, orgLogin string, approved bool) error
+	SendContestInvitationEmail(ctx context.Context, toEmail, username, title, body string) error
 	SendContestJoinRequestEmail(ctx context.Context, toEmail, moderatorUsername, applicantUsername, contestTitle, orgLogin, contestLogin string) error
 	SendContestJoinRequestResolvedEmail(ctx context.Context, toEmail, username, contestTitle, orgLogin, contestLogin string, approved bool) error
 }
@@ -125,6 +126,14 @@ func (s *LogEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context, t
 	return nil
 }
 
+func (s *LogEmailService) SendContestInvitationEmail(ctx context.Context, toEmail, username, title, body string) error {
+	slog.InfoContext(ctx, "[EMAIL MOCK] Contest invitation email",
+		"to", toEmail, "username", username, "subject", title, "body", body,
+		"link", s.AppBaseURL+"/notifications",
+	)
+	return nil
+}
+
 func (s *LogEmailService) SendContestJoinRequestEmail(ctx context.Context, toEmail, moderatorUsername, applicantUsername, contestTitle, orgLogin, contestLogin string) error {
 	link := fmt.Sprintf("%s/%s/%s", s.AppBaseURL, orgLogin, contestLogin)
 	slog.Info("[EMAIL MOCK] Contest join request email",
@@ -169,7 +178,7 @@ type resendSendRequest struct {
 }
 
 type emailData struct {
-	Username, Link, NewEmail, OrgName, Role, Inviter, Applicant, ContestTitle, Status string
+	Username, Link, Body, NewEmail, OrgName, Role, Inviter, Applicant, ContestTitle, Status string
 }
 
 func (s *ResendEmailService) tokenLink(path, token string) (string, error) {
@@ -321,6 +330,18 @@ func (s *ResendEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context
 	textBody := fmt.Sprintf("Здравствуйте, %s!\n\nВаша заявка на вступление в организацию %s была %s.\nСтраница организации: %s", username, orgName, statusText, link)
 
 	return s.send(ctx, toEmail, subject, textBody, orgJoinRequestResolvedEmailTemplate, emailData{Username: username, OrgName: orgName, Status: statusText, Link: link})
+}
+
+var contestInvitationEmailTemplate = parseEmail("contest_invitation.html")
+
+func (s *ResendEmailService) SendContestInvitationEmail(ctx context.Context, toEmail, username, title, body string) error {
+	link, err := url.JoinPath(s.AppBaseURL, "notifications")
+	if err != nil {
+		return fmt.Errorf("build email link: %w", err)
+	}
+	textBody := fmt.Sprintf("Здравствуйте, %s!\n\n%s.\nПринять или отклонить приглашение: %s", username, body, link)
+
+	return s.send(ctx, toEmail, title, textBody, contestInvitationEmailTemplate, emailData{Username: username, Body: body, Link: link})
 }
 
 var contestJoinRequestEmailTemplate = parseEmail("contest_join_request.html")

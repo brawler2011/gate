@@ -156,7 +156,7 @@ func (h *CoreServer) ListSubmissions(ctx context.Context, params corev1.ListSubm
 		return nil, err
 	}
 
-	return ListSolutionsResponseDTO(solutionsList), nil
+	return SubmissionsListToDTO(solutionsList), nil
 }
 
 func submissionSortOrderDTO(opt corev1.OptSubmissionSortOrderQuery) *submissionsmodel.SortOrder {
@@ -209,19 +209,6 @@ func ListSolutionsParamsDTO(params corev1.ListSubmissionsParams) submissionsmode
 		Order:     order,
 		State:     state,
 	}
-}
-
-func ListSolutionsResponseDTO(solutionsList *submissionsmodel.SubmissionsList) *corev1.ListSubmissionsResponseModel {
-	resp := corev1.ListSubmissionsResponseModel{
-		Submissions: make([]corev1.SubmissionsListItemModel, len(solutionsList.Submissions)),
-		Pagination:  PaginationDTO(solutionsList.Pagination),
-	}
-
-	for i, solution := range solutionsList.Submissions {
-		resp.Submissions[i] = SubmissionListItemDTO(solution)
-	}
-
-	return &resp
 }
 
 func (h *CoreServer) RejudgeContest(ctx context.Context, req corev1.OptRejudgeContestRequestModel, params corev1.RejudgeContestParams) error {

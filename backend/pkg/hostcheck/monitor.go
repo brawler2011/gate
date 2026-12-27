@@ -185,13 +185,19 @@ func (m *Monitor) pinned(ctx context.Context) []string {
 	}
 	slices.SortFunc(probes, func(a, b sandbox.Probe) int { return a.Start.Compare(b.Start) })
 	var f findings
-	got := make([]string, n)
-	want := make([]string, n)
-	for i, c := range m.Cores {
-		got[i], want[i] = probes[i].CPUs, strconv.Itoa(c)
+	got := make([]int, n)
+	want := slices.Clone(m.Cores)
+	for i := range got {
+		cpu, err := strconv.Atoi(probes[i].CPUs)
+		if err != nil {
+			f.add("go-judge ran a program on CPUs %q, want a single judge core", probes[i].CPUs)
+			break
+		}
+		got[i] = cpu
 	}
 	slices.Sort(got)
-	if !slices.Equal(got, want) {
+	slices.Sort(want)
+	if len(f) == 0 && !slices.Equal(got, want) {
 		f.add("go-judge ran programs at once on CPUs %v, want one on each judge core %v", got, want)
 	}
 	if probes[n].Start.Sub(probes[0].Start) < probeOverlap {

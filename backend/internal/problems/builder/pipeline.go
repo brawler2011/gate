@@ -93,7 +93,7 @@ func fail(stage string, test int, kind string, err error) error {
 	text := err.Error()
 	truncated := len(text) > 8192
 	if truncated {
-		text = text[:8192]
+		text = strings.ToValidUTF8(text[:8192], "")
 	}
 	return &Failure{Stage: stage, Test: test, Kind: kind, Message: text, Truncated: truncated, cause: err}
 }
@@ -1305,10 +1305,6 @@ func diagnostic(err error) json.RawMessage {
 		redacted := *failure
 		redacted.Message, redacted.Truncated = "internal error", false
 		failure = &redacted
-	}
-	if len(failure.Message) > 8192 {
-		failure.Message = strings.ToValidUTF8(failure.Message[:8192], "�")
-		failure.Truncated = true
 	}
 	data, _ := json.Marshal(failure)
 	return data

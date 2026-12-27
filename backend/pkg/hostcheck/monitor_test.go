@@ -20,6 +20,7 @@ func TestPinned(t *testing.T) {
 		want   int // findings
 	}{
 		"one loop per core":    {[]int{2, 3}, []sandbox.Probe{probe(5, "3"), probe(0, "2"), probe(520, "2")}, 0},
+		"mixed digit widths":   {[]int{8, 9, 10, 11}, []sandbox.Probe{probe(0, "10"), probe(1, "8"), probe(2, "11"), probe(3, "9"), probe(520, "8")}, 0},
 		"unpinned loops":       {[]int{2, 3}, []sandbox.Probe{probe(0, "2-3"), probe(5, "2-3"), probe(510, "2-3")}, 1},
 		"two loops on a core":  {[]int{2}, []sandbox.Probe{probe(0, "2"), probe(3, "2")}, 1},
 		"one loop for two":     {[]int{2, 3}, []sandbox.Probe{probe(0, "2"), probe(505, "2"), probe(1010, "2")}, 1},
