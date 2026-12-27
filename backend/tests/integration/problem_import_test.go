@@ -79,18 +79,23 @@ func (s *IntegrationTestSuite) TestEjudgeContestImport() {
 	imported := s.importArchive(admin.Id, org.ID, archive.Bytes(), "")
 	s.Require().Equal(corev1.ProblemImportStatusDone, imported.Status, "%+v", imported.Error)
 	s.Require().Len(imported.Problems, 3)
-	for i, want := range []struct {
+	wants := []struct {
 		title     string
 		timeLimit int64
 		maxScore  string
-	}{{"Sum", 2000, "100.00"}, {"Maximum", 3000, "100.00"}, {"Half", 2000, "100.00"}} {
+	}{{"Sum", 2000, "100.00"}, {"Maximum", 3000, "100.00"}, {"Half", 2000, "100.00"}}
+	problemIDs := make([]uuid.UUID, len(wants))
+	for i, want := range wants {
 		problem := imported.Problems[i]
 		s.Equal(want.title, problem.Title)
 		draft, err := s.client.GetProblemDraft(ctx, corev1.GetProblemDraftParams{ID: problem.ID})
 		s.Require().NoError(err)
 		s.Equal([3]any{want.timeLimit, int64(128), corev1.ProblemGradingPoints}, [3]any{draft.TimeLimitMs.Value, draft.MemoryLimitMB, draft.Grading})
-		built := s.loadPackage(s.buildPackage(admin.Id, problem.ID)).Format.Problem
-		s.Equal(want.maxScore, built.MaxScore.String())
+		problemIDs[i] = problem.ID
+	}
+	for i, pkgID := range s.buildPackages(admin.Id, problemIDs) {
+		built := s.loadPackage(pkgID).Format.Problem
+		s.Equal(wants[i].maxScore, built.MaxScore.String())
 	}
 }
 

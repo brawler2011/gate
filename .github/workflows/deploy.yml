@@ -79,11 +79,18 @@ jobs:
             fi
             echo "$release = $tested"
           }
-          promote "$backend"
-          promote "$encoder"
-          promote "$judge"
-          promote "$full"
-          promote "$typeset"
+          pids=()
+          for img in "$backend" "$encoder" "$judge" "$full" "$typeset"; do
+            promote "$img" &
+            pids+=($!)
+          done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   deploy:

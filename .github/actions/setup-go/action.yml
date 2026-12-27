@@ -1,5 +1,5 @@
 name: Set up Go job
-description: Install project tools and cache each Go job's modules and build artifacts
+description: Install project tools and cache each Go job's modules, build artifacts, and generated code
 inputs:
   tools:
     description: Additional mise tools for this job
@@ -21,5 +21,33 @@ runs:
         key: ${{ runner.os }}-go-${{ github.job }}-${{ hashFiles('mise.toml', '**/go.sum') }}
         restore-keys: |
           ${{ runner.os }}-go-${{ github.job }}-
-    - run: bun install --frozen-lockfile
+    - name: Cache generated code
+      id: codegen-cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          .task
+          backend/contracts
+          frontend/contracts
+          backend/internal/postgres/sqlc
+        key: >-
+          ${{ runner.os }}-codegen-${{ hashFiles('mise.toml', 'ogen.yaml', 'sqlc.yaml',
+          'contracts/**/*.yaml', 'tools/generate-observer.ts', 'package.json', 'bun.lock',
+          'backend/migrations/*.sql', 'backend/internal/postgres/*.sql') }}
+    - name: Mark cached generated code up to date
+      if: steps.codegen-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        find backend/contracts frontend/contracts backend/internal/postgres/sqlc -type f -exec touch {} +
+    - name: Cache bun downloads
+      if: steps.codegen-cache.outputs.cache-hit != 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.bun/install/cache
+        key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-bun-
+    - name: Install JS codegen dependencies
+      if: steps.codegen-cache.outputs.cache-hit != 'true'
+      run: bun install --frozen-lockfile
       shell: bash
