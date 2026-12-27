@@ -131,14 +131,17 @@ jobs:
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          OPS_BASIC_AUTH_HASH: ${{ secrets.OPS_BASIC_AUTH_HASH }}
+          BESZEL_AGENT_KEY: ${{ secrets.BESZEL_AGENT_KEY }}
         run: |
           set -euo pipefail
           pg_pass_uri="$(jq -rn --arg v "$POSTGRES_PASSWORD" '$v | @uri')"
           env_line() {
             printf '%s=%s\n' "$1" "$(jq -rn --arg v "$2" '$v | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("\\$"; "\\$") | "\"\(.)\""')"
           }
-          ssh gate-server "mkdir -p $DEPLOY_DIR"
-          scp "$ENV_DIR/compose.yaml" "$ENV_DIR/config.yaml" "$ENV_DIR/Caddyfile" "gate-server:$DEPLOY_DIR/"
+          ssh gate-server "mkdir -p $DEPLOY_DIR/backups"
+          scp "$ENV_DIR/compose.yaml" "$ENV_DIR/config.yaml" "$ENV_DIR/Caddyfile" "$ENV_DIR/backup.sh" "$ENV_DIR/restore.sh" "gate-server:$DEPLOY_DIR/"
+          ssh gate-server "chmod +x $DEPLOY_DIR/backup.sh $DEPLOY_DIR/restore.sh"
           {
             env_line IMAGE_TAG "$IMAGE_TAG"
             env_line VALKEY_PASSWORD "$VALKEY_PASSWORD"
@@ -147,6 +150,8 @@ jobs:
             env_line S3_ACCESS_KEY "$S3_ACCESS_KEY"
             env_line S3_SECRET_KEY "$S3_SECRET_KEY"
             env_line RESEND_API_KEY "$RESEND_API_KEY"
+            env_line OPS_BASIC_AUTH_HASH "$OPS_BASIC_AUTH_HASH"
+            env_line BESZEL_AGENT_KEY "$BESZEL_AGENT_KEY"
           } | ssh gate-server "umask 077 && cat > $DEPLOY_DIR/.env.tmp && mv $DEPLOY_DIR/.env.tmp $DEPLOY_DIR/.env"
 
       - name: Deploy the release
