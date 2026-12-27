@@ -1,13 +1,8 @@
 package blogs
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	"image/png"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -18,6 +13,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	blogsmodel "github.com/brawler2011/gate/backend/internal/blogs/model"
+	"github.com/brawler2011/gate/backend/internal/identity"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 )
@@ -188,23 +184,12 @@ func (uc *BlogsUseCase) uploadImage(ctx context.Context, imageReader io.Reader, 
 		return "", pkg.Wrap(pkg.ErrUnsupportedImage, nil, "invalid image file extension")
 	}
 
-	img, _, err := image.Decode(imageReader)
-	if err != nil {
-		return "", pkg.Wrap(pkg.ErrUnsupportedImage, err, "failed to decode image")
-	}
-
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return "", fmt.Errorf("failed to encode image to PNG: %w", err)
-	}
-
 	timestamp := time.Now().Unix()
 	randomID := uuid.New().String()[:8]
 	key := fmt.Sprintf("%d-%s.png", timestamp, randomID)
 
-	err = uc.storage.UploadFile(ctx, uc.imageBucket, key, bytes.NewReader(buf.Bytes()), "image/png")
-	if err != nil {
-		return "", fmt.Errorf("failed to upload to S3: %w", err)
+	if err := identity.UploadPNG(ctx, uc.storage, uc.imageBucket, key, imageReader); err != nil {
+		return "", fmt.Errorf("failed to upload blog image: %w", err)
 	}
 
 	return key, nil

@@ -69,20 +69,7 @@ func (r *APIKeysRepo) ListPersonalAPIKeys(ctx context.Context, userID uuid.UUID)
 	}
 	keys := make([]identitymodel.APIKey, len(rows))
 	for i, row := range rows {
-		keys[i] = mapAPIKey(sqlc.ApiKey{
-			ID:              row.ID,
-			UserID:          row.UserID,
-			OrganizationID:  row.OrganizationID,
-			CreatedByUserID: row.CreatedByUserID,
-			Name:            row.Name,
-			Prefix:          row.Prefix,
-			KeyHash:         row.KeyHash,
-			Scopes:          row.Scopes,
-			ExpiresAt:       row.ExpiresAt,
-			LastUsedAt:      row.LastUsedAt,
-			RevokedAt:       row.RevokedAt,
-			CreatedAt:       row.CreatedAt,
-		}, row.CreatedByUsername)
+		keys[i] = mapListedAPIKey(row)
 	}
 	return keys, nil
 }
@@ -94,22 +81,26 @@ func (r *APIKeysRepo) ListOrganizationAPIKeys(ctx context.Context, orgID uuid.UU
 	}
 	keys := make([]identitymodel.APIKey, len(rows))
 	for i, row := range rows {
-		keys[i] = mapAPIKey(sqlc.ApiKey{
-			ID:              row.ID,
-			UserID:          row.UserID,
-			OrganizationID:  row.OrganizationID,
-			CreatedByUserID: row.CreatedByUserID,
-			Name:            row.Name,
-			Prefix:          row.Prefix,
-			KeyHash:         row.KeyHash,
-			Scopes:          row.Scopes,
-			ExpiresAt:       row.ExpiresAt,
-			LastUsedAt:      row.LastUsedAt,
-			RevokedAt:       row.RevokedAt,
-			CreatedAt:       row.CreatedAt,
-		}, row.CreatedByUsername)
+		keys[i] = mapListedAPIKey(sqlc.ListPersonalAPIKeysRow(row))
 	}
 	return keys, nil
+}
+
+func mapListedAPIKey(row sqlc.ListPersonalAPIKeysRow) identitymodel.APIKey {
+	return mapAPIKey(sqlc.ApiKey{
+		ID:              row.ID,
+		UserID:          row.UserID,
+		OrganizationID:  row.OrganizationID,
+		CreatedByUserID: row.CreatedByUserID,
+		Name:            row.Name,
+		Prefix:          row.Prefix,
+		KeyHash:         row.KeyHash,
+		Scopes:          row.Scopes,
+		ExpiresAt:       row.ExpiresAt,
+		LastUsedAt:      row.LastUsedAt,
+		RevokedAt:       row.RevokedAt,
+		CreatedAt:       row.CreatedAt,
+	}, row.CreatedByUsername)
 }
 
 func NewAPIKeyTransactions(pool *pgxpool.Pool) identity.APIKeyTransactions {

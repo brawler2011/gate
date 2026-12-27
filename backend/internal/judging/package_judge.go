@@ -171,12 +171,18 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 	} else if checker == nil {
 		return nil, errors.New("package has no checker")
 	}
+	return judgeTests(ctx, p, submissionID, pretests, progress, func(test gfmt.GroupTest, details bool) (TestResult, error) {
+		return j.test(ctx, sb, pkg, sol, lang, checker, interactor, test, details)
+	})
+}
+
+func judgeTests(ctx context.Context, p *gfmt.Problem, submissionID uuid.UUID, pretests bool, progress Progress, run func(gfmt.GroupTest, bool) (TestResult, error)) (*FinalVerdict, error) {
 	if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestingStarted, ID: submissionID}); err != nil {
 		return nil, err
 	}
 	tests := p.Tests()
 	results := make([]TestResult, 0, len(tests))
-	hasFailureDetails := false
+	details := true
 	var subtasks *subtaskTracker
 	if p.Grading == spec.GradingPoints {
 		subtasks = newSubtaskTracker(p)
@@ -188,13 +194,11 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {
 			return nil, err
 		}
-		result, err := j.test(ctx, sb, pkg, sol, lang, checker, interactor, test, !hasFailureDetails)
+		result, err := run(test, details)
 		if err != nil {
 			return nil, err
 		}
-		if result.Verdict != sandbox.StatusOK && !hasFailureDetails {
-			hasFailureDetails = true
-		}
+		details = details && result.Verdict == sandbox.StatusOK
 		results = append(results, result)
 		if subtasks != nil {
 			subtasks.Record(test.Group, result)
@@ -206,6 +210,7 @@ func (j *PackageJudge) Judge(ctx context.Context, pkg *LoadedPackage, submission
 	verdict.Pretests = pretests
 	return verdict, nil
 }
+
 func (j *PackageJudge) test(ctx context.Context, sb *sandbox.Sandbox, pkg *LoadedPackage, sol sandbox.Executable, lang string, checker, interactor *sandbox.Jury, test gfmt.GroupTest, details bool) (TestResult, error) {
 	p := pkg.Format.Problem
 	limits := j.Limits.Solution(time.Duration(p.Limits.TimeMs)*time.Millisecond, bytesize.Size(p.Limits.MemoryMb)*bytesize.MiB)
@@ -275,39 +280,10 @@ func (j *PackageJudge) JudgeOutputs(ctx context.Context, pkg *LoadedPackage, sub
 	if checker == nil {
 		return nil, errors.New("package has no checker")
 	}
-	if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestingStarted, ID: submissionID}); err != nil {
-		return nil, err
-	}
 	sb := sandbox.NewSandbox(j.Client, j.Languages)
-	tests := p.Tests()
-	results := make([]TestResult, 0, len(tests))
-	details := true
-	var subtasks *subtaskTracker
-	if p.Grading == spec.GradingPoints {
-		subtasks = newSubtaskTracker(p)
-	}
-	for _, test := range tests {
-		if subtasks != nil && subtasks.Skip(test.Group, test.Test.Ordinal) {
-			continue
-		}
-		if err := progress.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventTestStarted, ID: submissionID, Number: safeInt32(test.Test.Ordinal)}); err != nil {
-			return nil, err
-		}
-		result, err := j.checkOutput(ctx, sb, pkg, checker, test, dir, details)
-		if err != nil {
-			return nil, err
-		}
-		details = details && result.Verdict == sandbox.StatusOK
-		results = append(results, result)
-		if subtasks != nil {
-			subtasks.Record(test.Group, result)
-		} else if result.Verdict != sandbox.StatusOK {
-			break
-		}
-	}
-	verdict := NewVerdictCalculator(p).Calculate(results)
-	verdict.Pretests = pretests
-	return verdict, nil
+	return judgeTests(ctx, p, submissionID, pretests, progress, func(test gfmt.GroupTest, details bool) (TestResult, error) {
+		return j.checkOutput(ctx, sb, pkg, checker, test, dir, details)
+	})
 }
 
 func (j *PackageJudge) checkOutput(ctx context.Context, sb *sandbox.Sandbox, pkg *LoadedPackage, checker *sandbox.Jury, test gfmt.GroupTest, dir string, details bool) (TestResult, error) {

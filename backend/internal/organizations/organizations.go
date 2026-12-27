@@ -559,13 +559,22 @@ func (uc *OrganizationsUseCase) ApproveJoinRequest(
 	requestID uuid.UUID,
 	role accessmodel.OrganizationRole,
 ) error {
+	return uc.resolveJoinRequest(ctx, orgLogin, requestID, &role)
+}
+
+func (uc *OrganizationsUseCase) RejectJoinRequest(ctx context.Context, orgLogin string, requestID uuid.UUID) error {
+	return uc.resolveJoinRequest(ctx, orgLogin, requestID, nil)
+}
+
+func (uc *OrganizationsUseCase) resolveJoinRequest(ctx context.Context, orgLogin string, requestID uuid.UUID, role *accessmodel.OrganizationRole) error {
+	approve := role != nil
 	reviewerID := accessmodel.UserFromContext(ctx).Id
 	org, err := uc.repo.GetOrganizationByLogin(ctx, orgLogin)
 	if err != nil {
 		return err
 	}
 
-	var pendingNotifications []notificationsmodel.Notification
+	var notification *notificationsmodel.Notification
 	err = access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManageMembers, func(tx OrganizationTxStore, a access.OrganizationAccess) error {
 		req, err := tx.GetJoinRequestByID(ctx, requestID)
 		if err != nil {
@@ -577,24 +586,35 @@ func (uc *OrganizationsUseCase) ApproveJoinRequest(
 		if req.Status != organizationsmodel.RequestStatusPending {
 			return pkg.Wrap(pkg.ErrRequestResolved, nil, "the request is already resolved")
 		}
-		if err := a.ChangeMember(req.UserID, "", role); err != nil {
-			return err
-		}
+		status := organizationsmodel.RequestStatusRejected
+		notificationType := notificationsmodel.NotificationTypeOrgJoinRejected
+		title := fmt.Sprintf("Заявка в организацию %s отклонена", org.Name)
+		message := fmt.Sprintf("Ваша заявка на вступление в организацию %s была отклонена.", org.Name)
+		if approve {
+			if err := a.ChangeMember(req.UserID, "", *role); err != nil {
+				return err
+			}
 
-		if err := tx.UpdateJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusApproved, &reviewerID); err != nil {
+			status = organizationsmodel.RequestStatusApproved
+			notificationType = notificationsmodel.NotificationTypeOrgJoinApproved
+			title = fmt.Sprintf("Заявка в организацию %s одобрена", org.Name)
+			message = fmt.Sprintf("Ваша заявка на вступление в организацию %s была одобрена. Добро пожаловать!", org.Name)
+		}
+		if err := tx.UpdateJoinRequestStatus(ctx, req.ID, status, &reviewerID); err != nil {
 			return fmt.Errorf("update join request status: %w", err)
 		}
-
-		if err := tx.AddMember(ctx, req.OrganizationID, req.UserID, role); err != nil {
-			return fmt.Errorf("add member: %w", err)
+		if approve {
+			if err := tx.AddMember(ctx, req.OrganizationID, req.UserID, *role); err != nil {
+				return fmt.Errorf("add member: %w", err)
+			}
 		}
 
 		link := fmt.Sprintf("/%s", org.Login)
-		notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
+		notification, err = tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
 			UserID: req.UserID,
-			Type:   notificationsmodel.NotificationTypeOrgJoinApproved,
-			Title:  fmt.Sprintf("Заявка в организацию %s одобрена", org.Name),
-			Body:   fmt.Sprintf("Ваша заявка на вступление в организацию %s была одобрена. Добро пожаловать!", org.Name),
+			Type:   notificationType,
+			Title:  title,
+			Body:   message,
 			Link:   &link,
 			Data: map[string]interface{}{
 				"organization_id":    org.ID.String(),
@@ -603,81 +623,14 @@ func (uc *OrganizationsUseCase) ApproveJoinRequest(
 				"request_id":         req.ID.String(),
 			},
 		})
-		if err != nil {
-			return err
-		}
-		pendingNotifications = append(pendingNotifications, *notification)
-
-		return nil
+		return err
 	})
 	if err != nil {
 		return err
 	}
-
-	for _, notification := range pendingNotifications {
-		if uc.notificationsUC != nil {
-			uc.notificationsUC.SendEmail(ctx, notification)
-		}
+	if uc.notificationsUC != nil {
+		uc.notificationsUC.SendEmail(ctx, *notification)
 	}
-
-	return nil
-}
-
-func (uc *OrganizationsUseCase) RejectJoinRequest(ctx context.Context, orgLogin string, requestID uuid.UUID) error {
-	reviewerID := accessmodel.UserFromContext(ctx).Id
-	org, err := uc.repo.GetOrganizationByLogin(ctx, orgLogin)
-	if err != nil {
-		return err
-	}
-
-	var pendingNotifications []notificationsmodel.Notification
-	err = access.WithinOrganization(ctx, uc.transactor, org.ID, accessmodel.OrganizationManageMembers, func(tx OrganizationTxStore, _ access.OrganizationAccess) error {
-		req, err := tx.GetJoinRequestByID(ctx, requestID)
-		if err != nil {
-			return err
-		}
-		if req.OrganizationID != org.ID {
-			return pkg.Wrap(pkg.ErrNotFound, nil, "request does not belong to this organization")
-		}
-		if req.Status != organizationsmodel.RequestStatusPending {
-			return pkg.Wrap(pkg.ErrRequestResolved, nil, "the request is already resolved")
-		}
-
-		if err := tx.UpdateJoinRequestStatus(ctx, req.ID, organizationsmodel.RequestStatusRejected, &reviewerID); err != nil {
-			return fmt.Errorf("update join request status: %w", err)
-		}
-
-		link := fmt.Sprintf("/%s", org.Login)
-		notification, err := tx.CreateNotification(ctx, &notificationsmodel.CreateNotificationInput{
-			UserID: req.UserID,
-			Type:   notificationsmodel.NotificationTypeOrgJoinRejected,
-			Title:  fmt.Sprintf("Заявка в организацию %s отклонена", org.Name),
-			Body:   fmt.Sprintf("Ваша заявка на вступление в организацию %s была отклонена.", org.Name),
-			Link:   &link,
-			Data: map[string]interface{}{
-				"organization_id":    org.ID.String(),
-				"organization_name":  org.Name,
-				"organization_login": org.Login,
-				"request_id":         req.ID.String(),
-			},
-		})
-		if err != nil {
-			return err
-		}
-		pendingNotifications = append(pendingNotifications, *notification)
-
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	for _, notification := range pendingNotifications {
-		if uc.notificationsUC != nil {
-			uc.notificationsUC.SendEmail(ctx, notification)
-		}
-	}
-
 	return nil
 }
 

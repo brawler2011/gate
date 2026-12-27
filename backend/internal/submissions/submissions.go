@@ -201,33 +201,8 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 				return pkg.Invalid(pkg.ErrLimitReached, "attempt limit reached", map[string]any{"limit": settings.TryLimit, "resource": "attempts"})
 			}
 		}
-		block, err := tx.GetContestUserProblemBlock(ctx, input.ContestId, input.UserId, input.ProblemId)
-		if err != nil && !errors.Is(err, pkg.ErrNotFound) {
-			return err
-		}
-		if block != nil {
-			state := submissionsmodel.Disqualified
-			input.State, input.BanReason = &state, block.Reason
-		}
-
-		id, err = tx.CreateSubmission(ctx, &input)
-		if err != nil {
-			return err
-		}
-
-		submission, err := tx.GetSubmission(ctx, id)
-		if err != nil {
-			return err
-		}
-
-		if submission.State == submissionsmodel.Disqualified {
-			return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: id})
-		}
-
-		if _, err := tx.ScheduleJob(ctx, id); err != nil {
-			return err
-		}
-		return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: id})
+		id, err = createSubmission(ctx, tx, &input)
+		return err
 	})
 	if err != nil {
 		return uuid.Nil(), err
@@ -271,30 +246,9 @@ func (uc *SubmissionsUseCase) ImportSubmission(ctx context.Context, creation *su
 		input.ContentHash = input.Hash()
 		input.Penalty = a.Facts.Contest.Settings.Penalty
 
-		block, err := tx.GetContestUserProblemBlock(ctx, input.ContestId, input.UserId, input.ProblemId)
-		if err != nil && !errors.Is(err, pkg.ErrNotFound) {
-			return err
-		}
-		if block != nil {
-			state := submissionsmodel.Disqualified
-			input.State, input.BanReason = &state, block.Reason
-		}
-
-		id, err = tx.CreateSubmission(ctx, &input)
-		if err != nil {
-			return err
-		}
-		submission, err := tx.GetSubmission(ctx, id)
-		if err != nil {
-			return err
-		}
-		if submission.State == submissionsmodel.Disqualified {
-			return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: id})
-		}
-		if _, err := tx.ScheduleJob(ctx, id); err != nil {
-			return err
-		}
-		return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: id})
+		var err error
+		id, err = createSubmission(ctx, tx, &input)
+		return err
 	})
 	if err != nil {
 		return uuid.Nil(), err
@@ -302,6 +256,36 @@ func (uc *SubmissionsUseCase) ImportSubmission(ctx context.Context, creation *su
 
 	slog.InfoContext(ctx, "submission_imported", "event", "submission_imported", "submission_id", id, "owner_id", creation.UserId, "request_id", requestid.Get(ctx))
 	return id, nil
+}
+
+func createSubmission(ctx context.Context, tx SubmissionTxStore, input *submissionsmodel.SubmissionCreation) (uuid.UUID, error) {
+	block, err := tx.GetContestUserProblemBlock(ctx, input.ContestId, input.UserId, input.ProblemId)
+	if err != nil && !errors.Is(err, pkg.ErrNotFound) {
+		return uuid.Nil(), err
+	}
+	if block != nil {
+		state := submissionsmodel.Disqualified
+		input.State, input.BanReason = &state, block.Reason
+	}
+
+	id, err := tx.CreateSubmission(ctx, input)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+
+	submission, err := tx.GetSubmission(ctx, id)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+
+	if submission.State == submissionsmodel.Disqualified {
+		return id, tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: id})
+	}
+
+	if _, err := tx.ScheduleJob(ctx, id); err != nil {
+		return uuid.Nil(), err
+	}
+	return id, tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: id})
 }
 
 // SetSubmissionBlocked blocks a contest submission, or unblocks it by rejudging.

@@ -31,7 +31,7 @@ type OrganizationsRepo interface {
 type TeamsRepo interface {
 	GetTeamByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.Team, error)
 
-	ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter, userID uuid.UUID) ([]organizationsmodel.Team, int32, error)
+	ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error)
 
 	ListTeamMembers(ctx context.Context, teamID uuid.UUID, request paging.Request) ([]organizationsmodel.TeamMember, int32, error)
 }

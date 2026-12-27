@@ -11,13 +11,7 @@ import (
 
 func (h *CoreServer) UploadAvatar(ctx context.Context, req *corev1.UploadAvatarReq, params corev1.UploadAvatarParams) (*corev1.UploadAvatarOK, error) {
 	file := req.Avatar
-	filename := file.Name
-	contentType := file.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-
-	imgID, err := h.Avatars.UploadAvatar(ctx, params.Username, file.File, filename, contentType)
+	imgID, err := h.Avatars.UploadAvatar(ctx, params.Username, file.File, file.Name)
 	if err != nil {
 		return nil, err
 	}

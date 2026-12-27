@@ -65,7 +65,7 @@ func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug str
 	return &mapped, nil
 }
 
-func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter, userID uuid.UUID) ([]organizationsmodel.Team, int32, error) {
+func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error) {
 	actor, err := access.Actor(ctx, Access{q: r.q})
 	if err != nil {
 		return nil, 0, err

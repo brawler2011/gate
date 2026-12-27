@@ -43,7 +43,12 @@ func (r *ClarificationsRepo) GetClarificationByID(ctx context.Context, id uuid.U
 		return nil, dbError("get contest clarification by id", err)
 	}
 
-	return &contestsmodel.ContestClarification{
+	clarification := mapClarification(row)
+	return &clarification, nil
+}
+
+func mapClarification(row sqlc.GetContestClarificationByIDRow) contestsmodel.ContestClarification {
+	return contestsmodel.ContestClarification{
 		ID:                 row.ID,
 		ContestID:          row.ContestID,
 		ProblemID:          row.ProblemID,
@@ -60,7 +65,7 @@ func (r *ClarificationsRepo) GetClarificationByID(ctx context.Context, id uuid.U
 		CreatedAt:          row.CreatedAt,
 		AnsweredAt:         row.AnsweredAt,
 		UpdatedAt:          row.UpdatedAt,
-	}, nil
+	}
 }
 
 func (r *ClarificationsRepo) ListClarificationsForUser(ctx context.Context, contestID, userID uuid.UUID, page, pageSize int32) (*contestsmodel.ContestClarificationsList, error) {
@@ -86,24 +91,7 @@ func (r *ClarificationsRepo) ListClarificationsForUser(ctx context.Context, cont
 
 	clarifications := make([]contestsmodel.ContestClarification, len(rows))
 	for i, row := range rows {
-		clarifications[i] = contestsmodel.ContestClarification{
-			ID:                 row.ID,
-			ContestID:          row.ContestID,
-			ProblemID:          row.ProblemID,
-			ProblemTitle:       row.ProblemTitle,
-			ProblemLetter:      optionalProblemLetter(row.ProblemOrdinal),
-			UserID:             row.UserID,
-			DisplayName:        row.DisplayName,
-			Username:           row.Username,
-			Question:           row.Question,
-			Answer:             row.Answer,
-			AnsweredBy:         row.AnsweredBy,
-			AnsweredByUsername: row.AnsweredByUsername,
-			Status:             contestsmodel.ClarificationStatus(row.Status),
-			CreatedAt:          row.CreatedAt,
-			AnsweredAt:         row.AnsweredAt,
-			UpdatedAt:          row.UpdatedAt,
-		}
+		clarifications[i] = mapClarification(sqlc.GetContestClarificationByIDRow(row))
 	}
 
 	return &contestsmodel.ContestClarificationsList{
@@ -143,24 +131,7 @@ func (r *ClarificationsRepo) ListClarificationsForModerator(ctx context.Context,
 
 	clarifications := make([]contestsmodel.ContestClarification, len(rows))
 	for i, row := range rows {
-		clarifications[i] = contestsmodel.ContestClarification{
-			ID:                 row.ID,
-			ContestID:          row.ContestID,
-			ProblemID:          row.ProblemID,
-			ProblemTitle:       row.ProblemTitle,
-			ProblemLetter:      optionalProblemLetter(row.ProblemOrdinal),
-			UserID:             row.UserID,
-			DisplayName:        row.DisplayName,
-			Username:           row.Username,
-			Question:           row.Question,
-			Answer:             row.Answer,
-			AnsweredBy:         row.AnsweredBy,
-			AnsweredByUsername: row.AnsweredByUsername,
-			Status:             contestsmodel.ClarificationStatus(row.Status),
-			CreatedAt:          row.CreatedAt,
-			AnsweredAt:         row.AnsweredAt,
-			UpdatedAt:          row.UpdatedAt,
-		}
+		clarifications[i] = mapClarification(sqlc.GetContestClarificationByIDRow(row))
 	}
 
 	return &contestsmodel.ContestClarificationsList{

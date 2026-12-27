@@ -63,14 +63,6 @@ var exactSensitiveKeys = map[string]struct{}{
 }
 
 var sensitiveSuffixes = []string{
-	"_password",
-	"-password",
-	"_passwd",
-	"-passwd",
-	"_secret",
-	"-secret",
-	"_token",
-	"-token",
 	"_api_key",
 	"-api_key",
 	"_apikey",
@@ -85,21 +77,9 @@ var sensitiveSuffixes = []string{
 	"-sessionid",
 	"_session",
 	"-session",
-	"_credentials",
-	"-credentials",
-	"_credential",
-	"-credential",
 }
 
 var sensitivePrefixes = []string{
-	"password_",
-	"password-",
-	"passwd_",
-	"passwd-",
-	"secret_",
-	"secret-",
-	"token_",
-	"token-",
 	"api_key_",
 	"api_key-",
 	"apikey_",
@@ -116,10 +96,6 @@ var sensitivePrefixes = []string{
 	"sessionid-",
 	"auth_",
 	"auth-",
-	"credentials_",
-	"credentials-",
-	"credential_",
-	"credential-",
 }
 
 var sensitiveSegments = map[string]struct{}{

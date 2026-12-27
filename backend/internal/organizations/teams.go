@@ -44,7 +44,6 @@ func (uc *TeamsUseCase) GetTeam(ctx context.Context, teamID uuid.UUID) (*organiz
 }
 
 func (uc *TeamsUseCase) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter) (*organizationsmodel.TeamsList, error) {
-	user := accessmodel.UserFromContext(ctx)
 	if filter == nil {
 		return nil, pkg.ErrInvalid
 	}
@@ -54,7 +53,7 @@ func (uc *TeamsUseCase) ListTeams(ctx context.Context, filter *organizationsmode
 	if err != nil {
 		return nil, err
 	}
-	teams, total, err := uc.repo.ListTeams(ctx, &normalized, user.Id)
+	teams, total, err := uc.repo.ListTeams(ctx, &normalized)
 	if err != nil {
 		return nil, err
 	}
