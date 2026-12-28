@@ -1,45 +1,10 @@
-.input {
-  min-height: 180px;
-  height: 180px;
-  padding: var(--mantine-spacing-sm);
-  border: none;
-  resize: none;
-  width: 100%;
-  box-sizing: border-box;
-}
-
 .editorContainer {
   min-height: 180px;
   height: 180px;
   width: 100%;
   box-sizing: border-box;
-  overflow-y: auto;
-  background-color: var(--gate-bg-editor);
-  border: none;
+  overflow: hidden;
   border-radius: var(--gate-radius-sm);
-}
-
-.codeEditor {
-  min-height: 100%;
-  width: 100%;
-  box-sizing: border-box;
-  background-color: var(--gate-bg-editor);
-  color: var(--gate-text-primary);
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.codeEditor textarea {
-  outline: none;
-  color: var(--gate-text-primary);
-  caret-color: var(--gate-text-primary);
-}
-
-.codeEditor textarea,
-.codeEditor pre {
-  font-family: inherit !important;
-  font-size: inherit !important;
 }
 
 .code {
@@ -144,11 +109,6 @@
   background-color: var(--gate-bg-hover);
 }
 
-.codeLarge .input {
-  min-height: 460px;
-  height: 460px;
-}
-
 .codeLarge .editorContainer {
   min-height: 460px;
   height: 460px;
@@ -175,12 +135,6 @@
   .dropZone {
     height: 130px;
     padding: 4px;
-  }
-
-  .input {
-    min-height: 122px;
-    height: 122px;
-    padding: var(--mantine-spacing-xs);
   }
 
   .editorContainer {

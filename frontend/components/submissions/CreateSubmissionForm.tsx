@@ -2,22 +2,13 @@ import {ActionIcon, Button, Center, Group, Select, Stack, Text} from "@mantine/c
 import {useForm} from "@mantine/form";
 import {useLocalStorage} from "@mantine/hooks";
 import {IconPaperclip, IconTrash} from "@tabler/icons-react";
-import clsx from "clsx";
 import React, {useRef, useState, useTransition, type ReactNode} from "react";
-import Editor from "react-simple-code-editor";
 
-import syntaxClasses from "@/components/shared/syntax.module.css";
-import {highlightCode, useGrammar} from "@/lib/highlightCode";
+import {CodeEditor} from "@/components/shared/CodeEditor";
 import {languageForExtension, type SupportedLanguage} from "@/lib/languages";
 import {APP_COLORS} from "@/lib/theme/colors";
 
 import classes from "./CreateSubmissionForm.module.css";
-
-import type CodeEditor from "react-simple-code-editor";
-
-type CodeEditorProps = React.ComponentProps<typeof CodeEditor>;
-
-const TypedEditor = Editor as React.ComponentType<CodeEditorProps>;
 
 type Props = {
   languages: SupportedLanguage[];
@@ -54,7 +45,6 @@ const CreateSubmissionForm = ({
     },
   });
   const options = languages.map((language) => ({value: language.id, label: language.name}));
-  const grammar = useGrammar(selected?.syntax);
   const accept = [...new Set(languages.flatMap((language) => language.extensions)), "txt"].map((extension) => "." + extension);
 
   React.useEffect(() => {
@@ -166,27 +156,6 @@ const CreateSubmissionForm = ({
     }
   };
 
-  const handleKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
-    if (event.key === "Tab") {
-      if (!(event.currentTarget instanceof HTMLTextAreaElement)) {
-        return;
-      }
-
-      event.preventDefault();
-      const target = event.currentTarget;
-      const start = target.selectionStart;
-      const end = target.selectionEnd;
-      const value = form.values.code;
-
-      const newValue = value.substring(0, start) + "\t" + value.substring(end);
-      setCode(newValue);
-
-      setTimeout(() => {
-        target.selectionStart = target.selectionEnd = start + 1;
-      }, 0);
-    }
-  };
-
   const languageSelectEl = (
     <Select
       data={options}
@@ -287,18 +256,15 @@ const CreateSubmissionForm = ({
           )}
           {!isDragging && !file && (
             <div className={classes.editorContainer}>
-              <TypedEditor
+              <CodeEditor
                 value={form.values.code}
-                onValueChange={setCode}
-                highlight={(code: string) =>
-                  highlightCode(code, grammar)
-                }
-                padding={10}
+                onChange={setCode}
+                language={selected?.syntax}
+                accessibleLabel="Код решения"
                 placeholder="Введите ваше решение здесь"
-                className={clsx(classes.codeEditor, syntaxClasses.syntax)}
-                disabled={disabled}
-                textareaId="code-editor-textarea"
-                onKeyDown={handleKeyDown}
+                readOnly={disabled}
+                minHeight={large ? 460 : 180}
+                maxHeight={large ? 460 : 180}
               />
             </div>
           )}

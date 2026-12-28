@@ -1,18 +1,11 @@
 import {defaultKeymap, history, historyKeymap, indentWithTab, redo, undo} from "@codemirror/commands";
-import {cpp} from "@codemirror/lang-cpp";
-import {go} from "@codemirror/lang-go";
-import {java} from "@codemirror/lang-java";
-import {javascript} from "@codemirror/lang-javascript";
-import {markdown} from "@codemirror/lang-markdown";
-import {python} from "@codemirror/lang-python";
-import {rust} from "@codemirror/lang-rust";
-import {bracketMatching, HighlightStyle, indentOnInput, StreamLanguage, syntaxHighlighting, type Language, type LanguageSupport} from "@codemirror/language";
-import {stex} from "@codemirror/legacy-modes/mode/stex";
+import {bracketMatching, indentOnInput, syntaxHighlighting} from "@codemirror/language";
 import {openSearchPanel, searchKeymap} from "@codemirror/search";
 import {Annotation, Compartment, EditorState} from "@codemirror/state";
 import {drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder as cmPlaceholder} from "@codemirror/view";
-import {tags} from "@lezer/highlight";
 import {useEffect, useRef, type ReactNode} from "react";
+
+import {gateHighlightStyle, useCodeLanguage} from "@/lib/codeLanguages";
 
 type Props = {
   value: string;
@@ -30,55 +23,6 @@ type Props = {
 const isTestDom = (): boolean => typeof window !== "undefined" && "happyDOM" in window;
 const externalSync = Annotation.define<boolean>();
 const normalizeEol = (s: string): string => s.replace(/\r\n?/g, "\n");
-
-const latexLanguage = StreamLanguage.define(stex);
-
-const resolveLanguage = (lang?: string): Language | LanguageSupport | null => {
-  const key = (lang ?? "").toLowerCase();
-  if (!key) {
-    return null;
-  }
-  if (key.includes("cpp") || key.includes("c++") || key === "c" || key.endsWith(".cpp") || key.endsWith(".h") || key.endsWith(".hpp") || key.endsWith(".c") || key.includes("gcc") || key.includes("clang")) {
-    return cpp();
-  }
-  if (key.includes("py") || key.includes("python")) {
-    return python();
-  }
-  if (key.includes("rust") || key.endsWith(".rs")) {
-    return rust();
-  }
-  if (key.includes("java") && !key.includes("javascript")) {
-    return java();
-  }
-  if (key === "go" || key.startsWith("go") || key.endsWith(".go")) {
-    return go();
-  }
-  if (key.includes("js") || key.includes("ts") || key.includes("node")) {
-    return javascript({typescript: key.includes("ts")});
-  }
-  if (key === "tex" || key === "latex" || key.endsWith(".tex") || key.endsWith(".ltx")) {
-    return latexLanguage;
-  }
-  if (key.includes("md") || key.includes("markdown")) {
-    return markdown();
-  }
-  return null;
-};
-
-const gateHighlight = HighlightStyle.define([
-  {tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--gate-syntax-comment)", fontStyle: "italic"},
-  {tag: [tags.keyword, tags.operatorKeyword, tags.definitionKeyword], color: "var(--gate-syntax-keyword)"},
-  {tag: [tags.controlKeyword, tags.moduleKeyword, tags.tagName], color: "var(--gate-syntax-control)"},
-  {tag: [tags.string, tags.special(tags.string)], color: "var(--gate-syntax-string)"},
-  {tag: [tags.number, tags.bool, tags.null], color: "var(--gate-syntax-number)"},
-  {tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--gate-syntax-function)"},
-  {tag: [tags.typeName, tags.className, tags.namespace, tags.atom], color: "var(--gate-syntax-type)"},
-  {tag: [tags.variableName, tags.propertyName], color: "var(--gate-syntax-variable)"},
-  {tag: [tags.punctuation, tags.bracket], color: "var(--gate-syntax-punctuation)"},
-  {tag: [tags.heading], color: "var(--gate-syntax-keyword)", fontWeight: "600"},
-  {tag: [tags.emphasis], fontStyle: "italic"},
-  {tag: [tags.strong], fontWeight: "600"},
-]);
 
 const makeTheme = (minHeight: number, maxHeight?: number) =>
   EditorView.theme({
@@ -159,6 +103,8 @@ export const CodeEditor = ({
   const readOnlyComp = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
+  const loadedLanguage = useCodeLanguage(language);
+
   useEffect(() => {
     onChangeRef.current = onChange;
     onSaveRef.current = onSave;
@@ -170,7 +116,6 @@ export const CodeEditor = ({
     if (testEnv || !hostRef.current) {
       return;
     }
-    const langExt = resolveLanguage(language);
     const state = EditorState.create({
       doc: value,
       extensions: [
@@ -181,11 +126,11 @@ export const CodeEditor = ({
         drawSelection(),
         indentOnInput(),
         bracketMatching(),
-        syntaxHighlighting(gateHighlight),
+        syntaxHighlighting(gateHighlightStyle),
         makeTheme(minHeight, maxHeight),
         ...(lineWrapping ? [EditorView.lineWrapping] : []),
         ...(accessibleLabel ? [EditorView.contentAttributes.of({"aria-label": accessibleLabel})] : []),
-        langComp.current.of(langExt ? [langExt] : []),
+        langComp.current.of(loadedLanguage ? [loadedLanguage] : []),
         readOnlyComp.current.of(EditorState.readOnly.of(readOnly)),
         ...(placeholder ? [cmPlaceholder(placeholder)] : []),
         // Match physical key codes (event.code) so Mod+S/F/Z/Y work on any keyboard layout (e.g. Russian).
@@ -264,9 +209,8 @@ export const CodeEditor = ({
     if (!view) {
       return;
     }
-    const langExt = resolveLanguage(language);
-    view.dispatch({effects: langComp.current.reconfigure(langExt ? [langExt] : [])});
-  }, [language]);
+    view.dispatch({effects: langComp.current.reconfigure(loadedLanguage ? [loadedLanguage] : [])});
+  }, [loadedLanguage]);
 
   useEffect(() => {
     const view = viewRef.current;
