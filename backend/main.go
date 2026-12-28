@@ -12,10 +12,15 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
+var logLevel slog.LevelVar
+
 func main() {
-	slog.SetDefault(logging.New(os.Stdout))
+	if level, err := logging.ParseLevel(os.Getenv("LOG_LEVEL")); err == nil {
+		logLevel.Set(level)
+	}
+	slog.SetDefault(logging.New(os.Stdout, &logLevel))
 	var configFile, envFile, modeName, judgeArgsFile, healthcheckURL string
-	var migrate bool
+	var migrate, sweepOrphans, apply bool
 
 	flag.StringVar(&configFile, "config", "", "path to the YAML config file")
 	flag.StringVar(&envFile, "env", "", "path to an environment file with secrets for local runs")
@@ -23,6 +28,8 @@ func main() {
 	flag.BoolVar(&migrate, "migrate", false, "apply pending database migrations and exit")
 	flag.StringVar(&judgeArgsFile, "judge-args", "", "write the go-judge flags the config implies to this file and exit")
 	flag.StringVar(&healthcheckURL, "healthcheck", "", "probe the given HTTP health URL and exit 0 on 2xx")
+	flag.BoolVar(&sweepOrphans, "sweep-orphans", false, "scan S3 for orphaned problem objects past retention (dry-run unless -apply is set)")
+	flag.BoolVar(&apply, "apply", false, "apply destructive maintenance commands such as -sweep-orphans")
 	flag.Parse()
 
 	if flag.NArg() != 0 {
@@ -53,6 +60,8 @@ func main() {
 		os.Exit(2)
 	case migrate:
 		err = runMigrations(configFile, envFile)
+	case sweepOrphans:
+		err = runSweepOrphans(configFile, envFile, !apply)
 	case judgeArgsFile != "":
 		err = writeJudgeArgs(configFile, envFile, judgeArgsFile)
 	default:

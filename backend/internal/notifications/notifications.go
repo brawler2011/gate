@@ -2,13 +2,13 @@ package notifications
 
 import (
 	"context"
-	"log/slog"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 	"github.com/brawler2011/gate/backend/pkg/email"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type NotificationsUseCase struct {
@@ -34,9 +34,10 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 		return
 	}
 	targetUserID := n.UserID
+	logger := logging.Component("notifications").With("user_id", targetUserID)
 	user, err := uc.usersRepo.GetUserById(ctx, targetUserID)
 	if err != nil {
-		slog.ErrorContext(ctx, "failed to load notification email recipient", "error", err, "user_id", targetUserID)
+		logger.ErrorContext(ctx, "failed to load notification email recipient", "error", err)
 		return
 	}
 	if user.Email == nil || *user.Email == "" {
@@ -53,7 +54,7 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 		role, _ := n.Data["role"].(string)
 		inviter, _ := n.Data["inviter_username"].(string)
 		if err := uc.emailService.SendOrgInvitationEmail(ctx, userEmail, username, orgName, orgLogin, role, inviter); err != nil {
-			slog.ErrorContext(ctx, "failed to send org invitation email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send org invitation email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeOrgJoinRequest:
@@ -61,26 +62,26 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 		orgLogin, _ := n.Data["organization_login"].(string)
 		applicant, _ := n.Data["applicant_username"].(string)
 		if err := uc.emailService.SendOrgJoinRequestEmail(ctx, userEmail, username, applicant, orgName, orgLogin); err != nil {
-			slog.ErrorContext(ctx, "failed to send org join request email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send org join request email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeOrgJoinApproved:
 		orgName, _ := n.Data["organization_name"].(string)
 		orgLogin, _ := n.Data["organization_login"].(string)
 		if err := uc.emailService.SendOrgJoinRequestResolvedEmail(ctx, userEmail, username, orgName, orgLogin, true); err != nil {
-			slog.ErrorContext(ctx, "failed to send org join approved email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send org join approved email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeOrgJoinRejected:
 		orgName, _ := n.Data["organization_name"].(string)
 		orgLogin, _ := n.Data["organization_login"].(string)
 		if err := uc.emailService.SendOrgJoinRequestResolvedEmail(ctx, userEmail, username, orgName, orgLogin, false); err != nil {
-			slog.ErrorContext(ctx, "failed to send org join rejected email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send org join rejected email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeContestInvitation:
 		if err := uc.emailService.SendContestInvitationEmail(ctx, userEmail, username, n.Title, n.Body); err != nil {
-			slog.ErrorContext(ctx, "failed to send contest invitation email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send contest invitation email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeContestJoinRequest:
@@ -89,7 +90,7 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 		contestLogin, _ := n.Data["contest_login"].(string)
 		applicant, _ := n.Data["applicant_username"].(string)
 		if err := uc.emailService.SendContestJoinRequestEmail(ctx, userEmail, username, applicant, contestTitle, orgLogin, contestLogin); err != nil {
-			slog.ErrorContext(ctx, "failed to send contest join request email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send contest join request email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeContestJoinApproved:
@@ -97,7 +98,7 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 		orgLogin, _ := n.Data["organization_login"].(string)
 		contestLogin, _ := n.Data["contest_login"].(string)
 		if err := uc.emailService.SendContestJoinRequestResolvedEmail(ctx, userEmail, username, contestTitle, orgLogin, contestLogin, true); err != nil {
-			slog.ErrorContext(ctx, "failed to send contest join approved email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send contest join approved email", "error", err)
 		}
 
 	case notificationsmodel.NotificationTypeContestJoinRejected:
@@ -105,7 +106,7 @@ func (uc *NotificationsUseCase) SendEmail(ctx context.Context, n notificationsmo
 		orgLogin, _ := n.Data["organization_login"].(string)
 		contestLogin, _ := n.Data["contest_login"].(string)
 		if err := uc.emailService.SendContestJoinRequestResolvedEmail(ctx, userEmail, username, contestTitle, orgLogin, contestLogin, false); err != nil {
-			slog.ErrorContext(ctx, "failed to send contest join rejected email", "error", err, "user_id", targetUserID)
+			logger.ErrorContext(ctx, "failed to send contest join rejected email", "error", err)
 		}
 	}
 }

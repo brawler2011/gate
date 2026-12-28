@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 )
 
@@ -49,7 +49,7 @@ func graders(fsys fs.FS) ([]spec.File, string, error) {
 			return nil, "", err
 		}
 		if files == nil {
-			slog.Warn("import leaves out graders Gate cannot link", "dir", dir)
+			logging.Component("icpc_import").Warn("import leaves out graders Gate cannot link", "dir", dir)
 			continue
 		}
 		data := make([][]byte, len(files))
@@ -63,7 +63,7 @@ func graders(fsys fs.FS) ([]spec.File, string, error) {
 			}
 		}
 		if clash {
-			slog.Warn("import leaves out graders that clash with another language's", "dir", dir)
+			logging.Component("icpc_import").Warn("import leaves out graders that clash with another language's", "dir", dir)
 			continue
 		}
 		var headers []string

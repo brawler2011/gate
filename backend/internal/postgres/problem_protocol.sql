@@ -1,23 +1,35 @@
 -- Lock-then-recheck queries use separate statements so each sees a fresh snapshot.
 
--- name: DeleteUnreferencedObjects :many
--- A reference is only ever copied from a committed one, so any statement snapshot sees every live object referenced.
-DELETE FROM stored_objects WHERE id IN (
- SELECT o.id FROM stored_objects o
- WHERE NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE o.id=ANY(d.object_ids))
+-- name: ListUnreferencedObjects :many
+-- A reference is only ever copied from a committed one, and pending uploads are protected by grace_ms.
+SELECT o.id, o.key FROM stored_objects o
+WHERE o.created_at <= clock_timestamp() - sqlc.arg(grace_ms)::bigint * interval '1 millisecond'
+  AND NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE o.id=ANY(d.object_ids))
   AND NOT EXISTS(SELECT 1 FROM problem_builds b WHERE b.snapshot->'input_objects' @> jsonb_build_array(o.id))
   AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id OR p.files_object_id=o.id)
   AND NOT EXISTS(SELECT 1 FROM problem_package_assets a WHERE a.object_id=o.id)
   AND NOT EXISTS(SELECT 1 FROM problem_package_pdfs f WHERE f.object_id=o.id)
   AND NOT EXISTS(SELECT 1 FROM contest_booklets b WHERE b.object_id=o.id)
- ORDER BY o.id LIMIT 100)
-RETURNING key;
+ORDER BY o.id LIMIT 100;
+
+-- name: DeleteUnreferencedObject :execrows
+DELETE FROM stored_objects o
+WHERE o.id = sqlc.arg(id)
+  AND o.created_at <= clock_timestamp() - sqlc.arg(grace_ms)::bigint * interval '1 millisecond'
+  AND NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE o.id=ANY(d.object_ids))
+  AND NOT EXISTS(SELECT 1 FROM problem_builds b WHERE b.snapshot->'input_objects' @> jsonb_build_array(o.id))
+  AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id OR p.files_object_id=o.id)
+  AND NOT EXISTS(SELECT 1 FROM problem_package_assets a WHERE a.object_id=o.id)
+  AND NOT EXISTS(SELECT 1 FROM problem_package_pdfs f WHERE f.object_id=o.id)
+  AND NOT EXISTS(SELECT 1 FROM contest_booklets b WHERE b.object_id=o.id);
 
 -- name: ListStoredObjectKeys :many
 SELECT key FROM stored_objects WHERE key=ANY(sqlc.arg(keys)::text[]);
 
 -- name: InsertStoredObject :exec
-INSERT INTO stored_objects(id,organization_id,purpose,key,sha256,size)VALUES($1,$2,$3,$4,$5,$6);
+INSERT INTO stored_objects(id,organization_id,purpose,key,sha256,size)
+VALUES($1,$2,$3,$4,$5,$6)
+ON CONFLICT (id) DO NOTHING;
 
 -- name: ListPackageIDsPastRetention :many
 SELECT id FROM problem_packages

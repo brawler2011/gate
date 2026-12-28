@@ -1,10 +1,10 @@
 package observer
 
 import (
-	"log/slog"
 	"uuid"
 
 	observerv1 "github.com/brawler2011/gate/backend/contracts/observer/v1"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 func scoreboardInvalidatedFrame(contestID uuid.UUID) ([]byte, error) {
@@ -17,7 +17,7 @@ func scoreboardInvalidatedFrame(contestID uuid.UUID) ([]byte, error) {
 func (h *Hub) notifyScoreboard(contestID uuid.UUID) {
 	frame, err := scoreboardInvalidatedFrame(contestID)
 	if err != nil {
-		slog.Warn("marshal scoreboard signal", "contest", contestID, "error", err)
+		logging.Component("ws").Warn("marshal scoreboard signal", "contest", contestID, "error", err)
 		return
 	}
 	h.mu.RLock()

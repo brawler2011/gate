@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"uuid"
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
@@ -13,6 +12,7 @@ import (
 	problemsmodel "github.com/brawler2011/gate/backend/internal/problems/model"
 	sm "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 // Records reads the rows that notices name.
@@ -40,7 +40,7 @@ func (f *Feed) Resync() {
 func (f *Feed) Handle(ctx context.Context, payload string) {
 	var notice eventdata.Notice
 	if err := json.Unmarshal([]byte(payload), &notice); err != nil {
-		slog.ErrorContext(ctx, "decode notice", "error", err)
+		logging.Component("ws").ErrorContext(ctx, "decode notice", "error", err)
 		return
 	}
 	err := f.deliver(ctx, notice)
@@ -49,7 +49,7 @@ func (f *Feed) Handle(ctx context.Context, payload string) {
 		return
 	}
 	if err != nil {
-		slog.ErrorContext(ctx, "deliver notice", "type", notice.Type, "id", notice.ID, "error", err)
+		logging.Component("ws").ErrorContext(ctx, "deliver notice", "type", notice.Type, "id", notice.ID, "error", err)
 		f.Resync()
 	}
 }

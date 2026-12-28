@@ -7,17 +7,43 @@ import (
 	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
+	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/jackc/pgx/v5"
 )
 
-// DeleteUnreferencedObjects returns the storage keys of the deleted rows.
-func (r *ProblemDraftsRepo) DeleteUnreferencedObjects(ctx context.Context) ([]string, error) {
-	keys, err := sqlc.New(r.pool).DeleteUnreferencedObjects(ctx)
-	if err != nil {
-		return nil, dbError("delete unreferenced objects", err)
+func (r *ProblemDraftsRepo) RegisterObject(ctx context.Context, o model.StoredObject) error {
+	if err := sqlc.New(r.pool).InsertStoredObject(ctx, sqlc.InsertStoredObjectParams{
+		ID: o.ID, OrganizationID: o.OrganizationID, Purpose: o.Purpose, Key: o.Key, Sha256: o.SHA256, Size: o.Size,
+	}); err != nil {
+		return dbError("register stored object", err)
 	}
-	return keys, nil
+	return nil
+}
+
+// ListUnreferencedObjects returns objects past the grace period with no remaining references.
+func (r *ProblemDraftsRepo) ListUnreferencedObjects(ctx context.Context, grace time.Duration) ([]model.StoredObject, error) {
+	rows, err := sqlc.New(r.pool).ListUnreferencedObjects(ctx, grace.Milliseconds())
+	if err != nil {
+		return nil, dbError("list unreferenced objects", err)
+	}
+	out := make([]model.StoredObject, len(rows))
+	for i, row := range rows {
+		out[i] = model.StoredObject{ID: row.ID, Key: row.Key}
+	}
+	return out, nil
+}
+
+// DeleteUnreferencedObject removes a single unreferenced object row after its storage bytes are gone.
+func (r *ProblemDraftsRepo) DeleteUnreferencedObject(ctx context.Context, id uuid.UUID, grace time.Duration) (bool, error) {
+	n, err := sqlc.New(r.pool).DeleteUnreferencedObject(ctx, sqlc.DeleteUnreferencedObjectParams{
+		ID:      id,
+		GraceMs: grace.Milliseconds(),
+	})
+	if err != nil {
+		return false, dbError("delete unreferenced object", err)
+	}
+	return n > 0, nil
 }
 
 func (r *ProblemDraftsRepo) ExistingObjectKeys(ctx context.Context, keys []string) (map[string]bool, error) {

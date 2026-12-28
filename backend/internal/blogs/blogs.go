@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log/slog"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	blogsmodel "github.com/brawler2011/gate/backend/internal/blogs/model"
 	"github.com/brawler2011/gate/backend/internal/identity"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 )
 
@@ -205,6 +205,6 @@ func (uc *BlogsUseCase) withinAdmin(ctx context.Context, fn func(TxStore, access
 }
 func (uc *BlogsUseCase) deleteImage(ctx context.Context, key string) {
 	if err := uc.storage.DeleteFile(ctx, uc.imageBucket, key); err != nil {
-		slog.WarnContext(ctx, "failed to delete blog image", "key", key, "error", err)
+		logging.Component("blogs").WarnContext(ctx, "failed to delete blog image", "key", key, "error", err)
 	}
 }

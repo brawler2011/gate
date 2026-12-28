@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"slices"
 	"uuid"
 
@@ -20,7 +19,7 @@ import (
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
-	"github.com/brawler2011/gate/backend/pkg/requestid"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type SubmissionsUseCase struct {
@@ -208,7 +207,7 @@ func (uc *SubmissionsUseCase) CreateSubmission(ctx context.Context, creation *su
 		return uuid.Nil(), err
 	}
 
-	slog.InfoContext(ctx, "submission_accepted", "event", "submission_accepted", "submission_id", id, "request_id", requestid.Get(ctx))
+	logging.Component("submissions").InfoContext(ctx, "submission_accepted", "submission_id", id)
 	return id, nil
 }
 
@@ -254,7 +253,7 @@ func (uc *SubmissionsUseCase) ImportSubmission(ctx context.Context, creation *su
 		return uuid.Nil(), err
 	}
 
-	slog.InfoContext(ctx, "submission_imported", "event", "submission_imported", "submission_id", id, "owner_id", creation.UserId, "request_id", requestid.Get(ctx))
+	logging.Component("submissions").InfoContext(ctx, "submission_imported", "submission_id", id, "owner_id", creation.UserId)
 	return id, nil
 }
 
@@ -414,7 +413,7 @@ func (uc *SubmissionsUseCase) RejudgeSubmissions(ctx context.Context, filter sub
 	}
 
 	for _, id := range rejudgedIDs {
-		slog.InfoContext(ctx, "submission_rejudge_requested", "event", "submission_rejudge_requested", "submission_id", id, "request_id", requestid.Get(ctx))
+		logging.Component("submissions").InfoContext(ctx, "submission_rejudge_requested", "submission_id", id)
 	}
 	return rejudgedCount, nil
 }

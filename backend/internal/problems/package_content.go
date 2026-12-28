@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime"
 	"path/filepath"
 	"slices"
@@ -14,6 +13,7 @@ import (
 
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type PackageContent struct {
@@ -96,7 +96,7 @@ func (c *PackageContent) ReadStatement(ctx context.Context, problemID, packageID
 	p, err := c.Repo.GetPackageStatement(ctx, packageID)
 	if err != nil || p.ProblemID != problemID {
 		if err != nil && !errors.Is(err, pkg.ErrNotFound) {
-			slog.ErrorContext(ctx, "read package statement", "error", err, "package_id", packageID)
+			logging.Component("problems").ErrorContext(ctx, "read package statement", "error", err, "package_id", packageID)
 		}
 		return model.StatementContent{Samples: []model.Sample{}, Assets: map[string]string{}}
 	}

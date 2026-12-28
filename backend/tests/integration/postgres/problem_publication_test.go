@@ -260,7 +260,7 @@ func TestPublicationUploadVerificationAndRetry(t *testing.T) {
 			}
 			require.Equal(t, "infrastructure", failure.Kind)
 			require.Zero(t, countRows(t, h.ctx, h.pool, `SELECT count(*) FROM problem_packages WHERE build_id=$1`, b.ID))
-			require.Zero(t, countRows(t, h.ctx, h.pool, `SELECT count(*) FROM stored_objects o WHERE o.purpose='package' AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id)`), "a failed attempt leaves its archive bytes without a row")
+			require.Equal(t, 1, countRows(t, h.ctx, h.pool, `SELECT count(*) FROM stored_objects o WHERE o.purpose='package' AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id)`), "a failed attempt keeps its registered row so DB-driven GC reaps its S3 bytes")
 			h.save(t, func(d *model.Draft) {
 				d.Title = "Later revision " + fault
 				d.Statements[0].Legend = "Later statement"
@@ -374,7 +374,7 @@ func TestPublicationCommitFailure(t *testing.T) {
 		_, err = h.pipeline().Execute(h.ctx, b)
 		require.ErrorContains(t, err, "injected publication commit failure")
 		require.Zero(t, countRows(t, h.ctx, h.pool, `SELECT count(*) FROM problem_packages WHERE build_id=$1`, b.ID))
-		require.Zero(t, countRows(t, h.ctx, h.pool, `SELECT count(*) FROM stored_objects o WHERE o.purpose='package' AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id)`), "the rolled-back publication leaves no object row")
+		require.Equal(t, 1, countRows(t, h.ctx, h.pool, `SELECT count(*) FROM stored_objects o WHERE o.purpose='package' AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id)`), "the rolled-back publication keeps its registered row so DB-driven GC reaps its S3 bytes")
 		current, err := h.repo.GetBuild(h.ctx, b.ID)
 		require.NoError(t, err)
 		require.Equal(t, "running", current.State)

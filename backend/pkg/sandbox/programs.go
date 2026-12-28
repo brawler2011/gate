@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"hash"
 	"io/fs"
-	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/brawler2011/gate/backend/pkg/diskcache"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type Program struct {
@@ -168,7 +168,7 @@ func (t *FileTransport) release(executable Executable) {
 			continue
 		}
 		if err := t.Delete(ctx, id); err != nil {
-			slog.WarnContext(ctx, "release sandbox file", "error", err)
+			logging.Component("sandbox").WarnContext(ctx, "release sandbox file", "error", err)
 		}
 	}
 }

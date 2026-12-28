@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"runtime"
 	"sync"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/email"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -207,7 +207,7 @@ func (uc *AuthUseCase) Register(ctx context.Context, username, emailAddr, passwo
 	}
 
 	if err := uc.emailService.SendVerificationEmail(ctx, emailAddr, username, token); err != nil {
-		slog.ErrorContext(ctx, "failed to send verification email", "error", err, "user_id", targetUserID)
+		logging.Component("identity").ErrorContext(ctx, "failed to send verification email", "error", err, "user_id", targetUserID)
 	}
 
 	user, err := uc.usersRepo.GetUserById(ctx, targetUserID)
@@ -406,7 +406,7 @@ func (uc *AuthUseCase) authenticate(ctx context.Context, sessionID uuid.UUID, to
 		}
 		err = uc.authRepo.UpdateSessionExpiry(ctx, sessionID, newExpiry)
 		if err != nil {
-			slog.WarnContext(ctx, "extend session", "error", err)
+			logging.Component("identity").WarnContext(ctx, "extend session", "error", err)
 		}
 	}
 
@@ -513,7 +513,7 @@ func (uc *AuthUseCase) ResendVerificationEmail(ctx context.Context, identifier s
 
 	// A delivery failure would otherwise reveal an unverified account with an email.
 	if err := uc.emailService.SendVerificationEmail(ctx, *user.Email, user.Username, token); err != nil {
-		slog.ErrorContext(ctx, "send verification email", "user_id", user.Id, "error", err)
+		logging.Component("identity").ErrorContext(ctx, "send verification email", "user_id", user.Id, "error", err)
 	}
 	return nil
 }
@@ -694,7 +694,7 @@ func (uc *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID,
 	sendChangeVerification(ctx, uc.emailService, user, newEmail, token)
 	if user.Email != nil && *user.Email != "" {
 		if err := uc.emailService.SendEmailChangeAlert(ctx, *user.Email, user.Username, newEmail); err != nil {
-			slog.ErrorContext(ctx, "failed to send email change alert", "error", err, "user_id", userID)
+			logging.Component("identity").ErrorContext(ctx, "failed to send email change alert", "error", err, "user_id", userID)
 		}
 	}
 
@@ -758,7 +758,7 @@ func replaceAuthTokenWithin(ctx context.Context, store IdentityTxStore, params i
 // An expired session is rejected either way; a failed delete only leaves a dead row behind.
 func (uc *AuthUseCase) deleteExpiredSession(ctx context.Context, sessionID uuid.UUID) {
 	if err := uc.authRepo.DeleteSession(ctx, sessionID); err != nil {
-		slog.WarnContext(ctx, "delete expired session", "error", err)
+		logging.Component("identity").WarnContext(ctx, "delete expired session", "error", err)
 	}
 }
 
@@ -794,6 +794,6 @@ func createEmailChangeToken(ctx context.Context, store IdentityTxStore, userID u
 
 func sendChangeVerification(ctx context.Context, service email.EmailService, user accessmodel.User, newEmail, token string) {
 	if err := service.SendEmailChangeVerification(ctx, newEmail, user.Username, token); err != nil {
-		slog.ErrorContext(ctx, "failed to send email change verification", "error", err, "user_id", user.Id)
+		logging.Component("identity").ErrorContext(ctx, "failed to send email change verification", "error", err, "user_id", user.Id)
 	}
 }

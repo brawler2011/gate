@@ -2,13 +2,13 @@ package observer
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 	"sync"
 	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/gorilla/websocket"
 )
 
@@ -101,7 +101,7 @@ func (s *subscription) close(reason string, err error) {
 		if conn != nil {
 			_ = conn.Close()
 		}
-		slog.Info("websocket disconnected", "id", s.id, "reason", reason, "error", err)
+		logging.Component("ws").Info("websocket disconnected", "id", s.id, "reason", reason, "error", err)
 	})
 }
 

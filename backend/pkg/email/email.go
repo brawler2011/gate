@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type EmailService interface {
@@ -31,10 +32,10 @@ type EmailService interface {
 func NewEmailService(deliver bool, apiKey, fromEmail, appBaseURL string) EmailService {
 	appBaseURL = strings.TrimRight(appBaseURL, "/")
 	if !deliver {
-		slog.Info("email delivery disabled; using LogEmailService")
+		logging.Component("email").Info("email delivery disabled; using LogEmailService")
 		return &LogEmailService{AppBaseURL: appBaseURL}
 	}
-	slog.Info("initializing Resend email delivery service", "from", fromEmail)
+	logging.Component("email").Info("initializing Resend email delivery service", "from", fromEmail)
 	return &ResendEmailService{
 		APIKey:     apiKey,
 		FromEmail:  fromEmail,
@@ -49,7 +50,7 @@ type LogEmailService struct {
 
 func (s *LogEmailService) SendVerificationEmail(ctx context.Context, toEmail, username, token string) error {
 	link := fmt.Sprintf("%s/auth/verify-email?token=%s", s.AppBaseURL, token)
-	slog.Info("[EMAIL MOCK] Verification email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Verification email",
 		"to", toEmail,
 		"username", username,
 		"link", link,
@@ -59,7 +60,7 @@ func (s *LogEmailService) SendVerificationEmail(ctx context.Context, toEmail, us
 
 func (s *LogEmailService) SendPasswordResetEmail(ctx context.Context, toEmail, username, token string) error {
 	link := fmt.Sprintf("%s/auth/reset-password?token=%s", s.AppBaseURL, token)
-	slog.Info("[EMAIL MOCK] Password reset email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Password reset email",
 		"to", toEmail,
 		"username", username,
 		"link", link,
@@ -69,7 +70,7 @@ func (s *LogEmailService) SendPasswordResetEmail(ctx context.Context, toEmail, u
 
 func (s *LogEmailService) SendEmailChangeVerification(ctx context.Context, toNewEmail, username, token string) error {
 	link := fmt.Sprintf("%s/auth/confirm-email-change?token=%s", s.AppBaseURL, token)
-	slog.Info("[EMAIL MOCK] Email change verification",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Email change verification",
 		"to", toNewEmail,
 		"username", username,
 		"link", link,
@@ -78,7 +79,7 @@ func (s *LogEmailService) SendEmailChangeVerification(ctx context.Context, toNew
 }
 
 func (s *LogEmailService) SendEmailChangeAlert(ctx context.Context, toOldEmail, username, newEmail string) error {
-	slog.Info("[EMAIL MOCK] Email change security alert",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Email change security alert",
 		"to", toOldEmail,
 		"username", username,
 		"new_email", newEmail,
@@ -88,7 +89,7 @@ func (s *LogEmailService) SendEmailChangeAlert(ctx context.Context, toOldEmail, 
 
 func (s *LogEmailService) SendOrgInvitationEmail(ctx context.Context, toEmail, username, orgName, orgLogin, role, inviterUsername string) error {
 	link := fmt.Sprintf("%s/notifications", s.AppBaseURL)
-	slog.Info("[EMAIL MOCK] Org invitation email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Org invitation email",
 		"to", toEmail,
 		"username", username,
 		"org_name", orgName,
@@ -102,7 +103,7 @@ func (s *LogEmailService) SendOrgInvitationEmail(ctx context.Context, toEmail, u
 
 func (s *LogEmailService) SendOrgJoinRequestEmail(ctx context.Context, toEmail, adminUsername, applicantUsername, orgName, orgLogin string) error {
 	link := fmt.Sprintf("%s/%s/settings/members", s.AppBaseURL, orgLogin)
-	slog.Info("[EMAIL MOCK] Org join request email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Org join request email",
 		"to", toEmail,
 		"admin", adminUsername,
 		"applicant", applicantUsername,
@@ -115,7 +116,7 @@ func (s *LogEmailService) SendOrgJoinRequestEmail(ctx context.Context, toEmail, 
 
 func (s *LogEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context, toEmail, username, orgName, orgLogin string, approved bool) error {
 	link := fmt.Sprintf("%s/%s", s.AppBaseURL, orgLogin)
-	slog.Info("[EMAIL MOCK] Org join request resolved email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Org join request resolved email",
 		"to", toEmail,
 		"username", username,
 		"org_name", orgName,
@@ -127,7 +128,7 @@ func (s *LogEmailService) SendOrgJoinRequestResolvedEmail(ctx context.Context, t
 }
 
 func (s *LogEmailService) SendContestInvitationEmail(ctx context.Context, toEmail, username, title, body string) error {
-	slog.InfoContext(ctx, "[EMAIL MOCK] Contest invitation email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Contest invitation email",
 		"to", toEmail, "username", username, "subject", title, "body", body,
 		"link", s.AppBaseURL+"/notifications",
 	)
@@ -136,7 +137,7 @@ func (s *LogEmailService) SendContestInvitationEmail(ctx context.Context, toEmai
 
 func (s *LogEmailService) SendContestJoinRequestEmail(ctx context.Context, toEmail, moderatorUsername, applicantUsername, contestTitle, orgLogin, contestLogin string) error {
 	link := fmt.Sprintf("%s/%s/%s", s.AppBaseURL, orgLogin, contestLogin)
-	slog.Info("[EMAIL MOCK] Contest join request email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Contest join request email",
 		"to", toEmail,
 		"moderator", moderatorUsername,
 		"applicant", applicantUsername,
@@ -150,7 +151,7 @@ func (s *LogEmailService) SendContestJoinRequestEmail(ctx context.Context, toEma
 
 func (s *LogEmailService) SendContestJoinRequestResolvedEmail(ctx context.Context, toEmail, username, contestTitle, orgLogin, contestLogin string, approved bool) error {
 	link := fmt.Sprintf("%s/%s/%s", s.AppBaseURL, orgLogin, contestLogin)
-	slog.Info("[EMAIL MOCK] Contest join request resolved email",
+	logging.Component("email").InfoContext(ctx, "[EMAIL MOCK] Contest join request resolved email",
 		"to", toEmail,
 		"username", username,
 		"contest", contestTitle,

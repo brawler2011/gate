@@ -30,7 +30,9 @@ run_once() {
 
 	mv "$tmp" "$dest"
 	trap - EXIT INT TERM
-	echo "backup completed: $dest"
+	pg_size="$(du -h "$dest/postgres.dump" | cut -f1)"
+	s3_size="$(du -h "$dest/seaweedfs.tar.gz" | cut -f1)"
+	echo "backup completed: $dest (postgres: $pg_size, seaweedfs: $s3_size)"
 
 	prune_old
 }

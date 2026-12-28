@@ -26,6 +26,7 @@ type BookletQueue interface {
 	RekeyAllBooklets(ctx context.Context) error
 	// ClaimBooklet returns nil when no booklet waits.
 	ClaimBooklet(ctx context.Context, lease time.Duration) (*contestsmodel.BookletJob, error)
+	RegisterObject(ctx context.Context, object problemsmodel.StoredObject) error
 	// The finishing calls return pkg.ErrConflict once the booklet was re-keyed or reclaimed.
 	CompleteBooklet(ctx context.Context, job contestsmodel.BookletJob, object problemsmodel.StoredObject) error
 	FailBooklet(ctx context.Context, job contestsmodel.BookletJob, diagnostic string) error
@@ -144,6 +145,9 @@ func (w *BookletWorker) compile(ctx context.Context, job contestsmodel.BookletJo
 	}
 	sum := sha256.Sum256(pdf)
 	object := problemsmodel.NewStoredObject(job.OrganizationID, problemsmodel.UploadSpec{Purpose: "booklet", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pdf))})
+	if err := w.Queue.RegisterObject(ctx, object); err != nil {
+		return fmt.Errorf("register booklet object: %w", err)
+	}
 	if err := w.Store.UploadFileWithSHA256(ctx, w.Bucket, object.Key, bytes.NewReader(pdf), "application/pdf", object.SHA256); err != nil {
 		return fmt.Errorf("upload booklet: %w", err)
 	}

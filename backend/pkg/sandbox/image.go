@@ -8,11 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -54,7 +54,7 @@ func ReadImage(ctx context.Context, client *Client) (Image, error) {
 		if !unavailable(err) {
 			return Image{}, fmt.Errorf("read judge image manifest: %w", err)
 		}
-		slog.Warn("go-judge is not reachable yet; retrying", "error", err)
+		logging.Component("sandbox").Warn("go-judge is not reachable yet; retrying", "error", err)
 		select {
 		case <-ctx.Done():
 			return Image{}, fmt.Errorf("read judge image manifest: go-judge unreachable: %w", err)

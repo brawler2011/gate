@@ -86,10 +86,14 @@ func (s *IntegrationTestSuite) TestContestBookletIsBuiltAheadAndNeverServedStale
 
 	// Object GC keeps the stored booklet.
 	for {
-		deleted, err := s.problemDrafts.DeleteUnreferencedObjects(s.ctx)
+		objects, err := s.problemDrafts.ListUnreferencedObjects(s.ctx, 0)
 		s.Require().NoError(err)
-		if len(deleted) == 0 {
+		if len(objects) == 0 {
 			break
+		}
+		for _, obj := range objects {
+			_, err := s.problemDrafts.DeleteUnreferencedObject(s.ctx, obj.ID, 0)
+			s.Require().NoError(err)
 		}
 	}
 	pdf, status := download()

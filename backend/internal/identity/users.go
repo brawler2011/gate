@@ -3,7 +3,6 @@ package identity
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -11,6 +10,7 @@ import (
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/email"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -283,7 +283,7 @@ func (u *UsersUseCase) AdminChangeEmail(ctx context.Context, username, newEmail 
 
 	if user.Email != nil && *user.Email != "" {
 		if err := u.emailService.SendEmailChangeAlert(ctx, *user.Email, user.Username, newEmail); err != nil {
-			slog.ErrorContext(ctx, "failed to send email change alert", "error", err, "user_id", user.Id)
+			logging.Component("identity").ErrorContext(ctx, "failed to send email change alert", "error", err, "user_id", user.Id)
 		}
 	}
 

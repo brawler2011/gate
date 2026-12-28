@@ -33,6 +33,7 @@ type DraftRepository interface {
 	ListBuilds(context.Context, uuid.UUID) ([]model.ProblemBuildSummary, error)
 	CancelBuild(context.Context, uuid.UUID) error
 	FinalizeUploads(context.Context, uuid.UUID, int64, model.UploadChange, map[string]model.StoredObject) (model.Draft, error)
+	RegisterObject(context.Context, model.StoredObject) error
 	GetObject(context.Context, uuid.UUID) (model.StoredObject, error)
 }
 type DraftTxStore interface {
@@ -318,6 +319,9 @@ func (uc *DraftUseCase) Upload(ctx context.Context, id uuid.UUID, expected int64
 
 func (uc *DraftUseCase) storeObject(ctx context.Context, id, org uuid.UUID, spec model.UploadSpec, body io.ReaderAt) (model.StoredObject, error) {
 	object := model.NewStoredObjectWithID(id, org, spec)
+	if err := uc.Repo.RegisterObject(ctx, object); err != nil {
+		return model.StoredObject{}, err
+	}
 	if err := uc.Store.UploadFileWithSHA256(ctx, uc.Bucket, object.Key, io.NewSectionReader(body, 0, spec.Size), "application/octet-stream", spec.SHA256); err != nil {
 		return model.StoredObject{}, err
 	}

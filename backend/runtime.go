@@ -41,6 +41,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg/email"
 	"github.com/brawler2011/gate/backend/pkg/encoder"
 	"github.com/brawler2011/gate/backend/pkg/hostcheck"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -86,6 +87,10 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 	cfg, err := loadConfig(configFile, envFile, mode)
 	if err != nil {
 		return err
+	}
+
+	if level, err := logging.ParseLevel(cfg.LogLevel); err == nil {
+		logLevel.Set(level)
 	}
 
 	logger := slog.Default().With(slog.String("mode", string(mode)))
@@ -221,14 +226,14 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		status, gate = hostMonitor.Status, hostMonitor
 	}
 	programs := sandbox.NewProgramCache(cache, sandboxClient, fileTransport, judgeImage)
-	pipeline := &builder.Pipeline{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, Client: sandboxClient, Typeset: d.typeset, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Parallelism: parallelism, Strict: d.cfg.Judge.Mode == config.JudgeStrict, Logger: d.logger}
+	pipeline := &builder.Pipeline{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, Client: sandboxClient, Typeset: d.typeset, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Parallelism: parallelism, Strict: d.cfg.Judge.Mode == config.JudgeStrict, Logger: logging.WithComponent(d.logger, "problem_builder")}
 	buildWorker := &builder.Worker{Pipeline: pipeline, Parallelism: problemPolicy.Parallelism, Lease: problemPolicy.Lease, Poll: problemPolicy.Poll, Gate: gate}
-	problemGC := &builder.GC{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, ObjectRetention: problemPolicy.ObjectRetention, BuildRetention: problemPolicy.BuildRetention, PackageRetention: problemPolicy.PackageRetention, Interval: problemPolicy.GCInterval, Logger: d.logger}
+	problemGC := &builder.GC{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, ObjectRetention: problemPolicy.ObjectRetention, BuildRetention: problemPolicy.BuildRetention, PackageRetention: problemPolicy.PackageRetention, Interval: problemPolicy.GCInterval, Logger: logging.WithComponent(d.logger, "problem_gc")}
 
 	bookletWake := make(chan struct{}, 1)
 	bookletWorker := &contests.BookletWorker{Queue: pgstore.NewBookletsRepo(d.pool), Statements: &problems.PackageContent{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket},
 		Typeset: d.typeset, Store: d.store, Bucket: defaultS3ObjectBucket, Lease: problemPolicy.Limits.Typeset.Wall + time.Minute, MaxAttempts: problemPolicy.Attempts,
-		Poll: problemPolicy.Poll, Wake: bookletWake, Logger: d.logger.With("component", "booklet_worker")}
+		Poll: problemPolicy.Poll, Wake: bookletWake, Logger: logging.WithComponent(d.logger, "booklet_worker")}
 	wakeBooklets := func() {
 		select {
 		case bookletWake <- struct{}{}:
@@ -238,12 +243,12 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 
 	judgeJobs := pgstore.NewJudgeJobs(d.pool)
 	judgeTransactions := pgstore.NewJudgeTransactions(d.pool)
-	packageJudge := &judging.PackageJudge{Client: sandboxClient, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Limits: problemPolicy.Limits, WorkDir: sandbox.SharedDir{Local: problemPolicy.WorkDir, Sandbox: d.cfg.GoJudge.WorkDir}, Logger: d.logger}
+	packageJudge := &judging.PackageJudge{Client: sandboxClient, Files: fileTransport, Languages: judgeImage.Config, Programs: programs, Limits: problemPolicy.Limits, WorkDir: sandbox.SharedDir{Local: problemPolicy.WorkDir, Sandbox: d.cfg.GoJudge.WorkDir}, Logger: logging.WithComponent(d.logger, "package_judge")}
 	judgeUC := judging.NewJudgeUseCase(judgeJobs, judgeTransactions, pgstore.NewSubmissionsRepo(d.pool),
 		&judging.PackageLoader{Store: d.store, Bucket: defaultS3ObjectBucket, Cache: cache, Packages: d.problemDrafts, Limits: problemPolicy.Limits},
 		packageJudge, pgstore.NewNotifier(d.pool))
 	wake := make(chan struct{}, d.cfg.Judge.Workers)
-	judgeWorker := &judging.Worker{Jobs: judgeJobs, Judge: judgeUC, Workers: d.cfg.Judge.Workers, Gate: gate, Wake: wake, Logger: d.logger.With("component", "judge_worker")}
+	judgeWorker := &judging.Worker{Jobs: judgeJobs, Judge: judgeUC, Workers: d.cfg.Judge.Workers, Gate: gate, Wake: wake, Logger: logging.WithComponent(d.logger, "judge_worker")}
 	wakeWorkers := func(n int) {
 		for range n {
 			select {
@@ -302,7 +307,7 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		Concurrency:      int32(d.cfg.Judge.Workers), // #nosec G115 -- validated worker count
 		Status:           status,
 		Wake:             heartbeatWake,
-		Logger:           d.logger.With("component", "worker_heartbeat"),
+		Logger:           logging.WithComponent(d.logger, "worker_heartbeat"),
 	}
 	services = append(services, appService{name: "worker heartbeat", start: workerHeartbeat.Run})
 	return services, status, nil
@@ -414,7 +419,9 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		*pgstore.AnnouncementsRepo
 		*pgstore.ClarificationsRepo
 	}{submissionsRepo, announcementsRepo, clarificationsRepo}}
-	authenticate := middleware.AuthMiddleware(authUC, apiKeysUC, middleware.ResponseErrorHandler(logger))
+	httpLogger := logging.WithComponent(logger, "http")
+	onError := middleware.ResponseErrorHandler(httpLogger)
+	authenticate := middleware.AuthMiddleware(authUC, apiKeysUC, onError)
 	observer := wsobserver.NewObserver(observerHub, contestsObserverHub, importsObserverHub, authenticate, authUC, accessLoader, draftUC).WithAPIKeyValidator(apiKeysUC)
 
 	publicMux := http.NewServeMux()
@@ -448,12 +455,11 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		SystemStatus:      workersRepo,
 	}, cfg.HTTP.SecureCookies).WithLanguages(languages)
 
-	apiServer, err := handlers.NewHTTPHandler(coreServer, logger, limiter, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
+	apiServer, err := handlers.NewHTTPHandler(coreServer, httpLogger, limiter, int64(problemPolicy.RequestBytes), int64(problemPolicy.Limits.ObjectBytes))
 	if err != nil {
 		return nil, fmt.Errorf("create core api server: %w", err)
 	}
 
-	onError := middleware.ResponseErrorHandler(logger)
 	rateLimit := middleware.RateLimit(limiter, cfg.HTTP.TrustedProxy, onError)
 	apiHandler := authenticate(rateLimit(apiServer))
 	mcpHandler := mcp.NewHandler(mcp.Services{
@@ -472,9 +478,13 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 
 	publicServer := &http.Server{
 		Addr: cfg.HTTP.Address,
-		Handler: middleware.RequestLoggerMiddleware(logger, func(r *http.Request) string {
-			if r.URL.Path == "/ready" || r.URL.Path == "/mcp" {
+		Handler: middleware.RequestLoggerMiddleware(httpLogger, func(r *http.Request) string {
+			switch r.URL.Path {
+			case "/health", "/ready", "/mcp":
 				return r.URL.Path
+			}
+			if r.URL.Path == "/api/docs" || strings.HasPrefix(r.URL.Path, "/api/docs/") {
+				return "/api/docs"
 			}
 			if strings.HasPrefix(r.URL.Path, "/ws/") {
 				return "/ws/*"
@@ -483,7 +493,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		})(publicMux),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       problemPolicy.UploadTTL,
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		ErrorLog:          slog.NewLogLogger(httpLogger.Handler(), slog.LevelError),
 	}
 
 	services := []appService{
@@ -505,11 +515,12 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 				func(n *pgconn.Notification) { feed.Handle(ctx, n.Payload) })
 		}},
 		{name: "session cleanup worker", start: func(ctx context.Context) error {
+			sessionLogger := logging.WithComponent(logger, "session_cleanup")
 			ticker := time.NewTicker(10 * time.Minute)
 			defer ticker.Stop()
 
 			if err := authUC.CleanupExpiredSessions(ctx); err != nil && ctx.Err() == nil {
-				slog.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
+				sessionLogger.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
 			}
 
 			for {
@@ -518,19 +529,20 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 					return nil
 				case <-ticker.C:
 					if err := authUC.CleanupExpiredSessions(ctx); err != nil && ctx.Err() == nil {
-						slog.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
+						sessionLogger.ErrorContext(ctx, "failed to cleanup expired sessions", "error", err)
 					}
 				}
 			}
 		}},
 		{name: "system testing", start: func(ctx context.Context) error {
+			sysTestLogger := logging.WithComponent(logger, "system_testing")
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
 			for {
 				if n, err := judging.SystemTest(ctx, pgstore.NewJudgeTransactions(pool)); err != nil && ctx.Err() == nil {
-					slog.ErrorContext(ctx, "system testing failed", "error", err)
+					sysTestLogger.ErrorContext(ctx, "system testing failed", "error", err)
 				} else if n > 0 {
-					slog.InfoContext(ctx, "system testing started", "submissions", n)
+					sysTestLogger.InfoContext(ctx, "system testing started", "submissions", n)
 				}
 				select {
 				case <-ctx.Done():
@@ -557,6 +569,45 @@ func writeJudgeArgs(configFile, envFile, path string) error {
 	if err := os.WriteFile(path, []byte(strings.Join(args, " ")), 0o600); err != nil {
 		return fmt.Errorf("write go-judge args: %w", err)
 	}
+	return nil
+}
+
+func runSweepOrphans(configFile, envFile string, dryRun bool) error {
+	cfg, err := loadConfig(configFile, envFile, config.ModeWorker)
+	if err != nil {
+		return err
+	}
+	logger := logging.Component("problem_gc")
+	pool, err := pkg.NewPostgresDB(cfg.Secrets.PostgresDSN)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	store := storage.NewS3Storage(storage.S3Config{
+		Endpoint:  cfg.Storage.S3Endpoint,
+		AccessKey: cfg.Secrets.S3AccessKey,
+		SecretKey: cfg.Secrets.S3SecretKey,
+		Region:    defaultS3Region,
+	})
+	gc := &builder.GC{
+		Logger:          logger,
+		Repo:            pgstore.NewProblemDraftsRepo(pool, cfg.Problems.Draft),
+		Store:           store,
+		Bucket:          defaultS3ObjectBucket,
+		ObjectRetention: cfg.Problems.ObjectRetention,
+	}
+	report, err := gc.SweepOrphans(context.Background(), dryRun)
+	if err != nil {
+		return err
+	}
+	logger.Info("orphan sweep finished",
+		"dry_run", report.DryRun,
+		"scanned", report.Scanned,
+		"candidates", report.Candidates,
+		"orphans", len(report.Orphans),
+		"deleted", report.Deleted,
+	)
 	return nil
 }
 

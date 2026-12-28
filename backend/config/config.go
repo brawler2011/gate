@@ -11,10 +11,12 @@ import (
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg/cpus"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
+	LogLevel   string        `yaml:"log_level"`
 	EncoderURL string        `yaml:"encoder_url"`
 	Valkey     Valkey        `yaml:"valkey"`
 	HTTP       HTTP          `yaml:"http"`
@@ -189,6 +191,9 @@ func Load(path string, mode Mode) (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
+	if level := os.Getenv("LOG_LEVEL"); level != "" {
+		cfg.LogLevel = level
+	}
 	cfg.Secrets = Secrets{
 		ValkeyPassword: os.Getenv("VALKEY_PASSWORD"),
 		PostgresDSN:    os.Getenv("POSTGRES_DSN"),
@@ -205,6 +210,9 @@ func Load(path string, mode Mode) (Config, error) {
 // Settings unused by the selected mode are not validated.
 func (c Config) Validate(mode Mode) error {
 	var v validator
+	if _, err := logging.ParseLevel(c.LogLevel); err != nil {
+		v.fail("log_level", "%v", err)
+	}
 	v.required("http.address", c.HTTP.Address)
 	if mode.API() {
 		v.url("encoder_url", c.EncoderURL)

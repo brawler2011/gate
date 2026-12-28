@@ -73,17 +73,17 @@ func (w *Worker) loop(ctx context.Context, logger *slog.Logger) {
 func (w *Worker) judge(ctx context.Context, job judgingmodel.Job, logger *slog.Logger) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, judgeTimeout)
 	defer cancel()
-	logger.InfoContext(ctx, "submission_judging_started", "event", "submission_judging_started", "queue_wait_ms", time.Since(job.CreatedAt).Milliseconds())
+	logger.InfoContext(ctx, "submission_judging_started", "queue_wait_ms", time.Since(job.CreatedAt).Milliseconds())
 	start := time.Now()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("judging panicked: %v\n%s", r, debug.Stack())
 		}
 		if err != nil {
-			logger.ErrorContext(ctx, "submission_judging_failed", "event", "submission_judging_failed", "error", err, "duration_ms", time.Since(start).Milliseconds())
+			logger.ErrorContext(ctx, "submission_judging_failed", "error", err, "duration_ms", time.Since(start).Milliseconds())
 			return
 		}
-		logger.InfoContext(ctx, "submission_judging_completed", "event", "submission_judging_completed", "duration_ms", time.Since(start).Milliseconds())
+		logger.InfoContext(ctx, "submission_judging_completed", "duration_ms", time.Since(start).Milliseconds())
 	}()
 	return w.Judge.JudgeSubmission(ctx, job)
 }

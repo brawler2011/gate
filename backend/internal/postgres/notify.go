@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"time"
 
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -57,7 +57,7 @@ func listen(ctx context.Context, pool *pgxpool.Pool, channel Channel, connected,
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		slog.WarnContext(ctx, "postgres listener disconnected", "channel", channel.name, "error", err)
+		logging.Component("postgres_notify").WarnContext(ctx, "postgres listener disconnected", "channel", channel.name, "error", err)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

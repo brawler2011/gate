@@ -20,10 +20,14 @@ import (
 
 // NewProblem maps err to the response body and attaches err to the request log line.
 func NewProblem(ctx context.Context, err error) *corev1.ProblemStatusCodeWithHeaders {
+	res := newProblem(ctx, err)
 	if state, ok := ctx.Value(requestLogKey{}).(*requestLog); ok {
 		state.err = errors.Join(err, state.err)
+		if state.errorCode == "" {
+			state.errorCode = string(res.Response.Code)
+		}
 	}
-	return newProblem(ctx, err)
+	return res
 }
 
 // ProblemBody is the response body err would get, for errors reported later than their request.

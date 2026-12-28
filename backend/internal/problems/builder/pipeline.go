@@ -43,6 +43,7 @@ type BuildRepository interface {
 	ClaimBuild(context.Context, time.Duration) (model.ProblemBuild, error)
 	HeartbeatBuild(context.Context, uuid.UUID, uuid.UUID, time.Duration) error
 	RecoverBuilds(context.Context) error
+	RegisterObject(context.Context, model.StoredObject) error
 	StoredObjects(context.Context, []uuid.UUID) ([]model.StoredObject, error)
 	PublishBuild(context.Context, uuid.UUID, uuid.UUID, model.StoredObject, model.PackageIndex) (uuid.UUID, error)
 	FinishBuildAttempt(context.Context, uuid.UUID, uuid.UUID, json.RawMessage, bool) error
@@ -222,6 +223,9 @@ func (p *Pipeline) Execute(ctx context.Context, b model.ProblemBuild) (uuid.UUID
 		return uuid.Nil(), err
 	}
 	object := model.NewStoredObject(b.OrganizationID, model.UploadSpec{Purpose: "package", SHA256: digest, Size: size})
+	if err := p.Repo.RegisterObject(ctx, object); err != nil {
+		return uuid.Nil(), fail("upload", 0, "infrastructure", err)
+	}
 	if err := p.Store.UploadFileWithSHA256(ctx, p.Bucket, object.Key, io.NewSectionReader(f, 0, size), "application/octet-stream", digest); err != nil {
 		return uuid.Nil(), fail("upload", 0, "infrastructure", err)
 	}
@@ -293,6 +297,9 @@ func (e *execution) uploadFiles(ctx context.Context, path string) (*model.Stored
 	}
 	digest := hex.EncodeToString(hash.Sum(nil))
 	object := model.NewStoredObject(e.build.OrganizationID, model.UploadSpec{Purpose: "files", SHA256: digest, Size: size})
+	if err := e.pipeline.Repo.RegisterObject(ctx, object); err != nil {
+		return nil, fail("upload", 0, "infrastructure", err)
+	}
 	if err := e.pipeline.Store.UploadFileWithSHA256(ctx, e.pipeline.Bucket, object.Key, io.NewSectionReader(f, 0, size), "application/zip", digest); err != nil {
 		return nil, fail("upload", 0, "infrastructure", err)
 	}
@@ -345,6 +352,9 @@ func (e *execution) typeset(ctx context.Context) ([]model.BuiltStatement, []mode
 		sum := sha256.Sum256(pdf)
 		digest := hex.EncodeToString(sum[:])
 		object := model.NewStoredObject(e.build.OrganizationID, model.UploadSpec{Purpose: "statement", SHA256: digest, Size: int64(len(pdf))})
+		if err := e.pipeline.Repo.RegisterObject(ctx, object); err != nil {
+			return nil, nil, fail("upload", 0, "infrastructure", err)
+		}
 		if err := e.pipeline.Store.UploadFileWithSHA256(ctx, e.pipeline.Bucket, object.Key, bytes.NewReader(pdf), "application/pdf", digest); err != nil {
 			return nil, nil, fail("upload", 0, "infrastructure", err)
 		}
@@ -801,6 +811,9 @@ func (e *execution) storeInput(ctx context.Context, path string) (model.StoredOb
 	}
 	digest := hex.EncodeToString(h.Sum(nil))
 	o := model.NewStoredObject(e.build.OrganizationID, model.UploadSpec{Purpose: "test-input", SHA256: digest, Size: size})
+	if err := e.pipeline.Repo.RegisterObject(ctx, o); err != nil {
+		return model.StoredObject{}, err
+	}
 	err = e.pipeline.Store.UploadFileWithSHA256(ctx, e.pipeline.Bucket, o.Key, io.NewSectionReader(f, 0, size), "application/octet-stream", digest)
 	return o, err
 }

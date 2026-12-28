@@ -2,8 +2,9 @@ package problems
 
 import (
 	"context"
-	"log/slog"
 	"time"
+
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 func (uc *ProblemsUseCase) IndexNext(ctx context.Context) (bool, error) {
@@ -31,7 +32,7 @@ func (uc *ProblemsUseCase) RunIndexer(ctx context.Context) error {
 func waitForIndexRetry(ctx context.Context, err error) {
 	delay := 2 * time.Second
 	if err != nil && ctx.Err() == nil {
-		slog.WarnContext(ctx, "problem indexing paused", "error", err)
+		logging.Component("embeddings").WarnContext(ctx, "problem indexing paused", "error", err)
 		delay = 15 * time.Second
 	}
 	select {

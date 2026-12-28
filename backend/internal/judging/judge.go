@@ -11,6 +11,7 @@ import (
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type JudgeUseCase struct {
@@ -24,7 +25,7 @@ type JudgeUseCase struct {
 }
 
 func NewJudgeUseCase(jobs Jobs, transactions JudgeTransactions, submissionsRepo SubmissionsRepo, loader *PackageLoader, executor *PackageJudge, progress Progress) *JudgeUseCase {
-	return &JudgeUseCase{jobs: jobs, transactions: transactions, submissionsRepo: submissionsRepo, packageLoader: loader, executor: executor, progress: progress, logger: slog.Default().With("component", "judge_usecase")}
+	return &JudgeUseCase{jobs: jobs, transactions: transactions, submissionsRepo: submissionsRepo, packageLoader: loader, executor: executor, progress: progress, logger: logging.Component("judge_usecase")}
 }
 
 // JudgeSubmission judges a claimed job and releases it unless the verdict is stored.
@@ -111,7 +112,7 @@ func (uc *JudgeUseCase) JudgeSubmission(ctx context.Context, job judgingmodel.Jo
 		return err
 	}
 
-	logger.Info("submission_result", "event", "submission_result",
+	logger.InfoContext(ctx, "submission_result",
 		"verdict", verdict.State,
 		"score", verdict.Score,
 		"time", verdict.MaxTime,

@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +16,7 @@ import (
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type APIKeysRepo interface {
@@ -99,7 +99,7 @@ func (uc *APIKeysUseCase) AuthenticateAPIKey(ctx context.Context, rawToken strin
 		return identitymodel.APIKey{}, accessmodel.User{}, pkg.ErrUnauthenticated
 	}
 	if err := uc.repo.TouchAPIKeyLastUsed(ctx, key.ID); err != nil {
-		slog.WarnContext(ctx, "failed to update api key last_used_at", "api_key_id", key.ID, "error", err)
+		logging.Component("identity").WarnContext(ctx, "failed to update api key last_used_at", "api_key_id", key.ID, "error", err)
 	}
 	return key, user, nil
 }
