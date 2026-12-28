@@ -51,10 +51,13 @@ for (const [generator, directory, extension, options] of [
   }
 }
 
-const fmt = Bun.spawnSync(['goimports', '-w', 'backend/contracts/observer/v1'], {
-  stdout: 'inherit',
-  stderr: 'inherit',
-});
-if (fmt.exitCode !== 0) {
-  throw new Error(`goimports failed with exit code ${fmt.exitCode}`);
+const goimports = Bun.which('goimports');
+if (goimports) {
+  const fmt = Bun.spawnSync([goimports, '-w', 'backend/contracts/observer/v1'], {
+    stdout: 'inherit',
+    stderr: 'inherit',
+  });
+  if (fmt.exitCode !== 0) {
+    throw new Error(`goimports failed with exit code ${fmt.exitCode}`);
+  }
 }
