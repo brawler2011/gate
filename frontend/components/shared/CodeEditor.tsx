@@ -1,11 +1,27 @@
 import {defaultKeymap, history, historyKeymap, indentWithTab, redo, undo} from "@codemirror/commands";
-import {bracketMatching, indentOnInput, syntaxHighlighting} from "@codemirror/language";
+import {bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting} from "@codemirror/language";
 import {openSearchPanel, searchKeymap} from "@codemirror/search";
 import {Annotation, Compartment, EditorState} from "@codemirror/state";
 import {drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder as cmPlaceholder} from "@codemirror/view";
+import {tags} from "@lezer/highlight";
 import {useEffect, useRef, type ReactNode} from "react";
 
-import {gateHighlightStyle, useCodeLanguage} from "@/lib/codeLanguages";
+import {useCodeLanguage} from "@/lib/codeLanguages";
+
+const gateHighlightStyle = HighlightStyle.define([
+  {tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--gate-syntax-comment)", fontStyle: "italic"},
+  {tag: [tags.keyword, tags.operatorKeyword, tags.definitionKeyword], color: "var(--gate-syntax-keyword)"},
+  {tag: [tags.controlKeyword, tags.moduleKeyword, tags.tagName], color: "var(--gate-syntax-control)"},
+  {tag: [tags.string, tags.special(tags.string)], color: "var(--gate-syntax-string)"},
+  {tag: [tags.number, tags.bool, tags.null], color: "var(--gate-syntax-number)"},
+  {tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--gate-syntax-function)"},
+  {tag: [tags.typeName, tags.className, tags.namespace, tags.atom], color: "var(--gate-syntax-type)"},
+  {tag: [tags.variableName, tags.propertyName], color: "var(--gate-syntax-variable)"},
+  {tag: [tags.punctuation, tags.bracket], color: "var(--gate-syntax-punctuation)"},
+  {tag: [tags.heading], color: "var(--gate-syntax-keyword)", fontWeight: "600"},
+  {tag: [tags.emphasis], fontStyle: "italic"},
+  {tag: [tags.strong], fontWeight: "600"},
+]);
 
 type Props = {
   value: string;

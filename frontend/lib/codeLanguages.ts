@@ -1,36 +1,44 @@
-import {HighlightStyle, LanguageSupport, StreamLanguage, type Language} from "@codemirror/language";
 import {highlightTree, tagHighlighter, tags} from "@lezer/highlight";
 import {useQuery} from "@tanstack/react-query";
 
+import type {Language, LanguageSupport, StreamParser} from "@codemirror/language";
 import type {CSSProperties} from "react";
 
 export type LoadedLanguage = Language | LanguageSupport;
 
 type LanguageLoader = () => Promise<LoadedLanguage>;
 
+const loadStream = async <T,>(
+  load: () => Promise<T>,
+  pick: (mod: T) => StreamParser<unknown>,
+): Promise<LoadedLanguage> => {
+  const [{StreamLanguage}, mod] = await Promise.all([import("@codemirror/language"), load()]);
+  return StreamLanguage.define(pick(mod));
+};
+
 // Covers every `syntax` value declared in judge/langs.toml.
 export const judgeLanguageLoaders: Record<string, LanguageLoader> = {
   c: async () => (await import("@codemirror/lang-cpp")).cpp(),
   cpp: async () => (await import("@codemirror/lang-cpp")).cpp(),
-  csharp: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/clike")).csharp),
-  d: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/d")).d),
+  csharp: () => loadStream(() => import("@codemirror/legacy-modes/mode/clike"), (m) => m.csharp),
+  d: () => loadStream(() => import("@codemirror/legacy-modes/mode/d"), (m) => m.d),
   go: async () => (await import("@codemirror/lang-go")).go(),
-  haskell: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/haskell")).haskell),
+  haskell: () => loadStream(() => import("@codemirror/legacy-modes/mode/haskell"), (m) => m.haskell),
   java: async () => (await import("@codemirror/lang-java")).java(),
   javascript: async () => (await import("@codemirror/lang-javascript")).javascript(),
-  kotlin: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/clike")).kotlin),
-  ocaml: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/mllike")).oCaml),
-  pascal: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/pascal")).pascal),
-  perl: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/perl")).perl),
+  kotlin: () => loadStream(() => import("@codemirror/legacy-modes/mode/clike"), (m) => m.kotlin),
+  ocaml: () => loadStream(() => import("@codemirror/legacy-modes/mode/mllike"), (m) => m.oCaml),
+  pascal: () => loadStream(() => import("@codemirror/legacy-modes/mode/pascal"), (m) => m.pascal),
+  perl: () => loadStream(() => import("@codemirror/legacy-modes/mode/perl"), (m) => m.perl),
   php: async () => (await import("@codemirror/lang-php")).php({plain: true}),
   python: async () => (await import("@codemirror/lang-python")).python(),
-  ruby: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/ruby")).ruby),
+  ruby: () => loadStream(() => import("@codemirror/legacy-modes/mode/ruby"), (m) => m.ruby),
   rust: async () => (await import("@codemirror/lang-rust")).rust(),
-  scala: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/clike")).scala),
+  scala: () => loadStream(() => import("@codemirror/legacy-modes/mode/clike"), (m) => m.scala),
 };
 
 const extraLanguageLoaders: Record<string, LanguageLoader> = {
-  latex: async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/stex")).stex),
+  latex: () => loadStream(() => import("@codemirror/legacy-modes/mode/stex"), (m) => m.stex),
   markdown: async () => (await import("@codemirror/lang-markdown")).markdown(),
   typescript: async () => (await import("@codemirror/lang-javascript")).javascript({typescript: true}),
 };
@@ -105,21 +113,6 @@ export const useCodeLanguage = (lang?: string): LoadedLanguage | null => {
   return data ?? (key ? (languageCache.get(key) ?? null) : null);
 };
 
-export const gateHighlightStyle = HighlightStyle.define([
-  {tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--gate-syntax-comment)", fontStyle: "italic"},
-  {tag: [tags.keyword, tags.operatorKeyword, tags.definitionKeyword], color: "var(--gate-syntax-keyword)"},
-  {tag: [tags.controlKeyword, tags.moduleKeyword, tags.tagName], color: "var(--gate-syntax-control)"},
-  {tag: [tags.string, tags.special(tags.string)], color: "var(--gate-syntax-string)"},
-  {tag: [tags.number, tags.bool, tags.null], color: "var(--gate-syntax-number)"},
-  {tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--gate-syntax-function)"},
-  {tag: [tags.typeName, tags.className, tags.namespace, tags.atom], color: "var(--gate-syntax-type)"},
-  {tag: [tags.variableName, tags.propertyName], color: "var(--gate-syntax-variable)"},
-  {tag: [tags.punctuation, tags.bracket], color: "var(--gate-syntax-punctuation)"},
-  {tag: [tags.heading], color: "var(--gate-syntax-keyword)", fontWeight: "600"},
-  {tag: [tags.emphasis], fontStyle: "italic"},
-  {tag: [tags.strong], fontWeight: "600"},
-]);
-
 const tokenStyles: Record<string, CSSProperties> = {
   comment: {color: "var(--gate-syntax-comment)", fontStyle: "italic"},
   keyword: {color: "var(--gate-syntax-keyword)"},
@@ -153,7 +146,7 @@ export const highlightToLines = (code: string, loaded: LoadedLanguage | null): T
   if (!loaded) {
     return code.split("\n").map((line) => (line.length > 0 ? [{text: line}] : []));
   }
-  const parser = loaded instanceof LanguageSupport ? loaded.language.parser : loaded.parser;
+  const parser = "language" in loaded ? loaded.language.parser : loaded.parser;
   const tree = parser.parse(code);
   const lines: TokenSpan[][] = [[]];
 
