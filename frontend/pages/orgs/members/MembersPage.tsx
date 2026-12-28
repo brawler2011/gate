@@ -2,7 +2,7 @@ import {Container} from "@mantine/core";
 import {useLoaderData} from "react-router-dom";
 
 import {OrgMembersManagement} from "@/components/orgs/OrgMembersManagement";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {canOpenOrgMembers} from "@/lib/permissions";
 import NotFound from "@/pages/NotFoundPage";
 
@@ -16,7 +16,7 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
     throw new Response("Страница не найдена", {status: 404});
   }
 
-  const {data} = await api.GET("/organizations/{login}", {params: {path: {login: slug}}});
+  const {data} = await http.GET("/organizations/{login}", {params: {path: {login: slug}}});
   return {slug, permissions: data?.organization.permissions, orgId: data?.organization.id};
 }) satisfies LoaderFunction;
 

@@ -31,7 +31,7 @@ import {
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import classes from "./ContestFoldersPanel.module.css";
@@ -67,14 +67,14 @@ export const ContestFoldersPanel = ({
   const {data: foldersData} = useQuery({
     queryKey: foldersQueryKey,
     queryFn: () =>
-      unwrap(api.GET("/organizations/{login}/contest-folders", {params: {path: {login: org.login}}})),
+      unwrap(http.GET("/organizations/{login}/contest-folders", {params: {path: {login: org.login}}})),
   });
 
   const {data: teamsData} = useQuery({
     queryKey: ["org-teams-for-folders", org.id],
     enabled: teamsModalFolder !== null,
     queryFn: () =>
-      unwrap(api.GET("/teams", {params: {query: {organization_id: org.id, page: 1, pageSize: 100, archived: false}}})),
+      unwrap(http.GET("/teams", {params: {query: {organization_id: org.id, page: 1, pageSize: 100, archived: false}}})),
   });
 
   const allFolders = foldersData?.folders ?? [];
@@ -107,7 +107,7 @@ export const ContestFoldersPanel = ({
       return;
     }
     setCreating(true);
-    const {error} = await api.POST("/organizations/{login}/contest-folders", {
+    const {error} = await http.POST("/organizations/{login}/contest-folders", {
       params: {path: {login: org.login}},
       body: {
         title,
@@ -133,7 +133,7 @@ export const ContestFoldersPanel = ({
   };
 
   const handleToggleArchive = async (folder: ContestFolderModel) => {
-    const {error} = await api.PATCH("/organizations/{login}/contest-folders/{folder_id}", {
+    const {error} = await http.PATCH("/organizations/{login}/contest-folders/{folder_id}", {
       params: {path: {login: org.login, folder_id: folder.id}},
       body: {archived: !folder.archived, archive_teams: true},
     });
@@ -157,7 +157,7 @@ export const ContestFoldersPanel = ({
   };
 
   const handleDelete = async (folder: ContestFolderModel) => {
-    const {error} = await api.DELETE("/organizations/{login}/contest-folders/{folder_id}", {
+    const {error} = await http.DELETE("/organizations/{login}/contest-folders/{folder_id}", {
       params: {path: {login: org.login, folder_id: folder.id}},
     });
     if (error) {
@@ -180,7 +180,7 @@ export const ContestFoldersPanel = ({
       return;
     }
     setAttaching(true);
-    const {error} = await api.POST("/organizations/{login}/contest-folders/{folder_id}/teams", {
+    const {error} = await http.POST("/organizations/{login}/contest-folders/{folder_id}/teams", {
       params: {path: {login: org.login, folder_id: activeModalFolder.id}},
       body: {team_id: selectedTeamId, role: selectedRole},
     });
@@ -201,7 +201,7 @@ export const ContestFoldersPanel = ({
     if (!activeModalFolder) {
       return;
     }
-    const {error} = await api.DELETE("/organizations/{login}/contest-folders/{folder_id}/teams/{team_id}", {
+    const {error} = await http.DELETE("/organizations/{login}/contest-folders/{folder_id}/teams/{team_id}", {
       params: {path: {login: org.login, folder_id: activeModalFolder.id, team_id: teamId}},
     });
     if (error) {

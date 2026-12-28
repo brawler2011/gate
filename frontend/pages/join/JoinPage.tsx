@@ -5,7 +5,7 @@ import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 
 import {DefaultLayout} from "@/components/shared";
 import {useSession} from "@/contexts/SessionContext";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {loginPath, registrationPath} from "@/lib/routes";
 
@@ -24,7 +24,7 @@ const JoinPage = (): ReactNode => {
   const target = useQuery({
     queryKey: ["join-link", token],
     queryFn: async () => {
-      const {data, error} = await api.GET("/join-links/{token}", {params: {path: {token}}});
+      const {data, error} = await http.GET("/join-links/{token}", {params: {path: {token}}});
       if (error || !data) {
         throw new Error(problemMessage(error, "Ссылка недействительна"));
       }
@@ -34,7 +34,7 @@ const JoinPage = (): ReactNode => {
     retry: false,
   });
   const follow = useMutation({
-    mutationFn: () => unwrap(api.POST("/join-links/{token}", {params: {path: {token}}})),
+    mutationFn: () => unwrap(http.POST("/join-links/{token}", {params: {path: {token}}})),
     onSuccess: async (joined) => {
       await queryClient.invalidateQueries();
       navigate(targetPath(joined));

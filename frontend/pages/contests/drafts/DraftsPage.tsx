@@ -1,7 +1,7 @@
 import {Container} from "@mantine/core";
 import {useLoaderData, redirect} from "react-router-dom";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 
 import {DraftsClient} from "./DraftsClient";
 
@@ -12,12 +12,12 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
   const {slug, contestLogin} = routeParams as {slug: string; contestLogin: string};
 
   const [contestResponse, {data: me}] = await Promise.all([
-    unwrap(
-      api.GET("/organizations/{org_login}/contests/{contest_login}", {
+    unwrapLoader(
+      http.GET("/organizations/{org_login}/contests/{contest_login}", {
         params: {path: {org_login: slug, contest_login: contestLogin}},
       }),
     ),
-    api.GET("/users/me"),
+    http.GET("/users/me"),
   ]);
 
   const user = me?.user ?? null;
@@ -35,7 +35,7 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
     ? new Date(contestResponse.contest.end_time) <= new Date()
     : false;
 
-  const {data: draftsResponse} = await api.GET(
+  const {data: draftsResponse} = await http.GET(
     "/contests/{contest_id}/drafts",
     {
       params: {

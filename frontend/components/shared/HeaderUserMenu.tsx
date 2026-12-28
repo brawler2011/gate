@@ -5,7 +5,7 @@ import {Link, useLocation, useNavigate} from "react-router-dom";
 
 import {useSession} from "@/contexts/SessionContext";
 import {useUnreadNotificationsCount} from "@/hooks/useUnreadNotificationsCount";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {loginPath, userAvatarUrl, userProfilePath} from "@/lib/routes";
 import {APP_COLORS} from "@/lib/theme/colors";
 
@@ -22,7 +22,7 @@ export const HeaderUserMenu = ({user: propUser}: {user?: UserModel | null}): Rea
   const handleLogout = async () => {
     setLogoutLoading(true);
     try {
-      await api.POST("/auth/logout");
+      await http.POST("/auth/logout");
       setUser(null);
       navigate("/auth/login");
     } catch {

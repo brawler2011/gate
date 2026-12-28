@@ -20,7 +20,7 @@ import {useNavigate, useParams} from "react-router-dom";
 
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {QueryState} from "@/components/shared/QueryState";
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ProblemTemplateModel} from "@/contracts/core/v1/schema";
@@ -107,7 +107,7 @@ const NewProblemPage = (): ReactNode => {
     setError(null);
     try {
       if (start === "template") {
-        const {data, error: err} = await api.POST("/problems", {
+        const {data, error: err} = await http.POST("/problems", {
           params: {query: {title: title.trim(), organization_id: org.id, template_id: templateId!}},
         });
         if (err || !data) {
@@ -123,7 +123,7 @@ const NewProblemPage = (): ReactNode => {
         body.append("title", title.trim());
       }
       setUploaded(0);
-      const {data, error: err} = await api.POST("/problem-imports", {
+      const {data, error: err} = await http.POST("/problem-imports", {
         params: {query: {organization_id: org.id}},
         body: body as unknown as {package: string},
         fetch: uploadFetch(setUploaded),

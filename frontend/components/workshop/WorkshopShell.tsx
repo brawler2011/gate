@@ -25,7 +25,7 @@ import {useState, type ReactNode} from "react";
 import {Link, useLocation, useNavigate} from "react-router-dom";
 
 import {DeleteProblemModal, useDeleteProblem} from "@/components/problems/DeleteProblemModal";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 
 import {isInteractive} from "./draft/draftOps";
 import {errorMessage, useProblemDraft} from "./draft/useDraft";
@@ -88,7 +88,7 @@ export const WorkshopShell = ({slug, problemId, problemTitle, canDelete = false,
         throw new Error("Черновик ещё не загружен");
       }
       return unwrap(
-        api.POST("/problems/{id}/packages/build", {
+        http.POST("/problems/{id}/packages/build", {
           params: {path: {id: problemId}},
           body: {expected_revision: draft.data.revision},
         }),
@@ -111,7 +111,7 @@ export const WorkshopShell = ({slug, problemId, problemTitle, canDelete = false,
 
   const cancelMutation = useMutation({
     mutationFn: (buildId: string) =>
-      unwrap(api.PATCH("/problems/{id}/builds/{buildId}", {params: {path: {id: problemId, buildId}}, body: {status: "cancelled"}})),
+      unwrap(http.PATCH("/problems/{id}/builds/{buildId}", {params: {path: {id: problemId, buildId}}, body: {status: "cancelled"}})),
     onSuccess: () => {
       notifications.show({title: "Сборка отменена", message: "", color: "yellow"});
       void queryClient.invalidateQueries({queryKey: ["problem-builds", problemId]});

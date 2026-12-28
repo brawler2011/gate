@@ -3,7 +3,7 @@ import {notifications} from "@mantine/notifications";
 import {useInfiniteQuery} from "@tanstack/react-query";
 import {useState, type ReactNode} from "react";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 export type ReplacePackageTarget = {
@@ -31,7 +31,7 @@ export const ReplaceProblemPackageModal = ({
     queryKey: ["contest-package-history", target?.problemId],
     enabled: !!target,
     initialPageParam: 1,
-    queryFn: ({pageParam}) => unwrap(api.GET("/problems/{id}/packages", {
+    queryFn: ({pageParam}) => unwrap(http.GET("/problems/{id}/packages", {
       params: {path: {id: target!.problemId}, query: {page: pageParam, pageSize: 50}},
     })),
     getNextPageParam: (last) => last.pagination.page < last.pagination.total_pages
@@ -54,7 +54,7 @@ export const ReplaceProblemPackageModal = ({
       return;
     }
     setReplacing(true);
-    const {error} = await api.POST("/contests/{contest_id}/problems", {
+    const {error} = await http.POST("/contests/{contest_id}/problems", {
       params: {
         path: {contest_id: contestId},
         query: {

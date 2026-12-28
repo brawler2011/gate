@@ -7,7 +7,7 @@ import {useNavigate} from "react-router-dom";
 import classes from "@/components/shared/DataTable.module.css";
 import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationModal";
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestModel} from "@/contracts/core/v1/schema";
@@ -55,7 +55,7 @@ export const AdminContestsTable = ({contests, onDeleteContest}: AdminContestsTab
     e.stopPropagation();
     setRejudgingId(contest.id);
     try {
-      const {error: err} = await api.POST(
+      const {error: err} = await http.POST(
         "/contests/{contest_id}/rejudge",
         {
           params: {

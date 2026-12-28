@@ -8,7 +8,7 @@ import {EntityManagementTable} from "@/components/shared/EntityManagementTable";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type * as corev1 from "@/contracts/core/v1/schema";
@@ -46,12 +46,12 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
 
   const {data, isPending: loading, error, refetch: loadMembers, page, setPage} = usePagedQuery(
     ["problem-members", problemId],
-    (page, pageSize) => unwrap(api.GET("/problems/{id}/members", {params: {path: {id: problemId}, query: {page, pageSize}}})),
+    (page, pageSize) => unwrap(http.GET("/problems/{id}/members", {params: {path: {id: problemId}, query: {page, pageSize}}})),
   );
   const members = data?.members ?? [];
 
   const searchUsersFn = useCallback(async (query: string) => {
-    const {data: response, error} = await api.GET("/users", {
+    const {data: response, error} = await http.GET("/users", {
       params: {
         query: {page: 1, pageSize: 10, search: query},
       },
@@ -87,7 +87,7 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
     }
 
     setAdding(true);
-    const {error} = await api.POST("/problems/{id}/members", {
+    const {error} = await http.POST("/problems/{id}/members", {
       params: {
         path: {id: problemId},
         query: {user_id: selectedUserId, role: "viewer"},
@@ -119,7 +119,7 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
 
   const handleDeleteMember = async (member: corev1.ProblemMemberModel) => {
     setDeletingId(member.user_id);
-    const {error} = await api.DELETE("/problems/{id}/members", {
+    const {error} = await http.DELETE("/problems/{id}/members", {
       params: {
         path: {id: problemId},
         query: {user_id: member.user_id},
@@ -162,7 +162,7 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
       return;
     }
 
-    const {error} = await api.PATCH("/problems/{id}/members", {
+    const {error} = await http.PATCH("/problems/{id}/members", {
       params: {
         path: {id: problemId},
         query: {

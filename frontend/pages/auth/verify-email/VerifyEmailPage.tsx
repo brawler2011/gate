@@ -4,7 +4,7 @@ import {useEffect, useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
 import {useSession} from "@/contexts/SessionContext";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const VerifyEmailPage = (): ReactNode => {
@@ -27,7 +27,7 @@ const VerifyEmailPage = (): ReactNode => {
 
     const verify = async () => {
       try {
-        const {data, error: err} = await api.POST("/auth/verify-email", {
+        const {data, error: err} = await http.POST("/auth/verify-email", {
           body: {token},
         });
 

@@ -8,7 +8,7 @@ import {createMemoryRouter, RouterProvider} from "react-router-dom";
 import {WorkshopGeneralTab} from "@/components/workshop/WorkshopGeneralTab";
 import {WorkshopShell} from "@/components/workshop/WorkshopShell";
 
-import {cleanup, fireEvent, problemResponse, render, setupDOMEnvironment, waitFor} from "./test-utils";
+import {cleanup, fireEvent, problemResponse, render, requestInit, requestUrl, setupDOMEnvironment, waitFor} from "./test-utils";
 
 const sampleDraft = {
   revision: 1,
@@ -73,7 +73,11 @@ describe("Problem deletion in workshop", () => {
 
   const mockFetch = (handler: (url: URL, init?: RequestInit) => Promise<Response>) => {
     const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
-      (input: RequestInfo | URL, init?: RequestInit) => handler(new URL(String(input).replace(/^\/api/, ""), "http://localhost"), init),
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(requestUrl(input), "http://localhost");
+        url.pathname = url.pathname.replace(/^\/api/, "");
+        return handler(url, await requestInit(input, init));
+      },
       {preconnect: () => {}},
     ));
     restoreFetch = () => fetchSpy.mockRestore();

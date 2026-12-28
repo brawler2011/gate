@@ -3,7 +3,7 @@ import {notifications} from "@mantine/notifications";
 import {IconChevronDown, IconFileTypePdf} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
 
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestBooklet} from "@/contracts/core/v1/schema";
@@ -38,7 +38,7 @@ export const DownloadStatementsButton = ({
   const handleDownload = async (lang: string) => {
     setDownloading(true);
     try {
-      const {data, error} = await api.GET("/contests/{contest_id}/statements.pdf", {
+      const {data, error} = await http.GET("/contests/{contest_id}/statements.pdf", {
         params: {path: {contest_id: contestId}, query: {lang}},
         parseAs: "blob",
       });

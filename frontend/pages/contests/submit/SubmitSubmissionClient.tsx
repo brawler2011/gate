@@ -5,7 +5,7 @@ import {useNavigate} from "react-router-dom";
 import {CreateSubmissionForm} from "@/components/submissions/CreateSubmissionForm";
 import {OutputsSubmissionForm} from "@/components/submissions/OutputsSubmissionForm";
 import {showSubmissionError} from "@/components/submissions/showSubmissionError";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {useContestLanguages} from "@/lib/languages";
 import {numberToLetters} from "@/lib/lib";
 
@@ -60,7 +60,7 @@ export const SubmitSubmissionClient = ({contest, problems, user}: Props): ReactN
       submissionContent = submissionData;
     }
 
-    const {data: response, error} = await api.POST("/submissions", {
+    const {data: response, error} = await http.POST("/submissions", {
       params: {
         query: {
           problem_id: selectedProblemId,

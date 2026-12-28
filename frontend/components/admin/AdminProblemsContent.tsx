@@ -10,7 +10,7 @@ import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationMod
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -32,7 +32,7 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
     queryKey: ["admin-problems", page, search],
     queryFn: () =>
       unwrap(
-        api.GET("/problems", {
+        http.GET("/problems", {
           params: {
             query: {page, pageSize: 10, search},
           },
@@ -56,7 +56,7 @@ export const AdminProblemsContent = ({page, search}: AdminProblemsContentProps):
 
     setDeletingId(problemToDelete.id);
     try {
-      const {error: err} = await api.DELETE("/problems/{id}", {
+      const {error: err} = await http.DELETE("/problems/{id}", {
         params: {path: {id: problemToDelete.id}},
       });
       if (err) {

@@ -5,7 +5,7 @@ import {Link} from "react-router-dom";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 
 import type {ReactNode} from "react";
 
@@ -28,7 +28,7 @@ export const getContestStatus = (
 export const TeamContestsTab = ({teamId}: TeamContestsTabProps): ReactNode => {
   const {data, isPending: isLoading, error, page, setPage, dataUpdatedAt} = usePagedQuery(
     ["team-contests", teamId],
-    (page, pageSize) => unwrap(api.GET("/contests", {params: {query: {team_id: teamId, page, pageSize}}})),
+    (page, pageSize) => unwrap(http.GET("/contests", {params: {query: {team_id: teamId, page, pageSize}}})),
   );
   if (error) {
     return <ErrorDisplay error={error} />;

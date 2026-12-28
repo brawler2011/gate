@@ -5,7 +5,7 @@ import {IconCheck, IconCopy, IconDownload, IconInfoCircle, IconPrinter, IconUser
 import {useQuery} from "@tanstack/react-query";
 import {useState} from "react";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {BatchCreatedUserItem, UserKind} from "@/contracts/core/v1/schema";
@@ -91,7 +91,7 @@ export const BatchCreateUsersModal = ({
     queryFn: async () => {
       const options: {value: string; label: string}[] = [];
       for (let page = 1; ; page++) {
-        const result = await unwrap(api.GET("/teams", {params: {query: {organization_id: orgId, archived: false, page, pageSize: 100}}}));
+        const result = await unwrap(http.GET("/teams", {params: {query: {organization_id: orgId, archived: false, page, pageSize: 100}}}));
         for (const team of result.teams) {
           if (team.permissions.manage) {
             options.push({value: team.id, label: team.name});
@@ -118,7 +118,7 @@ export const BatchCreateUsersModal = ({
 
   const handleSubmit = async (values: typeof form.values) => {
     setLoading(true);
-    const {data, error} = await api.POST(
+    const {data, error} = await http.POST(
       "/organizations/{login}/members/batch",
       {
         params: {path: {login: orgLogin}},

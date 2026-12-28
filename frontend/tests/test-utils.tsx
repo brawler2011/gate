@@ -63,6 +63,17 @@ export * from "@testing-library/react";
 
 const problemCodes: Record<number, string> = {400: "invalid", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 409: "conflict"};
 
+export const requestUrl = (input: RequestInfo | URL): string =>
+  input instanceof Request ? input.url : String(input);
+
+export const requestInit = async (input: RequestInfo | URL, init?: RequestInit): Promise<RequestInit> => {
+  if (!(input instanceof Request)) {
+    return init ?? {};
+  }
+  const body = input.body ? await input.clone().text() : undefined;
+  return {method: input.method, headers: input.headers, body, ...init};
+};
+
 export const problemResponse = (status: number, detail: string, extra: Record<string, unknown> = {}): Response =>
   Response.json(
     {type: "about:blank", title: "", status, code: problemCodes[status] ?? "internal", detail, request_id: "", ...extra},

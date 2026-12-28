@@ -4,15 +4,15 @@ import {useLoaderData} from "react-router-dom";
 import {CreateOrgButton, OrgCard} from "@/components/orgs";
 import {DefaultLayout} from "@/components/shared";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction} from "react-router-dom";
 
 export const loader = (async () => {
   const [{data: me}, {data, error: orgsErr, response: orgsResponse}] = await Promise.all([
-    api.GET("/users/me"),
-    api.GET("/organizations", {params: {query: {page: 1, pageSize: 50}}}),
+    http.GET("/users/me"),
+    http.GET("/organizations", {params: {query: {page: 1, pageSize: 50}}}),
   ]);
   const user = me?.user ?? null;
   const error = orgsErr ? {status: orgsResponse.status} : null;

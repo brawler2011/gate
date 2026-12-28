@@ -7,7 +7,7 @@ import {useRevalidator, useNavigate} from "react-router-dom";
 
 import {SaveActions} from '@/components/shared/SaveActions';
 import {type UpdateOrganizationRequestModel, type OrganizationModel} from '@/contracts/core/v1/schema';
-import {api} from '@/lib/api';
+import {api, http} from '@/lib/api';
 import {problemMessage} from "@/lib/problemText";
 
 type Props = { org: OrganizationModel };
@@ -61,7 +61,7 @@ export const OrgSettingsForm = ({org}: Props): ReactNode => {
   const handleSave = async (values: typeof form.values) => {
     setSaving(true);
     const trimmedLogin = values.login.trim();
-    const {error} = await api.PATCH("/organizations/{login}", {
+    const {error} = await http.PATCH("/organizations/{login}", {
       params: {path: {login: org.login}},
       body: {
         name: values.name.trim(),

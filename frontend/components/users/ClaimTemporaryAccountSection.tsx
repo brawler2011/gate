@@ -5,7 +5,7 @@ import {IconCheck, IconLink} from "@tabler/icons-react";
 import {useCallback, useEffect, useState} from "react";
 
 import tableClasses from "@/components/shared/DataTable.module.css";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ClaimedAccountItem} from "@/contracts/core/v1/schema";
@@ -29,7 +29,7 @@ export const ClaimTemporaryAccountSection = (): ReactNode => {
 
   const loadClaimedAccounts = useCallback(async () => {
     setFetchingList(true);
-    const {data, error} = await api.GET("/users/me/claimed-accounts");
+    const {data, error} = await http.GET("/users/me/claimed-accounts");
     setFetchingList(false);
     if (!error && data?.accounts) {
       setClaimedAccounts(data.accounts);
@@ -42,7 +42,7 @@ export const ClaimTemporaryAccountSection = (): ReactNode => {
 
   const handleClaim = async (values: typeof form.values) => {
     setLoading(true);
-    const {data, error} = await api.POST("/users/claim-temporary", {
+    const {data, error} = await http.POST("/users/claim-temporary", {
       body: {
         username: values.username.trim(),
         password: values.password,

@@ -5,7 +5,7 @@ import {useQuery} from "@tanstack/react-query";
 import {useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 type Props = {
@@ -21,12 +21,12 @@ export const ForkProblemButton = ({problemId}: Props): ReactNode => {
 
   const {data} = useQuery({
     queryKey: ["problem", problemId],
-    queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
+    queryFn: () => unwrap(http.GET("/problems/{id}", {params: {path: {id: problemId}}})),
     enabled: opened,
   });
   const {data: orgsData} = useQuery({
     queryKey: ["organizations-for-fork"],
-    queryFn: () => unwrap(api.GET("/organizations", {params: {query: {page: 1, pageSize: 100}}})),
+    queryFn: () => unwrap(http.GET("/organizations", {params: {query: {page: 1, pageSize: 100}}})),
     enabled: opened,
   });
 
@@ -43,7 +43,7 @@ export const ForkProblemButton = ({problemId}: Props): ReactNode => {
     }
     const targetOrg = writableOrgs.find((o) => o.id === resolvedOrgId);
     setLoading(true);
-    const {data: created, error} = await api.POST("/problems/{id}/fork", {
+    const {data: created, error} = await http.POST("/problems/{id}/fork", {
       params: {path: {id: problemId}},
       body: {
         organization_id: resolvedOrgId,

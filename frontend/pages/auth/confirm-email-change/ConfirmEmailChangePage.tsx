@@ -3,7 +3,7 @@ import {IconAlertCircle, IconCheck} from "@tabler/icons-react";
 import {useEffect, useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const ConfirmEmailChangePage = (): ReactNode => {
@@ -25,7 +25,7 @@ const ConfirmEmailChangePage = (): ReactNode => {
 
     const confirm = async () => {
       try {
-        const {error: err} = await api.POST("/auth/confirm-email-change", {
+        const {error: err} = await http.POST("/auth/confirm-email-change", {
           body: {token},
         });
 

@@ -6,7 +6,7 @@ import {useEffect, useState} from "react";
 
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 
 import {errorMessage, useProblemDraft} from "./draft/useDraft";
 import {isBuildActive, useBuildReport, useProblemBuilds} from "./useProblemBuilds";
@@ -88,7 +88,7 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
   }, [builds.data, refetchDraft]);
 
   const packages = usePagedQuery(["problem-packages", problemId], (page, pageSize) =>
-    unwrap(api.GET("/problems/{id}/packages", {params: {path: {id: problemId}, query: {page, pageSize}}})),
+    unwrap(http.GET("/problems/{id}/packages", {params: {path: {id: problemId}, query: {page, pageSize}}})),
   );
 
   const refresh = () => {
@@ -103,7 +103,7 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
         throw new Error("Черновик ещё не загружен");
       }
       return unwrap(
-        api.POST("/problems/{id}/packages/build", {
+        http.POST("/problems/{id}/packages/build", {
           params: {path: {id: problemId}},
           body: {expected_revision: current.revision},
         }),
@@ -133,7 +133,7 @@ export const WorkshopPackagesTab = ({problemId}: Props): ReactNode => {
   const cancel = useMutation({
     mutationFn: (buildId: string) =>
       unwrap(
-        api.PATCH("/problems/{id}/builds/{buildId}", {
+        http.PATCH("/problems/{id}/builds/{buildId}", {
           params: {path: {id: problemId, buildId}},
           body: {status: "cancelled"},
         }),

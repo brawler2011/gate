@@ -9,7 +9,7 @@ import {useRevalidator, useNavigate} from "react-router-dom";
 import {BookletDiagnostics, DownloadStatementsButton} from "@/components/contests/DownloadStatementsButton";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {StatusMessage} from "@/components/shared/StatusMessage";
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {useLanguages} from "@/lib/languages";
 import {problemMessage} from "@/lib/problemText";
 
@@ -182,7 +182,7 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
       pretests: values.pretests,
       hide_statements: values.hide_statements,
     };
-    const {error} = await api.PATCH("/contests/{contest_id}", {
+    const {error} = await http.PATCH("/contests/{contest_id}", {
       params: {path: {contest_id: contest.id}},
       body: payload,
     });
@@ -240,7 +240,7 @@ export const SettingsSection = ({contest}: SettingsSectionProps): ReactNode => {
   const handleStartNow = async () => {
     setStarting(true);
     const nowIso = new Date().toISOString();
-    const {error} = await api.PATCH("/contests/{contest_id}", {
+    const {error} = await http.PATCH("/contests/{contest_id}", {
       params: {path: {contest_id: contest.id}},
       body: {start_time: nowIso},
     });

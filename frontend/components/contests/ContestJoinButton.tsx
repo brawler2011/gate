@@ -7,7 +7,7 @@ import {useState, type ReactNode} from "react";
 
 import {contestQueryKey} from "@/hooks/useContestData";
 import {dispatchNotificationsUpdated} from "@/hooks/useUnreadNotificationsCount";
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestJoinRequestModel, ContestModel} from "@/contracts/core/v1/schema";
@@ -45,7 +45,7 @@ export const ContestJoinButton = ({
 
   const handleRequestSubmit = async () => {
     setActionLoading(true);
-    const {data, error} = await api.POST(
+    const {data, error} = await http.POST(
       "/contests/{contest_id}/requests",
       {
         params: {path: {contest_id: contest.id}},
@@ -77,7 +77,7 @@ export const ContestJoinButton = ({
 
   const handleCancelRequest = async (request: ContestJoinRequestModel) => {
     setActionLoading(true);
-    const {error} = await api.DELETE("/contests/{contest_id}/requests/{id}", {
+    const {error} = await http.DELETE("/contests/{contest_id}/requests/{id}", {
       params: {path: {contest_id: contest.id, id: request.id}},
     });
     setActionLoading(false);

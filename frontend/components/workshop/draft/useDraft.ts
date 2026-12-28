@@ -2,7 +2,7 @@ import {notifications} from "@mantine/notifications";
 import {useMutation, useQuery, useQueryClient, type UseQueryResult} from "@tanstack/react-query";
 import {useCallback} from "react";
 
-import {api, unwrap, type Problem} from "@/lib/api";
+import {http, unwrap, type Problem} from "@/lib/api";
 import {fieldText} from "@/lib/problemText";
 
 import {describePointer, type OpResult} from "./draftOps";
@@ -89,7 +89,7 @@ export const errorMessage = (error: unknown, draft?: ProblemDraft): string => {
 export const useProblemDraft = (problemId: string): UseQueryResult<ProblemDraft, Error> =>
   useQuery({
     queryKey: draftKey(problemId),
-    queryFn: () => unwrap(api.GET("/problems/{id}/draft", {params: {path: {id: problemId}}})),
+    queryFn: () => unwrap(http.GET("/problems/{id}/draft", {params: {path: {id: problemId}}})),
     // Avoid background refreshes overwriting edits while the author types.
     staleTime: Infinity,
   });
@@ -115,7 +115,7 @@ export const useSaveDraft = (problemId: string): SaveDraft => {
   const mutation = useMutation({
     mutationFn: async (next: ProblemDraft): Promise<ProblemDraft> =>
       unwrap(
-        api.PUT("/problems/{id}/draft", {
+        http.PUT("/problems/{id}/draft", {
           params: {
             path: {id: problemId},
             query: {expected_revision: next.revision},
@@ -189,7 +189,7 @@ export const useUploadToDraft = (
         }
       }
       return unwrap(
-        api.POST("/problems/{id}/draft/uploads", {
+        http.POST("/problems/{id}/draft/uploads", {
           params: {
             path: {id: problemId},
             query: {expected_revision: current.revision},

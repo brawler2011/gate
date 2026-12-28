@@ -1,7 +1,7 @@
 import {useQuery} from "@tanstack/react-query";
 import {useMemo} from "react";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 
 import type {SupportedLanguage} from "@/contracts/core/v1/schema";
 
@@ -12,7 +12,7 @@ const NONE: SupportedLanguage[] = [];
 export const useLanguages = (): SupportedLanguage[] => {
   const {data} = useQuery({
     queryKey: ["languages"],
-    queryFn: async () => (await unwrap(api.GET("/languages"))).languages,
+    queryFn: async () => (await unwrap(http.GET("/languages"))).languages,
     staleTime: Infinity,
   });
   return data ?? NONE;

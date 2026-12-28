@@ -6,7 +6,7 @@ import {useState} from "react";
 
 import {RoutePagination} from '@/components/shared/Pagination';
 import {StatusMessage} from '@/components/shared/StatusMessage';
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {AdminBlogsTable} from "./AdminBlogsTable";
@@ -32,7 +32,7 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
     queryKey: ["admin-blogs", page],
     queryFn: () =>
       unwrap(
-        api.GET("/posts", {
+        http.GET("/posts", {
           params: {query: {page, pageSize: 10}},
         }),
       ),
@@ -60,7 +60,7 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
     const formData = data as unknown as Record<string, unknown>;
     try {
       if (editingPost) {
-        const {error: err} = await api.PATCH("/posts/{id}", {
+        const {error: err} = await http.PATCH("/posts/{id}", {
           params: {path: {id: editingPost.id || ""}},
           body: formData as never,
         });
@@ -78,7 +78,7 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
           color: "green",
         });
       } else {
-        const {error: err} = await api.POST("/posts", {
+        const {error: err} = await http.POST("/posts", {
           body: formData as never,
         });
         if (err) {
@@ -108,7 +108,7 @@ export const AdminBlogsContent = ({page}: AdminBlogsContentProps): ReactNode => 
   };
 
   const handleDeletePost = async (postId: string) => {
-    const {error: err} = await api.DELETE("/posts/{id}", {
+    const {error: err} = await http.DELETE("/posts/{id}", {
       params: {path: {id: postId}},
     });
 

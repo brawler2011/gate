@@ -7,7 +7,7 @@ import {useLocation} from "react-router-dom";
 import {RoutePagination} from "@/components/shared/Pagination";
 import {QueryState} from "@/components/shared/QueryState";
 import {useSubmissions} from "@/hooks/useSubmissions";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {SubmissionsList} from "./SubmissionsList";
@@ -54,19 +54,19 @@ export const SubmissionsListClient = ({
 
     if (modalState.type === "submission") {
       setRejudgingId(modalState.id);
-      const {error} = await api.POST("/contests/{contest_id}/rejudge", {
+      const {error} = await http.POST("/contests/{contest_id}/rejudge", {
         params: {path: {contest_id: filter.contestId}},
         body: {submission_id: modalState.id},
       });
       err = error;
     } else if (modalState.type === "problem") {
-      const {error} = await api.POST("/contests/{contest_id}/rejudge", {
+      const {error} = await http.POST("/contests/{contest_id}/rejudge", {
         params: {path: {contest_id: filter.contestId}},
         body: {problem_id: modalState.problemId},
       });
       err = error;
     } else if (modalState.type === "all") {
-      const {error} = await api.POST(
+      const {error} = await http.POST(
         "/contests/{contest_id}/rejudge",
         {
           params: {

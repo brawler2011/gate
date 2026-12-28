@@ -4,7 +4,7 @@ import React from "react";
 
 import TeamsPage, {loader as teamsLoader} from "@/pages/orgs/teams/TeamsPage";
 
-import {cleanup, fireEvent, renderRoute, setupDOMEnvironment, problemResponse} from "./test-utils";
+import {cleanup, fireEvent, problemResponse, renderRoute, requestInit, requestUrl, setupDOMEnvironment} from "./test-utils";
 
 describe("Production entity management", () => {
   let cleanupDOM: () => void;
@@ -23,7 +23,11 @@ describe("Production entity management", () => {
 
   const mockFetch = (handler: (url: URL, init?: RequestInit) => Promise<Response>) => {
     const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
-      (input: RequestInfo | URL, init?: RequestInit) => handler(new URL(String(input).replace(/^\/api/, ""), "http://localhost"), init), {preconnect: () => {}}
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(requestUrl(input), "http://localhost");
+        url.pathname = url.pathname.replace(/^\/api/, "");
+        return handler(url, await requestInit(input, init));
+      }, {preconnect: () => {}},
     ));
     restoreFetch = () => fetch.mockRestore();
     return fetch;

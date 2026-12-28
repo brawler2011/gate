@@ -7,7 +7,7 @@ import {useState, type ReactNode} from "react";
 
 import {formatRemaining} from "@/components/contests/ContestTimer";
 import {useVirtualRun} from "@/hooks/useVirtualRun";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestModel} from "@/contracts/core/v1/schema";
@@ -41,12 +41,12 @@ const useVirtualRunActions = (contestId: string): {
   return {
     busy,
     startVirtual: (onSuccess: () => void) => runAction(
-      () => api.POST("/contests/{contest_id}/virtual", {params: {path}}),
+      () => http.POST("/contests/{contest_id}/virtual", {params: {path}}),
       "Не удалось начать виртуальное участие",
       onSuccess,
     ),
     finishVirtual: (onSuccess: () => void) => runAction(
-      () => api.PATCH("/contests/{contest_id}/virtual", {params: {path}, body: {finished: true}}),
+      () => http.PATCH("/contests/{contest_id}/virtual", {params: {path}, body: {finished: true}}),
       "Не удалось завершить виртуальное участие",
       onSuccess,
     ),

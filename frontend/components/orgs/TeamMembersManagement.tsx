@@ -11,7 +11,7 @@ import tableClasses from "@/components/shared/DataTable.module.css";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
-import {api, unwrap} from "@/lib/api";
+import {api, http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
@@ -43,7 +43,7 @@ export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
 
   const {data, isPending: loading, error, refetch: load, page, setPage} = usePagedQuery(
     ["team-members", teamId],
-    (page, pageSize) => unwrap(api.GET("/teams/{id}/members", {params: {path: {id: teamId}, query: {page, pageSize}}})),
+    (page, pageSize) => unwrap(http.GET("/teams/{id}/members", {params: {path: {id: teamId}, query: {page, pageSize}}})),
   );
   const members = data?.members ?? [];
 
@@ -52,7 +52,7 @@ export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
       return;
     }
     setAdding(true);
-    const {error} = await api.POST("/teams/{id}/members", {
+    const {error} = await http.POST("/teams/{id}/members", {
       params: {
         path: {id: teamId},
         query: {
@@ -76,7 +76,7 @@ export const TeamMembersManagement = ({teamId, orgLogin}: Props): ReactNode => {
 
   const handleRemove = async (userId: string) => {
     setDeletingId(userId);
-    const {error} = await api.DELETE("/teams/{id}/members", {
+    const {error} = await http.DELETE("/teams/{id}/members", {
       params: {
         path: {id: teamId},
         query: {user_id: userId},

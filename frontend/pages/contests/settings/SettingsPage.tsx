@@ -6,7 +6,7 @@ import {ParticipantsSection} from "@/components/contests/ParticipantsSection";
 import {ProblemsSection} from "@/components/contests/ProblemsSection";
 import {SettingsSection} from "@/components/contests/SettingsSection";
 import {SettingsNav} from "@/components/shared/SettingsNav";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 
 import classes from "./styles.module.css";
 
@@ -19,8 +19,8 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
   const {slug, contestLogin} = routeParams as {slug: string; contestLogin: string};
   const {section = "settings"} = searchParams;
 
-  const response = await unwrap(
-    api.GET("/organizations/{org_login}/contests/{contest_login}", {
+  const response = await unwrapLoader(
+    http.GET("/organizations/{org_login}/contests/{contest_login}", {
       params: {path: {org_login: slug, contest_login: contestLogin}},
     }),
   );

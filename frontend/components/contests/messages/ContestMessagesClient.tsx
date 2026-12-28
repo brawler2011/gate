@@ -5,7 +5,7 @@ import {useState, type ReactNode} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -68,7 +68,7 @@ export const ContestMessagesClient = ({
       return;
     }
 
-    const {error: err} = await api.DELETE(
+    const {error: err} = await http.DELETE(
       "/contests/{contest_id}/announcements/{announcement_id}",
       {
         params: {

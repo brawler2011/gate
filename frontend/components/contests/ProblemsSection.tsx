@@ -11,7 +11,7 @@ import {ReplaceProblemPackageModal, type ReplacePackageTarget} from "@/component
 import {BankFilterChips, BankFilters, countActiveBankFilters, searchMode, useBankSearch} from "@/components/problems/BankFilters";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {StatusMessage} from "@/components/shared/StatusMessage";
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {emptyBankSelection, type BankSelection} from "@/lib/bankSearch";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
@@ -54,7 +54,7 @@ const PointsCell = ({contestId, problem, field, onSaved}: PointsCellProps): Reac
       setValue(current);
       return;
     }
-    const {error} = await api.PATCH("/contests/{contest_id}/problems/{problem_id}", {
+    const {error} = await http.PATCH("/contests/{contest_id}/problems/{problem_id}", {
       params: {path: {contest_id: contestId, problem_id: problem.problem_id}},
       body: {[field]: Number(value)},
     });
@@ -110,7 +110,7 @@ export const ProblemsSection = ({
     problem: corev1.ContestProblemListItemModel,
     status: corev1.ContestProblemStatus,
   ) => {
-    const {error} = await api.PATCH("/contests/{contest_id}/problems/{problem_id}", {
+    const {error} = await http.PATCH("/contests/{contest_id}/problems/{problem_id}", {
       params: {path: {contest_id: contestId, problem_id: problem.problem_id}},
       body: {status},
     });
@@ -182,7 +182,7 @@ export const ProblemsSection = ({
     }
 
     setAdding(true);
-    const {error} = await api.POST(
+    const {error} = await http.POST(
       "/contests/{contest_id}/problems",
       {
         params: {
@@ -220,7 +220,7 @@ export const ProblemsSection = ({
 
   const handleDeleteProblem = async (problemId: string) => {
     setDeletingId(problemId);
-    const {error} = await api.DELETE(
+    const {error} = await http.DELETE(
       "/contests/{contest_id}/problems/{problem_id}",
       {
         params: {path: {contest_id: contestId, problem_id: problemId}},
@@ -320,7 +320,7 @@ export const ProblemsSection = ({
 
   const handleSaveOrder = async () => {
     setSavingOrder(true);
-    const {error} = await api.PUT(
+    const {error} = await http.PUT(
       "/contests/{contest_id}/problems/reorder",
       {
         params: {path: {contest_id: contestId}},

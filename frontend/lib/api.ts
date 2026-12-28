@@ -5,16 +5,6 @@ import {redirect} from "react-router-dom";
 import {problemMessage} from "@/lib/problemText";
 
 import type {Problem, paths} from "@/contracts/core/v1/schema";
-import type {Client, MaybeOptionalInit, ParseAsResponse} from "openapi-fetch";
-import type {
-  ErrorResponse,
-  HttpMethod,
-  MediaType,
-  PathsWithMethod,
-  Readable,
-  RequiredKeysOf,
-  SuccessResponse,
-} from "openapi-typescript-helpers";
 
 export type {Problem};
 
@@ -30,37 +20,14 @@ const problemFrom = (status: number, title: string, body?: unknown): Problem => 
   return {type: "about:blank", title, status, code: "internal", request_id: "", detail: title};
 };
 
-class ApiRequest {
-  url: string;
-  method: string;
-  headers: Headers;
-  init?: RequestInit;
-  body?: BodyInit | null;
-  signal?: AbortSignal | null;
-
-  constructor(input: string | {url: string}, init?: RequestInit) {
-    this.url = typeof input === "string" ? input : input.url;
-    this.method = init?.method || "GET";
-    this.headers = new Headers(init?.headers);
-    this.init = init;
-    this.body = init?.body;
-    this.signal = init?.signal;
-  }
-
-  clone(): ApiRequest {
-    return new ApiRequest(this.url, this.init);
-  }
-}
-
-const fetchClient = createFetchClient<paths>({
+export const http = createFetchClient<paths>({
   baseUrl: "/api",
   credentials: "include",
-  Request: ApiRequest as unknown as typeof Request,
+  // Read globalThis.fetch dynamically so test mocks applied after module load work.
+  fetch: (request) => globalThis.fetch(request),
   bodySerializer: (body) => {
-    if (typeof body === "string") {
-      return new Blob([body], {type: "text/plain"});
-    }
     if (
+      typeof body === "string" ||
       (body as unknown) instanceof Blob ||
       (body as unknown) instanceof ArrayBuffer ||
       ArrayBuffer.isView(body) ||
@@ -70,42 +37,9 @@ const fetchClient = createFetchClient<paths>({
     }
     return JSON.stringify(body);
   },
-  fetch: (req: unknown, init?: RequestInit) => {
-    const request = req as ApiRequest;
-    const url = typeof req === "string" ? req : request.url;
-    const options: RequestInit = {
-      credentials: "include",
-      signal: request.signal,
-      method: request.method,
-      headers: request.headers,
-      body: request.body,
-      ...init,
-    };
-    return globalThis.fetch(url, options);
-  },
 });
 
-fetchClient.use({
-  onRequest: async ({request}) => {
-    const body = request.body as unknown;
-    if (body instanceof Blob) {
-      if (body.type) {
-        request.headers.set("Content-Type", body.type);
-      } else if (
-        !request.headers.get("Content-Type") ||
-        request.headers.get("Content-Type") === "application/json"
-      ) {
-        request.headers.set("Content-Type", "application/octet-stream");
-      }
-    } else if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
-      if (
-        !request.headers.get("Content-Type") ||
-        request.headers.get("Content-Type") === "application/json"
-      ) {
-        request.headers.set("Content-Type", "application/octet-stream");
-      }
-    }
-  },
+http.use({
   onResponse: async ({response, schemaPath}) => {
     if (response.status >= 400) {
       let body: unknown;
@@ -142,57 +76,7 @@ fetchClient.use({
   },
 });
 
-type SafeError<E> = [E] extends [never] ? Problem : E;
-
-type SafeResponseMap<Op> = Op extends {responses: Record<string | number, unknown>}
-  ? Op["responses"]
-  : Record<string | number, unknown>;
-
-type ApiResponse<Op, Init> =
-  | {
-      data: ParseAsResponse<
-        Readable<SuccessResponse<SafeResponseMap<Op>, MediaType>>,
-        Init
-      >;
-      error?: never;
-      response: Response;
-    }
-  | {
-      data?: never;
-      error: SafeError<
-        Readable<ErrorResponse<SafeResponseMap<Op>, MediaType>>
-      >;
-      response: Response;
-    };
-
-type InitParam<Init> =
-  RequiredKeysOf<Init> extends never
-    ? [(Init & {[key: string]: unknown})?]
-    : [Init & {[key: string]: unknown}];
-
-type ApiClientMethod<Method extends HttpMethod> = <
-  Path extends PathsWithMethod<paths, Method>,
-  Init extends MaybeOptionalInit<paths[Path], Method>,
->(
-  url: Path,
-  ...init: InitParam<Init>
-) => Promise<ApiResponse<paths[Path][Method], Init>>;
-
-interface ApiClient {
-  GET: ApiClientMethod<"get">;
-  POST: ApiClientMethod<"post">;
-  PUT: ApiClientMethod<"put">;
-  DELETE: ApiClientMethod<"delete">;
-  PATCH: ApiClientMethod<"patch">;
-  HEAD: ApiClientMethod<"head">;
-  OPTIONS: ApiClientMethod<"options">;
-  use: Client<paths>["use"];
-  eject: Client<paths>["eject"];
-}
-
-export type Api = ReturnType<typeof createClient<paths>> & ApiClient;
-
-export const api = Object.assign(createClient(fetchClient), fetchClient) as unknown as Api;
+export const api = createClient(http);
 
 type FetchPromise<T> = Promise<{
   data?: T;
@@ -215,14 +99,24 @@ export const unwrap: UnwrapFn = ((
     const {data, error, response} = await arg;
     if (!response.ok || error || !data) {
       const problem = problemFrom(response.status, response.statusText || "Error", error);
-      if (response.status === 404) {
-        throw new Response(problem.detail || problem.title, {status: 404});
-      }
-      if (response.status === 401) {
-        throw redirect("/auth/login");
-      }
       throw Object.assign(new Error(problemMessage(problem)), problem);
     }
     return data;
   })();
 }) as UnwrapFn;
+
+// Route-loader variant that converts 401/404 into React Router redirect/error responses.
+export const unwrapLoader = async <T,>(promise: FetchPromise<T>): Promise<T> => {
+  try {
+    return await unwrap(promise);
+  } catch (err) {
+    const problem = err as Partial<Problem>;
+    if (problem.status === 404) {
+      throw new Response(problem.detail || problem.title || "Not Found", {status: 404});
+    }
+    if (problem.status === 401) {
+      throw redirect("/auth/login");
+    }
+    throw err;
+  }
+};

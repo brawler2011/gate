@@ -4,7 +4,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {useCallback, useState} from "react";
 import {useNavigate} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
@@ -24,7 +24,7 @@ export const useDeleteProblem = (problemId: string, orgSlug?: string): (() => Pr
   const queryClient = useQueryClient();
 
   return useCallback(async () => {
-    const {error} = await api.DELETE("/problems/{id}", {
+    const {error} = await http.DELETE("/problems/{id}", {
       params: {path: {id: problemId}},
     });
     if (error) {

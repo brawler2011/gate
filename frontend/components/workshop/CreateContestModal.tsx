@@ -4,7 +4,7 @@ import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 
 import {RESERVED_CONTEST_LOGINS} from "@/components/contests/contestSettingsOptions";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {OrganizationModel} from "@/contracts/core/v1/schema";
@@ -67,7 +67,7 @@ export const CreateContestModal = ({
       if (!selectedOrg) {
         return;
       }
-      const {data: response, error} = await api.POST("/contests", {
+      const {data: response, error} = await http.POST("/contests", {
         body: {
           organization_id: selectedOrg.id,
           title: title.trim() || "New Contest",

@@ -3,27 +3,27 @@ import {useLoaderData} from "react-router-dom";
 
 import {DefaultLayout} from "@/components/shared";
 import {SubmissionDetailsContent} from "@/components/submissions";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 
 export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
   const solutionId = routeParams.submission_id!;
-  const resp = await unwrap(
-    api.GET("/submissions/{submission_id}", {
+  const resp = await unwrapLoader(
+    http.GET("/submissions/{submission_id}", {
       params: {path: {submission_id: solutionId}},
     }),
   );
 
   const {submission} = resp;
 
-  const {data: me} = await api.GET("/users/me");
+  const {data: me} = await http.GET("/users/me");
   const user = me?.user ?? null;
   const contestData =
     submission.organization_login && submission.contest_login
-      ? await unwrap(
-        api.GET("/organizations/{org_login}/contests/{contest_login}", {
+      ? await unwrapLoader(
+        http.GET("/organizations/{org_login}/contests/{contest_login}", {
           params: {
             path: {
               org_login: submission.organization_login,

@@ -3,7 +3,7 @@ import {useLoaderData, redirect} from "react-router-dom";
 
 import {OrgTeamsTab} from "@/components/orgs/OrgTeamsTab";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 import {parsePage} from "@/lib/lib";
 
 import type {ReactNode} from "react";
@@ -23,14 +23,14 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
     throw redirect(`/${slug}/teams`);
   }
 
-  const orgData = await unwrap(
-    api.GET("/organizations/{login}", {
+  const orgData = await unwrapLoader(
+    http.GET("/organizations/{login}", {
       params: {path: {login: slug}},
     }),
   );
   const org = orgData.organization;
 
-  const {data: teamsData, error: teamsErr, response: teamsResponse} = await api.GET("/teams", {
+  const {data: teamsData, error: teamsErr, response: teamsResponse} = await http.GET("/teams", {
     params: {
       query: {
         page: currentPage,

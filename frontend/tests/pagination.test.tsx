@@ -3,7 +3,7 @@ import React from "react";
 
 import {ProblemsSection} from "@/components/contests/ProblemsSection";
 
-import {cleanup, fireEvent, renderWithProviders, waitFor} from "./test-utils";
+import {cleanup, fireEvent, renderWithProviders, requestInit, requestUrl, waitFor} from "./test-utils";
 
 import type {ContestProblemListItemModel} from "@/contracts/core/v1/schema";
 
@@ -18,8 +18,8 @@ const pagination = (page: number, items = 101) => ({
 });
 const mockApi = (handler: (url: URL, init?: RequestInit) => Response | Promise<Response>) => {
   const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
-    (input: RequestInfo | URL, init?: RequestInit) =>
-      Promise.resolve(handler(new URL(String(input), "http://localhost"), init)),
+    async (input: RequestInfo | URL, init?: RequestInit) =>
+      handler(new URL(requestUrl(input), "http://localhost"), await requestInit(input, init)),
     {preconnect: () => {}},
   ));
   restore = () => fetch.mockRestore();

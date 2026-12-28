@@ -5,7 +5,7 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 
 import tableClasses from "@/components/shared/DataTable.module.css";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
@@ -23,7 +23,7 @@ export const OrgProblemSharesSection = ({orgLogin}: Props): ReactNode => {
   const {data} = useQuery({
     queryKey,
     queryFn: () =>
-      unwrap(api.GET("/organizations/{login}/problem-shares", {params: {path: {login: orgLogin}}})),
+      unwrap(http.GET("/organizations/{login}/problem-shares", {params: {path: {login: orgLogin}}})),
   });
 
   const shares = data?.shares ?? [];
@@ -34,7 +34,7 @@ export const OrgProblemSharesSection = ({orgLogin}: Props): ReactNode => {
       return;
     }
     setSubmitting(true);
-    const {error} = await api.POST("/organizations/{login}/problem-shares", {
+    const {error} = await http.POST("/organizations/{login}/problem-shares", {
       params: {path: {login: orgLogin}},
       body: {target_login: trimmed},
     });
@@ -53,7 +53,7 @@ export const OrgProblemSharesSection = ({orgLogin}: Props): ReactNode => {
   };
 
   const handleRemove = async (login: string) => {
-    const {error} = await api.DELETE("/organizations/{login}/problem-shares/{target_login}", {
+    const {error} = await http.DELETE("/organizations/{login}/problem-shares/{target_login}", {
       params: {path: {login: orgLogin, target_login: login}},
     });
     if (error) {

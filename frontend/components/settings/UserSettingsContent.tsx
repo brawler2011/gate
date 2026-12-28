@@ -23,7 +23,7 @@ import {ApiKeysSection} from "@/components/settings/ApiKeysSection";
 import {SettingsNav} from "@/components/shared/SettingsNav";
 import {ClaimTemporaryAccountSection} from "@/components/users/ClaimTemporaryAccountSection";
 import {useSession} from "@/contexts/SessionContext";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {userAvatarUrl} from "@/lib/routes";
 import {APP_COLORS} from "@/lib/theme/colors";
@@ -86,7 +86,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
     try {
       const body = new FormData();
       body.append("avatar", file);
-      const {data, error} = await api.POST("/users/{username}/avatar", {
+      const {data, error} = await http.POST("/users/{username}/avatar", {
         params: {path: {username: user.username}},
         body: body as unknown as {avatar: string},
       });
@@ -120,7 +120,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   const handleDeleteAvatar = async () => {
     setAvatarLoading(true);
     try {
-      const {error} = await api.DELETE("/users/{username}/avatar", {
+      const {error} = await http.DELETE("/users/{username}/avatar", {
         params: {path: {username: user.username}},
       });
       if (error) {
@@ -164,7 +164,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
   const handleChangePassword = async (values: typeof passwordForm.values) => {
     setPasswordLoading(true);
     try {
-      const {data, error} = await api.POST("/users/me/change-password", {
+      const {data, error} = await http.POST("/users/me/change-password", {
         body: {
           old_password: values.oldPassword,
           new_password: values.newPassword,
@@ -206,7 +206,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
     setEmailLoading(true);
     setEmailChangeSuccess(null);
     try {
-      const {error} = await api.POST("/users/me/request-email-change", {
+      const {error} = await http.POST("/users/me/request-email-change", {
         body: {
           password: values.currentPassword,
           new_email: values.newEmail.trim(),
@@ -247,7 +247,7 @@ export const UserSettingsContent = ({initialUser}: Props): ReactNode => {
     }
     setResendLoading(true);
     try {
-      const {error} = await api.POST("/auth/resend-verification", {
+      const {error} = await http.POST("/auth/resend-verification", {
         body: {identifier: user.email},
       });
       if (!error) {
