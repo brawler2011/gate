@@ -3,6 +3,8 @@ package builder
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 	"uuid"
@@ -24,7 +26,10 @@ type sweepRepo struct {
 func (r *sweepRepo) RecoverBuilds(context.Context) error                { return nil }
 func (r *sweepRepo) PrunePackages(context.Context, time.Duration) error { return nil }
 func (r *sweepRepo) PruneBuilds(context.Context, time.Duration) error   { return nil }
-func (r *sweepRepo) ListUnreferencedObjects(context.Context, time.Duration) ([]model.StoredObject, error) {
+func (r *sweepRepo) ListUnreferencedObjects(_ context.Context, _ time.Duration, afterID uuid.UUID) ([]model.StoredObject, error) {
+	if afterID != uuid.Nil() {
+		return nil, nil
+	}
 	return r.unreferenced, nil
 }
 func (r *sweepRepo) DeleteUnreferencedObject(_ context.Context, id uuid.UUID, _ time.Duration) (bool, error) {
@@ -77,20 +82,25 @@ func TestCollectNeverSweepsS3OrphansAutomatically(t *testing.T) {
 	require.Empty(t, repo.looked)
 }
 
-func TestCollectDeletesS3BeforeDBRow(t *testing.T) {
+func TestCollectDeletesS3BeforeDBRowAndStillCleansTempDirs(t *testing.T) {
 	idFail, idOK := uuid.New(), uuid.New()
 	store := &sweepStore{failOnKey: "objects/fail"}
 	repo := &sweepRepo{unreferenced: []model.StoredObject{
 		{ID: idFail, Key: "objects/fail"},
 		{ID: idOK, Key: "objects/ok"},
 	}}
-	gc := &GC{Repo: repo, Store: store, Bucket: "b", TempDir: t.TempDir(), ObjectRetention: time.Hour}
+	tempDir := t.TempDir()
+	staleDir := filepath.Join(tempDir, "build-"+uuid.New().String()+"-"+uuid.New().String()+"-work")
+	require.NoError(t, os.Mkdir(staleDir, 0o700))
+
+	gc := &GC{Repo: repo, Store: store, Bucket: "b", TempDir: tempDir, ObjectRetention: time.Hour}
 
 	err := gc.Collect(context.Background())
 	require.Error(t, err)
-	// Failed S3 delete must keep its DB row so the next tick retries; healthy keys still complete.
+	// Failed S3 delete must keep its DB row so the next tick retries; healthy keys and temp dir cleanup still complete.
 	require.Equal(t, []string{"objects/ok"}, store.deleted)
 	require.Equal(t, []uuid.UUID{idOK}, repo.deletedRows)
+	require.NoDirExists(t, staleDir)
 }
 
 func TestSweepJudgesAgeBeforeLookingUpRows(t *testing.T) {

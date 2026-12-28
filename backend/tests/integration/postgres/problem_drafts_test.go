@@ -67,7 +67,7 @@ UPDATE problem_drafts SET object_ids=array_append(object_ids,$1) WHERE problem_i
 // objectExists runs object GC and reports whether the object survived it.
 func objectExists(t *testing.T, ctx context.Context, pool *pgxpool.Pool, repo *postgres.ProblemDraftsRepo, id uuid.UUID) bool {
 	t.Helper()
-	objects, err := repo.ListUnreferencedObjects(ctx, 0)
+	objects, err := repo.ListUnreferencedObjects(ctx, 0, uuid.Nil())
 	require.NoError(t, err)
 	for _, obj := range objects {
 		_, err := repo.DeleteUnreferencedObject(ctx, obj.ID, 0)

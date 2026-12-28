@@ -20,7 +20,7 @@ type GCRepository interface {
 	RecoverBuilds(context.Context) error
 	PrunePackages(context.Context, time.Duration) error
 	PruneBuilds(context.Context, time.Duration) error
-	ListUnreferencedObjects(context.Context, time.Duration) ([]model.StoredObject, error)
+	ListUnreferencedObjects(context.Context, time.Duration, uuid.UUID) ([]model.StoredObject, error)
 	DeleteUnreferencedObject(context.Context, uuid.UUID, time.Duration) (bool, error)
 	ExistingObjectKeys(context.Context, []string) (map[string]bool, error)
 	ActiveBuildAttempt(context.Context, uuid.UUID, uuid.UUID) (bool, error)
@@ -90,41 +90,61 @@ func (g *GC) Collect(ctx context.Context) error {
 	if err := g.Repo.PruneBuilds(ctx, g.BuildRetention); err != nil {
 		return err
 	}
-	objects, err := g.Repo.ListUnreferencedObjects(ctx, g.ObjectRetention)
-	if err != nil {
-		return err
-	}
-	var deleteErrs []error
+	var errs []error
 	deleted := 0
-	for _, obj := range objects {
-		// Delete S3 bytes first; if storage fails or the process crashes, the DB row remains for the next tick.
-		if err := g.Store.DeleteFile(ctx, g.Bucket, obj.Key); err != nil {
-			g.log().WarnContext(ctx, "failed to delete unreferenced object from storage", "id", obj.ID, "key", obj.Key, "error", err)
-			deleteErrs = append(deleteErrs, err)
-			continue
-		}
-		removed, err := g.Repo.DeleteUnreferencedObject(ctx, obj.ID, g.ObjectRetention)
+	failed := 0
+	const (
+		batchLimit = 100
+		maxBatches = 10
+	)
+	afterID := uuid.Nil()
+	for range maxBatches {
+		objects, err := g.Repo.ListUnreferencedObjects(ctx, g.ObjectRetention, afterID)
 		if err != nil {
-			g.log().WarnContext(ctx, "failed to delete unreferenced object row", "id", obj.ID, "key", obj.Key, "error", err)
-			deleteErrs = append(deleteErrs, err)
-			continue
+			errs = append(errs, err)
+			break
 		}
-		if removed {
+		for _, obj := range objects {
+			// Delete S3 bytes first; if storage fails or the process crashes, the DB row remains for the next tick.
+			if err := g.Store.DeleteFile(ctx, g.Bucket, obj.Key); err != nil {
+				g.log().WarnContext(ctx, "failed to delete unreferenced object from storage", "id", obj.ID, "key", obj.Key, "error", err)
+				errs = append(errs, err)
+				failed++
+				continue
+			}
+			removed, err := g.Repo.DeleteUnreferencedObject(ctx, obj.ID, g.ObjectRetention)
+			if err != nil {
+				g.log().WarnContext(ctx, "failed to delete unreferenced object row", "id", obj.ID, "key", obj.Key, "error", err)
+				errs = append(errs, err)
+				failed++
+				continue
+			}
+			if !removed {
+				g.log().WarnContext(ctx, "deleted storage object whose database row was already removed or re-referenced", "id", obj.ID, "key", obj.Key)
+				continue
+			}
 			deleted++
 		}
+		if len(objects) < batchLimit {
+			break
+		}
+		afterID = objects[len(objects)-1].ID
 	}
 	if deleted > 0 {
-		g.log().InfoContext(ctx, "deleted unreferenced problem objects", "deleted", deleted, "failed", len(deleteErrs))
+		g.log().InfoContext(ctx, "deleted unreferenced problem objects", "deleted", deleted, "failed", failed)
 	}
-	if err := errors.Join(deleteErrs...); err != nil {
-		return err
+	if err := g.cleanDirectories(ctx); err != nil {
+		errs = append(errs, err)
 	}
-	return g.cleanDirectories(ctx)
+	return errors.Join(errs...)
 }
 
 // SweepOrphans scans S3 for unregistered bytes past ObjectRetention.
 // It is intended for explicit operator invocation (dry-run by default) rather than background loops.
 func (g *GC) SweepOrphans(ctx context.Context, dryRun bool) (SweepReport, error) {
+	if g.ObjectRetention <= 0 {
+		return SweepReport{}, fmt.Errorf("object retention must be positive")
+	}
 	// Freeze the cutoff before lookups; keys aging during the sweep may still gain a row.
 	cutoff := time.Now().Add(-g.ObjectRetention)
 	listed, err := g.Store.ListObjects(ctx, g.Bucket, "objects/")

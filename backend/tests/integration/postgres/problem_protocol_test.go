@@ -283,7 +283,7 @@ func TestObjectDeletionRacingWithEdits(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			objects, err := repo.ListUnreferencedObjects(ctx, 0)
+			objects, err := repo.ListUnreferencedObjects(ctx, 0, uuid.Nil())
 			if err != nil {
 				gcErr = err
 				return

@@ -22,8 +22,11 @@ func (r *ProblemDraftsRepo) RegisterObject(ctx context.Context, o model.StoredOb
 }
 
 // ListUnreferencedObjects returns objects past the grace period with no remaining references.
-func (r *ProblemDraftsRepo) ListUnreferencedObjects(ctx context.Context, grace time.Duration) ([]model.StoredObject, error) {
-	rows, err := sqlc.New(r.pool).ListUnreferencedObjects(ctx, grace.Milliseconds())
+func (r *ProblemDraftsRepo) ListUnreferencedObjects(ctx context.Context, grace time.Duration, afterID uuid.UUID) ([]model.StoredObject, error) {
+	rows, err := sqlc.New(r.pool).ListUnreferencedObjects(ctx, sqlc.ListUnreferencedObjectsParams{
+		AfterID: afterID,
+		GraceMs: grace.Milliseconds(),
+	})
 	if err != nil {
 		return nil, dbError("list unreferenced objects", err)
 	}

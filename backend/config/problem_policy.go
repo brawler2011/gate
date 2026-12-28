@@ -55,8 +55,10 @@ func (p ProblemPolicy) validate(v *validator) {
 	v.check(p.Duration > p.Lease, "problems.duration", "must exceed problems.lease")
 	v.check(p.UploadTTL > 0, "problems.upload_ttl", "must be positive")
 	v.check(p.GCInterval > 0, "problems.gc_interval", "must be positive")
-	// Object retention must outlast uploads that can still commit after their bytes are stored.
-	v.check(p.ObjectRetention > p.UploadTTL && p.ObjectRetention > p.Duration, "problems.object_retention", "must exceed problems.upload_ttl and problems.duration")
+	// Object retention must outlast uploads, builds, and booklet typesetting that can still commit after registration.
+	bookletLease := p.Limits.Typeset.Wall + time.Minute
+	v.check(p.ObjectRetention > p.UploadTTL && p.ObjectRetention > p.Duration && p.ObjectRetention > bookletLease,
+		"problems.object_retention", "must exceed problems.upload_ttl, problems.duration and booklet lease (typeset.wall + 1m)")
 	v.check(p.BuildRetention > 0, "problems.build_retention", "must be positive")
 	v.check(p.PackageRetention > 0, "problems.package_retention", "must be positive")
 	v.check(p.RequestBytes >= p.Draft.TextBytes, "problems.request_bytes", "must be at least problems.draft.text_bytes")

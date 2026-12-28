@@ -577,6 +577,9 @@ func runSweepOrphans(configFile, envFile string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	if level, err := logging.ParseLevel(cfg.LogLevel); err == nil {
+		logLevel.Set(level)
+	}
 	logger := logging.Component("problem_gc")
 	pool, err := pkg.NewPostgresDB(cfg.Secrets.PostgresDSN)
 	if err != nil {
@@ -601,13 +604,8 @@ func runSweepOrphans(configFile, envFile string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	logger.Info("orphan sweep finished",
-		"dry_run", report.DryRun,
-		"scanned", report.Scanned,
-		"candidates", report.Candidates,
-		"orphans", len(report.Orphans),
-		"deleted", report.Deleted,
-	)
+	_, _ = fmt.Fprintf(os.Stdout, "orphan sweep finished: dry_run=%t scanned=%d candidates=%d orphans=%d deleted=%d\n",
+		report.DryRun, report.Scanned, report.Candidates, len(report.Orphans), report.Deleted)
 	return nil
 }
 

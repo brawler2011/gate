@@ -86,7 +86,7 @@ func (s *IntegrationTestSuite) TestContestBookletIsBuiltAheadAndNeverServedStale
 
 	// Object GC keeps the stored booklet.
 	for {
-		objects, err := s.problemDrafts.ListUnreferencedObjects(s.ctx, 0)
+		objects, err := s.problemDrafts.ListUnreferencedObjects(s.ctx, 0, uuid.Nil())
 		s.Require().NoError(err)
 		if len(objects) == 0 {
 			break

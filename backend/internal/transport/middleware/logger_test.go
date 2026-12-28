@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/stretchr/testify/require"
 )
 
@@ -85,9 +86,10 @@ func TestRequestLoggerQuietRoutesAndActor(t *testing.T) {
 		require.Equal(t, string(pkg.CodeRateLimited), entry["error_code"])
 	})
 
-	t.Run("authenticated request logs user_id and auth", func(t *testing.T) {
+	t.Run("authenticated request logs user_id and actor_type without redaction", func(t *testing.T) {
 		var buf bytes.Buffer
-		logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+		var level slog.LevelVar
+		logger := logging.New(&buf, &level)
 		uid := uuid.New()
 		h := RequestLoggerMiddleware(logger, func(*http.Request) string { return "/users/me" })(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			SetActor(r.Context(), uid, "session")
@@ -101,7 +103,7 @@ func TestRequestLoggerQuietRoutesAndActor(t *testing.T) {
 		var entry map[string]any
 		require.NoError(t, json.Unmarshal(buf.Bytes(), &entry))
 		require.Equal(t, uid.String(), entry["user_id"])
-		require.Equal(t, "session", entry["auth"])
+		require.Equal(t, "session", entry["actor_type"])
 		require.Nil(t, entry["event"])
 	})
 }

@@ -46,6 +46,12 @@ func main() {
 		return
 	}
 
+	if apply && !sweepOrphans {
+		slog.Error("-apply requires -sweep-orphans")
+		flag.Usage()
+		os.Exit(2)
+	}
+
 	mode, err := config.ParseMode(modeName)
 	if err != nil {
 		slog.Error("invalid -mode", "error", err)

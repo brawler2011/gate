@@ -146,7 +146,7 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 				if state.userID != uuid.Nil() {
 					attrs = append(attrs, slog.String("user_id", state.userID.String()))
 					if state.authKind != "" {
-						attrs = append(attrs, slog.String("auth", state.authKind))
+						attrs = append(attrs, slog.String("actor_type", state.authKind))
 					}
 				}
 				recovered := recover()

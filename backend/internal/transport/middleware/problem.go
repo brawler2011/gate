@@ -183,6 +183,7 @@ func ResponseErrorHandler(logger *slog.Logger) func(ctx context.Context, w http.
 		if ctx == nil {
 			ctx = r.Context()
 		}
+		SetRoute(ctx, r.Pattern)
 		state, _ := ctx.Value(requestLogKey{}).(*requestLog)
 		res := NewProblem(ctx, err)
 		if state == nil {
