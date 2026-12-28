@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {afterEach, expect, it, spyOn} from "bun:test";
 import React from "react";
 

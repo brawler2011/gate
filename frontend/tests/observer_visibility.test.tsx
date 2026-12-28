@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {afterAll, beforeAll, describe, expect, it, spyOn} from "bun:test";
 
 import {SubmissionDetailsContent} from "@/components/submissions/SubmissionDetailsContent";

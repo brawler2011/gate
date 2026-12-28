@@ -36,7 +36,12 @@ Use this when authoring or editing problems purely locally:
    gate problem init <dir>
    ```
 2. Edit `problem.yaml`, statements (`statements/<lang>/`), solutions (`solutions/`), validators (`validators/`), generators (`generators/`), checkers (`checkers/`), and tests (`tests/`).
+   - Start `problem.yaml` with the real schema comment (never invent placeholder domains like `gate.dev`):
+     ```yaml
+     # yaml-language-server: $schema=https://raw.githubusercontent.com/brawler2011/gate/main/docs/gfmt/problem.schema.json
+     ```
    - Keep `format_version: "1.0"` (quoted string) as the first key in `problem.yaml`.
+   - In `statements/<lang>/statement.md`, separate paragraphs with blank lines and **do not** repeat time/memory limits (or input/output filenames) in the statement or notes—Gate renders them automatically from `problem.yaml`.
    - For custom C++ jury code with `"testlib.h"`, list `testlib.h` under `system_library` (or let Gate auto-detect it).
 3. Validate locally after edits:
    ```sh
