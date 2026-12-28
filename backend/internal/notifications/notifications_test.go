@@ -2,11 +2,6 @@ package notifications
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
-	"strings"
 	"testing"
 	"uuid"
 
@@ -23,21 +18,17 @@ func (r recipient) GetUserById(context.Context, uuid.UUID) (accessmodel.User, er
 }
 
 type mailCapture struct {
-	To                  []string
-	Subject, Text, HTML string
+	To, Subject, Text, HTML string
 }
 
-func (m *mailCapture) RoundTrip(req *http.Request) (*http.Response, error) {
-	defer req.Body.Close()
-	if err := json.NewDecoder(req.Body).Decode(m); err != nil {
-		return nil, fmt.Errorf("decode email: %w", err)
-	}
-	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(""))}, nil
+func (m *mailCapture) Send(_ context.Context, to, subject, text, html string) error {
+	m.To, m.Subject, m.Text, m.HTML = to, subject, text, html
+	return nil
 }
 
 func TestContestInvitationEmail(t *testing.T) {
 	var msg mailCapture
-	service := &email.ResendEmailService{AppBaseURL: "https://gate.test", Client: &http.Client{Transport: &msg}}
+	service := &email.Mailer{AppBaseURL: "https://gate.test", Sender: &msg}
 	address := "user@example.org"
 	user := accessmodel.User{Id: uuid.New(), Username: "Alex", Email: &address}
 	uc := NewNotificationsUseCase(nil, recipient{user}, service)
@@ -47,7 +38,7 @@ func TestContestInvitationEmail(t *testing.T) {
 		Body:  "Пользователь @host пригласил вас участвовать в контесте <Cup>",
 	}
 	uc.SendEmail(t.Context(), n)
-	require.Equal(t, []string{address}, msg.To)
+	require.Equal(t, address, msg.To)
 	require.Contains(t, msg.Subject, n.Title)
 	require.Contains(t, msg.Text, n.Body)
 	require.Contains(t, msg.HTML, "&lt;Cup&gt;")

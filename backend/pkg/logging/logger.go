@@ -65,7 +65,10 @@ func (h *requestIDHandler) Handle(ctx context.Context, r slog.Record) error {
 			r.AddAttrs(slog.String(requestIDKey, id))
 		}
 	}
-	return h.next.Handle(ctx, r)
+	if err := h.next.Handle(ctx, r); err != nil {
+		return fmt.Errorf("handle log record: %w", err)
+	}
+	return nil
 }
 
 func (h *requestIDHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
