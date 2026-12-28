@@ -8,7 +8,7 @@ import {env} from '@/lib/env';
 import {connectSubmissions, type SubmissionsConnectionStatus} from '@/lib/submissionsConnection';
 import {applySubmissionEvent, isSubmissionProgress} from '@/lib/submissionsUpdates';
 
-import type SubmissionsMessage from '@/contracts/observer/v1/SubmissionsMessage';
+import type {SubmissionsMessage} from '@/contracts/observer/v1/schema';
 import type {SubmissionsSelection} from '@/lib/submissions';
 import type {LiveSubmissions, SubmissionProgressEvent} from '@/lib/submissionsUpdates';
 import type {ReactNode} from 'react';

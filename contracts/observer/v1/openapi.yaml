@@ -1,120 +1,122 @@
-asyncapi: 3.0.0
+openapi: 3.0.3
 info:
-  description: >-
-    Submission and contest events over WebSocket. The server admits subscriptions
-    to contest/<id>/public, contest/<id>/participants, contest/<id>/managers and
-    contest/<id>/own/<user_id> topics using access policies; query filters only
-    narrow those audiences. Public topics admit guests when the configured action
-    scope allows it. Source, verdict and scoreboard projections are shared per
-    audience before publication. Public and participant standings are masked
-    during freeze; managers receive live standings and own topics retain
-    authorized own verdicts. Revision, session or account invalidation clears the
-    queued projection and closes the connection. Events are not replayed: a
-    client reads the REST snapshot after connecting and again after every
-    reconnect, and the server closes connections whenever it may have missed
-    events. Failed validation closes the subscription.
   title: ObserverService API
   version: 0.0.1
-channels:
-  submissions:
-    address: /ws/submissions
-    messages:
-      event:
-        payload:
-          $ref: "#/components/schemas/SubmissionsMessage"
-    bindings:
-      ws:
-        method: GET
-        query:
-          type: object
-          properties:
-            contestId:
-              type: string
-              format: uuid
-            userId:
-              type: string
-              format: uuid
-            problemId:
-              type: string
-              format: uuid
-            language:
-              type: string
-        bindingVersion: 0.1.0
-    servers:
-      - $ref: "#/servers/observer"
-    description: >-
-      Submission lifecycle events filtered by contest, user, problem, or language.
-      Hidden results use submissions.created_hidden and submissions.completed_hidden
-      with metadata only. They never emit progress events.
-      Each subscriber has one queue of at most 1000 events. Queue overflow disconnects the subscriber by closing the
-      transport; delivery of a close frame is not guaranteed. Every outgoing event,
-      including scoreboard messages, has a 10-second write timeout.
-      Incoming WebSocket messages are limited to 1024 bytes (1 KiB), including
-      fragmented messages; exceeding the limit closes the connection.
-  contests:
-    address: /ws/contests
-    messages:
-      event:
-        payload:
-          $ref: "#/components/schemas/ContestMessage"
-    bindings:
-      ws:
-        method: GET
-        query:
-          type: object
-          properties:
-            contestId:
-              type: string
-              format: uuid
-          required:
-            - contestId
-        bindingVersion: 0.1.0
-    servers:
-      - $ref: "#/servers/observer"
-    description: >-
-      Announcements and clarifications for the required contestId.
-      Each subscriber has one queue of at most 1000 events. Queue overflow disconnects the subscriber by closing the
-      transport; delivery of a close frame is not guaranteed. Every outgoing event,
-      including scoreboard messages, has a 10-second write timeout.
-      Incoming WebSocket messages are limited to 1024 bytes (1 KiB), including
-      fragmented messages; exceeding the limit closes the connection.
-  imports:
-    address: /ws/imports
-    messages:
-      event:
-        payload:
-          $ref: "#/components/schemas/ProblemImportUpdatedMessage"
-    bindings:
-      ws:
-        method: GET
-        query:
-          type: object
-          properties:
-            importId:
-              type: string
-              format: uuid
-          required:
-            - importId
-        bindingVersion: 0.1.0
-    servers:
-      - $ref: "#/servers/observer"
-    description: >-
-      Changes of the required importId, admitted only to the user who started it.
-      An event names the import; the client reads its state from GET /problem-imports/{id}.
-operations:
-  sendSubmissions:
-    action: send
-    channel:
-      $ref: "#/channels/submissions"
-  sendContests:
-    action: send
-    channel:
-      $ref: "#/channels/contests"
-  sendImports:
-    action: send
-    channel:
-      $ref: "#/channels/imports"
+  description: >-
+    Submission, contest, and problem-import events streamed over WebSocket.
+    Public topics admit guests when the configured action scope allows it.
+    Events are not replayed: clients fetch the REST snapshot after connecting
+    and again after every reconnect, and the server closes connections whenever
+    it may have missed events.
+servers:
+  - url: /ws
+    description: Observer WebSocket base path
+tags:
+  - name: observer
+    description: WebSocket event streams.
+paths:
+  /submissions:
+    get:
+      operationId: streamSubmissions
+      summary: Stream submission lifecycle and scoreboard invalidation events
+      description: >-
+        Submission lifecycle events filtered by contest, user, problem, or language.
+        Hidden results emit submissions.created_hidden and submissions.completed_hidden
+        with metadata only and never emit progress events.
+      tags:
+        - observer
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - name: contestId
+          in: query
+          description: Filter events to a contest.
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: query
+          description: Filter events to a user.
+          schema:
+            type: string
+            format: uuid
+        - name: problemId
+          in: query
+          description: Filter events to a problem.
+          schema:
+            type: string
+            format: uuid
+        - name: language
+          in: query
+          description: Filter events to a language.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Streamed submission event envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionsMessage"
+  /contests:
+    get:
+      operationId: streamContests
+      summary: Stream contest announcement and clarification events
+      description: Announcements and clarifications for the required contestId.
+      tags:
+        - observer
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - name: contestId
+          in: query
+          required: true
+          description: Contest to subscribe to.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Streamed contest event envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContestMessage"
+  /imports:
+    get:
+      operationId: streamImports
+      summary: Stream problem import update notifications
+      description: >-
+        Changes of the required importId, admitted only to the user who started it.
+        An event names the import; the client reads its state from GET /problem-imports/{id}.
+      tags:
+        - observer
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - name: importId
+          in: query
+          required: true
+          description: Problem import to subscribe to.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Streamed problem import event envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemImportUpdatedMessage"
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session_id
   schemas:
     SubmissionEventMeta:
       type: object
@@ -167,7 +169,18 @@ components:
         - $ref: "#/components/schemas/SubmissionCompletedMessage"
         - $ref: "#/components/schemas/SubmissionCompletedHiddenMessage"
         - $ref: "#/components/schemas/ScoreboardUpdatedMessage"
-      discriminator: event_type
+      discriminator:
+        propertyName: event_type
+        mapping:
+          submissions.created: "#/components/schemas/SubmissionCreatedMessage"
+          submissions.created_hidden: "#/components/schemas/SubmissionCreatedHiddenMessage"
+          submissions.queued: "#/components/schemas/SubmissionQueuedMessage"
+          submissions.compiling_started: "#/components/schemas/SubmissionCompilingStartedMessage"
+          submissions.testing_started: "#/components/schemas/SubmissionTestingStartedMessage"
+          submissions.test_started: "#/components/schemas/SubmissionTestStartedMessage"
+          submissions.completed: "#/components/schemas/SubmissionCompletedMessage"
+          submissions.completed_hidden: "#/components/schemas/SubmissionCompletedHiddenMessage"
+          scoreboard.updated: "#/components/schemas/ScoreboardUpdatedMessage"
     MessageSubmissionHidden:
       type: object
       additionalProperties: false
@@ -181,7 +194,6 @@ components:
           format: uuid
         result_hidden:
           type: boolean
-          const: true
         revision:
           description: Revision local to this submission.
           type: integer
@@ -265,10 +277,9 @@ components:
               type: integer
               format: int32
             failed_test:
-              type:
-                - integer
-                - "null"
+              type: integer
               format: int32
+              nullable: true
     ProblemImportUpdatedMessage:
       type: object
       additionalProperties: false
@@ -277,29 +288,36 @@ components:
         - payload
       properties:
         event_type:
-          title: ProblemImportUpdatedMessageEventType
           type: string
-          const: problem_import.updated
+          enum:
+            - problem_import.updated
         payload:
           $ref: "#/components/schemas/MessageProblemImportUpdated"
     MessageProblemImportUpdated:
       type: object
+      additionalProperties: false
       required:
         - id
       properties:
         id:
           type: string
           format: uuid
-      additionalProperties: false
     ContestMessage:
       oneOf:
         - $ref: "#/components/schemas/ContestAnnouncementCreatedMessage"
         - $ref: "#/components/schemas/ContestAnnouncementDeletedMessage"
         - $ref: "#/components/schemas/ContestClarificationCreatedMessage"
         - $ref: "#/components/schemas/ContestClarificationAnsweredMessage"
-      discriminator: event_type
+      discriminator:
+        propertyName: event_type
+        mapping:
+          contest.announcement_created: "#/components/schemas/ContestAnnouncementCreatedMessage"
+          contest.announcement_deleted: "#/components/schemas/ContestAnnouncementDeletedMessage"
+          contest.clarification_created: "#/components/schemas/ContestClarificationCreatedMessage"
+          contest.clarification_answered: "#/components/schemas/ContestClarificationAnsweredMessage"
     MessageContestAnnouncementCreated:
       type: object
+      additionalProperties: false
       required:
         - id
         - contest_id
@@ -333,9 +351,9 @@ components:
         created_at:
           type: string
           format: date-time
-      additionalProperties: false
     MessageContestAnnouncementDeleted:
       type: object
+      additionalProperties: false
       required:
         - id
         - contest_id
@@ -346,9 +364,9 @@ components:
         contest_id:
           type: string
           format: uuid
-      additionalProperties: false
     MessageContestClarificationCreated:
       type: object
+      additionalProperties: false
       required:
         - id
         - contest_id
@@ -380,9 +398,9 @@ components:
         created_at:
           type: string
           format: date-time
-      additionalProperties: false
     MessageContestClarificationAnswered:
       type: object
+      additionalProperties: false
       required:
         - id
         - contest_id
@@ -422,7 +440,6 @@ components:
         answered_at:
           type: string
           format: date-time
-      additionalProperties: false
     SubmissionCreatedMessage:
       type: object
       additionalProperties: false
@@ -431,9 +448,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionCreatedMessageEventType
           type: string
-          const: submissions.created
+          enum:
+            - submissions.created
         payload:
           $ref: "#/components/schemas/MessageSubmissionCreated"
     SubmissionCreatedHiddenMessage:
@@ -444,9 +461,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionCreatedHiddenMessageEventType
           type: string
-          const: submissions.created_hidden
+          enum:
+            - submissions.created_hidden
         payload:
           $ref: "#/components/schemas/MessageSubmissionHidden"
     SubmissionQueuedMessage:
@@ -457,9 +474,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionQueuedMessageEventType
           type: string
-          const: submissions.queued
+          enum:
+            - submissions.queued
         payload:
           $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionCompilingStartedMessage:
@@ -470,9 +487,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionCompilingStartedMessageEventType
           type: string
-          const: submissions.compiling_started
+          enum:
+            - submissions.compiling_started
         payload:
           $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionTestingStartedMessage:
@@ -483,9 +500,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionTestingStartedMessageEventType
           type: string
-          const: submissions.testing_started
+          enum:
+            - submissions.testing_started
         payload:
           $ref: "#/components/schemas/SubmissionEventMeta"
     SubmissionTestStartedMessage:
@@ -496,9 +513,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionTestStartedMessageEventType
           type: string
-          const: submissions.test_started
+          enum:
+            - submissions.test_started
         payload:
           $ref: "#/components/schemas/MessageSubmissionTestStarted"
     SubmissionCompletedMessage:
@@ -509,9 +526,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionCompletedMessageEventType
           type: string
-          const: submissions.completed
+          enum:
+            - submissions.completed
         payload:
           $ref: "#/components/schemas/MessageSubmissionCompleted"
     SubmissionCompletedHiddenMessage:
@@ -522,9 +539,9 @@ components:
         - payload
       properties:
         event_type:
-          title: SubmissionCompletedHiddenMessageEventType
           type: string
-          const: submissions.completed_hidden
+          enum:
+            - submissions.completed_hidden
         payload:
           $ref: "#/components/schemas/MessageSubmissionHidden"
     ContestAnnouncementCreatedMessage:
@@ -535,9 +552,9 @@ components:
         - payload
       properties:
         event_type:
-          title: ContestAnnouncementCreatedMessageEventType
           type: string
-          const: contest.announcement_created
+          enum:
+            - contest.announcement_created
         payload:
           $ref: "#/components/schemas/MessageContestAnnouncementCreated"
     ContestAnnouncementDeletedMessage:
@@ -548,9 +565,9 @@ components:
         - payload
       properties:
         event_type:
-          title: ContestAnnouncementDeletedMessageEventType
           type: string
-          const: contest.announcement_deleted
+          enum:
+            - contest.announcement_deleted
         payload:
           $ref: "#/components/schemas/MessageContestAnnouncementDeleted"
     ContestClarificationCreatedMessage:
@@ -561,9 +578,9 @@ components:
         - payload
       properties:
         event_type:
-          title: ContestClarificationCreatedMessageEventType
           type: string
-          const: contest.clarification_created
+          enum:
+            - contest.clarification_created
         payload:
           $ref: "#/components/schemas/MessageContestClarificationCreated"
     ContestClarificationAnsweredMessage:
@@ -574,42 +591,30 @@ components:
         - payload
       properties:
         event_type:
-          title: ContestClarificationAnsweredMessageEventType
           type: string
-          const: contest.clarification_answered
+          enum:
+            - contest.clarification_answered
         payload:
           $ref: "#/components/schemas/MessageContestClarificationAnswered"
     ScoreboardUpdatedMessage:
       type: object
       additionalProperties: false
-      required: [event_type, payload]
+      required:
+        - event_type
+        - payload
       properties:
         event_type:
-          title: ScoreboardUpdatedMessageEventType
           type: string
-          const: scoreboard.updated
+          enum:
+            - scoreboard.updated
         payload:
           $ref: "#/components/schemas/MessageScoreboardUpdated"
     MessageScoreboardUpdated:
       type: object
-      required: [contest_id]
+      additionalProperties: false
+      required:
+        - contest_id
       properties:
         contest_id:
           type: string
           format: uuid
-
-  securitySchemes:
-    session:
-      type: httpApiKey
-      in: cookie
-      name: session_id
-defaultContentType: application/json
-servers:
-  observer:
-    host: "{host}"
-    protocol: wss
-    variables:
-      host:
-        description: "Gate host, including the port if needed."
-    security:
-      - $ref: "#/components/securitySchemes/session"

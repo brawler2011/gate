@@ -73,13 +73,13 @@ jobs:
             echo "backend=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if match '^(frontend/|contracts/|package\.json$|bun\.lock$|vite\.config\.ts$|tsconfig\.json$|postcss\.config\.cjs$|eslint\.config\.mjs$|stylelint\.config\.mjs$|knip\.json$|index\.html$|mise\.toml$|tools/generate-observer\.ts$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
+          if match '^(frontend/|contracts/|package\.json$|bun\.lock$|vite\.config\.ts$|tsconfig\.json$|postcss\.config\.cjs$|eslint\.config\.mjs$|stylelint\.config\.mjs$|knip\.json$|index\.html$|mise\.toml$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
             echo "frontend=true" >> "$GITHUB_OUTPUT"
           else
             echo "frontend=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if match '^(contracts/|vacuum\.yaml$|ogen\.yaml$|tools/generate-observer\.ts$|package\.json$|bun\.lock$|mise\.toml$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
+          if match '^(contracts/|vacuum\.yaml$|ogen\.yaml$|package\.json$|bun\.lock$|mise\.toml$|\.github/workflows/ci\.yml$|\.github/actions/)'; then
             echo "contracts=true" >> "$GITHUB_OUTPUT"
           else
             echo "contracts=false" >> "$GITHUB_OUTPUT"
@@ -123,7 +123,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Validate OpenAPI and AsyncAPI contracts
+      - name: Validate OpenAPI contracts
         run: task contracts:lint
 
   backend-lint:

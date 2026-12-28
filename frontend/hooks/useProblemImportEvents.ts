@@ -2,7 +2,7 @@ import {useEffect, useRef} from "react";
 
 import {env} from "@/lib/env";
 
-import type ProblemImportUpdatedMessage from "@/contracts/observer/v1/ProblemImportUpdatedMessage";
+import type {ProblemImportUpdatedMessage} from "@/contracts/observer/v1/schema";
 
 // onChange runs after each (re)connect and on every change of the import, so the caller refetches it.
 export const useProblemImportEvents = (importId: string, enabled: boolean, onChange: () => void): void => {

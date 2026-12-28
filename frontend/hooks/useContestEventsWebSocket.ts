@@ -3,7 +3,7 @@ import {useEffect, useRef} from "react";
 
 import {env} from "@/lib/env";
 
-import type ContestMessage from "@/contracts/observer/v1/ContestMessage";
+import type {ContestMessage} from "@/contracts/observer/v1/schema";
 
 export interface UseContestEventsWebSocketProps {
   contestId?: string;

@@ -16,7 +16,7 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 
 - `backend/` — Go API, workers, SQL migrations (`backend/migrations/`), and tests.
 - `frontend/` — React + TypeScript SPA.
-- `contracts/` — OpenAPI and AsyncAPI specs; source of truth for generated API code.
+- `contracts/` — OpenAPI specs; source of truth for generated API code.
 - `judge/` and `typeset/` — sandbox runtime configs and language definitions.
 - `deploy/` — local `.env` templates and production deployment setup.
 

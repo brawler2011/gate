@@ -1,6 +1,6 @@
 import type {SubmissionsSelection, SubmissionWithProgress} from './submissions';
 import type {ListSubmissionsResponseModel} from '@/contracts/core/v1/schema';
-import type SubmissionsMessage from '@/contracts/observer/v1/SubmissionsMessage';
+import type {SubmissionsMessage} from '@/contracts/observer/v1/schema';
 
 const progressTypes = ['submissions.queued', 'submissions.compiling_started',
   'submissions.testing_started', 'submissions.test_started'] as const;

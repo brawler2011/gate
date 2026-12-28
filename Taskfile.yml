@@ -158,7 +158,7 @@ tasks:
       - task: sqlc:gen
 
   contracts:lint:
-    desc: Validate OpenAPI and AsyncAPI contracts
+    desc: Validate OpenAPI contracts
     cmds:
       - >-
         vacuum lint contracts/core/v1/openapi.yaml
@@ -166,22 +166,26 @@ tasks:
         --ignore-array-circle-ref
         --no-style --no-banner --no-update-check
         --details --errors --all-results --fail-severity error
-      - bun run tools/generate-observer.ts --validate
+      - >-
+        vacuum lint contracts/observer/v1/openapi.yaml
+        --ruleset vacuum.yaml
+        --ignore-array-circle-ref
+        --no-style --no-banner --no-update-check
+        --details --errors --all-results --fail-severity error
 
   contracts:gen:
-    desc: Generate Go and TypeScript contracts from OpenAPI and AsyncAPI
+    desc: Generate Go and TypeScript contracts from OpenAPI specs
     sources:
       - mise.toml
       - ogen.yaml
       - contracts/**/*.yaml
-      - tools/generate-observer.ts
       - package.json
       - bun.lock
     generates:
       - backend/contracts/core/v1/*.go
       - backend/contracts/observer/v1/*.go
       - frontend/contracts/core/v1/schema.ts
-      - frontend/contracts/observer/v1/*.ts
+      - frontend/contracts/observer/v1/schema.ts
     cmds:
       - mkdir -p backend/contracts/core/v1 backend/contracts/observer/v1
       - >-
@@ -190,6 +194,12 @@ tasks:
         --package corev1
         --target backend/contracts/core/v1
         --clean contracts/core/v1/openapi.yaml
+      - >-
+        ogen
+        --config contracts/observer/v1/ogen.yaml
+        --package observerv1
+        --target backend/contracts/observer/v1
+        --clean contracts/observer/v1/openapi.yaml
       - bun run contracts:gen
 
   sqlc:gen:

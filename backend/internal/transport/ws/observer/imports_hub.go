@@ -2,8 +2,6 @@ package observer
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"sync"
 	"uuid"
@@ -37,9 +35,12 @@ func NewImportsHub() *ImportsHub {
 }
 
 func (h *ImportsHub) publish(id uuid.UUID) error {
-	payload, err := json.Marshal(observerv1.ProblemImportUpdatedMessage{EventType: problemsmodel.ProblemImportUpdated, Payload: &observerv1.MessageProblemImportUpdated{Id: id}})
+	payload, err := marshalEvent(&observerv1.ProblemImportUpdatedMessage{
+		EventType: observerv1.ProblemImportUpdatedMessageEventTypeProblemImportUpdated,
+		Payload:   observerv1.MessageProblemImportUpdated{ID: id},
+	})
 	if err != nil {
-		return fmt.Errorf("encode import event: %w", err)
+		return err
 	}
 	event := &frames{payload: payload}
 	var overflow []*subscription

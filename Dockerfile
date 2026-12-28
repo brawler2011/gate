@@ -1,14 +1,13 @@
 FROM ghcr.io/jdx/mise:2026.10.25-debian AS toolchain
 WORKDIR /workspace
 COPY mise.toml ./
-RUN mise trust && mise install go bun task sqlc go:github.com/ogen-go/ogen/cmd/ogen go:golang.org/x/tools/cmd/goimports
+RUN mise trust && mise install go bun task sqlc go:github.com/ogen-go/ogen/cmd/ogen
 
 FROM toolchain AS codegen
 COPY package.json bun.lock ./
 RUN mise exec go bun -- bun install --frozen-lockfile
 COPY Taskfile.yml ogen.yaml sqlc.yaml go.mod go.sum ./
 COPY contracts/ ./contracts/
-COPY tools/generate-observer.ts ./tools/
 COPY backend/migrations/ ./backend/migrations/
 COPY backend/internal/postgres/*.sql ./backend/internal/postgres/
 RUN mise exec task -- task gen

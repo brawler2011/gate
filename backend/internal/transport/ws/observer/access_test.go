@@ -260,7 +260,7 @@ func TestFrozenSubmissionFrames(t *testing.T) {
 		kinds = append(kinds, eventType)
 		require.Equal(t, map[string]any{
 			"id": created.Id.String(), "revision": float64(meta.Revision), "result_hidden": true,
-			"created_at": meta.CreatedAt.Format(time.RFC3339Nano), "updated_at": meta.UpdatedAt.Format(time.RFC3339Nano),
+			"created_at": meta.CreatedAt.Format(time.RFC3339), "updated_at": meta.UpdatedAt.Format(time.RFC3339),
 			"contest_id": meta.ContestId.String(), "user_id": other.String(),
 			"problem_id": meta.ProblemId.String(), "language": meta.Language,
 		}, payload)
