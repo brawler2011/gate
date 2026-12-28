@@ -4,7 +4,7 @@ import {IconAlertCircle, IconPlus} from '@tabler/icons-react';
 import {useState} from 'react';
 import {useNavigate} from "react-router-dom";
 
-import {api} from '@/lib/api';
+import {http} from '@/lib/api';
 import {fieldText, problemMessage} from '@/lib/problemText';
 
 import type {FieldProblem} from '@/contracts/core/v1/schema';
@@ -96,7 +96,7 @@ export const CreateOrgButton = (): ReactNode => {
     }
 
     setLoading(true);
-    const {data: response, error} = await api.POST("/organizations", {
+    const {data: response, error} = await http.POST("/organizations", {
       params: {
         query: {
           name: trimmedName,

@@ -8,7 +8,7 @@ import {useRevalidator, useNavigate} from "react-router-dom";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {PaginationModel as PaginationType, UserModel, UpdateUserRequestModel} from "@/contracts/core/v1/schema";
@@ -35,7 +35,7 @@ export const UsersTable = ({users, pagination, page, search, role, onRefresh}: P
   const handleRoleChange = async (user: UserModel, newRole: string) => {
     setUpdatingId(user.id);
     try {
-      const {error: err} = await api.PATCH("/users/{username}", {
+      const {error: err} = await http.PATCH("/users/{username}", {
         params: {path: {username: user.username}},
         body: {
           role: newRole as UpdateUserRequestModel["role"],

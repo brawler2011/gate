@@ -3,7 +3,7 @@ import {useState} from "react";
 import {useNavigate} from "react-router-dom";
 
 import {useSession} from "@/contexts/SessionContext";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 
 import type {ButtonProps} from "@mantine/core";
 import type {ReactNode} from "react";
@@ -18,7 +18,7 @@ const LogoutLink = (props: LogoutLinkProps): ReactNode => {
   const handleLogout = async () => {
     setLoading(true);
     try {
-      await api.POST("/auth/logout");
+      await http.POST("/auth/logout");
       setUser(null);
       navigate("/auth/login");
     } catch {

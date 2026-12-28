@@ -9,6 +9,7 @@ import {api} from '@/lib/api';
 import {env} from '@/lib/env';
 import {SUBMISSIONS_PATH, submissionsParams} from '@/lib/submissions';
 
+import {requestUrl} from './test-utils';
 import {act, cleanup, render, renderHook} from './test-utils';
 import {flushMicrotasks, TestWebSocket} from './websocket-test-utils';
 
@@ -83,7 +84,7 @@ describe('Query-owned submission lists', () => {
     renderHook(useSubmissions, {initialProps: {...selection(), userId: 'user', problemId: 'problem',
       state: 200, language: 'cpp17', page: 3, sortOrder: 'asc'}, wrapper: Wrapper});
     const socket = await open();
-    const request = new URL(String(fetch.mock.calls.at(-1)![0]), 'http://localhost');
+    const request = new URL(requestUrl(fetch.mock.calls.at(-1)![0]), 'http://localhost');
     expect(Object.fromEntries(request.searchParams)).toEqual({
       userId: 'user', problemId: 'problem', state: '200', language: 'cpp17', page: '3', pageSize: '2', sortOrder: 'asc',
     });
@@ -98,7 +99,7 @@ describe('Query-owned submission lists', () => {
     rerender({...selection(), page: 2, sortOrder: 'asc', language: 'go', state: 0});
     await act(flushMicrotasks);
     expect(result.current.submissions.map(s => s.id)).toEqual(['page-2']);
-    expect(String(fetch.mock.calls.at(-1)![0])).toContain('state=0');
+    expect(requestUrl(fetch.mock.calls.at(-1)![0])).toContain('state=0');
     expect(TestWebSocket.instances).toHaveLength(1);
     expect(socket.closeCalls).toBe(0);
   });
@@ -313,7 +314,7 @@ describe('Query-owned submission lists', () => {
     }), {wrapper: Wrapper});
     const socket = await open(); const calls = fetch.mock.calls.length;
     fetch.mockImplementation(Object.assign(async (request: RequestInfo | URL) => {
-      const filtered = new URL(String(request), 'http://localhost').searchParams.has('state');
+      const filtered = new URL(requestUrl(request), 'http://localhost').searchParams.has('state');
       return Response.json(filtered ? data() : {...data(submission('shifted')), total_count: 6,
         pagination: {page_size: 2, total_items: 6, page: 2, total_pages: 3}});
     }, {preconnect: () => {}}));

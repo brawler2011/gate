@@ -8,7 +8,7 @@ import {useLocation, useNavigate, useSearchParams, Link} from "react-router-dom"
 import classes from "@/components/shared/DataTable.module.css";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {SubmissionDetailsModal} from '@/components/submissions';
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {languageName, useLanguages} from "@/lib/languages";
 import {ShortVerdictString, StateColor, StateString, SubmissionState, TimeBeautify} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
@@ -97,7 +97,7 @@ export const AdminSubmissionsContent = ({
     queryKey: ["admin-submissions", page, stateFilter, language, contestId, problemId, userId],
     queryFn: () =>
       unwrap(
-        api.GET("/submissions", {
+        http.GET("/submissions", {
           params: {
             query: {
               page,
@@ -123,7 +123,7 @@ export const AdminSubmissionsContent = ({
     }
     setRejudgingId(submission.id);
     try {
-      const {error: err} = await api.POST("/contests/{contest_id}/rejudge", {
+      const {error: err} = await http.POST("/contests/{contest_id}/rejudge", {
         params: {path: {contest_id: submission.contest_id}},
         body: {submission_id: submission.id},
       });

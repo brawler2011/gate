@@ -3,7 +3,7 @@ import React from "react";
 
 import Page, {loader} from "@/pages/orgs/OrganizationPage";
 
-import {cleanup, renderRoute, setupDOMEnvironment, waitFor} from "./test-utils";
+import {cleanup, renderRoute, requestUrl, setupDOMEnvironment, waitFor} from "./test-utils";
 
 import type {OrganizationJoinRequestModel, OrganizationModel, UserModel} from "@/contracts/core/v1/schema";
 
@@ -41,7 +41,7 @@ describe("Organization join status through the organization page", () => {
 
   const renderPage = async ({member = false, pending = false, membersError = 403, authenticated = true} = {}) => {
     const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input), "http://localhost");
+      const url = new URL(requestUrl(input), "http://localhost");
       if (url.pathname.endsWith("/members")) {
         return member ? Response.json({
           members: (Number(url.searchParams.get("page")) === 1 ? [
@@ -90,7 +90,7 @@ describe("Organization join status through the organization page", () => {
     const {view, fetch} = await renderPage({member: true});
     expect(view.queryByText("Участник организации")).toBeNull();
     expect(view.queryByRole("button", {name: "Подать заявку на вступление"})).toBeNull();
-    expect(fetch.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(true);
+    expect(fetch.mock.calls.some(([url]) => requestUrl(url).includes("page=2"))).toBe(true);
   });
 
   it("shows unexpected membership errors instead of offering to rejoin", async () => {
@@ -102,6 +102,6 @@ describe("Organization join status through the organization page", () => {
   it("does not look up membership or offer a join action to guests", async () => {
     const {view, fetch} = await renderPage({authenticated: false});
     expect(view.queryByRole("button", {name: "Подать заявку на вступление"})).toBeNull();
-    expect(fetch.mock.calls.some(([url]) => /members/.test(String(url)))).toBe(false);
+    expect(fetch.mock.calls.some(([url]) => /members/.test(requestUrl(url)))).toBe(false);
   });
 });

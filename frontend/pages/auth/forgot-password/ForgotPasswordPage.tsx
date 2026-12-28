@@ -3,7 +3,7 @@ import {IconAlertCircle, IconMailForward} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const ForgotPasswordPage = (): ReactNode => {
@@ -18,7 +18,7 @@ const ForgotPasswordPage = (): ReactNode => {
     setLoading(true);
 
     try {
-      const {error: err} = await api.POST("/auth/forgot-password", {
+      const {error: err} = await http.POST("/auth/forgot-password", {
         body: {identifier},
       });
       if (!err) {

@@ -6,7 +6,7 @@ import {useState} from "react";
 import {RoutePagination} from '@/components/shared/Pagination';
 import {StatusMessage} from '@/components/shared/StatusMessage';
 import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {AdminContestsTable} from "./AdminContestsTable";
@@ -28,7 +28,7 @@ export const AdminContestsContent = ({page, search}: AdminContestsContentProps):
     queryKey: ["admin-contests", page, search],
     queryFn: () =>
       unwrap(
-        api.GET("/contests", {
+        http.GET("/contests", {
           params: {
             query: {page, pageSize: 10, search},
           },
@@ -40,7 +40,7 @@ export const AdminContestsContent = ({page, search}: AdminContestsContentProps):
   const pagination = data?.pagination || {page_size: 50, total_items: 0, total_pages: 0, page: page};
 
   const handleDeleteContest = async (contest: {id: string; organization_login: string; login: string}) => {
-    const {error: err} = await api.DELETE("/contests/{contest_id}", {
+    const {error: err} = await http.DELETE("/contests/{contest_id}", {
       params: {path: {contest_id: contest.id}},
     });
 

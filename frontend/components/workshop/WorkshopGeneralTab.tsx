@@ -9,7 +9,7 @@ import {useTagOptions} from "@/components/problems/BankFilters";
 import {DeleteProblemModal, useDeleteProblem} from "@/components/problems/DeleteProblemModal";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {rating, ratingHint, validRating} from "@/lib/bankSearch";
 import {problemMessage} from "@/lib/problemText";
 
@@ -294,7 +294,7 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
   const [isPending, startTransition] = useTransition();
   const {data} = useQuery({
     queryKey: ["problem", problemId],
-    queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
+    queryFn: () => unwrap(http.GET("/problems/{id}", {params: {path: {id: problemId}}})),
   });
   const storedTemplate = data?.problem.is_template ?? false;
   const storedVisibility = data?.problem.visibility ?? "private";
@@ -317,7 +317,7 @@ const CatalogSettings = ({problemId}: Props): ReactNode => {
       body.is_template = isTemplate;
     }
     startTransition(async () => {
-      const {error} = await api.PATCH("/problems/{id}", {
+      const {error} = await http.PATCH("/problems/{id}", {
         params: {path: {id: problemId}},
         body,
       });
@@ -382,7 +382,7 @@ const ProblemDangerZone = ({problemId}: Props): ReactNode => {
   const [deleteOpened, setDeleteOpened] = useState(false);
   const {data} = useQuery({
     queryKey: ["problem", problemId],
-    queryFn: () => unwrap(api.GET("/problems/{id}", {params: {path: {id: problemId}}})),
+    queryFn: () => unwrap(http.GET("/problems/{id}", {params: {path: {id: problemId}}})),
   });
   const orgSlug = slug ?? data?.problem.organization_login;
   const deleteProblem = useDeleteProblem(problemId, orgSlug);

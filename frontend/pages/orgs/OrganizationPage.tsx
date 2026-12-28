@@ -3,7 +3,7 @@ import {useLoaderData, redirect} from "react-router-dom";
 
 import {OrgContestsTab} from "@/components/orgs/OrgContestsTab";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 import {parsePage} from "@/lib/lib";
 
 import type {ReactNode} from "react";
@@ -19,15 +19,15 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
     throw redirect(`/${slug}`);
   }
 
-  const orgData = await unwrap(
-    api.GET("/organizations/{login}", {
+  const orgData = await unwrapLoader(
+    http.GET("/organizations/{login}", {
       params: {path: {login: slug}},
     }),
   );
   const org = orgData.organization;
 
   const [{data: contestsData, error: contestsErr, response: contestsResponse}, {data: me}] = await Promise.all([
-    api.GET("/contests", {
+    http.GET("/contests", {
       params: {
         query: {
           page: currentPage,
@@ -38,7 +38,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
         },
       },
     }),
-    api.GET("/users/me"),
+    http.GET("/users/me"),
   ]);
 
   const contestsError = contestsErr ? {status: contestsResponse.status} : null;
@@ -52,7 +52,7 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
   if (currentUser) {
     let memberPage = 1;
     while (true) {
-      const {data: membersData, error: membersError, response: membersResponse} = await api.GET(
+      const {data: membersData, error: membersError, response: membersResponse} = await http.GET(
         "/organizations/{login}/members",
         {params: {path: {login: org.login}, query: {page: memberPage, pageSize: 100}}},
       );

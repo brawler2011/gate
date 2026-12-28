@@ -1,6 +1,6 @@
 import {useQuery} from "@tanstack/react-query";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 
 import type {SystemChecker, SystemLibrary, SystemLibraryFile} from "@/contracts/core/v1/schema";
 
@@ -9,7 +9,7 @@ export type {SystemChecker, SystemLibraryFile};
 const useLibrary = <T,>(select: (library: SystemLibrary) => T): T | undefined =>
   useQuery({
     queryKey: ["system-library"],
-    queryFn: async () => unwrap(api.GET("/lib")),
+    queryFn: async () => unwrap(http.GET("/lib")),
     staleTime: Infinity,
     select,
   }).data;

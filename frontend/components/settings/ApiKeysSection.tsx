@@ -32,7 +32,7 @@ import {
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState, type ReactNode} from "react";
 
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ApiKeyModel, ApiKeyScope} from "@/contracts/core/v1/schema";
@@ -234,12 +234,12 @@ export const ApiKeysSection = (props: Props): ReactNode => {
     queryFn: async () => {
       if (isOrg) {
         return unwrap(
-          api.GET("/organizations/{login}/api-keys", {
+          http.GET("/organizations/{login}/api-keys", {
             params: {path: {login: props.orgLogin}},
           }),
         );
       }
-      return unwrap(api.GET("/users/me/api-keys"));
+      return unwrap(http.GET("/users/me/api-keys"));
     },
   });
 
@@ -252,13 +252,13 @@ export const ApiKeysSection = (props: Props): ReactNode => {
       };
       if (isOrg) {
         return unwrap(
-          api.POST("/organizations/{login}/api-keys", {
+          http.POST("/organizations/{login}/api-keys", {
             params: {path: {login: props.orgLogin}},
             body,
           }),
         );
       }
-      return unwrap(api.POST("/users/me/api-keys", {body}));
+      return unwrap(http.POST("/users/me/api-keys", {body}));
     },
     onSuccess: (res) => {
       void queryClient.invalidateQueries({queryKey});
@@ -282,13 +282,13 @@ export const ApiKeysSection = (props: Props): ReactNode => {
     mutationFn: async (keyId: string) => {
       if (isOrg) {
         await unwrap(
-          api.DELETE("/organizations/{login}/api-keys/{key_id}", {
+          http.DELETE("/organizations/{login}/api-keys/{key_id}", {
             params: {path: {login: props.orgLogin, key_id: keyId}},
           }),
         );
       } else {
         await unwrap(
-          api.DELETE("/users/me/api-keys/{key_id}", {
+          http.DELETE("/users/me/api-keys/{key_id}", {
             params: {path: {key_id: keyId}},
           }),
         );

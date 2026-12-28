@@ -8,7 +8,7 @@ import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 
 import {DefaultLayout} from "@/components/shared";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 
 import classes from "./styles.module.css";
@@ -18,7 +18,7 @@ import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
 
 export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
   const {id} = routeParams as {id: string};
-  const post = await unwrap(api.GET("/posts/{id}", {params: {path: {id}}}));
+  const post = await unwrapLoader(http.GET("/posts/{id}", {params: {path: {id}}}));
   return {post};
 }) satisfies LoaderFunction;
 

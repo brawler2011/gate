@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 
 const NOTIFICATIONS_UPDATED_EVENT = "gate:notifications_updated";
 
@@ -23,7 +23,7 @@ export const useUnreadNotificationsCount = (
       setUnreadCount(0);
       return;
     }
-    const {error, data} = await api.GET("/notifications/unread-count");
+    const {error, data} = await http.GET("/notifications/unread-count");
     if (!error && data) {
       setUnreadCount(data.count);
     }

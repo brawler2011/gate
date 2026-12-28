@@ -9,7 +9,7 @@ const nativeTimers = {
   clearInterval: globalThis.clearInterval,
 };
 
-GlobalRegistrator.register();
+GlobalRegistrator.register({url: 'https://gate.invalid'});
 Object.assign(globalThis, nativeTimers);
 notifyManager.setScheduler(queueMicrotask);
 

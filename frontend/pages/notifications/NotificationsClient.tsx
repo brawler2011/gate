@@ -5,7 +5,7 @@ import {useCallback, useEffect, useState, type ReactNode} from "react";
 import {Link} from "react-router-dom";
 
 import {dispatchNotificationsUpdated} from "@/hooks/useUnreadNotificationsCount";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {APP_COLORS} from "@/lib/theme/colors";
 
@@ -49,7 +49,7 @@ const getNotificationAction = ({type, data}: NotificationModel) => {
       success: type === "contest_invitation"
         ? `Вы участник контеста ${data.contest_title || ""}`
         : `Вы вступили в организацию ${data.organization_name || ""}`,
-      patch: (approve: boolean) => api.PATCH("/invitations/{id}", {
+      patch: (approve: boolean) => http.PATCH("/invitations/{id}", {
         params: {path: {id: invitation_id}},
         body: {status: approve ? "accepted" : "declined"},
       }),
@@ -63,7 +63,7 @@ const getNotificationAction = ({type, data}: NotificationModel) => {
     return {
       invitation: false,
       success: "Заявка одобрена",
-      patch: (approve: boolean) => api.PATCH("/organizations/{login}/requests/{id}", {
+      patch: (approve: boolean) => http.PATCH("/organizations/{login}/requests/{id}", {
         params: {path: {login: organization_login, id: request_id}},
         body: approve ? {status: "approved", role: "member"} : {status: "rejected"},
       }),
@@ -73,7 +73,7 @@ const getNotificationAction = ({type, data}: NotificationModel) => {
     return {
       invitation: false,
       success: "Заявка на участие одобрена",
-      patch: (approve: boolean) => api.PATCH("/contests/{contest_id}/requests/{id}", {
+      patch: (approve: boolean) => http.PATCH("/contests/{contest_id}/requests/{id}", {
         params: {path: {contest_id, id: request_id}},
         body: {status: approve ? "approved" : "rejected"},
       }),
@@ -95,7 +95,7 @@ export const NotificationsClient = (): ReactNode => {
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
-    const {data, error} = await api.GET("/notifications", {
+    const {data, error} = await http.GET("/notifications", {
       params: {
         query: {
           page,
@@ -117,7 +117,7 @@ export const NotificationsClient = (): ReactNode => {
 
   const handleMarkAsRead = async (id: string) => {
     setActionLoadingId(id);
-    const {error} = await api.POST("/notifications/{id}/read", {
+    const {error} = await http.POST("/notifications/{id}/read", {
       params: {path: {id}},
     });
     setActionLoadingId(null);
@@ -131,7 +131,7 @@ export const NotificationsClient = (): ReactNode => {
 
   const handleMarkAllAsRead = async () => {
     setMarkingAll(true);
-    const {error} = await api.POST("/notifications/read-all");
+    const {error} = await http.POST("/notifications/read-all");
     setMarkingAll(false);
     if (!error) {
       setItems((prev) => prev.map((n) => ({...n, is_read: true})));

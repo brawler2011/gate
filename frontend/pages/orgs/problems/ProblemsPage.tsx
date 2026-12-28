@@ -3,7 +3,7 @@ import {useLoaderData, redirect} from "react-router-dom";
 
 import {OrgProblemsTab} from "@/components/orgs/OrgProblemsTab";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 import {bankParams} from "@/lib/bankSearch";
 import {parsePage} from "@/lib/lib";
 
@@ -24,14 +24,14 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
     throw redirect(`/${slug}/problems`);
   }
 
-  const orgData = await unwrap(
-    api.GET("/organizations/{login}", {
+  const orgData = await unwrapLoader(
+    http.GET("/organizations/{login}", {
       params: {path: {login: slug}},
     }),
   );
 
   const applied = bankParams(searchParams);
-  const {data: problemsData, error: problemsErr, response: problemsResponse} = await api.GET("/problems", {
+  const {data: problemsData, error: problemsErr, response: problemsResponse} = await http.GET("/problems", {
     params: {
       query: {
         page: currentPage,

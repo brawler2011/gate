@@ -11,7 +11,7 @@ import {StatusMessage} from '@/components/shared/StatusMessage';
 import {useEntityCollection} from "@/hooks/useEntityManagement";
 import {useEntitySearch} from "@/hooks/useEntitySearch";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {ContestTeamsManagement} from "./ContestTeamsManagement";
@@ -70,7 +70,7 @@ export const ParticipantsSection = ({
   } = usePagedQuery(
     ["contest-members", contestId],
     (currentPage, limit) =>
-      unwrap(api.GET("/contests/{contest_id}/members", {
+      unwrap(http.GET("/contests/{contest_id}/members", {
         params: {
           path: {contest_id: contestId},
           query: {page: currentPage, pageSize: limit},
@@ -84,12 +84,12 @@ export const ParticipantsSection = ({
   const contestPath = {contest_id: contestId};
   const invitations = useQuery({
     queryKey: ["contest-invitations", orgLogin, contestLogin],
-    queryFn: () => unwrap(api.GET("/contests/{contest_id}/invitations", {params: {path: contestPath}})),
+    queryFn: () => unwrap(http.GET("/contests/{contest_id}/invitations", {params: {path: contestPath}})),
   });
   const pendingInvitations = invitations.data?.invitations ?? [];
 
   const fetchRequests = useCallback(async () => {
-    const {data} = await api.GET("/contests/{contest_id}/requests", {
+    const {data} = await http.GET("/contests/{contest_id}/requests", {
       params: {path: {contest_id: contestId}},
     });
     return data?.requests;
@@ -106,7 +106,7 @@ export const ParticipantsSection = ({
     reset: resetUserSearch,
   } = useEntitySearch<corev1.UserModel>({
     searchFn: async (query) => {
-      const {data: response, error} = await api.GET("/users", {
+      const {data: response, error} = await http.GET("/users", {
         params: {query: {page: 1, pageSize: 10, search: query}},
       });
       if (error || !response) {
@@ -122,7 +122,7 @@ export const ParticipantsSection = ({
     }
 
     setInviting(true);
-    const {error} = await api.POST("/contests/{contest_id}/invitations", {
+    const {error} = await http.POST("/contests/{contest_id}/invitations", {
       params: {path: contestPath},
       body: {user_id: selectedUserId},
     });
@@ -148,7 +148,7 @@ export const ParticipantsSection = ({
 
   const handleCancelInvitation = async (id: string) => {
     setCancelingId(id);
-    const {error} = await api.DELETE("/invitations/{id}", {params: {path: {id}}});
+    const {error} = await http.DELETE("/invitations/{id}", {params: {path: {id}}});
     setCancelingId(null);
     if (error) {
       notifications.show({
@@ -163,7 +163,7 @@ export const ParticipantsSection = ({
 
   const handleDeleteParticipant = async (userId: string) => {
     setDeletingId(userId);
-    const {error} = await api.DELETE(
+    const {error} = await http.DELETE(
       "/contests/{contest_id}/members",
       {
         params: {
@@ -210,7 +210,7 @@ export const ParticipantsSection = ({
       return;
     }
 
-    const {error} = await api.PATCH(
+    const {error} = await http.PATCH(
       "/contests/{contest_id}/members",
       {
         params: {
@@ -249,7 +249,7 @@ export const ParticipantsSection = ({
 
   const handleApproveRequest = async (requestId: string, username: string) => {
     setProcessingRequestId(requestId);
-    const {error} = await api.PATCH("/contests/{contest_id}/requests/{id}", {
+    const {error} = await http.PATCH("/contests/{contest_id}/requests/{id}", {
       params: {path: {contest_id: contestId, id: requestId}},
       body: {status: "approved"},
     });
@@ -274,7 +274,7 @@ export const ParticipantsSection = ({
 
   const handleRejectRequest = async (requestId: string, username: string) => {
     setProcessingRequestId(requestId);
-    const {error} = await api.PATCH("/contests/{contest_id}/requests/{id}", {
+    const {error} = await http.PATCH("/contests/{contest_id}/requests/{id}", {
       params: {path: {contest_id: contestId, id: requestId}},
       body: {status: "rejected"},
     });
@@ -301,10 +301,10 @@ export const ParticipantsSection = ({
       <Stack mb="md">
         <JoinLinkCard
           queryKey={["contest-join-link", orgLogin, contestLogin]}
-          load={() => unwrap(api.GET("/contests/{contest_id}/join-link", {params: {path: contestPath}}))}
-          reset={() => unwrap(api.PUT("/contests/{contest_id}/join-link", {params: {path: contestPath}}))}
+          load={() => unwrap(http.GET("/contests/{contest_id}/join-link", {params: {path: contestPath}}))}
+          reset={() => unwrap(http.PUT("/contests/{contest_id}/join-link", {params: {path: contestPath}}))}
           disable={async () => {
-            const {error} = await api.DELETE("/contests/{contest_id}/join-link", {params: {path: contestPath}});
+            const {error} = await http.DELETE("/contests/{contest_id}/join-link", {params: {path: contestPath}});
             if (error) {
               throw new Error(problemMessage(error, "Не удалось выключить ссылку"));
             }

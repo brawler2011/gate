@@ -3,7 +3,7 @@ import {IconAlertCircle, IconCheck} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 const ResetPasswordPage = (): ReactNode => {
@@ -38,7 +38,7 @@ const ResetPasswordPage = (): ReactNode => {
     setLoading(true);
 
     try {
-      const {error: err} = await api.POST("/auth/reset-password", {
+      const {error: err} = await http.POST("/auth/reset-password", {
         body: {token, password},
       });
       if (!err) {

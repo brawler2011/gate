@@ -3,7 +3,7 @@ import React from "react";
 
 import {WorkshopStatementTab} from "@/components/workshop/WorkshopStatementTab";
 
-import {cleanup, renderWithProviders, waitFor} from "./test-utils";
+import {cleanup, renderWithProviders, requestInit, requestUrl, waitFor} from "./test-utils";
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -21,7 +21,7 @@ const draft = {
 
 const respond = (handler: (url: string, init?: RequestInit) => Response) => {
   const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(
-    (input: unknown, init?: RequestInit) => Promise.resolve(handler(String(input), init)),
+    async (input: RequestInfo | URL, init?: RequestInit) => handler(requestUrl(input), await requestInit(input, init)),
     {preconnect: () => {}},
   ));
   restore = () => fetch.mockRestore();

@@ -7,7 +7,7 @@ import {useState, type ReactNode} from "react";
 import {useRevalidator} from "react-router-dom";
 
 import {dispatchNotificationsUpdated} from "@/hooks/useUnreadNotificationsCount";
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {OrganizationJoinRequestModel, OrganizationModel} from "@/contracts/core/v1/schema";
@@ -43,7 +43,7 @@ export const OrgJoinButton = ({
 
   const handleJoinOpen = async () => {
     setActionLoading(true);
-    const {data, error} = await api.POST("/organizations/{login}/requests", {
+    const {data, error} = await http.POST("/organizations/{login}/requests", {
       params: {path: {login: org.login}},
     });
     setActionLoading(false);
@@ -67,7 +67,7 @@ export const OrgJoinButton = ({
 
   const handleRequestSubmit = async () => {
     setActionLoading(true);
-    const {data, error} = await api.POST("/organizations/{login}/requests", {
+    const {data, error} = await http.POST("/organizations/{login}/requests", {
       params: {path: {login: org.login}},
       body: {message: message.trim() || undefined},
     });
@@ -103,7 +103,7 @@ export const OrgJoinButton = ({
 
   const handleCancelRequest = async (request: OrganizationJoinRequestModel) => {
     setActionLoading(true);
-    const {error} = await api.DELETE("/organizations/{login}/requests/{id}", {
+    const {error} = await http.DELETE("/organizations/{login}/requests/{id}", {
       params: {path: {login: org.login, id: request.id}},
     });
     setActionLoading(false);

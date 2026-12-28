@@ -4,7 +4,7 @@ import {useQuery} from "@tanstack/react-query";
 import React from "react";
 import {Link} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {SubmissionDetailsContent} from "./SubmissionDetailsContent";
@@ -35,7 +35,7 @@ export const SubmissionDetailsModal = ({
       if (!submissionId) {
         return null;
       }
-      const {data: res, error: err} = await api.GET(
+      const {data: res, error: err} = await http.GET(
         "/submissions/{submission_id}",
         {
           params: {path: {submission_id: submissionId}},

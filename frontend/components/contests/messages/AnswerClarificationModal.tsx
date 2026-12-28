@@ -2,7 +2,7 @@ import {Badge, Button, Checkbox, Group, Modal, Paper, Stack, Text, TextInput, Te
 import {notifications} from "@mantine/notifications";
 import {useEffect, useState, type ReactNode} from "react";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {ContestClarificationModel} from "@/contracts/core/v1/schema";
@@ -61,7 +61,7 @@ export const AnswerClarificationModal = ({
     }
 
     setLoading(true);
-    const {error: err} = await api.POST(
+    const {error: err} = await http.POST(
       "/contests/{contest_id}/clarifications/{clarification_id}/answer",
       {
         params: {

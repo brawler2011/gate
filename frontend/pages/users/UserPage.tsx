@@ -3,7 +3,7 @@ import {useLoaderData} from "react-router-dom";
 
 import {DefaultLayout} from "@/components/shared";
 import {ProfileHeader} from "@/components/users";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 
 import type {ReactNode} from "react";
 import type {LoaderFunction, LoaderFunctionArgs} from "react-router-dom";
@@ -16,8 +16,8 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
   }
 
   const [{data: me}, userData] = await Promise.all([
-    api.GET("/users/me"),
-    unwrap(api.GET("/users/{username}", {params: {path: {username}}})),
+    http.GET("/users/me"),
+    unwrapLoader(http.GET("/users/{username}", {params: {path: {username}}})),
   ]);
   return {me, userData};
 }) satisfies LoaderFunction;

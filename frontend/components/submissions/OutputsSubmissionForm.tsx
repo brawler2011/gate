@@ -3,7 +3,7 @@ import {IconFiles} from "@tabler/icons-react";
 import {useState, useTransition, type ReactNode} from "react";
 
 import {showSubmissionError} from "@/components/submissions/showSubmissionError";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {APP_COLORS} from "@/lib/theme/colors";
 
 type Props = {
@@ -23,7 +23,7 @@ export const OutputsSubmissionForm = ({contestId, problemId, disabled = false, o
       for (const file of files) {
         body.append("files", file);
       }
-      const {error} = await api.POST("/submissions/outputs", {
+      const {error} = await http.POST("/submissions/outputs", {
         params: {query: {problem_id: problemId, contest_id: contestId}},
         body: body as unknown as {files: string[]},
       });

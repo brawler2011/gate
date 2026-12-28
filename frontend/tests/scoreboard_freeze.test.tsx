@@ -5,7 +5,7 @@ import {env} from "@/lib/env";
 import * as submissionsConnection from "@/lib/submissionsConnection";
 
 import {Monitor} from "./monitor-test-utils";
-import {act, cleanup, fireEvent, renderWithProviders, setupDOMEnvironment, waitFor, within} from "./test-utils";
+import {act, cleanup, fireEvent, renderWithProviders, requestUrl, setupDOMEnvironment, waitFor, within} from "./test-utils";
 
 import type {ScoreboardProblemResultModel, ScoreboardResponseModel} from "@/contracts/core/v1/schema";
 
@@ -130,7 +130,7 @@ describe("Production scoreboard freeze presentation", () => {
     ];
     const listener = () => add.mock.calls.at(-1)![0] as Parameters<typeof submissionsConnection.connectSubmissions>[0];
     const expectRequest = (unfrozen: boolean) => {
-      expect(String(fetch.mock.calls.at(-1)![0])).toContain(
+      expect(requestUrl(fetch.mock.calls.at(-1)![0])).toContain(
         `/contests/contest/scoreboard?unfrozen=${unfrozen}`
       );
     };

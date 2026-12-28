@@ -4,7 +4,7 @@ import {useState, type ReactNode} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -61,7 +61,7 @@ export const CreateAnnouncementModal = ({
     }
 
     setLoading(true);
-    const {error: err} = await api.POST(
+    const {error: err} = await http.POST(
       "/contests/{contest_id}/announcements",
       {
         params: {path: {contest_id: contestId}},

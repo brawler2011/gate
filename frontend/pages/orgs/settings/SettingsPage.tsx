@@ -7,7 +7,7 @@ import {OrgProblemSharesSection} from "@/components/orgs/OrgProblemSharesSection
 import {OrgSettingsForm} from "@/components/orgs/OrgSettingsForm";
 import {ApiKeysSection} from "@/components/settings/ApiKeysSection";
 import {SettingsNav} from "@/components/shared/SettingsNav";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 import NotFound from "@/pages/NotFoundPage";
 
 import classes from "./styles.module.css";
@@ -25,8 +25,8 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
 
   const {section = "settings"} = searchParams;
 
-  const data = await unwrap(
-    api.GET("/organizations/{login}", {
+  const data = await unwrapLoader(
+    http.GET("/organizations/{login}", {
       params: {path: {login: slug}},
     }),
   );

@@ -8,7 +8,7 @@ import {EntityManagementTable} from "@/components/shared/EntityManagementTable";
 import {StatusMessage} from "@/components/shared/StatusMessage";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
 import {useEntitySearch} from "@/hooks/useEntitySearch";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type * as corev1 from "@/contracts/core/v1/schema";
@@ -48,7 +48,7 @@ export const ContestTeamsManagement = ({
   } | null>(null);
 
   const fetchTeams = useCallback(async () => {
-    const {data: response, error} = await api.GET(
+    const {data: response, error} = await http.GET(
       "/contests/{contest_id}/teams",
       {
         params: {path: {contest_id: contestId}},
@@ -64,7 +64,7 @@ export const ContestTeamsManagement = ({
 
   const searchTeamsFn = useCallback(
     async (query: string) => {
-      const {data: response, error} = await api.GET("/teams", {
+      const {data: response, error} = await http.GET("/teams", {
         params: {
           query: {
             page: 1,
@@ -107,7 +107,7 @@ export const ContestTeamsManagement = ({
     }
 
     const error = await addTeam(selectedTeamId, async () => {
-      const {error} = await api.POST(
+      const {error} = await http.POST(
         "/contests/{contest_id}/teams",
         {
           params: {
@@ -143,7 +143,7 @@ export const ContestTeamsManagement = ({
 
   const handleDeleteTeam = async (team: corev1.ContestTeamModel) => {
     const error = await deleteTeam(team.team_id, async () => {
-      const {error} = await api.DELETE(
+      const {error} = await http.DELETE(
         "/contests/{contest_id}/teams",
         {
           params: {
@@ -190,7 +190,7 @@ export const ContestTeamsManagement = ({
       return;
     }
 
-    const {error} = await api.PATCH(
+    const {error} = await http.PATCH(
       "/contests/{contest_id}/teams",
       {
         params: {

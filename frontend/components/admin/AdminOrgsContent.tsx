@@ -10,7 +10,7 @@ import {DeleteConfirmationModal} from "@/components/shared/DeleteConfirmationMod
 import {RoutePagination} from '@/components/shared/Pagination';
 import {TruncatedWithCopy} from '@/components/shared/TruncatedWithCopy';
 import {UrlSearchInput} from "@/components/shared/UrlSearchInput";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrap} from "@/lib/api";
 import {formatDate} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -34,7 +34,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
     queryKey: ["admin-orgs", page, search],
     queryFn: () =>
       unwrap(
-        api.GET("/organizations", {
+        http.GET("/organizations", {
           params: {
             query: {page, pageSize: 10, search},
           },
@@ -58,7 +58,7 @@ export const AdminOrgsContent = ({page, search}: AdminOrgsContentProps): ReactNo
 
     setDeletingId(orgToDelete.id);
     try {
-      const {error: err} = await api.DELETE("/organizations/{login}", {
+      const {error: err} = await http.DELETE("/organizations/{login}", {
         params: {path: {login: orgToDelete.login}},
       });
       if (err) {

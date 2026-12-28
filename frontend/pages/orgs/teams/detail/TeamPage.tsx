@@ -7,7 +7,7 @@ import {TeamContestsTab} from "@/components/orgs/TeamContestsTab";
 import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 import {getOrgPermissions} from "@/lib/permissions";
 import {problemMessage} from "@/lib/problemText";
 import NotFound from "@/pages/NotFoundPage";
@@ -22,7 +22,7 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
     throw new Response("Страница не найдена", {status: 404});
   }
 
-  const {data, error, response} = await api.GET("/teams/{id}", {
+  const {data, error, response} = await http.GET("/teams/{id}", {
     params: {path: {id: team_id}},
   });
   const err = error ? {status: response.status} : null;
@@ -87,10 +87,10 @@ const TeamPage = (): ReactNode => {
               {team.permissions.manage && (
                 <JoinLinkCard
                   queryKey={["team-join-link", team_id]}
-                  load={() => unwrap(api.GET("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
-                  reset={() => unwrap(api.PUT("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
+                  load={() => unwrapLoader(http.GET("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
+                  reset={() => unwrapLoader(http.PUT("/teams/{id}/join-link", {params: {path: {id: team_id}}}))}
                   disable={async () => {
-                    const {error} = await api.DELETE("/teams/{id}/join-link", {params: {path: {id: team_id}}});
+                    const {error} = await http.DELETE("/teams/{id}/join-link", {params: {path: {id: team_id}}});
                     if (error) {
                       throw new Error(problemMessage(error, "Не удалось выключить ссылку"));
                     }

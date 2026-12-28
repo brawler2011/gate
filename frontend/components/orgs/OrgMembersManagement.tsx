@@ -13,7 +13,7 @@ import {ResetManagedPassword} from "@/components/orgs/ResetManagedPassword";
 import tableClasses from "@/components/shared/DataTable.module.css";
 import {useEntityCollection, useEntityMutation} from "@/hooks/useEntityManagement";
 import {usePagedQuery} from "@/hooks/usePagedQuery";
-import {api, unwrap} from "@/lib/api";
+import {api, http, unwrap} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {OrganizationMemberModel, ResolveOrganizationJoinRequestModel, OrganizationJoinRequestModel} from "@/contracts/core/v1/schema";
@@ -58,7 +58,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
     data: membersData, isPending: loadingMembers, refetch: loadMembers, page, setPage, error: membersError,
   } = usePagedQuery(
     ["org-members", orgLogin],
-    (page, pageSize) => unwrap(api.GET("/organizations/{login}/members", {params: {path: {login: orgLogin}, query: {page, pageSize}}})),
+    (page, pageSize) => unwrap(http.GET("/organizations/{login}/members", {params: {path: {login: orgLogin}, query: {page, pageSize}}})),
   );
   const changeRole = api.useMutation("patch", "/organizations/{login}/members", {
     onSuccess: async () => {
@@ -69,7 +69,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
   const members = membersData?.members ?? [];
 
   const fetchInvitations = useCallback(async () => {
-    const {data} = await api.GET("/organizations/{login}/invitations", {
+    const {data} = await http.GET("/organizations/{login}/invitations", {
       params: {path: {login: orgLogin}},
     });
     return data?.invitations;
@@ -81,7 +81,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
     if (!canManageMembers) {
       return [];
     }
-    const {data} = await api.GET("/organizations/{login}/requests", {
+    const {data} = await http.GET("/organizations/{login}/requests", {
       params: {path: {login: orgLogin}},
     });
     return data?.requests;
@@ -90,7 +90,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
 
   const handleCancelInvitation = async (invitationId: string) => {
     const error = await mutateInvitations(invitationId, async () => {
-      const {error} = await api.DELETE("/invitations/{id}", {
+      const {error} = await http.DELETE("/invitations/{id}", {
         params: {path: {id: invitationId}},
       });
       return error;
@@ -112,7 +112,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
 
   const handleRemoveMember = async (userId: string) => {
     const error = await mutateMembers(userId, async () => {
-      const {error} = await api.DELETE("/organizations/{login}/members", {
+      const {error} = await http.DELETE("/organizations/{login}/members", {
         params: {
           path: {login: orgLogin},
           query: {user_id: userId},
@@ -140,7 +140,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
       return;
     }
     const error = await mutateRequests(selectedRequest.id, async () => {
-      const {error} = await api.PATCH("/organizations/{login}/requests/{id}", {
+      const {error} = await http.PATCH("/organizations/{login}/requests/{id}", {
         params: {path: {login: orgLogin, id: selectedRequest.id}},
         body: {status: "approved", role: approveRole as ResolveOrganizationJoinRequestModel["role"]},
       });
@@ -165,7 +165,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
 
   const handleRejectRequest = async (requestId: string, username: string) => {
     const error = await mutateRequests(requestId, async () => {
-      const {error} = await api.PATCH("/organizations/{login}/requests/{id}", {
+      const {error} = await http.PATCH("/organizations/{login}/requests/{id}", {
         params: {path: {login: orgLogin, id: requestId}},
         body: {status: "rejected" as const},
       });

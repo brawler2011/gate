@@ -7,7 +7,7 @@ import {useState, type ReactNode} from "react";
 import {useRevalidator, Link} from "react-router-dom";
 
 import {TruncatedWithCopy} from "@/components/shared/TruncatedWithCopy";
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {APP_COLORS} from "@/lib/theme/colors";
 
@@ -55,7 +55,7 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
     }
     setRoleLoading(true);
     try {
-      const {error} = await api.PATCH("/users/{username}", {
+      const {error} = await http.PATCH("/users/{username}", {
         params: {path: {username: user.username}},
         body: {role: role as UpdateUserRequestModel["role"]},
       });
@@ -94,7 +94,7 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
   const handleChangeEmail = async (values: typeof emailForm.values) => {
     setEmailLoading(true);
     try {
-      const {error} = await api.POST("/admin/users/{username}/change-email", {
+      const {error} = await http.POST("/admin/users/{username}/change-email", {
         params: {path: {username: user.username}},
         body: {
           email: values.email.trim(),
@@ -149,7 +149,7 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
   const handleSetPassword = async (values: typeof passwordForm.values) => {
     setSetPasswordLoading(true);
     try {
-      const {error} = await api.POST("/admin/users/{username}/set-password", {
+      const {error} = await http.POST("/admin/users/{username}/set-password", {
         params: {path: {username: user.username}},
         body: {password: values.password},
       });
@@ -193,7 +193,7 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
 
     setResetEmailLoading(true);
     try {
-      const {error} = await api.POST("/admin/users/{username}/send-reset-password", {
+      const {error} = await http.POST("/admin/users/{username}/send-reset-password", {
         params: {path: {username: user.username}},
       });
 
@@ -230,7 +230,7 @@ export const AdminUserEditContent = ({user: initialUser}: Props): ReactNode => {
 
     setResendVerificationLoading(true);
     try {
-      const {error} = await api.POST("/admin/users/{username}/resend-verification", {
+      const {error} = await http.POST("/admin/users/{username}/resend-verification", {
         params: {path: {username: user.username}},
       });
 

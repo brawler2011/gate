@@ -2,7 +2,7 @@ import {Button, Group, Modal, Select, Stack, Textarea} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useState, type ReactNode} from "react";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {numberToLetters} from "@/lib/lib";
 import {problemMessage} from "@/lib/problemText";
 
@@ -49,7 +49,7 @@ export const AskClarificationModal = ({
     }
 
     setLoading(true);
-    const {error: err} = await api.POST(
+    const {error: err} = await http.POST(
       "/contests/{contest_id}/clarifications",
       {
         params: {path: {contest_id: contestId}},

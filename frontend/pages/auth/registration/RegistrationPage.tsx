@@ -4,7 +4,7 @@ import {IconAlertCircle, IconCheck, IconMailCheck} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
 import {useSearchParams, Link} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {loginPath} from "@/lib/routes";
 
@@ -26,7 +26,7 @@ const RegistrationPage = (): ReactNode => {
     setLoading(true);
 
     try {
-      const {error: err} = await api.POST("/auth/register", {
+      const {error: err} = await http.POST("/auth/register", {
         body: {username, email, password},
       });
       if (!err) {
@@ -44,7 +44,7 @@ const RegistrationPage = (): ReactNode => {
   const handleResend = async () => {
     setResendLoading(true);
     try {
-      const {error: err} = await api.POST("/auth/resend-verification", {
+      const {error: err} = await http.POST("/auth/resend-verification", {
         body: {identifier: email || username},
       });
       if (!err) {

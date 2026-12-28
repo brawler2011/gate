@@ -2,7 +2,7 @@ import {Container, Stack} from "@mantine/core";
 import {useLoaderData, redirect, Navigate} from "react-router-dom";
 
 import {SubmissionsListClient} from "@/components/submissions";
-import {api, unwrap} from "@/lib/api";
+import {http, unwrapLoader} from "@/lib/api";
 
 import {parseSubmissionParams} from "../submissionParams";
 
@@ -14,12 +14,12 @@ export const loader = (async ({params: routeParams, request}: LoaderFunctionArgs
   const parsedParams = parseSubmissionParams(request, PAGE_SIZE, `/${slug}/${contestLogin}/mysubmissions`);
 
   const [contestData, {data: me}] = await Promise.all([
-    unwrap(
-      api.GET("/organizations/{org_login}/contests/{contest_login}", {
+    unwrapLoader(
+      http.GET("/organizations/{org_login}/contests/{contest_login}", {
         params: {path: {org_login: slug, contest_login: contestLogin}},
       }),
     ),
-    api.GET("/users/me"),
+    http.GET("/users/me"),
   ]);
   const user = me?.user ?? null;
   if (!user) {

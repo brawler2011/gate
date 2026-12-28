@@ -4,7 +4,7 @@ import {IconCheck, IconSend} from "@tabler/icons-react";
 import {useState, type ReactNode} from "react";
 
 import {useEntitySearch} from "@/hooks/useEntitySearch";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import type {InviteOrganizationMemberRequestModel, OrganizationJoinRequestModel, UserModel} from "@/contracts/core/v1/schema";
@@ -40,7 +40,7 @@ export const InviteOrgMemberModal = ({
     reset: resetUserSearch,
   } = useEntitySearch<UserModel>({
     searchFn: async (query) => {
-      const {data} = await api.GET("/users", {
+      const {data} = await http.GET("/users", {
         params: {query: {page: 1, pageSize: 10, search: query}},
       });
       return data?.users ?? [];
@@ -55,7 +55,7 @@ export const InviteOrgMemberModal = ({
       return;
     }
     setInviting(true);
-    const {error} = await api.POST("/organizations/{login}/invitations", {
+    const {error} = await http.POST("/organizations/{login}/invitations", {
       params: {path: {login: orgLogin}},
       body: {
         user_id: selectedUserId,

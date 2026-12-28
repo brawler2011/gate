@@ -5,7 +5,7 @@ import {IconAlertTriangle} from '@tabler/icons-react';
 import {useState} from 'react';
 import {useNavigate} from "react-router-dom";
 
-import {api} from '@/lib/api';
+import {http} from '@/lib/api';
 import {problemMessage} from "@/lib/problemText";
 
 import type {ReactNode} from "react";
@@ -20,7 +20,7 @@ export const OrgDangerZone = ({orgLogin, orgName}: Props): ReactNode => {
 
   const handleDelete = async () => {
     setLoading(true);
-    const {error} = await api.DELETE("/organizations/{login}", {
+    const {error} = await http.DELETE("/organizations/{login}", {
       params: {path: {login: orgLogin}},
     });
     setLoading(false);

@@ -7,7 +7,7 @@ import {CreateSubmissionForm} from "@/components/submissions/CreateSubmissionFor
 import {OutputsSubmissionForm} from "@/components/submissions/OutputsSubmissionForm";
 import {RecentSubmissionsTable} from "@/components/submissions/RecentSubmissionsTable";
 import {showSubmissionError} from "@/components/submissions/showSubmissionError";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {CONTEST_SIDEBAR_LEFT_WIDTH, CONTEST_SIDEBAR_RIGHT_WIDTH} from "@/lib/constants";
 import {useContestLanguages} from "@/lib/languages";
 import {numberToLetters} from "@/lib/lib";
@@ -47,7 +47,7 @@ const Task = ({
       submissionContent = submissionData;
     }
 
-    const {data: response, error} = await api.POST("/submissions", {
+    const {data: response, error} = await http.POST("/submissions", {
       params: {
         query: {
           problem_id: problemId,

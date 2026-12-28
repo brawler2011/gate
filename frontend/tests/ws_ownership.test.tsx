@@ -10,7 +10,7 @@ import {SubmissionsProvider} from "@/contexts/SubmissionsProvider";
 import {api} from "@/lib/api";
 import {env} from "@/lib/env";
 
-import {act, cleanup, fireEvent, renderWithProviders, waitFor} from "./test-utils";
+import {act, cleanup, fireEvent, renderWithProviders, requestUrl, waitFor} from "./test-utils";
 import {flushMicrotasks, TestWebSocket} from "./websocket-test-utils";
 
 import type {ContestModel, UserModel} from "@/contracts/core/v1/schema";
@@ -27,7 +27,7 @@ beforeEach(() => {
   show = spyOn(notifications, "show").mockReturnValue("notice");
   wsUrl = spyOn(env, "getWebSocketUrl").mockReturnValue("ws://localhost/ws");
   fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (input: RequestInfo | URL) => {
-    const url = String(input);
+    const url = requestUrl(input);
     if (url.includes("/announcements")) {
       return Response.json({announcements: [], pagination});
     }
@@ -106,7 +106,7 @@ it("refreshes messages invalidated while their page is unmounted", async () => {
   let title = "Old announcement";
   let question = "Old question";
   fetch.mockImplementation(Object.assign(async (input: RequestInfo | URL) => Response.json(
-    String(input).includes("/announcements")
+    requestUrl(input).includes("/announcements")
       ? {announcements: [{id: "ann", title, body: "News", created_at: "2026-11-01T00:00:00Z"}], pagination}
       : {clarifications: [{id: "clar", question, status: "pending", created_at: "2026-11-01T00:00:00Z"}], pagination},
   ), {preconnect: () => {}}));

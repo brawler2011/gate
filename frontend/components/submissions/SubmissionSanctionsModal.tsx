@@ -4,7 +4,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import React, {useState, type ReactNode} from "react";
 import {useRevalidator} from "react-router-dom";
 
-import {api} from "@/lib/api";
+import {api, http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 export type SanctionActionType =
@@ -55,19 +55,19 @@ export const SubmissionSanctionsModal = ({
     let err: {detail?: string} | null | undefined = null;
 
     if (actionType === "block_submission" && submissionId) {
-      const {error} = await api.PATCH("/submissions/{submission_id}", {
+      const {error} = await http.PATCH("/submissions/{submission_id}", {
         params: {path: {submission_id: submissionId}},
         body: {blocked: true, reason: reason.trim() ? reason.trim() : undefined},
       });
       err = error;
     } else if (actionType === "unblock_submission" && submissionId) {
-      const {error} = await api.PATCH("/submissions/{submission_id}", {
+      const {error} = await http.PATCH("/submissions/{submission_id}", {
         params: {path: {submission_id: submissionId}},
         body: {blocked: false},
       });
       err = error;
     } else if (actionType === "block_problem" && userId && problemId) {
-      const {error} = await api.POST(
+      const {error} = await http.POST(
         "/contests/{contest_id}/participants/{user_id}/problems/{problem_id}/block",
         {
           params: {
@@ -84,7 +84,7 @@ export const SubmissionSanctionsModal = ({
       );
       err = error;
     } else if (actionType === "unblock_problem" && userId && problemId) {
-      const {error} = await api.DELETE(
+      const {error} = await http.DELETE(
         "/contests/{contest_id}/participants/{user_id}/problems/{problem_id}/block",
         {
           params: {

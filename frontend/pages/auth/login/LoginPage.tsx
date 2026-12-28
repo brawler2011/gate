@@ -5,7 +5,7 @@ import {useState, type ReactNode} from "react";
 import {useNavigate, useSearchParams, Link} from "react-router-dom";
 
 import {useSession} from "@/contexts/SessionContext";
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 import {registrationPath} from "@/lib/routes";
 
@@ -37,9 +37,9 @@ const LoginPage = (): ReactNode => {
     setLoading(true);
 
     try {
-      const {data, error: err} = setup ? await api.POST("/auth/complete-setup", {
+      const {data, error: err} = setup ? await http.POST("/auth/complete-setup", {
         body: {identifier, current_password: password, new_password: newPassword, email: email.trim() || undefined},
-      }) : await api.POST("/auth/login", {
+      }) : await http.POST("/auth/login", {
         body: {identifier, password},
       });
       if (!err && data) {
@@ -71,7 +71,7 @@ const LoginPage = (): ReactNode => {
     }
     setResendLoading(true);
     try {
-      const {error: err} = await api.POST("/auth/resend-verification", {
+      const {error: err} = await http.POST("/auth/resend-verification", {
         body: {identifier},
       });
       if (!err) {

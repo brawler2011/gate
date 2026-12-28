@@ -9,7 +9,7 @@ import {StatementHtml} from "@/components/problems/StatementHtml";
 import {CodeEditor} from "@/components/shared/CodeEditor";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
-import {api, unwrap, type Problem} from "@/lib/api";
+import {http, unwrap, type Problem} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import {DraftGate} from "./draft/DraftGate";
@@ -55,7 +55,7 @@ const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
   const query = useQuery({
     queryKey: ["statement-preview", problemId, draft.revision, debounced],
     queryFn: ({signal}) =>
-      unwrap(api.POST("/problems/{id}/draft/statement-preview", {...previewPath(problemId, debounced), signal})),
+      unwrap(http.POST("/problems/{id}/draft/statement-preview", {...previewPath(problemId, debounced), signal})),
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -123,7 +123,7 @@ const Preview = ({draft, problemId, statement}: StatementProps): ReactNode => {
 
 const PdfButton = ({problemId, statement}: {problemId: string; statement: ProblemDraftStatement}): ReactNode => {
   const pdf = useMutation({
-    mutationFn: () => unwrap(api.POST("/problems/{id}/draft/statement-preview.pdf", {...previewPath(problemId, statement), parseAs: "blob"})),
+    mutationFn: () => unwrap(http.POST("/problems/{id}/draft/statement-preview.pdf", {...previewPath(problemId, statement), parseAs: "blob"})),
     onSuccess: (blob) => {
       const link = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: `statement-${statement.language}.pdf`});
       link.click();
@@ -158,7 +158,7 @@ const LanguagePicker = ({draft, problemId, language, onLanguage}: LanguageProps)
   const languages = draft.statements.map((s) => s.language);
   const {data: available = []} = useQuery({
     queryKey: ["statement-languages"],
-    queryFn: async () => (await unwrap(api.GET("/statement-languages"))).languages,
+    queryFn: async () => (await unwrap(http.GET("/statement-languages"))).languages,
     staleTime: Infinity,
   });
   const addable = available

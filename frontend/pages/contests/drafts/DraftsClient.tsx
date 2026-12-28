@@ -3,7 +3,7 @@ import {notifications} from "@mantine/notifications";
 import {IconCheck, IconCopy, IconDeviceFloppy, IconFileCode, IconInfoCircle, IconTrash} from "@tabler/icons-react";
 import React, {useCallback, useState, useTransition, type ReactNode} from "react";
 
-import {api} from "@/lib/api";
+import {http} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 import classes from "./DraftsClient.module.css";
@@ -36,7 +36,7 @@ export const DraftsClient = ({
 
   const fetchDrafts = useCallback(async () => {
     setLoading(true);
-    const {data, error} = await api.GET(
+    const {data, error} = await http.GET(
       "/contests/{contest_id}/drafts",
       {
         params: {
@@ -72,7 +72,7 @@ export const DraftsClient = ({
     }
 
     startTransition(async () => {
-      const {data: response, error} = await api.POST(
+      const {data: response, error} = await http.POST(
         "/contests/{contest_id}/drafts",
         {
           params: {
@@ -104,7 +104,7 @@ export const DraftsClient = ({
 
   const handleDeleteDraft = async (draftId: string) => {
     setDeletingId(draftId);
-    const {error} = await api.DELETE(
+    const {error} = await http.DELETE(
       "/contests/{contest_id}/drafts/{draft_id}",
       {
         params: {
