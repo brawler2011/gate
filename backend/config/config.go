@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/brawler2011/gate/backend/pkg/cpus"
-	"github.com/ilyakaznacheev/cleanenv"
 	"gopkg.in/yaml.v3"
 )
 
@@ -161,11 +160,11 @@ func (m Mode) Worker() bool { return m != ModeAPI }
 
 // Secrets come only from the environment.
 type Secrets struct {
-	ValkeyPassword string `env:"VALKEY_PASSWORD"`
-	PostgresDSN    string `env:"POSTGRES_DSN"`
-	S3AccessKey    string `env:"S3_ACCESS_KEY"`
-	S3SecretKey    string `env:"S3_SECRET_KEY"`
-	ResendAPIKey   string `env:"RESEND_API_KEY"`
+	ValkeyPassword string
+	PostgresDSN    string
+	S3AccessKey    string
+	S3SecretKey    string
+	ResendAPIKey   string
 }
 
 // Read decodes a config file without secrets or validation, so tests can share the deploy configs.
@@ -190,8 +189,12 @@ func Load(path string, mode Mode) (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
-	if err := cleanenv.ReadEnv(&cfg.Secrets); err != nil {
-		return cfg, fmt.Errorf("read secrets: %w", err)
+	cfg.Secrets = Secrets{
+		ValkeyPassword: os.Getenv("VALKEY_PASSWORD"),
+		PostgresDSN:    os.Getenv("POSTGRES_DSN"),
+		S3AccessKey:    os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:    os.Getenv("S3_SECRET_KEY"),
+		ResendAPIKey:   os.Getenv("RESEND_API_KEY"),
 	}
 	if err := cfg.Validate(mode); err != nil {
 		return cfg, fmt.Errorf("invalid config %s: %w", path, err)

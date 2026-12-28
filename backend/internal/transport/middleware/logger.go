@@ -14,7 +14,6 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/requestid"
-	"github.com/felixge/httpsnoop"
 )
 
 // nginx's code for a client that closed the connection before the response.
@@ -38,6 +37,55 @@ func (s *requestLog) recordWriteError(err error) {
 	}
 }
 
+type responseRecorder struct {
+	http.ResponseWriter
+	status int
+	state  *requestLog
+}
+
+func (w *responseRecorder) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *responseRecorder) WriteHeader(code int) {
+	if !w.state.written && (code == http.StatusSwitchingProtocols || code >= http.StatusOK) {
+		w.status = code
+		w.state.written = true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *responseRecorder) Write(p []byte) (int, error) {
+	w.state.written = true
+	n, err := w.ResponseWriter.Write(p)
+	w.state.recordWriteError(err)
+	return n, err //nolint:wrapcheck // The writer's own error is the contract of http.ResponseWriter.
+}
+
+func (w *responseRecorder) ReadFrom(r io.Reader) (int64, error) {
+	w.state.written = true
+	if rf, ok := w.ResponseWriter.(io.ReaderFrom); ok {
+		n, err := rf.ReadFrom(r)
+		return n, err //nolint:wrapcheck // Preserve underlying writer error contract.
+	}
+	n, err := io.Copy(struct{ io.Writer }{w}, r)
+	return n, err //nolint:wrapcheck // Preserve underlying writer error contract.
+}
+
+func (w *responseRecorder) Flush() {
+	w.state.written = true
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+func (w *responseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, rw, err := http.NewResponseController(w.ResponseWriter).Hijack()
+	if err == nil {
+		w.status = http.StatusSwitchingProtocols
+		w.state.written = true
+	}
+	return conn, rw, err //nolint:wrapcheck // Preserve underlying hijacker error contract.
+}
+
 // RequestLoggerMiddleware preserves the writer's optional interfaces for streaming and upgrades.
 func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Request) string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -51,42 +99,7 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 			state := &requestLog{}
 			ctx := context.WithValue(requestid.With(r.Context(), id), requestLogKey{}, state)
 			r = r.WithContext(ctx)
-			status := http.StatusOK
-			sw := httpsnoop.Wrap(w, httpsnoop.Hooks{
-				WriteHeader: func(next httpsnoop.WriteHeaderFunc) httpsnoop.WriteHeaderFunc {
-					return func(code int) {
-						if !state.written && (code == 101 || code >= 200) {
-							status = code
-							state.written = true
-						}
-						next(code)
-					}
-				},
-				Write: func(next httpsnoop.WriteFunc) httpsnoop.WriteFunc {
-					return func(p []byte) (int, error) {
-						state.written = true
-						n, err := next(p)
-						state.recordWriteError(err)
-						return n, err //nolint:wrapcheck // The writer's own error is the contract of http.ResponseWriter.
-					}
-				},
-				ReadFrom: func(next httpsnoop.ReadFromFunc) httpsnoop.ReadFromFunc {
-					return func(r io.Reader) (int64, error) { state.written = true; return next(r) }
-				},
-				Flush: func(next httpsnoop.FlushFunc) httpsnoop.FlushFunc {
-					return func() { state.written = true; next() }
-				},
-				Hijack: func(next httpsnoop.HijackFunc) httpsnoop.HijackFunc {
-					return func() (net.Conn, *bufio.ReadWriter, error) {
-						conn, rw, err := next()
-						if err == nil {
-							status = http.StatusSwitchingProtocols
-							state.written = true
-						}
-						return conn, rw, err
-					}
-				},
-			})
+			sw := &responseRecorder{ResponseWriter: w, status: http.StatusOK, state: state}
 			defer func() {
 				if state.route == "" {
 					state.route = fallbackRoute(r)
@@ -109,8 +122,8 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 				if state.err != nil {
 					attrs = append(attrs, slog.String("error", state.err.Error()))
 				}
-				attrs = append(attrs, slog.Int("status", status), slog.Int64("duration_ms", time.Since(start).Milliseconds()))
-				level := statusLevel(status)
+				attrs = append(attrs, slog.Int("status", sw.status), slog.Int64("duration_ms", time.Since(start).Milliseconds()))
+				level := statusLevel(sw.status)
 				if recovered != nil && !abort {
 					level = slog.LevelError
 				}

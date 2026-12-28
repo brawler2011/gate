@@ -6,12 +6,12 @@ import {useState} from "react";
 
 import {ProblemSamples} from "@/components/problems/ProblemSamples";
 import {StatementHtml} from "@/components/problems/StatementHtml";
+import {CodeEditor} from "@/components/shared/CodeEditor";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {api, unwrap, type Problem} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
-import {CodeEditor} from "./draft/CodeEditor";
 import {DraftGate} from "./draft/DraftGate";
 import {emptyStatement, isInteractive, removeAsset, renameAsset, setStatement, STATEMENT_SECTIONS, type StatementSection} from "./draft/draftOps";
 import {objectUrl, useSaveDraft, useUploadToDraft} from "./draft/useDraft";

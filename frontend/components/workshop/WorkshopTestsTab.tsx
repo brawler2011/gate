@@ -25,11 +25,11 @@ import {IconArrowDown, IconArrowUp, IconEye, IconPencil, IconPlus, IconRefresh, 
 import {useQuery} from "@tanstack/react-query";
 import {useMemo, useState, type ReactNode} from "react";
 
+import {CodeEditor} from "@/components/shared/CodeEditor";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {SectionPaper} from "@/components/workshop/SectionPaper";
 import {useWorkshopDirty} from "@/components/workshop/WorkshopContext";
 
-import {CodeEditor} from "./draft/CodeEditor";
 import {DraftGate} from "./draft/DraftGate";
 import {
   addGroup,

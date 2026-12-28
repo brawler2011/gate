@@ -1,10 +1,9 @@
 import {Button, Group, Modal, Stack, Text} from "@mantine/core";
 import {useState, type ReactNode} from "react";
 
+import {CodeEditor} from "@/components/shared/CodeEditor";
 import {SaveActions} from "@/components/shared/SaveActions";
 import {useWorkshopDirty} from "@/components/workshop/WorkshopContext";
-
-import {CodeEditor} from "./CodeEditor";
 
 type Props = {
   label: string;
