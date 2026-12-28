@@ -11,8 +11,7 @@ runs:
     - uses: ./.github/actions/setup-tools
       with:
         tools: >-
-          go bun task sqlc go:github.com/ogen-go/ogen/cmd/ogen
-          go:golang.org/x/tools/cmd/goimports ${{ inputs.tools }}
+          go bun task sqlc go:github.com/ogen-go/ogen/cmd/ogen ${{ inputs.tools }}
     - uses: actions/cache@v4
       with:
         path: |
@@ -32,7 +31,7 @@ runs:
           backend/internal/postgres/sqlc
         key: >-
           ${{ runner.os }}-codegen-${{ hashFiles('mise.toml', 'ogen.yaml', 'sqlc.yaml',
-          'contracts/**/*.yaml', 'tools/generate-observer.ts', 'package.json', 'bun.lock',
+          'contracts/**/*.yaml', 'package.json', 'bun.lock',
           'backend/migrations/*.sql', 'backend/internal/postgres/*.sql') }}
     - name: Mark cached generated code up to date
       if: steps.codegen-cache.outputs.cache-hit == 'true'

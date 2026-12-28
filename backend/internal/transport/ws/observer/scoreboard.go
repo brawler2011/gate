@@ -1,8 +1,6 @@
 package observer
 
 import (
-	"encoding/json"
-	"fmt"
 	"log/slog"
 	"uuid"
 
@@ -10,15 +8,10 @@ import (
 )
 
 func scoreboardInvalidatedFrame(contestID uuid.UUID) ([]byte, error) {
-	msg := observerv1.ScoreboardUpdatedMessage{
-		EventType: new(observerv1.ScoreboardUpdatedMessageEventType),
-		Payload:   &observerv1.MessageScoreboardUpdated{ContestId: contestID},
-	}
-	data, err := json.Marshal(msg)
-	if err != nil {
-		return nil, fmt.Errorf("marshal scoreboard signal: %w", err)
-	}
-	return data, nil
+	return marshalEvent(&observerv1.ScoreboardUpdatedMessage{
+		EventType: observerv1.ScoreboardUpdatedMessageEventTypeScoreboardUpdated,
+		Payload:   observerv1.MessageScoreboardUpdated{ContestID: contestID},
+	})
 }
 
 func (h *Hub) notifyScoreboard(contestID uuid.UUID) {

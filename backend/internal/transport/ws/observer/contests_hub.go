@@ -23,8 +23,8 @@ func NewContestsHub() *ContestsHub {
 	return &ContestsHub{subscribers: make(map[uuid.UUID]*ContestSubscriber)}
 }
 
-func (h *ContestsHub) publish(eventType string, event any) error {
-	clientPayload, err := ContestEnvelopeDTO(eventType, event)
+func (h *ContestsHub) publish(_ string, event any) error {
+	clientPayload, err := contestEnvelopeDTO(event)
 	if err != nil {
 		return err
 	}
