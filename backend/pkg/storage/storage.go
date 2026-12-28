@@ -25,7 +25,6 @@ type Storage interface {
 	// DownloadFile returns a reader that the caller must close on success.
 	DownloadFile(ctx context.Context, bucket, key string, ifNoneMatch *string) (io.ReadCloser, string, error)
 	DeleteFile(ctx context.Context, bucket, key string) error
-	ListFiles(ctx context.Context, bucket, prefix string) ([]string, error)
 	ListObjects(ctx context.Context, bucket, prefix string) ([]ObjectInfo, error)
 	EnsureBucket(ctx context.Context, bucket string) error
 }

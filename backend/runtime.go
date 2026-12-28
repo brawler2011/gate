@@ -97,7 +97,7 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 	slog.SetDefault(logger)
 
 	logger.Info("connecting to postgres")
-	pool, err := pkg.NewPostgresDB(cfg.Secrets.PostgresDSN)
+	pool, err := pkg.NewPostgresDB(cfg.Secrets.PostgresDSN.Value())
 	if err != nil {
 		return err
 	}
@@ -106,8 +106,8 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 
 	store := storage.NewS3Storage(storage.S3Config{
 		Endpoint:  cfg.Storage.S3Endpoint,
-		AccessKey: cfg.Secrets.S3AccessKey,
-		SecretKey: cfg.Secrets.S3SecretKey,
+		AccessKey: cfg.Secrets.S3AccessKey.Value(),
+		SecretKey: cfg.Secrets.S3SecretKey.Value(),
 		Region:    defaultS3Region,
 	})
 	if err := store.EnsureBucket(context.Background(), defaultS3ObjectBucket); err != nil {
@@ -159,7 +159,7 @@ func runApp(configFile, envFile string, mode config.Mode) error {
 				return err
 			}
 		}
-		client, err := ratelimit.OpenValkey(cfg.Valkey.Address, cfg.Secrets.ValkeyPassword)
+		client, err := ratelimit.OpenValkey(cfg.Valkey.Address, cfg.Secrets.ValkeyPassword.Value())
 		if err != nil {
 			return err
 		}
@@ -377,7 +377,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 
 	authRepo := pgstore.NewAuthRepo(pool)
 	apiKeysRepo := pgstore.NewAPIKeysRepo(pool)
-	emailService := email.NewEmailService(cfg.Email.Provider == config.EmailProviderResend, cfg.Secrets.ResendAPIKey, cfg.Email.From, cfg.Email.AppBaseURL)
+	emailService := email.NewEmailService(cfg.Email.Provider == config.EmailProviderResend, cfg.Secrets.ResendAPIKey.Value(), cfg.Email.From, cfg.Email.AppBaseURL)
 
 	usersUC := identity.NewUsersUseCase(usersRepo, pgstore.NewIdentityTransactions(pool), emailService)
 	authUC := identity.NewAuthUseCase(usersRepo, authRepo, pgstore.NewIdentityTransactions(pool), emailService, limiter)
@@ -581,7 +581,7 @@ func runSweepOrphans(configFile, envFile string, dryRun bool) error {
 		logLevel.Set(level)
 	}
 	logger := logging.Component("problem_gc")
-	pool, err := pkg.NewPostgresDB(cfg.Secrets.PostgresDSN)
+	pool, err := pkg.NewPostgresDB(cfg.Secrets.PostgresDSN.Value())
 	if err != nil {
 		return err
 	}
@@ -589,8 +589,8 @@ func runSweepOrphans(configFile, envFile string, dryRun bool) error {
 
 	store := storage.NewS3Storage(storage.S3Config{
 		Endpoint:  cfg.Storage.S3Endpoint,
-		AccessKey: cfg.Secrets.S3AccessKey,
-		SecretKey: cfg.Secrets.S3SecretKey,
+		AccessKey: cfg.Secrets.S3AccessKey.Value(),
+		SecretKey: cfg.Secrets.S3SecretKey.Value(),
 		Region:    defaultS3Region,
 	})
 	gc := &builder.GC{

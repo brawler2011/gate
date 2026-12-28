@@ -16,13 +16,18 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestResendEmails(t *testing.T) {
 	var msg resendSendRequest
-	s := &ResendEmailService{AppBaseURL: "https://gate.test/base/", Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		defer r.Body.Close()
-		if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
-			return nil, fmt.Errorf("decode email: %w", err)
-		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(""))}, nil
-	})}}
+	s := &Mailer{
+		AppBaseURL: "https://gate.test/base/",
+		Sender: &resendSender{
+			Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				defer r.Body.Close()
+				if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
+					return nil, fmt.Errorf("decode email: %w", err)
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(""))}, nil
+			})},
+		},
+	}
 	ctx := t.Context()
 	const to = "user@example.org"
 	const name = "<Иван & Оля>"

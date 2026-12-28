@@ -26,7 +26,7 @@ func runMigrations(configFile, envFile string) error {
 		return fmt.Errorf("open embedded migrations: %w", err)
 	}
 
-	db, err := pkg.NewPostgresDBForMigrations(cfg.Secrets.PostgresDSN)
+	db, err := pkg.NewPostgresDBForMigrations(cfg.Secrets.PostgresDSN.Value())
 	if err != nil {
 		return err
 	}

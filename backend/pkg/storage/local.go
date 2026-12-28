@@ -144,20 +144,6 @@ func (s *LocalStorage) ListObjects(ctx context.Context, bucket, prefix string) (
 	return objects, nil
 }
 
-func (s *LocalStorage) ListFiles(ctx context.Context, bucket, prefix string) ([]string, error) {
-	objects, err := s.ListObjects(ctx, bucket, prefix)
-	if err != nil {
-		return nil, err
-	}
-
-	keys := make([]string, len(objects))
-	for i, obj := range objects {
-		keys[i] = obj.Key
-	}
-
-	return keys, nil
-}
-
 func (s *LocalStorage) EnsureBucket(ctx context.Context, bucket string) error {
 	bucketDir := filepath.Join(s.basePath, bucket)
 	if err := os.MkdirAll(bucketDir, 0755); err != nil {

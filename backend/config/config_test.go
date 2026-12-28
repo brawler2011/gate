@@ -47,7 +47,9 @@ func TestEnvironmentConfigsLoad(t *testing.T) {
 			t.Run(env+"/"+string(mode), func(t *testing.T) {
 				cfg, err := loadEnvConfig(t, env, mode)
 				require.NoError(t, err)
-				assert.Equal(t, "postgres://db:5432/app", cfg.Secrets.PostgresDSN)
+				assert.Equal(t, "postgres://db:5432/app", cfg.Secrets.PostgresDSN.Value())
+				assert.Equal(t, "[REDACTED]", cfg.Secrets.PostgresDSN.String())
+				assert.Equal(t, "[REDACTED]", cfg.Secrets.PostgresDSN.LogValue().String())
 				assert.Equal(t, 30*time.Second, cfg.Problems.Lease)
 			})
 		}

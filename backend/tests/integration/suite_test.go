@@ -162,7 +162,7 @@ func (s *IntegrationTestSuite) initApp() {
 	testStorage := storage.NewLocalStorage(tempStoragePath)
 
 	authRepo := pgstore.NewAuthRepo(s.dbPool)
-	emailService := &email.LogEmailService{}
+	emailService := email.NewEmailService(false, "", "", "http://localhost")
 
 	usersUC := identity.NewUsersUseCase(s.usersRepo, pgstore.NewIdentityTransactions(s.dbPool), emailService)
 	authUC := identity.NewAuthUseCase(s.usersRepo, authRepo, pgstore.NewIdentityTransactions(s.dbPool), emailService, s.limiter)

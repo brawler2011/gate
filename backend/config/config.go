@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"net/url"
 	"os"
@@ -160,13 +161,21 @@ func (m Mode) API() bool { return m != ModeWorker }
 
 func (m Mode) Worker() bool { return m != ModeAPI }
 
+// Secret holds a sensitive configuration string that never leaks into logs or fmt output.
+type Secret string
+
+func (Secret) String() string       { return "[REDACTED]" }
+func (Secret) GoString() string     { return "[REDACTED]" }
+func (Secret) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
+func (s Secret) Value() string      { return string(s) }
+
 // Secrets come only from the environment.
 type Secrets struct {
-	ValkeyPassword string
-	PostgresDSN    string
-	S3AccessKey    string
-	S3SecretKey    string
-	ResendAPIKey   string
+	ValkeyPassword Secret
+	PostgresDSN    Secret
+	S3AccessKey    Secret
+	S3SecretKey    Secret
+	ResendAPIKey   Secret
 }
 
 // Read decodes a config file without secrets or validation, so tests can share the deploy configs.
@@ -195,11 +204,11 @@ func Load(path string, mode Mode) (Config, error) {
 		cfg.LogLevel = level
 	}
 	cfg.Secrets = Secrets{
-		ValkeyPassword: os.Getenv("VALKEY_PASSWORD"),
-		PostgresDSN:    os.Getenv("POSTGRES_DSN"),
-		S3AccessKey:    os.Getenv("S3_ACCESS_KEY"),
-		S3SecretKey:    os.Getenv("S3_SECRET_KEY"),
-		ResendAPIKey:   os.Getenv("RESEND_API_KEY"),
+		ValkeyPassword: Secret(os.Getenv("VALKEY_PASSWORD")),
+		PostgresDSN:    Secret(os.Getenv("POSTGRES_DSN")),
+		S3AccessKey:    Secret(os.Getenv("S3_ACCESS_KEY")),
+		S3SecretKey:    Secret(os.Getenv("S3_SECRET_KEY")),
+		ResendAPIKey:   Secret(os.Getenv("RESEND_API_KEY")),
 	}
 	if err := cfg.Validate(mode); err != nil {
 		return cfg, fmt.Errorf("invalid config %s: %w", path, err)
@@ -217,7 +226,7 @@ func (c Config) Validate(mode Mode) error {
 	if mode.API() {
 		v.url("encoder_url", c.EncoderURL)
 		v.required("valkey.address", c.Valkey.Address)
-		v.required("VALKEY_PASSWORD", c.Secrets.ValkeyPassword)
+		v.required("VALKEY_PASSWORD", c.Secrets.ValkeyPassword.Value())
 	}
 	if mode.Worker() {
 		v.url("go_judge.http_url", c.GoJudge.HTTPURL)
@@ -243,7 +252,7 @@ func (c Config) Validate(mode Mode) error {
 	switch c.Email.Provider {
 	case EmailProviderResend:
 		v.required("email.from", c.Email.From)
-		v.required("RESEND_API_KEY", c.Secrets.ResendAPIKey)
+		v.required("RESEND_API_KEY", c.Secrets.ResendAPIKey.Value())
 	case EmailProviderLog:
 	default:
 		v.fail("email.provider", "must be %q or %q", EmailProviderResend, EmailProviderLog)
@@ -251,9 +260,9 @@ func (c Config) Validate(mode Mode) error {
 	v.url("email.app_base_url", c.Email.AppBaseURL)
 	c.Problems.validate(&v)
 
-	v.required("POSTGRES_DSN", c.Secrets.PostgresDSN)
-	v.required("S3_ACCESS_KEY", c.Secrets.S3AccessKey)
-	v.required("S3_SECRET_KEY", c.Secrets.S3SecretKey)
+	v.required("POSTGRES_DSN", c.Secrets.PostgresDSN.Value())
+	v.required("S3_ACCESS_KEY", c.Secrets.S3AccessKey.Value())
+	v.required("S3_SECRET_KEY", c.Secrets.S3SecretKey.Value())
 	return errors.Join(v.errs...)
 }
 
