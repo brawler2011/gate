@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {MantineProvider} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";

@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {afterEach, expect, it, spyOn} from "bun:test";
 import React from "react";

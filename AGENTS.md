@@ -25,9 +25,18 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 - Run commands from the repository root with `task` and `bun`; `task --list`
   shows what exists. Install dependencies with `bun install --frozen-lockfile`.
 - Backend logging: `slog`.
+- Backend lint rules (`.golangci.yml`):
+  - Wrap errors returned from stdlib/external packages (`fmt.Errorf("...: %w", err)`) for `wrapcheck`.
+  - In tests, use `require.*` (not `assert.*`) for error/precondition checks (`testifylint`), and call `t.Parallel()` in subtests when the parent test calls `t.Parallel()` (`tparallel`).
+  - Respect architecture boundaries (`depguard`): domain packages (`backend/internal/<domain>`) must not import `contracts`, `transport`, `postgres`, `sqlc`, or `pgx`; `transport` must not import `postgres`, `sqlc`, or `pgx`; use generated `sqlc` queries instead of raw SQL (`forbidigo`).
 - Frontend: React Router for routing, TanStack Query for server state, Mantine
   for UI. Call the backend through `api` (and `unwrap` when needed) from
   `@/lib/api`; browsers use same-origin `/api` and `/ws`.
+- Frontend lint & test rules (`eslint.config.mjs`, `bunfig.toml`):
+  - Use arrow functions only (`const Foo = (...): JSX.Element => ...`); no `function` declarations or expressions, and no `React.FC`.
+  - No spaces inside object or import braces (`{a, b}`, not `{ a, b }`), always use `{}` on `if`/`else`/`for` (`curly`), and never nest ternaries (`no-nested-ternary`).
+  - Use `import type` for type-only imports, explicit return types on exported functions/components, and group imports (`builtin`, `external`, `internal`, `parent`/`sibling`, `index`, `type`) alphabetically with blank lines between groups.
+  - `bunfig.toml` preloads `frontend/tests/setup-dom.ts` automatically, so single-file `bun test frontend/tests/<file>.test.tsx` works out of the box.
 - Database migrations use incremental Goose SQL files in `backend/migrations/`
   (`YYYYMMDDHHMMSS_<description>.sql`). Never edit applied migrations in place;
   add a new non-destructive migration instead (see `backend/migrations/README.md`).

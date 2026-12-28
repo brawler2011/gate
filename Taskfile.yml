@@ -42,12 +42,13 @@ tasks:
 
   check:
     desc: Run all fast CI checks (everything except integration tests and image builds)
+    deps: [gen]
     cmds:
-      - task: contracts:lint
-      - task: be:lint
-      - task: be:test
-      - task: deploy:lint
-      - task: fe:check
+      - task: check:all
+
+  check:all:
+    internal: true
+    deps: [contracts:lint, be:lint, be:test, deploy:lint, fe:check]
 
   # --- Backend ---
 
@@ -107,15 +108,45 @@ tasks:
     cmds:
       - bun dev
 
+  fe:typecheck:
+    internal: true
+    deps: [gen]
+    cmds:
+      - bun run typecheck
+
+  fe:lint:
+    internal: true
+    deps: [gen]
+    cmds:
+      - bun run lint
+
+  fe:knip:
+    internal: true
+    deps: [gen]
+    cmds:
+      - bun run knip
+
+  fe:test:
+    internal: true
+    deps: [gen]
+    cmds:
+      - bun run test
+
+  fe:build:
+    internal: true
+    deps: [gen]
+    cmds:
+      - bun run build
+
   fe:check:
     desc: Run frontend typecheck, lint, knip, tests, and production build
     deps: [gen]
     cmds:
-      - bun run typecheck
-      - bun run lint
-      - bun run knip
-      - bun run test
-      - bun run build
+      - task: fe:check:all
+
+  fe:check:all:
+    internal: true
+    deps: [fe:typecheck, fe:lint, fe:knip, fe:test, fe:build]
 
   # --- Codegen & contracts ---
 
@@ -160,7 +191,6 @@ tasks:
         --target backend/contracts/core/v1
         --clean contracts/core/v1/openapi.yaml
       - bun run contracts:gen
-      - goimports -w backend/contracts/observer/v1
 
   sqlc:gen:
     desc: Generate sqlc queries

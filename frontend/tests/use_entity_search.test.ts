@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {act, cleanup, renderHook, waitFor} from "@testing-library/react";
 import {afterAll, beforeAll, describe, expect, it} from "bun:test";
 

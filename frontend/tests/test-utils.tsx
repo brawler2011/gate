@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {MantineProvider} from "@mantine/core";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {cleanup, render, type RenderOptions, type RenderResult} from "@testing-library/react";

@@ -1,5 +1,3 @@
-import "./setup-dom";
-
 import {notifications} from "@mantine/notifications";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {afterEach, beforeEach, expect, it, spyOn} from "bun:test";
