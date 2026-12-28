@@ -117,6 +117,15 @@ func (r *BookletsRepo) ClaimBooklet(ctx context.Context, lease time.Duration) (*
 	return &contestsmodel.BookletJob{ContestID: row.ContestID, OrganizationID: row.OrganizationID, Language: row.Language, Key: row.Key, Attempt: int(row.Attempt), LeaseToken: token}, nil
 }
 
+func (r *BookletsRepo) RegisterObject(ctx context.Context, object problemsmodel.StoredObject) error {
+	if err := r.q.InsertStoredObject(ctx, sqlc.InsertStoredObjectParams{
+		ID: object.ID, OrganizationID: object.OrganizationID, Purpose: object.Purpose, Key: object.Key, Sha256: object.SHA256, Size: object.Size,
+	}); err != nil {
+		return dbError("register stored object", err)
+	}
+	return nil
+}
+
 // CompleteBooklet returns pkg.ErrConflict once the booklet was re-keyed or reclaimed.
 func (r *BookletsRepo) CompleteBooklet(ctx context.Context, job contestsmodel.BookletJob, object problemsmodel.StoredObject) error {
 	return inTx(ctx, r.pool, func(q *sqlc.Queries) error {

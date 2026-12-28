@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log/slog"
 	"maps"
 	"os"
 	"path"
@@ -25,6 +24,7 @@ import (
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/brawler2011/gate/backend/pkg/statement"
 	"github.com/brawler2011/gate/backend/pkg/syslib"
@@ -268,7 +268,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 			continue
 		}
 		if s.Path != mainPath && ungraded(s) {
-			slog.WarnContext(ctx, "import skips a solution in a language without graders", "path", s.Path)
+			logging.Component("problems").WarnContext(ctx, "import skips a solution in a language without graders", "path", s.Path)
 			continue
 		}
 		programs := c.draft.SolutionPrograms()
@@ -329,7 +329,7 @@ func (c *importConverter) convert(ctx context.Context, p *spec.Problem) error {
 					return err
 				}
 				if binary {
-					slog.WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
+					logging.Component("problems").WarnContext(ctx, "import skips a binary attachment", "path", f.Path)
 					continue
 				}
 			} else {

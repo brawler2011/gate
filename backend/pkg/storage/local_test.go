@@ -39,9 +39,10 @@ func TestLocalUploadFailurePreservesPreviousObject(t *testing.T) {
 	data, err = io.ReadAll(original)
 	require.NoError(t, err)
 	require.Equal(t, "complete object", string(data), "an existing reader keeps its complete old object")
-	keys, err := store.ListFiles(ctx, "bucket", "")
+	objects, err := store.ListObjects(ctx, "bucket", "")
 	require.NoError(t, err)
-	require.Equal(t, []string{"package.zip"}, keys)
+	require.Len(t, objects, 1)
+	require.Equal(t, "package.zip", objects[0].Key)
 }
 
 func TestLocalStorageOperations(t *testing.T) {
@@ -73,14 +74,15 @@ func TestLocalStorageOperations(t *testing.T) {
 	_, _, err = localStorage.DownloadFile(ctx, bucket, testKey, &etag)
 	require.ErrorIs(t, err, ErrNotModified)
 
-	keys, err := localStorage.ListFiles(ctx, bucket, "")
+	objects, err := localStorage.ListObjects(ctx, bucket, "")
 	require.NoError(t, err)
-	assert.Contains(t, keys, testKey)
+	require.Len(t, objects, 1)
+	assert.Equal(t, testKey, objects[0].Key)
 
 	err = localStorage.DeleteFile(ctx, bucket, testKey)
 	require.NoError(t, err)
 
-	keys, err = localStorage.ListFiles(ctx, bucket, "")
+	objects, err = localStorage.ListObjects(ctx, bucket, "")
 	require.NoError(t, err)
-	assert.NotContains(t, keys, testKey)
+	assert.Empty(t, objects)
 }

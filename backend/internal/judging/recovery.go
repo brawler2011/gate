@@ -8,6 +8,7 @@ import (
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	judgingmodel "github.com/brawler2011/gate/backend/internal/judging/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 const (
@@ -47,7 +48,7 @@ func NewJudgeRecovery(
 		maxAttempts:  maxAttempts,
 		batchSize:    batchSize,
 		interval:     interval,
-		logger:       slog.Default().With("component", "judge_recovery"),
+		logger:       logging.Component("judge_recovery"),
 	}
 }
 

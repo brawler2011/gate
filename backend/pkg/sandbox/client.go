@@ -7,11 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"time"
 	"unicode/utf8"
+
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 // ErrUnavailable marks a run that failed in transport, so retrying may succeed.
@@ -186,7 +187,7 @@ func (c *Client) release(ids ...string) {
 			continue
 		}
 		if err := c.delete(ctx, id); err != nil {
-			slog.WarnContext(ctx, "release sandbox file", "error", err)
+			logging.Component("sandbox").WarnContext(ctx, "release sandbox file", "error", err)
 		}
 	}
 }

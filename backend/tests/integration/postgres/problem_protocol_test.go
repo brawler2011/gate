@@ -283,7 +283,17 @@ func TestObjectDeletionRacingWithEdits(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, gcErr = repo.DeleteUnreferencedObjects(ctx)
+			objects, err := repo.ListUnreferencedObjects(ctx, 0, uuid.Nil())
+			if err != nil {
+				gcErr = err
+				return
+			}
+			for _, obj := range objects {
+				if _, err := repo.DeleteUnreferencedObject(ctx, obj.ID, 0); err != nil {
+					gcErr = err
+					return
+				}
+			}
 		}()
 		go func() {
 			defer wg.Done()
@@ -323,8 +333,10 @@ func TestGCDeletesUnreferencedObjectsAndOrphanedBytes(t *testing.T) {
 	ctx, pool, repo, org, d := draftFixture(t)
 	referenced := draftObject(t, ctx, pool, org, d.ProblemID)
 	unreferenced := insertAvailableObject(t, ctx, pool, org)
+	_, err := pool.Exec(ctx, `UPDATE stored_objects SET created_at = now() - interval '2 hours' WHERE id = $1`, unreferenced)
+	require.NoError(t, err)
 	d.Assets = []model.DraftAsset{{Name: "a.png", ObjectID: referenced}}
-	_, err := repo.SaveDraft(ctx, d)
+	_, err = repo.SaveDraft(ctx, d)
 	require.NoError(t, err)
 	key := func(id uuid.UUID) string { return "objects/" + org.String() + "/" + id.String() }
 	old, young := time.Now().Add(-2*time.Hour), time.Now()
@@ -337,6 +349,10 @@ func TestGCDeletesUnreferencedObjectsAndOrphanedBytes(t *testing.T) {
 		ObjectRetention: time.Hour, BuildRetention: time.Hour, PackageRetention: time.Hour, Interval: time.Minute}
 	require.NoError(t, gc.Collect(ctx))
 
+	require.ElementsMatch(t, []string{key(unreferenced)}, store.deleted)
+	report, err := gc.SweepOrphans(ctx, false)
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Deleted)
 	require.ElementsMatch(t, []string{key(unreferenced), orphanOld}, store.deleted)
 	require.Equal(t, 1, countRows(t, ctx, pool, `SELECT count(*) FROM stored_objects WHERE id=$1`, referenced))
 	require.Zero(t, countRows(t, ctx, pool, `SELECT count(*) FROM stored_objects WHERE id=$1`, unreferenced))

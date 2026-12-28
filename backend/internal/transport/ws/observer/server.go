@@ -2,7 +2,6 @@ package observer
 
 import (
 	"fmt"
-	"log/slog"
 	"net/http"
 	"time"
 	"uuid"
@@ -10,6 +9,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/access"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/gorilla/websocket"
 )
 
@@ -185,7 +185,7 @@ func (s *Observer) serve(w http.ResponseWriter, r *http.Request, sub *subscripti
 	conn, err := s.upgrader.Upgrade(w, r, http.Header{"X-Request-ID": w.Header().Values("X-Request-ID")})
 	if err != nil {
 		sub.close("upgrade failed", err)
-		slog.WarnContext(r.Context(), "upgrade websocket", "error", err)
+		logging.Component("ws").WarnContext(r.Context(), "upgrade websocket", "error", err)
 		return
 	}
 	sub.attach(conn)

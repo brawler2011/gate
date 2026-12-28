@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"reflect"
 	"time"
@@ -20,6 +19,7 @@ import (
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/internal/transport/middleware"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
 	"github.com/google/jsonschema-go/jsonschema"
@@ -130,7 +130,7 @@ func toolError(ctx context.Context, err error) error {
 		}
 		return errors.New(string(public.Code))
 	default:
-		slog.ErrorContext(ctx, "MCP tool failed", "error", err)
+		logging.Component("mcp").ErrorContext(ctx, "MCP tool failed", "error", err)
 		return pkg.ErrInternal
 	}
 }

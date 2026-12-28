@@ -32,6 +32,7 @@ func NewHTTPHandler(handler corev1.Handler, logger *slog.Logger, limiter *rateli
 	onError := middleware.ResponseErrorHandler(logger)
 	server, err := corev1.NewServer(handler, middleware.NewSecurityHandler(DefaultRequestBodyLimit, limits, limiter),
 		corev1.WithMaxMultipartMemory(64*1024),
+		corev1.WithMiddleware(middleware.RecordRoute),
 		corev1.WithErrorHandler(onError),
 		corev1.WithNotFound(middleware.NotFound),
 	)

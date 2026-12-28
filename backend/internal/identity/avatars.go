@@ -10,13 +10,13 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
-	"log/slog"
 	"path/filepath"
 	"strings"
 	"uuid"
 
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 	_ "golang.org/x/image/webp"
 )
@@ -177,6 +177,6 @@ func (uc *AvatarsUseCase) GetAvatar(ctx context.Context, username string, ifNone
 
 func (uc *AvatarsUseCase) deleteAvatarFile(ctx context.Context, key string) {
 	if err := uc.storage.DeleteFile(ctx, uc.avatarBucket, key); err != nil {
-		slog.WarnContext(ctx, "failed to delete avatar file", "key", key, "error", err)
+		logging.Component("identity").WarnContext(ctx, "failed to delete avatar file", "key", key, "error", err)
 	}
 }

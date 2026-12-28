@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 const (
@@ -97,15 +97,15 @@ func (uc *DraftUseCase) runImport(ctx context.Context, p *importProgress, root s
 		return
 	}
 	if pkg.HTTPStatus(pkg.CodeOf(err)) >= 500 {
-		slog.ErrorContext(ctx, "import failed", "import_id", p.imp.ID, "error", err)
+		logging.Component("problems").ErrorContext(ctx, "import failed", "import_id", p.imp.ID, "error", err)
 	} else {
-		slog.InfoContext(ctx, "import rejected the archive", "import_id", p.imp.ID, "error", err)
+		logging.Component("problems").InfoContext(ctx, "import rejected the archive", "import_id", p.imp.ID, "error", err)
 	}
 	// The job's deadline may have passed, and the failure must still be recorded.
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err := uc.Repo.UpdateImport(write, p.fail(importError(err)), time.Now()); err != nil {
-		slog.ErrorContext(ctx, "record failed import", "import_id", p.imp.ID, "error", err)
+		logging.Component("problems").ErrorContext(ctx, "record failed import", "import_id", p.imp.ID, "error", err)
 	}
 }
 
@@ -152,10 +152,10 @@ func (uc *DraftUseCase) importArchive(ctx context.Context, p *importProgress, ro
 			return nil, model.ProblemImport{}, err
 		}
 		if len(plan.converted) > 0 {
-			slog.InfoContext(ctx, "import converted text files to UTF-8", "problem_id", id, "files", plan.converted)
+			logging.Component("problems").InfoContext(ctx, "import converted text files to UTF-8", "problem_id", id, "files", plan.converted)
 		}
 		if len(plan.skipped) > 0 {
-			slog.WarnContext(ctx, "import skipped missing package files", "problem_id", id, "files", plan.skipped)
+			logging.Component("problems").WarnContext(ctx, "import skipped missing package files", "problem_id", id, "files", plan.skipped)
 		}
 		created[i] = model.CreatedDraft{Draft: plan.draft, Objects: objects}
 		imported[i] = model.ImportedProblem{ID: id, Title: plan.draft.Title}
@@ -183,7 +183,7 @@ func (uc *DraftUseCase) recordImport(ctx context.Context, p *importProgress) (st
 				continue
 			}
 			if err := uc.Repo.UpdateImport(ctx, imp, time.Now().Add(importLease)); err != nil {
-				slog.WarnContext(ctx, "record import progress", "import_id", imp.ID, "error", err)
+				logging.Component("problems").WarnContext(ctx, "record import progress", "import_id", imp.ID, "error", err)
 				continue
 			}
 			renewed = time.Now()

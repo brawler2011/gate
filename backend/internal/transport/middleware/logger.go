@@ -14,20 +14,53 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/requestid"
+	ogenmiddleware "github.com/ogen-go/ogen/middleware"
 )
 
 // nginx's code for a client that closed the connection before the response.
 const statusClientClosedRequest = 499
 
-// requestLog lets the error handler attach its error to the request's single log line.
+// RouteSPA is the synthetic route label used for static frontend assets and SPA fallback responses.
+const RouteSPA = "spa"
+
+// requestLog lets the error handler and auth middleware attach metadata to the request's single log line.
 type requestLog struct {
 	route       string
+	userID      uuid.UUID
+	authKind    string
+	errorCode   string
 	err         error
 	written     bool
 	writeFailed bool
 }
 
 type requestLogKey struct{}
+
+// SetRoute records the matched route template on the active request log.
+func SetRoute(ctx context.Context, route string) {
+	if route == "" {
+		return
+	}
+	if state, ok := ctx.Value(requestLogKey{}).(*requestLog); ok {
+		state.route = route
+	}
+}
+
+// SetActor records the authenticated user and auth mechanism on the active request log.
+func SetActor(ctx context.Context, userID uuid.UUID, authKind string) {
+	if state, ok := ctx.Value(requestLogKey{}).(*requestLog); ok {
+		state.userID = userID
+		state.authKind = authKind
+	}
+}
+
+// RecordRoute is an ogen middleware that records the matched OpenAPI route template even on public endpoints.
+func RecordRoute(req ogenmiddleware.Request, next ogenmiddleware.Next) (ogenmiddleware.Response, error) {
+	if req.Raw != nil {
+		SetRoute(req.Context, req.Raw.Pattern)
+	}
+	return next(req)
+}
 
 // Only the first failure is kept: once the client is gone every later write fails the same way.
 func (s *requestLog) recordWriteError(err error) {
@@ -66,9 +99,11 @@ func (w *responseRecorder) ReadFrom(r io.Reader) (int64, error) {
 	w.state.written = true
 	if rf, ok := w.ResponseWriter.(io.ReaderFrom); ok {
 		n, err := rf.ReadFrom(r)
+		w.state.recordWriteError(err)
 		return n, err //nolint:wrapcheck // Preserve underlying writer error contract.
 	}
 	n, err := io.Copy(struct{ io.Writer }{w}, r)
+	w.state.recordWriteError(err)
 	return n, err //nolint:wrapcheck // Preserve underlying writer error contract.
 }
 
@@ -105,9 +140,14 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 					state.route = fallbackRoute(r)
 				}
 				attrs := []slog.Attr{
-					slog.String("event", "http_request_completed"),
 					slog.String("method", r.Method),
 					slog.String("route", state.route),
+				}
+				if state.userID != uuid.Nil() {
+					attrs = append(attrs, slog.String("user_id", state.userID.String()))
+					if state.authKind != "" {
+						attrs = append(attrs, slog.String("actor_type", state.authKind))
+					}
 				}
 				recovered := recover()
 				recoveredErr, _ := recovered.(error)
@@ -119,11 +159,14 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 						_ = writeProblem(sw, newProblem(ctx, errors.New("panic")))
 					}
 				}
+				if state.errorCode != "" {
+					attrs = append(attrs, slog.String("error_code", state.errorCode))
+				}
 				if state.err != nil {
 					attrs = append(attrs, slog.String("error", state.err.Error()))
 				}
 				attrs = append(attrs, slog.Int("status", sw.status), slog.Int64("duration_ms", time.Since(start).Milliseconds()))
-				level := statusLevel(sw.status)
+				level := requestLevel(state.route, sw.status)
 				if recovered != nil && !abort {
 					level = slog.LevelError
 				}
@@ -141,13 +184,24 @@ func RequestLoggerMiddleware(logger *slog.Logger, fallbackRoute func(*http.Reque
 	}
 }
 
+func requestLevel(route string, status int) slog.Level {
+	if status < 400 && isQuietRoute(route) {
+		return slog.LevelDebug
+	}
+	return statusLevel(status)
+}
+
+func isQuietRoute(route string) bool {
+	return route == "/health" || route == "/ready" || route == RouteSPA
+}
+
 func statusLevel(status int) slog.Level {
 	switch {
 	case status == statusClientClosedRequest:
 		return slog.LevelInfo
 	case status >= 500:
 		return slog.LevelError
-	case status >= 400:
+	case status == http.StatusTooManyRequests:
 		return slog.LevelWarn
 	}
 	return slog.LevelInfo

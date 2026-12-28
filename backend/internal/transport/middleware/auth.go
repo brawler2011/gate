@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	identitymodel "github.com/brawler2011/gate/backend/internal/identity/model"
 	"github.com/brawler2011/gate/backend/internal/ratelimit"
 	"github.com/brawler2011/gate/backend/pkg"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 	"github.com/ogen-go/ogen/ogenerrors"
 )
 
@@ -66,6 +66,7 @@ func AuthMiddleware(authUC AuthUC, apiKeyAuth APIKeyAuthUC, onError corev1.Error
 				}
 				ctx = context.WithValue(ctx, apiKeyKey, key)
 				ctx = accessmodel.WithUser(ctx, user)
+				SetActor(ctx, user.Id, "api_key")
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
@@ -78,7 +79,7 @@ func AuthMiddleware(authUC AuthUC, apiKeyAuth APIKeyAuthUC, onError corev1.Error
 
 			sessionID, err := uuid.Parse(cookie.Value)
 			if err != nil {
-				slog.WarnContext(ctx, "malformed session cookie")
+				logging.Component("auth").WarnContext(ctx, "malformed session cookie")
 				r = r.WithContext(context.WithValue(ctx, authenticationErrorKey, pkg.ErrUnauthenticated))
 				next.ServeHTTP(w, r)
 				return
@@ -102,6 +103,7 @@ func AuthMiddleware(authUC AuthUC, apiKeyAuth APIKeyAuthUC, onError corev1.Error
 
 			ctx = context.WithValue(ctx, sessionKey, session)
 			ctx = accessmodel.WithUser(ctx, user)
+			SetActor(ctx, user.Id, "session")
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -137,9 +139,7 @@ func NewSecurityHandler(defaultLimit int64, limits map[corev1.OperationName]int6
 }
 
 func (s *SecurityHandler) applyRequestLimit(ctx context.Context, operationName corev1.OperationName, r *http.Request) error {
-	if state, ok := ctx.Value(requestLogKey{}).(*requestLog); ok {
-		state.route = r.Pattern
-	}
+	SetRoute(ctx, r.Pattern)
 	limit, ok := s.limits[operationName]
 	if !ok {
 		limit = s.defaultLimit

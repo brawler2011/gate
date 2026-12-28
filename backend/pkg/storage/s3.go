@@ -144,20 +144,6 @@ func (s *S3Storage) ListObjects(ctx context.Context, bucket, prefix string) ([]O
 	return objects, nil
 }
 
-func (s *S3Storage) ListFiles(ctx context.Context, bucket, prefix string) ([]string, error) {
-	objects, err := s.ListObjects(ctx, bucket, prefix)
-	if err != nil {
-		return nil, err
-	}
-
-	keys := make([]string, len(objects))
-	for i, obj := range objects {
-		keys[i] = obj.Key
-	}
-
-	return keys, nil
-}
-
 func (s *S3Storage) BucketExists(ctx context.Context, bucket string) (bool, error) {
 	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{
 		Bucket: aws.String(bucket),

@@ -3,7 +3,6 @@ package problems
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 	"uuid"
@@ -15,6 +14,7 @@ import (
 	"github.com/brawler2011/gate/backend/internal/templates"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/formats/spec"
+	"github.com/brawler2011/gate/backend/pkg/logging"
 )
 
 type Template struct {
@@ -54,7 +54,7 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 		vector, err := uc.encode(queryCtx, "task: search result | query: "+copy.Search)
 		cancel()
 		if err != nil {
-			slog.WarnContext(ctx, "semantic search unavailable, using text search", "error", err)
+			logging.Component("problems").WarnContext(ctx, "semantic search unavailable, using text search", "error", err)
 		} else {
 			copy.QueryVector = vector
 			copy.Search = ""

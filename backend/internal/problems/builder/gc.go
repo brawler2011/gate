@@ -2,6 +2,7 @@ package builder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	model "github.com/brawler2011/gate/backend/internal/problems/model"
 	"github.com/brawler2011/gate/backend/pkg/storage"
 )
 
@@ -18,14 +20,26 @@ type GCRepository interface {
 	RecoverBuilds(context.Context) error
 	PrunePackages(context.Context, time.Duration) error
 	PruneBuilds(context.Context, time.Duration) error
-	DeleteUnreferencedObjects(context.Context) ([]string, error)
+	ListUnreferencedObjects(context.Context, time.Duration, uuid.UUID) ([]model.StoredObject, error)
+	DeleteUnreferencedObject(context.Context, uuid.UUID, time.Duration) (bool, error)
 	ExistingObjectKeys(context.Context, []string) (map[string]bool, error)
 	ActiveBuildAttempt(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 }
+
 type GCStore interface {
 	DeleteFile(context.Context, string, string) error
 	ListObjects(context.Context, string, string) ([]storage.ObjectInfo, error)
 }
+
+// SweepReport summarizes a manual S3 orphan sweep.
+type SweepReport struct {
+	Scanned    int
+	Candidates int
+	Orphans    []string
+	Deleted    int
+	DryRun     bool
+}
+
 type GC struct {
 	Logger  *slog.Logger
 	Repo    GCRepository
@@ -39,6 +53,13 @@ type GC struct {
 	Interval         time.Duration
 }
 
+func (g *GC) log() *slog.Logger {
+	if g.Logger != nil {
+		return g.Logger
+	}
+	return slog.Default()
+}
+
 func (g *GC) Run(ctx context.Context) error {
 	if g.ObjectRetention <= 0 || g.BuildRetention <= 0 || g.PackageRetention <= 0 || g.Interval <= 0 {
 		return fmt.Errorf("GC retention and interval must be configured")
@@ -47,7 +68,7 @@ func (g *GC) Run(ctx context.Context) error {
 	defer ticker.Stop()
 	for {
 		if err := g.Collect(ctx); err != nil && ctx.Err() == nil {
-			g.Logger.ErrorContext(ctx, "problem garbage collection failed", "error", err)
+			g.log().ErrorContext(ctx, "problem garbage collection failed", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -56,6 +77,9 @@ func (g *GC) Run(ctx context.Context) error {
 		}
 	}
 }
+
+// Collect runs only database-driven garbage collection and local temp cleanup.
+// S3 bucket-wide orphan sweeps are never run automatically so an empty or out-of-sync database cannot wipe storage.
 func (g *GC) Collect(ctx context.Context) error {
 	if err := g.Repo.RecoverBuilds(ctx); err != nil {
 		return err
@@ -66,51 +90,106 @@ func (g *GC) Collect(ctx context.Context) error {
 	if err := g.Repo.PruneBuilds(ctx, g.BuildRetention); err != nil {
 		return err
 	}
-	keys, err := g.Repo.DeleteUnreferencedObjects(ctx)
-	if err != nil {
-		return err
-	}
-	for _, key := range keys {
-		// Failed byte deletion leaves an orphan for the next sweep.
-		if err := g.Store.DeleteFile(ctx, g.Bucket, key); err != nil {
-			return err
+	var errs []error
+	deleted := 0
+	failed := 0
+	const (
+		batchLimit = 100
+		maxBatches = 10
+	)
+	afterID := uuid.Nil()
+	for range maxBatches {
+		objects, err := g.Repo.ListUnreferencedObjects(ctx, g.ObjectRetention, afterID)
+		if err != nil {
+			errs = append(errs, err)
+			break
 		}
+		for _, obj := range objects {
+			// Delete S3 bytes first; if storage fails or the process crashes, the DB row remains for the next tick.
+			if err := g.Store.DeleteFile(ctx, g.Bucket, obj.Key); err != nil {
+				g.log().WarnContext(ctx, "failed to delete unreferenced object from storage", "id", obj.ID, "key", obj.Key, "error", err)
+				errs = append(errs, err)
+				failed++
+				continue
+			}
+			removed, err := g.Repo.DeleteUnreferencedObject(ctx, obj.ID, g.ObjectRetention)
+			if err != nil {
+				g.log().WarnContext(ctx, "failed to delete unreferenced object row", "id", obj.ID, "key", obj.Key, "error", err)
+				errs = append(errs, err)
+				failed++
+				continue
+			}
+			if !removed {
+				g.log().WarnContext(ctx, "deleted storage object whose database row was already removed or re-referenced", "id", obj.ID, "key", obj.Key)
+				continue
+			}
+			deleted++
+		}
+		if len(objects) < batchLimit {
+			break
+		}
+		afterID = objects[len(objects)-1].ID
 	}
-	if err := g.sweepOrphans(ctx); err != nil {
-		return err
+	if deleted > 0 {
+		g.log().InfoContext(ctx, "deleted unreferenced problem objects", "deleted", deleted, "failed", failed)
 	}
-	return g.cleanDirectories(ctx)
+	if err := g.cleanDirectories(ctx); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
-// Keys are never reused, so expired unregistered bytes cannot gain a reference.
-func (g *GC) sweepOrphans(ctx context.Context) error {
+// SweepOrphans scans S3 for unregistered bytes past ObjectRetention.
+// It is intended for explicit operator invocation (dry-run by default) rather than background loops.
+func (g *GC) SweepOrphans(ctx context.Context, dryRun bool) (SweepReport, error) {
+	if g.ObjectRetention <= 0 {
+		return SweepReport{}, fmt.Errorf("object retention must be positive")
+	}
 	// Freeze the cutoff before lookups; keys aging during the sweep may still gain a row.
 	cutoff := time.Now().Add(-g.ObjectRetention)
 	listed, err := g.Store.ListObjects(ctx, g.Bucket, "objects/")
 	if err != nil {
-		return err
+		return SweepReport{}, err
 	}
-	var keys []string
+	report := SweepReport{Scanned: len(listed), DryRun: dryRun}
+	var candidates []string
 	for _, object := range listed {
 		if !object.LastModified.IsZero() && object.LastModified.Before(cutoff) {
-			keys = append(keys, object.Key)
+			candidates = append(candidates, object.Key)
 		}
 	}
-	for batch := range slices.Chunk(keys, 1000) {
+	report.Candidates = len(candidates)
+
+	matched := 0
+	for batch := range slices.Chunk(candidates, 1000) {
 		existing, err := g.Repo.ExistingObjectKeys(ctx, batch)
 		if err != nil {
-			return err
+			return report, err
 		}
 		for _, key := range batch {
 			if existing[key] {
+				matched++
 				continue
 			}
-			if err := g.Store.DeleteFile(ctx, g.Bucket, key); err != nil {
-				return err
-			}
+			report.Orphans = append(report.Orphans, key)
 		}
 	}
-	return nil
+
+	if dryRun || len(report.Orphans) == 0 {
+		return report, nil
+	}
+	// Refuse to wipe a bucket when zero scanned objects exist in Postgres (e.g. empty DB or wrong bucket).
+	if matched == 0 && len(candidates) > 0 {
+		return report, fmt.Errorf("refusing to sweep %d orphans: none of the %d scanned objects exist in stored_objects", len(report.Orphans), len(candidates))
+	}
+	for _, key := range report.Orphans {
+		if err := g.Store.DeleteFile(ctx, g.Bucket, key); err != nil {
+			return report, err
+		}
+		report.Deleted++
+	}
+	g.log().InfoContext(ctx, "swept orphaned problem objects", "scanned", report.Scanned, "deleted", report.Deleted)
+	return report, nil
 }
 
 func (g *GC) cleanDirectories(ctx context.Context) error {
