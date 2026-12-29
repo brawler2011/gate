@@ -83,16 +83,10 @@ tasks:
       - go test -v -timeout 15m -tags=integration {{.CLI_ARGS | default "./backend/tests/integration/..."}}
 
   be:querywork:
-    desc: Check PostgreSQL query-work budgets
+    desc: Check PostgreSQL query plan and statement-count invariants
     deps: [gen]
     cmds:
       - go test -v -count=1 -tags=integration -run='^TestQueryWork$' ./backend/internal/postgres
-
-  be:querywork:update:
-    desc: Raise PostgreSQL query-work budgets to current measurements
-    deps: [gen]
-    cmds:
-      - go test -count=1 -tags=integration -run='^TestQueryWork$' ./backend/internal/postgres -update
 
   be:bench:
     desc: Run PostgreSQL and scoreboard benchmarks
