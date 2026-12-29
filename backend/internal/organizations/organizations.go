@@ -43,15 +43,8 @@ func NewOrganizationsUseCase(
 }
 
 func (uc *OrganizationsUseCase) CreateOrganization(ctx context.Context, input *organizationsmodel.CreateOrganizationInput) (*organizationsmodel.Organization, error) {
-	if err := accessmodel.RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
 	var org *organizationsmodel.Organization
-	err := access.WithinActor(ctx, uc.transactor, func(tx OrganizationTxStore, creator accessmodel.User) error {
-		if !creator.IsAdmin() {
-			return pkg.ErrForbidden
-		}
-
+	err := access.WithinAdmin(ctx, uc.transactor, func(tx OrganizationTxStore, creator accessmodel.User) error {
 		var err error
 		org, err = tx.CreateOrganization(ctx, input)
 		if err != nil {

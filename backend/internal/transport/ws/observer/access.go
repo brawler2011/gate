@@ -119,7 +119,7 @@ func (s *Observer) validate(ctx context.Context, grant *grant) error {
 		if err != nil {
 			return err
 		}
-		if user.Id != actor.Id || user.Role != actor.Role || !sameOrganizationKey(user.OrganizationKey, actor.OrganizationKey) {
+		if user.Id != actor.Id || user.Role != actor.Role || !user.OrganizationKey.Equal(actor.OrganizationKey) {
 			return pkg.ErrUnauthenticated
 		}
 		grant.expires = expires
@@ -148,11 +148,4 @@ func writeEvent(conn websocketConnection, payload []byte) error {
 		return fmt.Errorf("write observer event: %w", err)
 	}
 	return nil
-}
-
-func sameOrganizationKey(a, b *accessmodel.OrganizationKey) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }

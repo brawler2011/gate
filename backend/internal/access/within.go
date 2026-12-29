@@ -28,6 +28,16 @@ func WithinActor[T Loader](ctx context.Context, tr Transactions[T], fn func(T, m
 	})
 }
 
+// WithinAdmin runs a command requiring a site administrator; the actor row stays locked until commit.
+func WithinAdmin[T Loader](ctx context.Context, tr Transactions[T], fn func(T, m.User) error) error {
+	return WithinActor(ctx, tr, func(tx T, actor m.User) error {
+		if !actor.IsAdmin() {
+			return pkg.ErrForbidden
+		}
+		return fn(tx, actor)
+	})
+}
+
 func WithinOrganization[T Loader](ctx context.Context, tr Transactions[T], id uuid.UUID, action m.OrganizationAction, fn func(T, OrganizationAccess) error) error {
 	return within(ctx, tr, func(tx T) (OrganizationAccess, error) { return Organization(ctx, tx, id, action) }, fn)
 }

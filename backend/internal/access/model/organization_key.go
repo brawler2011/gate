@@ -29,6 +29,13 @@ func NewOrganizationKey(id, organizationID uuid.UUID, scopes OrganizationKeyScop
 	return &OrganizationKey{ID: id, OrganizationID: organizationID, scopes: scopes}
 }
 
+func (k *OrganizationKey) Equal(other *OrganizationKey) bool {
+	if k == nil || other == nil {
+		return k == other
+	}
+	return *k == *other
+}
+
 func (k *OrganizationKey) AllowsOrganization(orgID uuid.UUID, action OrganizationAction) bool {
 	if k == nil || k.OrganizationID != orgID || !k.scopes.OrganizationsRead {
 		return false
