@@ -858,7 +858,11 @@ func (e *execution) runTests(ctx context.Context) error {
 			e.samples = append(e.samples, *r.sample)
 		}
 	}
-	if e.rule == nil || !e.settleTimeLimit(derive) {
+	if e.rule == nil {
+		e.warnTimeMargins()
+		return nil
+	}
+	if !e.settleTimeLimit(derive) {
 		return nil
 	}
 	rest := []string{}
@@ -920,6 +924,37 @@ func (e *execution) rejudge(ctx context.Context, test model.DraftTest, names []s
 		results[name] = result
 	}
 	return results, nil
+}
+
+// warnTimeMargins warns when an accepted solution exceeds the default 2x safety margin on a fixed limit without a time rule.
+func (e *execution) warnTimeMargins() {
+	d := &e.build.Snapshot.Draft
+	if d.TimeLimitMs == nil || d.Type == "output-only" {
+		return
+	}
+	bound := float64(*d.TimeLimitMs) / strictRule.AcceptedFactor
+	for i := range d.Solutions {
+		sol := &d.Solutions[i]
+		if !sol.Runs() || !sol.MustPass() || e.uncompiled[sol.Name] {
+			continue
+		}
+		var slowest judging.TestResult
+		var slowestMs int64
+		passed := true
+		for _, t := range e.solutions[sol.Name] {
+			if t.Verdict != sandbox.StatusOK {
+				passed = false
+				break
+			}
+			if ms := t.Time / int64(time.Millisecond); ms > slowestMs {
+				slowestMs = ms
+				slowest = t
+			}
+		}
+		if passed && float64(slowestMs) > bound {
+			e.warnings = append(e.warnings, fmt.Sprintf("solution %s: test %d runs %d ms, exceeding the %gx safety margin (%g ms for %d ms time limit)", sol.Name, slowest.TestNumber, slowestMs, strictRule.AcceptedFactor, bound, *d.TimeLimitMs))
+		}
+	}
 }
 
 // settleTimeLimit derives a missing limit from the accepted solutions, or checks that they fit the given one.
