@@ -59,7 +59,6 @@ export const AccessList = ({login, target, contest, team = false}: ListProps): R
     },
   };
   const change = api.useMutation("patch", endpoint, options);
-  const removeTeam = api.useMutation("delete", "/contests/{contest_id}/teams", options);
   return (
     <Stack>
       <TextInput placeholder={contest ? "Поиск контеста" : "Поиск задачи"} maxLength={200} value={text}
@@ -99,16 +98,11 @@ export const AccessList = ({login, target, contest, team = false}: ListProps): R
                       checked={Boolean(item.role)}
                       disabled={
                         change.isPending
-                        || removeTeam.isPending
                         || !(item.role ? item.permissions.revoke : item.permissions.grant)
                       }
-                      onChange={() => {
-                        if (item.role === "moderator") {
-                          removeTeam.mutate({params: {path: {contest_id: item.id}, query: {team_id: target}}});
-                        } else {
-                          change.mutate({params: {path, query: {...query, resource_id: item.id, grant: !item.role}}});
-                        }
-                      }}
+                      onChange={() => change.mutate({
+                        params: {path, query: {...query, resource_id: item.id, grant: !item.role}},
+                      })}
                     />
                   </Table.Td>
                 </Table.Tr>

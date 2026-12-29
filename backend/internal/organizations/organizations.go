@@ -723,7 +723,13 @@ func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login stri
 
 func (uc *OrganizationsUseCase) SetDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, resource uuid.UUID, grant bool) error {
 	return uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
-		return tx.SetDirectAccess(ctx, t, resource, grant)
+		allowRevokeModerator := false
+		if t.Contest && t.Team && !grant {
+			if c, err := access.Contest(ctx, tx, resource, accessmodel.ContestView); err == nil {
+				allowRevokeModerator = c.ChangeTeam(accessmodel.ContestModerator, "") == nil
+			}
+		}
+		return tx.SetDirectAccess(ctx, t, resource, grant, allowRevokeModerator)
 	})
 }
 

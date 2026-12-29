@@ -5539,6 +5539,7 @@ components:
         - list_members
         - create
         - invite
+        - invite_roles
         - join
         - request_join
         - leave
@@ -5557,6 +5558,11 @@ components:
         invite:
           description: Invite users as members or maintainers.
           type: boolean
+        invite_roles:
+          description: Organization roles the caller may invite users with.
+          type: array
+          items:
+            type: string
         join:
           type: boolean
         request_join:
@@ -5668,6 +5674,7 @@ components:
       type: object
       required:
         - change_role
+        - assignable_roles
         - remove
         - reset_password
         - edit_display_name
@@ -5676,6 +5683,11 @@ components:
           type: boolean
         change_role:
           type: boolean
+        assignable_roles:
+          description: Roles the caller may change this member or team to.
+          type: array
+          items:
+            type: string
         reset_password:
           type: boolean
         remove:

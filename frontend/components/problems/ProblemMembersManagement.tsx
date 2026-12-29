@@ -37,6 +37,7 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
     username: string;
     userId: string;
     currentRole: string;
+    assignableRoles: string[];
   } | null>(null);
   const [modalOpened, setModalOpened] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
@@ -153,6 +154,7 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
       username: member.username,
       userId: member.user_id,
       currentRole: member.role,
+      assignableRoles: member.permissions.assignable_roles,
     });
     setModalOpened(true);
   };
@@ -278,7 +280,8 @@ export const ProblemMembersManagement = ({problemId}: ProblemMembersManagementPr
             userId: editingMember.userId,
           }}
           currentRole={editingMember.currentRole}
-          roleOptions={PROBLEM_ROLE_OPTIONS}
+          roleOptions={PROBLEM_ROLE_OPTIONS.filter(({value}) =>
+            value === editingMember.currentRole || editingMember.assignableRoles.includes(value))}
           onSubmit={handleChangeRole}
         />
       )}

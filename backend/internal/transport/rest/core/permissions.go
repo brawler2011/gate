@@ -50,6 +50,7 @@ func organizationPermissionsDTO(p access.OrganizationPermissions) corev1.Organiz
 		ListMembers:   p.ListMembers,
 		Create:        p.Create,
 		Invite:        p.Invite,
+		InviteRoles:   p.InviteRoles,
 		Join:          p.Join,
 		RequestJoin:   p.RequestJoin,
 		Leave:         p.Leave,
@@ -136,6 +137,7 @@ func memberPermissionsDTO(p access.MemberPermissions) corev1.MemberPermissionsMo
 		EditDisplayName: p.EditDisplayName,
 		ResetPassword:   p.ResetPassword,
 		ChangeRole:      p.ChangeRole,
+		AssignableRoles: p.AssignableRoles,
 		Remove:          p.Remove,
 	}
 }

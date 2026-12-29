@@ -24,8 +24,6 @@ const ROLE_OPTIONS = [
   {label: "Преподаватель", value: "maintainer", color: "teal"},
   {label: "Участник", value: "member", color: "blue"},
 ];
-// Maintainers may invite only these roles.
-const MAINTAINER_INVITE_ROLES = new Set(["maintainer", "member"]);
 
 const getRoleDisplay = (role: string) => {
   return (
@@ -33,13 +31,11 @@ const getRoleDisplay = (role: string) => {
   );
 };
 
-type Props = { orgLogin: string; canManageMembers: boolean; batchOrgId?: string; owner?: boolean };
+type Props = {orgLogin: string; canManageMembers: boolean; inviteRoles: string[]; batchOrgId?: string};
 
-export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, owner}: Props): ReactNode => {
+export const OrgMembersManagement = ({orgLogin, canManageMembers, inviteRoles, batchOrgId}: Props): ReactNode => {
   const {revalidate} = useRevalidator();
-  const inviteRoles = canManageMembers
-    ? ROLE_OPTIONS
-    : ROLE_OPTIONS.filter((r) => MAINTAINER_INVITE_ROLES.has(r.value));
+  const inviteRoleOptions = ROLE_OPTIONS.filter((r) => inviteRoles.includes(r.value));
   const [activeTab, setActiveTab] = useState<string | null>("members");
 
   const {pendingId: deletingMemberId, run: mutateMembers} = useEntityMutation();
@@ -305,7 +301,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
                                 allowDeselect={false}
                                 disabled={changeRole.isPending}
                                 data={ROLE_OPTIONS.filter(({value}) =>
-                                  owner || value === m.role || value === "member" || value === "maintainer")}
+                                  value === m.role || m.permissions.assignable_roles.includes(value))}
                                 onChange={(value) => {
                                   if (value && value !== m.role) {
                                     changeRole.mutate({params: {
@@ -520,7 +516,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, batchOrgId, ow
         opened={inviteModalOpened}
         onClose={closeInviteModal}
         orgLogin={orgLogin}
-        inviteRoles={inviteRoles}
+        inviteRoles={inviteRoleOptions}
         onInvited={loadInvitations}
       />
 

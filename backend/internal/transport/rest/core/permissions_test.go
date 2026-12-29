@@ -33,10 +33,26 @@ func TestMemberPermissionProjection(t *testing.T) {
 		loader.Grant(team, actor.Id, string(m.TeamMaintainer))
 		server := &CoreServer{Permissions: access.NewPermissions(loader)}
 		manager := corev1.NewOptUUID(tc.manager)
-		orgs, err := projectResponse(server, ctx, &corev1.ListOrganizationMembersResponseModel{Members: []corev1.OrganizationMemberModel{{UserID: target, OrganizationID: org, ManagedByOrganizationID: manager}}})
+		orgs, err := projectResponse(server, ctx, &corev1.ListOrganizationMembersResponseModel{Members: []corev1.OrganizationMemberModel{{UserID: target, OrganizationID: org, Role: corev1.OrganizationMemberModelRoleMember, ManagedByOrganizationID: manager}}})
 		require.NoError(t, err)
 		require.Equal(t, tc.allowed, orgs.Members[0].Permissions.ResetPassword)
 		require.Equal(t, tc.role != m.OrganizationMember, orgs.Members[0].Permissions.EditDisplayName)
+		if tc.role == m.OrganizationAdmin {
+			require.Equal(t, []string{string(m.OrganizationMaintainer)}, orgs.Members[0].Permissions.AssignableRoles)
+		} else if tc.role == m.OrganizationOwner {
+			require.Equal(t, []string{string(m.OrganizationMaintainer), string(m.OrganizationAdmin), string(m.OrganizationOwner)}, orgs.Members[0].Permissions.AssignableRoles)
+		}
+
+		orgResp, err := projectResponse(server, ctx, &corev1.GetOrganizationResponseModel{Organization: corev1.OrganizationModel{ID: org}})
+		require.NoError(t, err)
+		switch tc.role {
+		case m.OrganizationOwner:
+			require.Equal(t, []string{"member", "maintainer", "admin", "owner"}, orgResp.Organization.Permissions.InviteRoles)
+		case m.OrganizationAdmin, m.OrganizationMaintainer:
+			require.Equal(t, []string{"member", "maintainer"}, orgResp.Organization.Permissions.InviteRoles)
+		default:
+			require.Empty(t, orgResp.Organization.Permissions.InviteRoles)
+		}
 		teams, err := projectResponse(server, ctx, &corev1.ListTeamMembersResponseModel{Members: []corev1.TeamMemberModel{{UserID: target, TeamID: team, ManagedByOrganizationID: manager}}})
 		require.NoError(t, err)
 		require.Equal(t, tc.allowed, teams.Members[0].Permissions.ResetPassword)

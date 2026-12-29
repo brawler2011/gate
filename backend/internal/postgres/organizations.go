@@ -491,14 +491,16 @@ func (r *OrganizationsRepo) ListDirectAccess(ctx context.Context, t organization
 	return items, nil
 }
 
-func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, id uuid.UUID, grant bool) error {
+func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, id uuid.UUID, grant, allowRevokeModerator bool) error {
 	var n int64
 	var err error
 	switch {
 	case t.Contest && t.Team && grant:
 		n, err = r.q.GrantContestTeamAccess(ctx, sqlc.GrantContestTeamAccessParams{ID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
 	case t.Contest && t.Team:
-		n, err = r.q.RevokeContestTeamAccess(ctx, sqlc.RevokeContestTeamAccessParams{ContestID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+		n, err = r.q.RevokeContestTeamAccess(ctx, sqlc.RevokeContestTeamAccessParams{
+			ContestID: id, TeamID: t.ID, OrganizationID: t.OrganizationID, IncludeModerator: allowRevokeModerator,
+		})
 	case t.Contest && grant:
 		n, err = r.q.GrantContestUserAccess(ctx, sqlc.GrantContestUserAccessParams{ID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
 	case t.Contest:
