@@ -103,13 +103,13 @@ func BenchmarkSubmissions(b *testing.B) {
 					repo := NewSubmissionsRepo(pool)
 					ctx := context.Background()
 					order := submissionsmodel.SortOrderDesc
-					filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, Page: 1, PageSize: 50, Order: &order}
+					filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, PageSize: 50, Order: &order}
 					_, err := repo.GetSubmission(ctx, f.submission)
 					require.NoError(b, err)
-					list, count, err := repo.ListSubmissions(ctx, filter)
+					list, nextCursor, err := repo.ListSubmissions(ctx, filter)
 					require.NoError(b, err)
 					require.Len(b, list, 50)
-					require.EqualValues(b, size.rows, count)
+					require.NotNil(b, nextCursor)
 					tx, err := pool.Begin(ctx)
 					require.NoError(b, err)
 					creation := submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, ContestId: f.contest, ProblemId: f.problem, UserId: f.user, Solution: strings.Repeat("print(1)\n", 32), Language: "python3"}
@@ -154,11 +154,11 @@ func BenchmarkSubmissions(b *testing.B) {
 								return fmt.Errorf("unexpected submission")
 							}
 						case "Latest":
-							items, total, err := repo.ListSubmissions(ctx, filter)
+							items, next, err := repo.ListSubmissions(ctx, filter)
 							if err != nil {
 								return err
 							}
-							if len(items) != 50 || int(total) != size.rows {
+							if len(items) != 50 || next == nil {
 								return fmt.Errorf("incomplete submission snapshot")
 							}
 						default:

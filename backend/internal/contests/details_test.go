@@ -22,8 +22,8 @@ type stubDetailsStore struct {
 	problems []contestsmodel.ContestProblem
 }
 
-func (s *stubDetailsStore) GetContestByOrgLoginAndContestLogin(context.Context, string, string) (contestsmodel.Contest, error) {
-	return s.contest, nil
+func (s *stubDetailsStore) GetContestIDByOrgLoginAndContestLogin(context.Context, string, string) (uuid.UUID, error) {
+	return s.contest.ID, nil
 }
 
 func (s *stubDetailsStore) GetContestProblems(context.Context, uuid.UUID) ([]contestsmodel.ContestProblem, error) {

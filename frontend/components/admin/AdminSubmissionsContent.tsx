@@ -1,4 +1,4 @@
-import {ActionIcon, Badge, Box, Center, Container, Group, Select, Skeleton, Stack, Table, Text, TextInput, Title, Tooltip} from "@mantine/core";
+import {ActionIcon, Badge, Box, Button, Center, Container, Group, Select, Skeleton, Stack, Table, Text, TextInput, Title, Tooltip} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconRefresh, IconSearch, IconX} from "@tabler/icons-react";
 import {useQuery} from "@tanstack/react-query";
@@ -6,7 +6,6 @@ import {useEffect, useState} from "react";
 import {useLocation, useNavigate, useSearchParams, Link} from "react-router-dom";
 
 import classes from "@/components/shared/DataTable.module.css";
-import {RoutePagination} from '@/components/shared/Pagination';
 import {SubmissionDetailsModal} from '@/components/submissions';
 import {http, unwrap} from "@/lib/api";
 import {languageName, useLanguages} from "@/lib/languages";
@@ -17,7 +16,7 @@ import type {SubmissionModel} from "@/contracts/core/v1/schema";
 import type {ReactNode} from "react";
 
 type AdminSubmissionsContentProps = {
-  page: number;
+  cursor?: string;
   state?: string;
   language?: string;
   contestId?: string;
@@ -26,7 +25,7 @@ type AdminSubmissionsContentProps = {
 };
 
 export const AdminSubmissionsContent = ({
-  page,
+  cursor,
   state,
   language,
   contestId,
@@ -71,7 +70,7 @@ export const AdminSubmissionsContent = ({
 
   const updateFilters = (updates: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.delete("page");
+    params.delete("cursor");
 
     Object.entries(updates).forEach(([key, val]) => {
       if (!val || val === "all") {
@@ -94,13 +93,13 @@ export const AdminSubmissionsContent = ({
   };
 
   const {data, error, isLoading, refetch: mutate} = useQuery({
-    queryKey: ["admin-submissions", page, stateFilter, language, contestId, problemId, userId],
+    queryKey: ["admin-submissions", cursor, stateFilter, language, contestId, problemId, userId],
     queryFn: () =>
       unwrap(
         http.GET("/submissions", {
           params: {
             query: {
-              page,
+              cursor: cursor || undefined,
               pageSize: 10,
               contestId: contestId || undefined,
               problemId: problemId || undefined,
@@ -114,7 +113,7 @@ export const AdminSubmissionsContent = ({
   });
 
   const submissions = (data?.submissions || []) as unknown as SubmissionModel[];
-  const pagination = data?.pagination || {page_size: 50, total_items: 0, total_pages: 0, page: page};
+  const nextCursor = data?.next_cursor;
 
   const handleRejudge = async (e: React.MouseEvent, submission: SubmissionModel) => {
     e.stopPropagation();
@@ -162,25 +161,31 @@ export const AdminSubmissionsContent = ({
     );
   }
 
-  const totalPages = pagination.total_pages || 1;
   const hasActiveFilters = !!(state || language || contestId || problemId || userId);
 
-  const queryParams: Record<string, string | number | undefined> = {};
-  if (state) {
-    queryParams.state = state;
-  }
-  if (language) {
-    queryParams.language = language;
-  }
-  if (contestId) {
-    queryParams.contestId = contestId;
-  }
-  if (problemId) {
-    queryParams.problemId = problemId;
-  }
-  if (userId) {
-    queryParams.userId = userId;
-  }
+  const buildUrl = (next?: string): string => {
+    const params = new URLSearchParams();
+    if (next) {
+      params.set("cursor", next);
+    }
+    if (state) {
+      params.set("state", state);
+    }
+    if (language) {
+      params.set("language", language);
+    }
+    if (contestId) {
+      params.set("contestId", contestId);
+    }
+    if (problemId) {
+      params.set("problemId", problemId);
+    }
+    if (userId) {
+      params.set("userId", userId);
+    }
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  };
 
   return (
     <Container size="xl" pb="md">
@@ -426,14 +431,24 @@ export const AdminSubmissionsContent = ({
               </Table>
             </Box>
 
-            {totalPages > 1 && (
-              <Stack align="center" gap="md">
-                <RoutePagination
-                  pagination={pagination}
-                  baseUrl="/admin/submissions"
-                  queryParams={queryParams}
-                />
-              </Stack>
+            {(cursor || nextCursor) && (
+              <Group justify="center" gap="xs">
+                {cursor && (
+                  <>
+                    <Button size="sm" variant="default" component={Link} to={buildUrl()}>
+                      В начало
+                    </Button>
+                    <Button size="sm" variant="default" onClick={() => navigate(-1)}>
+                      Назад
+                    </Button>
+                  </>
+                )}
+                {nextCursor && (
+                  <Button size="sm" variant="default" component={Link} to={buildUrl(nextCursor)}>
+                    Далее
+                  </Button>
+                )}
+              </Group>
             )}
           </>
         )}

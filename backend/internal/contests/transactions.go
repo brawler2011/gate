@@ -64,6 +64,7 @@ type CommandTxStore interface {
 	access.Loader
 	GetContestMember(context.Context, *contestsmodel.ContestPermissionGet) (contestsmodel.ContestMember, error)
 	eventdata.Writer
+	NotifyBatch(context.Context, []eventdata.Notice) error
 	CreateContest(context.Context, *contestsmodel.CreateContestParams) error
 	CreateContestMember(context.Context, *contestsmodel.CreateContestMemberParams) error
 	UpdateContestJoinRequestStatus(context.Context, uuid.UUID, organizationsmodel.RequestStatus, *uuid.UUID) error
@@ -72,6 +73,7 @@ type CommandTxStore interface {
 	BlockUserProblemSubmissions(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *string) ([]submissionsmodel.SubmissionReset, error)
 	ResetSubmissionsState(context.Context, submissionsmodel.RejudgeFilter) ([]submissionsmodel.SubmissionReset, error)
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)
+	ScheduleJobs(context.Context, []uuid.UUID) ([]judgingmodel.Job, error)
 }
 
 type CommandTransactions interface {

@@ -1,6 +1,10 @@
 -- name: NotifyEvents :exec
 SELECT pg_notify('gate_events', sqlc.arg(payload)::text);
 
+-- name: NotifyEventsBatch :exec
+SELECT pg_notify('gate_events', payload)
+FROM unnest(sqlc.arg(payloads)::text[]) AS payload;
+
 -- name: ListenEvents :exec
 LISTEN gate_events;
 

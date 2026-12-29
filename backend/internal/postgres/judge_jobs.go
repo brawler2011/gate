@@ -26,6 +26,28 @@ func (r *JudgeJobs) ScheduleJob(ctx context.Context, id uuid.UUID) (judgingmodel
 	return mapJudgeJob(row), r.wakeWorkers(ctx)
 }
 
+func (r *JudgeJobs) ScheduleJobs(ctx context.Context, submissionIDs []uuid.UUID) ([]judgingmodel.Job, error) {
+	if len(submissionIDs) == 0 {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, len(submissionIDs))
+	for i := range ids {
+		ids[i] = uuid.New()
+	}
+	rows, err := r.queries.ScheduleJudgeJobs(ctx, sqlc.ScheduleJudgeJobsParams{
+		Ids:           ids,
+		SubmissionIds: submissionIDs,
+	})
+	if err != nil {
+		return nil, dbError("schedule jobs", err)
+	}
+	jobs := make([]judgingmodel.Job, len(rows))
+	for i, row := range rows {
+		jobs[i] = mapJudgeJob(sqlc.JudgeJob(row))
+	}
+	return jobs, nil
+}
+
 func (r *JudgeJobs) ClaimNext(ctx context.Context) (judgingmodel.Job, bool, error) {
 	row, err := r.queries.ClaimNextJudgeJob(ctx, uuid.New())
 	if errors.Is(err, pgx.ErrNoRows) {

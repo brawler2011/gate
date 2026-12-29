@@ -156,6 +156,34 @@ func Contest(ctx context.Context, l Loader, id uuid.UUID, action m.ContestAction
 	return a, decide(actor, a.Can(action), a.Can(m.ContestView))
 }
 
+// Contests authorizes action for every contest in ids in one batch load.
+func Contests(ctx context.Context, l Loader, ids []uuid.UUID, action m.ContestAction) (map[uuid.UUID]ContestAccess, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]ContestAccess{}, nil
+	}
+	actor, err := Actor(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	all, err := l.ContestFacts(ctx, actor.Id, ids)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[uuid.UUID]ContestAccess, len(ids))
+	for _, id := range ids {
+		facts, ok := all[id]
+		if !ok {
+			return nil, pkg.ErrNotFound
+		}
+		a := ContestAccess{actor, facts}
+		if err := decide(actor, a.Can(action), a.Can(m.ContestView)); err != nil {
+			return nil, err
+		}
+		result[id] = a
+	}
+	return result, nil
+}
+
 func load[F any](ctx context.Context, l Loader, id uuid.UUID, read func(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]F, error)) (m.User, F, error) {
 	var facts F
 	actor, err := Actor(ctx, l)

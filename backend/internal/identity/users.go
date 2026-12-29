@@ -159,12 +159,12 @@ func (u *UsersUseCase) ClaimTemporaryUser(ctx context.Context, caller accessmode
 			return err
 		}
 
-		for _, m := range memberships {
-			err = tx.AddContestMemberIfNotExists(ctx, m.ContestID, caller.Id, accessmodel.ContestParticipant)
-			if err != nil {
-				return err
-			}
-			grantedContests = append(grantedContests, m.ContestID)
+		grantedContests = make([]uuid.UUID, len(memberships))
+		for i, m := range memberships {
+			grantedContests[i] = m.ContestID
+		}
+		if err := tx.AddContestMembersIfNotExists(ctx, grantedContests, caller.Id, accessmodel.ContestParticipant); err != nil {
+			return err
 		}
 
 		return nil

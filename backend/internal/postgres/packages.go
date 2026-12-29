@@ -53,6 +53,25 @@ func (r *PackagesRepo) GetReadyPackage(ctx context.Context, problemID uuid.UUID)
 	return mapPackage(row)
 }
 
+func (r *PackagesRepo) GetReadyPackages(ctx context.Context, problemIDs []uuid.UUID) (map[uuid.UUID]problemsmodel.ProblemPackage, error) {
+	if len(problemIDs) == 0 {
+		return map[uuid.UUID]problemsmodel.ProblemPackage{}, nil
+	}
+	rows, err := r.queries.GetReadyPackages(ctx, problemIDs)
+	if err != nil {
+		return nil, dbError("get ready packages", err)
+	}
+	result := make(map[uuid.UUID]problemsmodel.ProblemPackage, len(rows))
+	for _, row := range rows {
+		pkg, err := mapPackage(row)
+		if err != nil {
+			return nil, err
+		}
+		result[row.ProblemID] = pkg
+	}
+	return result, nil
+}
+
 func (r *PackagesRepo) GetPackageByID(ctx context.Context, id uuid.UUID) (problemsmodel.ProblemPackage, error) {
 	row, err := r.queries.GetProblemPackageByID(ctx, id)
 	if err != nil {

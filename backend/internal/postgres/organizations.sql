@@ -47,6 +47,13 @@ INSERT INTO organization_members (organization_id, user_id, role, display_name)
 VALUES ($1, $2, $3, $4)
 RETURNING pg_notify('gate_access', 'user:' || user_id);
 
+-- name: AddOrganizationMembersBatch :exec
+INSERT INTO organization_members (organization_id, user_id, role, display_name)
+SELECT sqlc.arg('organization_id')::uuid, u.user_id, sqlc.arg('role')::organization_role, NULLIF(d.display_name, '')
+FROM unnest(sqlc.arg('user_ids')::uuid[]) WITH ORDINALITY AS u(user_id, idx)
+JOIN unnest(sqlc.arg('display_names')::text[]) WITH ORDINALITY AS d(display_name, idx) USING (idx)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
+
 -- name: GetOrganizationMember :one
 SELECT * FROM organization_members
 WHERE organization_id = $1 AND user_id = $2;
@@ -129,9 +136,8 @@ LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
 
 -- name: CountOrganizationMembers :one
 SELECT COUNT(*)
-FROM organization_members om
-JOIN users u ON om.user_id = u.id
-WHERE om.organization_id = $1;
+FROM organization_members
+WHERE organization_id = $1;
 
 -- name: ListOrganizationProblemShares :many
 SELECT o.id, o.login, o.name, s.created_at

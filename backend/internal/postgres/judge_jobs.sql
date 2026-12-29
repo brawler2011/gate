@@ -10,6 +10,31 @@ SELECT sqlc.arg(id)::uuid,s.id,s.revision,p.id,p.package_hash
 FROM s JOIN problem_packages p ON p.id=s.package_id
 RETURNING *;
 
+-- name: ScheduleJudgeJobs :many
+WITH pairs AS (
+  SELECT id, submission_id
+  FROM unnest(sqlc.arg(ids)::uuid[]) WITH ORDINALITY AS j(id, idx)
+  JOIN unnest(sqlc.arg(submission_ids)::uuid[]) WITH ORDINALITY AS s(submission_id, idx) USING (idx)
+),
+updated AS (
+  UPDATE submissions s SET pretests = s.kind = 'contest' AND EXISTS (
+    SELECT 1 FROM contests c WHERE c.id = s.contest_id AND c.pretests AND now() < c.end_time)
+  FROM pairs p
+  WHERE s.id = p.submission_id
+  RETURNING p.id AS job_id, s.id AS submission_id, s.revision, s.package_id
+),
+inserted AS (
+  INSERT INTO judge_jobs(id, submission_id, revision, package_id, package_hash)
+  SELECT u.job_id, u.submission_id, u.revision, pkg.id, pkg.package_hash
+  FROM updated u JOIN problem_packages pkg ON pkg.id = u.package_id
+  RETURNING *
+),
+wake AS (
+  SELECT pg_notify('judge_jobs', '')
+  WHERE EXISTS (SELECT 1 FROM inserted)
+)
+SELECT i.* FROM inserted i LEFT JOIN wake ON TRUE;
+
 -- name: ClaimNextJudgeJob :one
 UPDATE judge_jobs j
 SET state='processing',attempt=j.attempt+1,lease_token=sqlc.arg(lease_token)::uuid,
@@ -62,8 +87,14 @@ WHERE id = sqlc.arg(id)::uuid AND revision = sqlc.arg(revision)::bigint
   AND state = 'processing' AND deadline_at < clock_timestamp();
 
 -- name: DeleteObsoleteJudgeJobs :execrows
+WITH pending AS MATERIALIZED (
+  SELECT id, submission_id, revision FROM judge_jobs WHERE state = 'pending'
+)
 DELETE FROM judge_jobs j
-WHERE j.state = 'pending' AND NOT EXISTS (
+USING pending p
+WHERE j.id = p.id
+  AND j.state = 'pending'
+  AND NOT EXISTS (
     SELECT 1 FROM submissions s
-    WHERE s.id = j.submission_id AND s.revision = j.revision AND s.state <> 300
-);
+    WHERE s.id = p.submission_id AND s.revision = p.revision AND s.state <> 300
+  );

@@ -26,7 +26,7 @@ type ContestProblemDetails struct {
 	Assets map[string]string
 }
 type ContestDetailsStore interface {
-	GetContestByOrgLoginAndContestLogin(context.Context, string, string) (contestsmodel.Contest, error)
+	GetContestIDByOrgLoginAndContestLogin(context.Context, string, string) (uuid.UUID, error)
 	GetContestProblem(context.Context, contestsmodel.ContestProblemGet) (contestsmodel.ContestProblem, error)
 	GetContestProblems(context.Context, uuid.UUID) ([]contestsmodel.ContestProblem, error)
 	GetPendingContestJoinRequest(ctx context.Context, contestID, userID uuid.UUID) (*contestsmodel.ContestJoinRequest, error)
@@ -49,17 +49,17 @@ func NewDetailsReader(contests ContestDetailsStore, statements StatementSource, 
 
 // GetContestDetails resolves the contest by logins; every other contest route takes its id.
 func (r *DetailsReader) GetContestDetails(ctx context.Context, org, login string) (*ContestDetails, error) {
-	contest, err := r.contests.GetContestByOrgLoginAndContestLogin(ctx, org, login)
+	contestID, err := r.contests.GetContestIDByOrgLoginAndContestLogin(ctx, org, login)
 	if err != nil {
 		return nil, err
 	}
-	a, err := access.Contest(ctx, r.access, contest.ID, accessmodel.ContestView)
+	a, err := access.Contest(ctx, r.access, contestID, accessmodel.ContestView)
 	if err != nil {
 		return nil, err
 	}
 	result := &ContestDetails{Contest: a.Facts.Contest, Role: a.Role(), VirtualRun: a.Facts.Run}
 	if a.Can(accessmodel.ContestViewProblems) {
-		problems, err := r.contests.GetContestProblems(ctx, contest.ID)
+		problems, err := r.contests.GetContestProblems(ctx, contestID)
 		if err != nil {
 			return nil, err
 		}
@@ -75,7 +75,7 @@ func (r *DetailsReader) GetContestDetails(ctx context.Context, org, login string
 		result.Problems = problems
 	}
 	if a.Actor.Id != uuid.Nil() {
-		if result.JoinRequest, err = r.contests.GetPendingContestJoinRequest(ctx, contest.ID, a.Actor.Id); err != nil {
+		if result.JoinRequest, err = r.contests.GetPendingContestJoinRequest(ctx, contestID, a.Actor.Id); err != nil {
 			return nil, err
 		}
 	}

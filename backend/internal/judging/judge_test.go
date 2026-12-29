@@ -53,8 +53,15 @@ func (s *terminalStore) ResetFinishedPretests(context.Context) ([]submissionsmod
 func (s *terminalStore) ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error) {
 	return judgingmodel.Job{}, nil
 }
+func (s *terminalStore) ScheduleJobs(context.Context, []uuid.UUID) ([]judgingmodel.Job, error) {
+	return nil, nil
+}
 func (s *terminalStore) Notify(_ context.Context, n events.Notice) error {
 	s.notices = append(s.notices, n)
+	return nil
+}
+func (s *terminalStore) NotifyBatch(_ context.Context, ns []events.Notice) error {
+	s.notices = append(s.notices, ns...)
 	return nil
 }
 func (s *terminalStore) Within(ctx context.Context, fn func(JudgeTxStore) error) error {

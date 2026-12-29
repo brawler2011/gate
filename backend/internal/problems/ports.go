@@ -30,4 +30,5 @@ type ProblemsRepo interface {
 
 type TemplatePackages interface {
 	GetReadyPackage(context.Context, uuid.UUID) (problemsmodel.ProblemPackage, error)
+	GetReadyPackages(context.Context, []uuid.UUID) (map[uuid.UUID]problemsmodel.ProblemPackage, error)
 }

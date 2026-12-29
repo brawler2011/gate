@@ -138,7 +138,6 @@ func (s *IntegrationTestSuite) TestSubmissions() {
 
 	s.Run("ListSubmissions", func() {
 		resp, err := s.client.ListSubmissions(withTestUser(s.ctx, admin.Id), corev1.ListSubmissionsParams{
-			Page:     corev1.NewOptInt32(1),
 			PageSize: corev1.NewOptInt32(10),
 		})
 		s.Require().NoError(err)

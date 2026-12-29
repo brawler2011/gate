@@ -1415,7 +1415,7 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ContestIDPath"
-        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/CursorQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
         - $ref: "#/components/parameters/OptionalUserIDQuery"
         - $ref: "#/components/parameters/OptionalProblemIDQuery"
@@ -1969,7 +1969,7 @@ paths:
       tags: [submissions]
       operationId: ListSubmissions
       parameters:
-        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/CursorQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
         - $ref: "#/components/parameters/ContestIDQuery"
         - $ref: "#/components/parameters/OptionalUserIDQuery"
@@ -2176,7 +2176,7 @@ paths:
       operationId: ListUserSubmissions
       parameters:
         - $ref: "#/components/parameters/UsernamePath"
-        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/CursorQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
         - $ref: "#/components/parameters/ContestIDQuery"
         - $ref: "#/components/parameters/OptionalProblemIDQuery"
@@ -4054,6 +4054,14 @@ components:
       schema:
         type: string
         format: uuid
+    CursorQuery:
+      name: cursor
+      in: query
+      description: "Opaque keyset pagination cursor returned as next_cursor by the previous page."
+      schema:
+        type: string
+        maxLength: 256
+
     PageQuery:
       name: page
       in: query
@@ -6824,7 +6832,7 @@ components:
           format: date-time
           description: "Optional original submission timestamp; defaults to now."
     ListSubmissionsResponseModel:
-      description: "Paginated collection of submissions."
+      description: "Keyset-paginated collection of submissions."
       example:
         submissions:
         - revision: 1
@@ -6840,28 +6848,17 @@ components:
           contest_title: Contest title
           updated_at: '2026-01-01T12:00:00Z'
           created_at: '2026-01-01T12:00:00Z'
-        pagination:
-          page: 1
-          page_size: 50
-          total_items: 500
-          total_pages: 10
-        total_count: 1
       type: object
       required:
         - submissions
-        - pagination
-        - total_count
       properties:
-        total_count:
-          type: integer
-          format: int32
-          minimum: 0
         submissions:
           type: array
           items:
             $ref: "#/components/schemas/SubmissionsListItemModel"
-        pagination:
-          $ref: "#/components/schemas/PaginationModel"
+        next_cursor:
+          type: string
+          description: "Opaque cursor for fetching the next page; omitted when no more submissions follow."
     VirtualRunModel:
       description: A personal replay of a finished contest within [started_at, ends_at).
       type: object

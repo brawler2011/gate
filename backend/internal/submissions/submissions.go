@@ -16,7 +16,6 @@ import (
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
-	paging "github.com/brawler2011/gate/backend/internal/page"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/logging"
@@ -262,7 +261,8 @@ func createSubmission(ctx context.Context, tx SubmissionTxStore, input *submissi
 	if err != nil && !errors.Is(err, pkg.ErrNotFound) {
 		return uuid.Nil(), err
 	}
-	if block != nil {
+	disqualified := block != nil
+	if disqualified {
 		state := submissionsmodel.Disqualified
 		input.State, input.BanReason = &state, block.Reason
 	}
@@ -272,12 +272,7 @@ func createSubmission(ctx context.Context, tx SubmissionTxStore, input *submissi
 		return uuid.Nil(), err
 	}
 
-	submission, err := tx.GetSubmission(ctx, id)
-	if err != nil {
-		return uuid.Nil(), err
-	}
-
-	if submission.State == submissionsmodel.Disqualified {
+	if disqualified || (input.State != nil && *input.State == submissionsmodel.Disqualified) {
 		return id, tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: id})
 	}
 
@@ -352,9 +347,40 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 		return nil, pkg.ErrForbidden
 	}
 
-	submissions, total, err := uc.submissionsRepo.ListSubmissions(ctx, filter)
+	if filter.PageSize <= 0 {
+		filter.PageSize = 50
+	}
+	if filter.PageSize > 100 {
+		return nil, pkg.AtField("/pageSize", pkg.Invalid(pkg.ErrInvalid, "page size must be at most 100", nil))
+	}
+	if filter.Cursor != nil && *filter.Cursor != "" {
+		if _, err := submissionsmodel.ParseSubmissionCursor(*filter.Cursor); err != nil {
+			return nil, pkg.AtField("/cursor", pkg.Invalid(pkg.ErrInvalid, "invalid pagination cursor", nil))
+		}
+	}
+
+	submissions, nextCursor, err := uc.submissionsRepo.ListSubmissions(ctx, filter)
 	if err != nil {
 		return nil, err
+	}
+	if filter.ContestId == nil && len(submissions) > 0 {
+		contestIDs := make([]uuid.UUID, 0, len(submissions))
+		seen := make(map[uuid.UUID]struct{}, len(submissions))
+		for _, sub := range submissions {
+			if sub.ContestID == nil {
+				continue
+			}
+			if _, ok := seen[*sub.ContestID]; !ok {
+				seen[*sub.ContestID] = struct{}{}
+				contestIDs = append(contestIDs, *sub.ContestID)
+			}
+		}
+		if len(contestIDs) > 0 {
+			views.access, err = access.Contests(ctx, uc.access, contestIDs, accessmodel.ContestView)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	for i, sub := range submissions {
 		visible, err := views.apply(ctx, sub, false)
@@ -365,8 +391,8 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 	}
 
 	return &submissionsmodel.SubmissionsList{
-		Submissions: submissions, TotalCount: total,
-		Pagination: paging.NewPagination(filter.Page, filter.PageSize, total),
+		Submissions: submissions,
+		NextCursor:  nextCursor,
 	}, nil
 }
 
@@ -394,20 +420,21 @@ func (uc *SubmissionsUseCase) RejudgeSubmissions(ctx context.Context, filter sub
 			return fmt.Errorf("failed to reset submissions state: %w", err)
 		}
 
-		for _, reset := range resetIDs {
-			id := reset.ID
-			if _, err := tx.ScheduleJob(ctx, id); err != nil {
-				return err
-			}
-			if err := tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: id}); err != nil {
-				return fmt.Errorf("notify rejudge of submission %s: %w", id, err)
-			}
+		ids := make([]uuid.UUID, len(resetIDs))
+		notices := make([]eventdata.Notice, len(resetIDs))
+		for i, reset := range resetIDs {
+			ids[i] = reset.ID
+			notices[i] = eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: reset.ID}
+		}
+		if _, err := tx.ScheduleJobs(ctx, ids); err != nil {
+			return err
+		}
+		if err := tx.NotifyBatch(ctx, notices); err != nil {
+			return fmt.Errorf("notify rejudge submissions: %w", err)
 		}
 
 		rejudgedCount = len(resetIDs)
-		for _, reset := range resetIDs {
-			rejudgedIDs = append(rejudgedIDs, reset.ID)
-		}
+		rejudgedIDs = ids
 		return nil
 	})
 

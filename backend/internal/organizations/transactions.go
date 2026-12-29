@@ -23,6 +23,7 @@ type TeamTxStore interface {
 	RemoveTeamMember(context.Context, uuid.UUID, uuid.UUID) error
 	CreateTeam(ctx context.Context, input *organizationsmodel.CreateTeamInput) (*organizationsmodel.Team, error)
 	AddTeamMember(ctx context.Context, teamID, userID uuid.UUID, role accessmodel.TeamRole) error
+	AddTeamMembersBatch(ctx context.Context, teamID uuid.UUID, userIDs []uuid.UUID, role accessmodel.TeamRole) error
 }
 
 type TeamTransactions interface {
@@ -45,6 +46,7 @@ type OrganizationTxStore interface {
 	QueueOrganizationBooklets(context.Context, uuid.UUID) error
 	DeleteOrganization(context.Context, uuid.UUID) error
 	AddMemberWithDisplayName(context.Context, uuid.UUID, uuid.UUID, accessmodel.OrganizationRole, *string) error
+	AddMembersWithDisplayNamesBatch(context.Context, uuid.UUID, []uuid.UUID, accessmodel.OrganizationRole, []string) error
 	UpdateMemberDisplayName(context.Context, uuid.UUID, uuid.UUID, *string) error
 	UpdateMemberRole(context.Context, uuid.UUID, uuid.UUID, accessmodel.OrganizationRole) error
 	RemoveMember(context.Context, uuid.UUID, uuid.UUID) error
@@ -55,6 +57,7 @@ type OrganizationTxStore interface {
 	CreateOrganization(ctx context.Context, input *organizationsmodel.CreateOrganizationInput) (*organizationsmodel.Organization, error)
 	AddMember(ctx context.Context, orgID, userID uuid.UUID, role accessmodel.OrganizationRole) error
 	CreateUser(ctx context.Context, params identitymodel.CreateUserParams) error
+	CreateUsersBatch(ctx context.Context, users []identitymodel.CreateUserParams) error
 	UpdateJoinRequestStatus(ctx context.Context, id uuid.UUID, status organizationsmodel.RequestStatus, reviewedBy *uuid.UUID) error
 	GetJoinRequestByID(ctx context.Context, id uuid.UUID) (*organizationsmodel.OrganizationJoinRequest, error)
 	GetMember(ctx context.Context, orgID, userID uuid.UUID) (*organizationsmodel.OrganizationMember, error)
@@ -72,6 +75,7 @@ type OrganizationTxStore interface {
 	RemoveContestFolderTeam(ctx context.Context, folderID, teamID uuid.UUID) error
 	CreateTeam(ctx context.Context, input *organizationsmodel.CreateTeamInput) (*organizationsmodel.Team, error)
 	AddTeamMember(ctx context.Context, teamID, userID uuid.UUID, role accessmodel.TeamRole) error
+	AddTeamMembersBatch(ctx context.Context, teamID uuid.UUID, userIDs []uuid.UUID, role accessmodel.TeamRole) error
 }
 
 type OrganizationTransactions interface {

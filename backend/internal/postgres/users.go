@@ -51,6 +51,41 @@ func (r *UsersRepo) CreateUser(ctx context.Context, params identitymodel.CreateU
 	return nil
 }
 
+func (r *UsersRepo) CreateUsersBatch(ctx context.Context, users []identitymodel.CreateUserParams) error {
+	if len(users) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(users))
+	usernames := make([]string, len(users))
+	hashes := make([]string, len(users))
+	for i, u := range users {
+		if err := u.Validate(); err != nil {
+			return err
+		}
+		ids[i] = u.Id
+		usernames[i] = u.Username
+		hashes[i] = u.PasswordHash
+	}
+	first := users[0]
+	kind := first.Kind
+	if kind == "" {
+		kind = accessmodel.UserKindPersonal
+	}
+	if err := r.queries.CreateUsersBatch(ctx, sqlc.CreateUsersBatchParams{
+		Kind:                    sqlc.UserKind(kind),
+		MustChangePassword:      first.MustChangePassword,
+		ManagedByOrganizationID: first.ManagedByOrganizationID,
+		Role:                    first.Role,
+		ExpiresAt:               first.ExpiresAt,
+		Ids:                     ids,
+		Usernames:               usernames,
+		PasswordHashes:          hashes,
+	}); err != nil {
+		return dbError("create users batch", err)
+	}
+	return nil
+}
+
 func (r *UsersRepo) GetUserById(ctx context.Context, id uuid.UUID) (accessmodel.User, error) {
 	user, err := r.queries.GetUserById(ctx, id)
 	if err != nil {
@@ -100,27 +135,48 @@ func (r *UsersRepo) ListUsers(ctx context.Context, filter identitymodel.UsersLis
 		return identitymodel.UsersList{}, err
 	}
 
-	total, err := r.queries.CountUsers(ctx, sqlc.CountUsersParams{
-		Search: filter.Search,
-		Role:   filter.Role,
-	})
-	if err != nil {
-		return identitymodel.UsersList{}, dbError("list users", err)
-	}
-
-	users, err := r.queries.ListUsers(ctx, sqlc.ListUsersParams{
-		Limit:  filter.PageSize,
-		Offset: Offset(filter.Page, filter.PageSize),
-		Search: filter.Search,
-		Role:   filter.Role,
-	})
-	if err != nil {
-		return identitymodel.UsersList{}, dbError("list users", err)
-	}
-
-	userRecords := make([]identitymodel.UserProfile, len(users))
-	for i, u := range users {
-		userRecords[i] = mapUserProfile(u)
+	var total int32
+	var userRecords []identitymodel.UserProfile
+	if filter.Search == "" {
+		var err error
+		total, err = r.queries.CountUsersNoSearch(ctx, filter.Role)
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		users, err := r.queries.ListUsersNoSearch(ctx, sqlc.ListUsersNoSearchParams{
+			Limit:  filter.PageSize,
+			Offset: Offset(filter.Page, filter.PageSize),
+			Role:   filter.Role,
+		})
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		userRecords = make([]identitymodel.UserProfile, len(users))
+		for i, u := range users {
+			userRecords[i] = mapUserProfile(sqlc.ListUsersRow(u))
+		}
+	} else {
+		var err error
+		total, err = r.queries.CountUsers(ctx, sqlc.CountUsersParams{
+			Search: filter.Search,
+			Role:   filter.Role,
+		})
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		users, err := r.queries.ListUsers(ctx, sqlc.ListUsersParams{
+			Limit:  filter.PageSize,
+			Offset: Offset(filter.Page, filter.PageSize),
+			Search: filter.Search,
+			Role:   filter.Role,
+		})
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		userRecords = make([]identitymodel.UserProfile, len(users))
+		for i, u := range users {
+			userRecords[i] = mapUserProfile(u)
+		}
 	}
 
 	return identitymodel.UsersList{

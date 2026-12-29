@@ -6,7 +6,7 @@
 SELECT o.id, o.key FROM stored_objects o
 WHERE o.id > sqlc.arg(after_id)
   AND o.created_at <= statement_timestamp() - sqlc.arg(grace_ms)::bigint * interval '1 millisecond'
-  AND NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE o.id=ANY(d.object_ids))
+  AND NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE d.object_ids @> ARRAY[o.id])
   AND NOT EXISTS(SELECT 1 FROM problem_builds b WHERE b.snapshot->'input_objects' @> jsonb_build_array(o.id))
   AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id OR p.files_object_id=o.id)
   AND NOT EXISTS(SELECT 1 FROM problem_package_assets a WHERE a.object_id=o.id)
@@ -18,7 +18,7 @@ ORDER BY o.id LIMIT 100;
 DELETE FROM stored_objects o
 WHERE o.id = sqlc.arg(id)
   AND o.created_at <= statement_timestamp() - sqlc.arg(grace_ms)::bigint * interval '1 millisecond'
-  AND NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE o.id=ANY(d.object_ids))
+  AND NOT EXISTS(SELECT 1 FROM problem_drafts d WHERE d.object_ids @> ARRAY[o.id])
   AND NOT EXISTS(SELECT 1 FROM problem_builds b WHERE b.snapshot->'input_objects' @> jsonb_build_array(o.id))
   AND NOT EXISTS(SELECT 1 FROM problem_packages p WHERE p.object_id=o.id OR p.files_object_id=o.id)
   AND NOT EXISTS(SELECT 1 FROM problem_package_assets a WHERE a.object_id=o.id)

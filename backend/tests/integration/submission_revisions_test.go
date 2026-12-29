@@ -4,8 +4,6 @@ package integration
 
 import (
 	"context"
-	"strings"
-	"sync"
 	"time"
 	"uuid"
 
@@ -14,26 +12,7 @@ import (
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	pgstore "github.com/brawler2011/gate/backend/internal/postgres"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-type submissionSnapshotTracer struct {
-	once   sync.Once
-	update func()
-}
-
-type countSnapshotKey struct{}
-
-func (t *submissionSnapshotTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	return context.WithValue(ctx, countSnapshotKey{}, strings.Contains(data.SQL, "-- name: CountSubmissions"))
-}
-
-func (t *submissionSnapshotTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
-	if ctx.Value(countSnapshotKey{}) == true {
-		t.once.Do(t.update)
-	}
-}
 
 func (s *IntegrationTestSuite) TestSubmissionRevisionSnapshot() {
 	suffix := uuid.New().String()[:8]
@@ -52,11 +31,11 @@ func (s *IntegrationTestSuite) TestSubmissionRevisionSnapshot() {
 	creation.Solution = "int main(){return 0;}"
 	second, err := repo.CreateSubmission(s.ctx, creation)
 	s.Require().NoError(err)
-	filter := submissionsmodel.SubmissionsFilter{ContestId: &contest, Page: 1, PageSize: 15}
-	rows, count, err := repo.ListSubmissions(s.ctx, filter)
+	filter := submissionsmodel.SubmissionsFilter{ContestId: &contest, PageSize: 15}
+	rows, nextCursor, err := repo.ListSubmissions(s.ctx, filter)
 	s.Require().NoError(err)
 	s.Len(rows, 2)
-	s.EqualValues(2, count)
+	s.Nil(nextCursor)
 	for _, row := range rows {
 		s.EqualValues(1, row.Revision)
 	}
@@ -81,30 +60,32 @@ func (s *IntegrationTestSuite) TestSubmissionRevisionSnapshot() {
 	case <-time.After(5 * time.Second):
 		s.FailNow("independent submission blocked")
 	}
-	_, count, err = repo.ListSubmissions(s.ctx, filter)
+	rows, _, err = repo.ListSubmissions(s.ctx, filter)
 	s.Require().NoError(err)
-	s.EqualValues(2, count)
+	s.Len(rows, 2)
 	s.Require().NoError(tx.Rollback(s.ctx))
 
-	config := s.dbPool.Config()
-	var updateErr error
-	config.ConnConfig.Tracer = &submissionSnapshotTracer{update: func() {
-		_, updateErr = repo.UpdateSubmission(s.ctx, first, &submissionsmodel.SubmissionUpdate{State: submissionsmodel.Accepted})
-	}}
-	pool, err := pgxpool.NewWithConfig(s.ctx, config)
+	// Keyset pagination: pageSize=1 traverses both submissions without duplicates.
+	page1, cursor1, err := repo.ListSubmissions(s.ctx, submissionsmodel.SubmissionsFilter{ContestId: &contest, PageSize: 1})
 	s.Require().NoError(err)
-	defer pool.Close()
+	s.Require().Len(page1, 1)
+	s.Require().NotNil(cursor1)
+	page2, cursor2, err := repo.ListSubmissions(s.ctx, submissionsmodel.SubmissionsFilter{ContestId: &contest, PageSize: 1, Cursor: cursor1})
+	s.Require().NoError(err)
+	s.Require().Len(page2, 1)
+	s.Nil(cursor2)
+	s.NotEqual(page1[0].ID, page2[0].ID)
+
 	saved := submissionsmodel.Saved
 	filter.State = &saved
-	rows, count, err = pgstore.NewSubmissionsRepo(pool).ListSubmissions(s.ctx, filter)
+	rows, _, err = repo.ListSubmissions(s.ctx, filter)
 	s.Require().NoError(err)
-	s.Require().NoError(updateErr)
-	s.EqualValues(1, count)
 	s.Require().Len(rows, 1)
 	s.Equal(submissionsmodel.Saved, rows[0].State)
 	s.EqualValues(1, rows[0].Revision)
-	rows, count, err = repo.ListSubmissions(s.ctx, filter)
+	_, err = repo.UpdateSubmission(s.ctx, first, &submissionsmodel.SubmissionUpdate{State: submissionsmodel.Accepted})
 	s.Require().NoError(err)
-	s.Zero(count)
+	rows, _, err = repo.ListSubmissions(s.ctx, filter)
+	s.Require().NoError(err)
 	s.Empty(rows)
 }

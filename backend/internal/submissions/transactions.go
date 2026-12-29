@@ -26,9 +26,11 @@ type SubmissionTxStore interface {
 	CountAttempts(context.Context, *submissionsmodel.SubmissionCreation, bool) (int64, error)
 	LockSubmissionTuple(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)
+	ScheduleJobs(context.Context, []uuid.UUID) ([]judgingmodel.Job, error)
 	CreateSubmission(ctx context.Context, creation *submissionsmodel.SubmissionCreation) (uuid.UUID, error)
 	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)
 	eventdata.Writer
+	NotifyBatch(context.Context, []eventdata.Notice) error
 	ResetSubmissionsState(ctx context.Context, filter submissionsmodel.RejudgeFilter) ([]submissionsmodel.SubmissionReset, error)
 	BlockSubmission(ctx context.Context, id uuid.UUID, reason *string) error
 }

@@ -270,12 +270,11 @@ func (uc *ContestsUseCase) BlockProblemForUser(ctx context.Context, contestID, u
 		if err != nil {
 			return err
 		}
-		for _, change := range changed {
-			if err := tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: change.ID}); err != nil {
-				return err
-			}
+		notices := make([]eventdata.Notice, len(changed))
+		for i, change := range changed {
+			notices[i] = eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: change.ID}
 		}
-		return nil
+		return tx.NotifyBatch(ctx, notices)
 	})
 }
 
@@ -292,11 +291,17 @@ func (uc *ContestsUseCase) UnblockProblemForUser(ctx context.Context, contestID,
 			if err != nil {
 				return err
 			}
-			for _, change := range changed {
-				if _, err := tx.ScheduleJob(ctx, change.ID); err != nil {
+			if len(changed) > 0 {
+				ids := make([]uuid.UUID, len(changed))
+				notices := make([]eventdata.Notice, len(changed))
+				for i, change := range changed {
+					ids[i] = change.ID
+					notices[i] = eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: change.ID}
+				}
+				if _, err := tx.ScheduleJobs(ctx, ids); err != nil {
 					return err
 				}
-				if err := tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: change.ID}); err != nil {
+				if err := tx.NotifyBatch(ctx, notices); err != nil {
 					return err
 				}
 			}
