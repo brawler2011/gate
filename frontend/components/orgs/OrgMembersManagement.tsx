@@ -292,7 +292,7 @@ export const OrgMembersManagement = ({orgLogin, canManageMembers, inviteRoles, b
                             </Text>
                           </Table.Td>
                           <Table.Td>
-                            {canManageMembers && m.permissions.change_role ? (
+                            {m.permissions.change_role ? (
                               <Select
                                 aria-label={`Роль @${m.username}`}
                                 size="xs"
