@@ -53,7 +53,17 @@ func (uc *TeamsUseCase) ListTeams(ctx context.Context, filter *organizationsmode
 	if err != nil {
 		return nil, err
 	}
-	teams, total, err := uc.repo.ListTeams(ctx, &normalized)
+	scope, err := access.List(ctx, uc.access, access.ListTeams, normalized.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	if scope.Guest() {
+		return &organizationsmodel.TeamsList{
+			Teams:      []organizationsmodel.Team{},
+			Pagination: paging.NewPagination(normalized.Page, normalized.PageSize, 0),
+		}, nil
+	}
+	teams, total, err := uc.repo.ListTeams(ctx, scope, &normalized)
 	if err != nil {
 		return nil, err
 	}

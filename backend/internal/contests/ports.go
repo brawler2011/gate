@@ -4,6 +4,7 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	notificationsmodel "github.com/brawler2011/gate/backend/internal/notifications/model"
 )
@@ -19,7 +20,7 @@ type ContestsRepo interface {
 	ListContestJoinRequests(ctx context.Context, contestID uuid.UUID, status *string) ([]contestsmodel.ContestJoinRequest, error)
 
 	GetContestTeams(context.Context, uuid.UUID) ([]contestsmodel.ContestTeam, error)
-	ListContests(context.Context, contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error)
+	ListContests(context.Context, access.ListScope, contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error)
 	ListContestMembers(context.Context, contestsmodel.ParticipantsFilter) (*contestsmodel.ContestMembersList, error)
 	ListVirtualRuns(context.Context, uuid.UUID, *uuid.UUID) ([]contestsmodel.VirtualRun, error)
 }

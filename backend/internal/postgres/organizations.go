@@ -75,12 +75,8 @@ func (r *OrganizationsRepo) GetOrganizationByLogin(ctx context.Context, login st
 	return &mapped, nil
 }
 
-func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error) {
-	scope, err := (Access{q: r.q}).listScope(ctx, access.ListOrganizations, nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: scope.OrganizationID,
+func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, scope access.ListScope, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error) {
+	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: scope.OrganizationID(),
 		Column1: filter.Search,
 		Limit:   filter.PageSize,
 		Offset:  Offset(filter.Page, filter.PageSize),
@@ -89,7 +85,7 @@ func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organ
 		return nil, 0, dbError("list organizations", err)
 	}
 
-	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: scope.OrganizationID, Column1: filter.Search})
+	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: scope.OrganizationID(), Column1: filter.Search})
 	if err != nil {
 		return nil, 0, dbError("count organizations", err)
 	}

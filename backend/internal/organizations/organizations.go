@@ -106,7 +106,11 @@ func (uc *OrganizationsUseCase) ListOrganizations(ctx context.Context, filter *o
 		return nil, err
 	}
 	filter = &normalized
-	orgs, total, err := uc.repo.ListOrganizations(ctx, filter)
+	scope, err := access.List(ctx, uc.access, access.ListOrganizations, nil)
+	if err != nil {
+		return nil, err
+	}
+	orgs, total, err := uc.repo.ListOrganizations(ctx, scope, filter)
 	if err != nil {
 		return nil, err
 	}

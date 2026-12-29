@@ -63,15 +63,8 @@ func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug str
 	return &mapped, nil
 }
 
-func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error) {
-	scope, err := (Access{q: r.q}).listScope(ctx, access.ListTeams, filter.OrganizationID)
-	if err != nil {
-		return nil, 0, err
-	}
-	if scope.Guest {
-		return []organizationsmodel.Team{}, 0, nil
-	}
-	params := sqlc.ScopeTeamsParams{OrganizationID: scope.OrganizationID, Search: filter.Search, Archived: filter.Archived}
+func (r *TeamsRepo) ListTeams(ctx context.Context, scope access.ListScope, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error) {
+	params := sqlc.ScopeTeamsParams{OrganizationID: scope.OrganizationID(), Search: filter.Search, Archived: filter.Archived}
 	return visiblePage(ctx, r.pool, r.q, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]organizationsmodel.Team, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeTeams(ctx, params)

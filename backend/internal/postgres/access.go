@@ -104,12 +104,3 @@ func (a Access) ContestFacts(ctx context.Context, actor uuid.UUID, ids []uuid.UU
 	}
 	return facts, nil
 }
-
-// visibility returns the list parameters for the caller's grants.
-func (a Access) visibility(ctx context.Context) (uuid.UUID, bool, error) {
-	return access.Visibility(ctx, a)
-}
-
-func (a Access) listScope(ctx context.Context, kind access.ListKind, orgID *uuid.UUID) (access.ListScope, error) {
-	return access.List(ctx, a, kind, orgID)
-}

@@ -166,20 +166,16 @@ func (r *ContestsRepo) DeleteContest(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *ContestsRepo) ListContests(ctx context.Context, filter contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error) {
+func (r *ContestsRepo) ListContests(ctx context.Context, scope access.ListScope, filter contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error) {
 	page, size, err := paging.Normalize(filter.Page, filter.PageSize, 50)
 	if err != nil {
 		return nil, err
 	}
-	return r.listScopedContests(ctx, sqlc.ScopeContestsParams{OrganizationID: filter.OrganizationID, TeamID: filter.TeamID, FolderID: filter.FolderID, Search: filter.Search, Visibility: filter.Visibility, SortBy: filter.SortBy, SortOrder: filter.SortOrder}, page, size)
+	return r.listScopedContests(ctx, scope, sqlc.ScopeContestsParams{OrganizationID: filter.OrganizationID, TeamID: filter.TeamID, FolderID: filter.FolderID, Search: filter.Search, Visibility: filter.Visibility, SortBy: filter.SortBy, SortOrder: filter.SortOrder}, page, size)
 }
 
-func (r *ContestsRepo) listScopedContests(ctx context.Context, params sqlc.ScopeContestsParams, page, size int32) (*contestsmodel.ContestsList, error) {
-	scope, err := (Access{q: r.queries}).listScope(ctx, access.ListContests, params.OrganizationID)
-	if err != nil {
-		return nil, err
-	}
-	params.ViewerID, params.All, params.OrganizationID = scope.ViewerID, scope.All, scope.OrganizationID
+func (r *ContestsRepo) listScopedContests(ctx context.Context, scope access.ListScope, params sqlc.ScopeContestsParams, page, size int32) (*contestsmodel.ContestsList, error) {
+	params.ViewerID, params.All, params.OrganizationID = scope.ViewerID(), scope.All(), scope.OrganizationID()
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(page)-1)*int64(size), size, func(q *sqlc.Queries, offset int64, size int32) ([]contestsmodel.Contest, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeContests(ctx, params)

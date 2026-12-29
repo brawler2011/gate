@@ -446,13 +446,13 @@ func TestListScoping(t *testing.T) {
 	loader := accesstest.Loader{}
 
 	guestScope, err := access.List(context.Background(), loader, access.ListTeams, &org)
-	if err != nil || !guestScope.Guest || guestScope.All || guestScope.ScopedByKey || guestScope.OrganizationID == nil || *guestScope.OrganizationID != org {
+	if err != nil || !guestScope.Guest() || guestScope.All() || guestScope.ScopedByKey() || guestScope.OrganizationID() == nil || *guestScope.OrganizationID() != org {
 		t.Fatalf("unexpected guest scope: %+v, err=%v", guestScope, err)
 	}
 
 	admin := m.User{Id: uuid.New(), Role: m.UserRoleAdmin}
 	adminScope, err := access.List(m.WithUser(context.Background(), admin), loader, access.ListContests, nil)
-	if err != nil || !adminScope.All || adminScope.ScopedByKey || adminScope.ViewerID != admin.Id {
+	if err != nil || !adminScope.All() || adminScope.ScopedByKey() || adminScope.ViewerID() != admin.Id {
 		t.Fatalf("unexpected admin scope: %+v, err=%v", adminScope, err)
 	}
 
@@ -460,7 +460,7 @@ func TestListScoping(t *testing.T) {
 	keyCtx := m.WithUser(context.Background(), m.User{OrganizationKey: key})
 
 	probScope, err := access.List(keyCtx, loader, access.ListProblems, nil)
-	if err != nil || !probScope.All || !probScope.ScopedByKey || probScope.OrganizationID == nil || *probScope.OrganizationID != org {
+	if err != nil || !probScope.All() || !probScope.ScopedByKey() || probScope.OrganizationID() == nil || *probScope.OrganizationID() != org {
 		t.Fatalf("unexpected key problem scope: %+v, err=%v", probScope, err)
 	}
 	if _, err := access.List(keyCtx, loader, access.ListProblems, &other); !errors.Is(err, pkg.ErrForbidden) {

@@ -242,20 +242,21 @@ func changeMember[R m.Role](actor m.User, target uuid.UUID, manage bool, role, c
 	return nil
 }
 
-// Visibility tells list queries whose grants to join; site administrators see everything.
-func Visibility(ctx context.Context, l Loader) (viewer uuid.UUID, all bool, err error) {
-	actor, err := Actor(ctx, l)
-	return actor.Id, actor.IsAdmin(), err
+// ListScope is an opaque capability token authorizing a list query.
+// Obtain it via List so repositories never run unscoped queries.
+type ListScope struct {
+	viewerID       uuid.UUID
+	all            bool
+	guest          bool
+	organizationID *uuid.UUID
+	scopedByKey    bool
 }
 
-// ListScope describes the visibility and organization filter for a list query.
-type ListScope struct {
-	ViewerID       uuid.UUID
-	All            bool
-	Guest          bool
-	OrganizationID *uuid.UUID
-	ScopedByKey    bool
-}
+func (s ListScope) ViewerID() uuid.UUID        { return s.viewerID }
+func (s ListScope) All() bool                  { return s.all }
+func (s ListScope) Guest() bool                { return s.guest }
+func (s ListScope) OrganizationID() *uuid.UUID { return s.organizationID }
+func (s ListScope) ScopedByKey() bool          { return s.scopedByKey }
 
 // List authorizes and scopes a list query, enforcing organization API key boundaries.
 func List(ctx context.Context, l Loader, kind ListKind, orgID *uuid.UUID) (ListScope, error) {
@@ -264,19 +265,19 @@ func List(ctx context.Context, l Loader, kind ListKind, orgID *uuid.UUID) (ListS
 		return ListScope{}, err
 	}
 	scope := ListScope{
-		ViewerID:       actor.Id,
-		All:            actor.IsAdmin(),
-		Guest:          actor.IsGuest(),
-		OrganizationID: orgID,
+		viewerID:       actor.Id,
+		all:            actor.IsAdmin(),
+		guest:          actor.IsGuest(),
+		organizationID: orgID,
 	}
 	if k := actor.OrganizationKey; k != nil {
 		if !k.AllowsList(kind) || (orgID != nil && *orgID != k.OrganizationID) {
 			return ListScope{}, pkg.ErrForbidden
 		}
 		id := k.OrganizationID
-		scope.OrganizationID = &id
-		scope.All = true
-		scope.ScopedByKey = true
+		scope.organizationID = &id
+		scope.all = true
+		scope.scopedByKey = true
 	}
 	return scope, nil
 }
