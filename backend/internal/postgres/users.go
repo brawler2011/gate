@@ -100,27 +100,48 @@ func (r *UsersRepo) ListUsers(ctx context.Context, filter identitymodel.UsersLis
 		return identitymodel.UsersList{}, err
 	}
 
-	total, err := r.queries.CountUsers(ctx, sqlc.CountUsersParams{
-		Search: filter.Search,
-		Role:   filter.Role,
-	})
-	if err != nil {
-		return identitymodel.UsersList{}, dbError("list users", err)
-	}
-
-	users, err := r.queries.ListUsers(ctx, sqlc.ListUsersParams{
-		Limit:  filter.PageSize,
-		Offset: Offset(filter.Page, filter.PageSize),
-		Search: filter.Search,
-		Role:   filter.Role,
-	})
-	if err != nil {
-		return identitymodel.UsersList{}, dbError("list users", err)
-	}
-
-	userRecords := make([]identitymodel.UserProfile, len(users))
-	for i, u := range users {
-		userRecords[i] = mapUserProfile(u)
+	var total int32
+	var userRecords []identitymodel.UserProfile
+	if filter.Search == "" {
+		var err error
+		total, err = r.queries.CountUsersNoSearch(ctx, filter.Role)
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		users, err := r.queries.ListUsersNoSearch(ctx, sqlc.ListUsersNoSearchParams{
+			Limit:  filter.PageSize,
+			Offset: Offset(filter.Page, filter.PageSize),
+			Role:   filter.Role,
+		})
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		userRecords = make([]identitymodel.UserProfile, len(users))
+		for i, u := range users {
+			userRecords[i] = mapUserProfile(sqlc.ListUsersRow(u))
+		}
+	} else {
+		var err error
+		total, err = r.queries.CountUsers(ctx, sqlc.CountUsersParams{
+			Search: filter.Search,
+			Role:   filter.Role,
+		})
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		users, err := r.queries.ListUsers(ctx, sqlc.ListUsersParams{
+			Limit:  filter.PageSize,
+			Offset: Offset(filter.Page, filter.PageSize),
+			Search: filter.Search,
+			Role:   filter.Role,
+		})
+		if err != nil {
+			return identitymodel.UsersList{}, dbError("list users", err)
+		}
+		userRecords = make([]identitymodel.UserProfile, len(users))
+		for i, u := range users {
+			userRecords[i] = mapUserProfile(u)
+		}
 	}
 
 	return identitymodel.UsersList{

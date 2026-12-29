@@ -161,12 +161,6 @@ func (r *SubmissionsRepo) ListSubmissions(ctx context.Context, filter submission
 }
 
 func listSubmissions(ctx context.Context, q *sqlc.Queries, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
-	var sortOrder *string
-	if filter.Order != nil {
-		val := string(*filter.Order)
-		sortOrder = &val
-	}
-
 	totalCount, err := q.CountSubmissions(ctx, sqlc.CountSubmissionsParams{
 		ContestID: filter.ContestId,
 		OwnerID:   filter.UserId,
@@ -178,23 +172,41 @@ func listSubmissions(ctx context.Context, q *sqlc.Queries, filter submissionsmod
 		return nil, 0, dbError("list submissions", err)
 	}
 
-	rows, err := q.ListSubmissions(ctx, sqlc.ListSubmissionsParams{
-		Limit:     int32(filter.PageSize),
-		Offset:    Offset(filter.Page, filter.PageSize),
-		ContestID: filter.ContestId,
-		OwnerID:   filter.UserId,
-		ProblemID: filter.ProblemId,
-		Language:  filter.Language,
-		State:     statePtrToInt32Ptr(filter.State),
-		SortOrder: sortOrder,
-	})
-	if err != nil {
-		return nil, 0, dbError("list submissions", err)
-	}
-
-	submissions := make([]submissionsmodel.Submission, len(rows))
-	for i, row := range rows {
-		submissions[i] = mapListSubmissionsRow(row)
+	var submissions []submissionsmodel.Submission
+	if filter.Order != nil && *filter.Order == submissionsmodel.SortOrderAsc {
+		rows, err := q.ListSubmissionsAsc(ctx, sqlc.ListSubmissionsAscParams{
+			Limit:     int32(filter.PageSize),
+			Offset:    Offset(filter.Page, filter.PageSize),
+			ContestID: filter.ContestId,
+			OwnerID:   filter.UserId,
+			ProblemID: filter.ProblemId,
+			Language:  filter.Language,
+			State:     statePtrToInt32Ptr(filter.State),
+		})
+		if err != nil {
+			return nil, 0, dbError("list submissions", err)
+		}
+		submissions = make([]submissionsmodel.Submission, len(rows))
+		for i, row := range rows {
+			submissions[i] = mapListSubmissionsRow(sqlc.ListSubmissionsDescRow(row))
+		}
+	} else {
+		rows, err := q.ListSubmissionsDesc(ctx, sqlc.ListSubmissionsDescParams{
+			Limit:     int32(filter.PageSize),
+			Offset:    Offset(filter.Page, filter.PageSize),
+			ContestID: filter.ContestId,
+			OwnerID:   filter.UserId,
+			ProblemID: filter.ProblemId,
+			Language:  filter.Language,
+			State:     statePtrToInt32Ptr(filter.State),
+		})
+		if err != nil {
+			return nil, 0, dbError("list submissions", err)
+		}
+		submissions = make([]submissionsmodel.Submission, len(rows))
+		for i, row := range rows {
+			submissions[i] = mapListSubmissionsRow(row)
+		}
 	}
 
 	return submissions, safeInt32(totalCount), nil
@@ -209,7 +221,7 @@ func statePtrToInt32Ptr(s *submissionsmodel.State) *int32 {
 }
 
 func mapGetSubmissionRow(row sqlc.GetSubmissionRow) submissionsmodel.Submission {
-	sub := mapListSubmissionsRow(sqlc.ListSubmissionsRow{
+	sub := mapListSubmissionsRow(sqlc.ListSubmissionsDescRow{
 		ID:                row.ID,
 		OwnerID:           row.OwnerID,
 		Kind:              row.Kind,
@@ -245,7 +257,7 @@ func mapGetSubmissionRow(row sqlc.GetSubmissionRow) submissionsmodel.Submission 
 	return sub
 }
 
-func mapListSubmissionsRow(row sqlc.ListSubmissionsRow) submissionsmodel.Submission {
+func mapListSubmissionsRow(row sqlc.ListSubmissionsDescRow) submissionsmodel.Submission {
 	contestTitle := deref(row.ContestLogin)
 	if row.ContestTitle != nil {
 		contestTitle = *row.ContestTitle

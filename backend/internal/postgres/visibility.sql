@@ -8,19 +8,22 @@ WITH hits AS MATERIALIZED (
    OR search_body &&& sqlc.arg(search)::text::pdb.boost(2)
    OR problem_id @@@ partial_statement_query(sqlc.arg(search)::text))
 ), matches AS (
-SELECT p.id AS pid, h.score, (a.role IS NOT NULL OR sqlc.arg('all')::boolean) AS can_read,
-    CASE WHEN a.role IS NOT NULL OR sqlc.arg('all')::boolean
+SELECT p.id, p.organization_id, p.visibility, p.is_template, p.forked_from_id, p.created_at,
+    d.updated_at, d.title, d.time_limit_ms, d.memory_limit_mb, d.search_tags, d.content,
+    h.score, (a.role IS NOT NULL OR sqlc.arg('all')::boolean) AS can_read,
+    CASE WHEN sqlc.narg(query_vector)::text IS NOT NULL
       THEN e.embedding <=> sqlc.narg(query_vector)::text::vector END AS distance,
-    (sqlc.arg(search)::text = '' OR strpos(lower(p.title),lower(sqlc.arg(search))) > 0
-      OR p.title % sqlc.arg(search)
+    (sqlc.arg(search)::text = '' OR strpos(lower(d.title),lower(sqlc.arg(search))) > 0
+      OR d.title % sqlc.arg(search)
       OR ((a.role IS NOT NULL OR sqlc.arg('all')::boolean)
         AND (h.problem_id IS NOT NULL OR d.search_tags && sqlc.arg(query_tags)::text[]))) AS lexical
-FROM problem_catalog p
+FROM problems p
   JOIN problem_drafts d ON d.problem_id = p.id
   LEFT JOIN problem_embeddings e ON sqlc.narg(query_vector)::text IS NOT NULL AND e.problem_id = p.id
   LEFT JOIN hits h ON h.problem_id = p.id
   LEFT JOIN problem_access a ON a.problem_id = p.id AND a.user_id = sqlc.arg('viewer_id')::uuid
   WHERE (p.visibility = 'public' OR a.role IS NOT NULL OR sqlc.arg('all')::boolean)
+    AND (sqlc.narg(query_vector)::text IS NULL OR a.role IS NOT NULL OR sqlc.arg('all')::boolean)
     AND (
       sqlc.narg('organization_id')::uuid IS NULL
       OR p.organization_id = sqlc.narg('organization_id')::uuid
@@ -48,39 +51,40 @@ FROM problem_catalog p
     AND (sqlc.narg('owner_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM problem_members own WHERE own.problem_id = p.id AND own.user_id = sqlc.narg('owner_id')::uuid AND own.role = 'owner'))
     AND (sqlc.narg('is_template')::boolean IS NULL OR p.is_template = sqlc.narg('is_template')::boolean)
 )
-SELECT sqlc.embed(p), o.login AS org_login, count(*) OVER () AS total_items,
+SELECT m.id, m.organization_id, m.visibility, m.is_template, m.forked_from_id, m.created_at,
+ m.updated_at, m.title, m.time_limit_ms, m.memory_limit_mb,
+ o.login AS org_login, count(*) OVER () AS total_items,
  CASE WHEN m.can_read THEN
- jsonb_build_object('tags',d.content->'tags','difficulty',d.content->'difficulty','origin',d.content->'origin')
+ jsonb_build_object('tags',m.content->'tags','difficulty',m.content->'difficulty','origin',m.content->'origin')
  ELSE '{}'::jsonb END::jsonb AS metadata
 FROM (
  SELECT * FROM matches
  WHERE CASE WHEN sqlc.narg(query_vector)::text IS NULL THEN lexical ELSE distance IS NOT NULL END
- ORDER BY distance, pid
+ ORDER BY distance, id
  LIMIT CASE WHEN sqlc.narg(query_vector)::text IS NOT NULL THEN 50 END
-) m JOIN problem_catalog p ON p.id=m.pid
- JOIN organizations o ON o.id=p.organization_id
- JOIN problem_drafts d ON d.problem_id=p.id
+) m
+ JOIN organizations o ON o.id=m.organization_id
 ORDER BY m.distance ASC NULLS LAST, (sqlc.arg(search)::text <> '' AND (
-      lower(p.title)=lower(sqlc.arg(search)) OR
+      lower(m.title)=lower(sqlc.arg(search)) OR
       ((m.can_read)
-       AND lower(concat_ws(' ', d.content->'origin'->>'name', d.content->'origin'->>'id'))=lower(sqlc.arg(search)))
+       AND lower(concat_ws(' ', m.content->'origin'->>'name', m.content->'origin'->>'id'))=lower(sqlc.arg(search)))
     )) DESC,
     -- A near-complete title can contain an incidental algorithm name.
-    CASE WHEN NOT sqlc.arg(exact_tag)::boolean AND sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
-      AND similarity(p.title, sqlc.arg(search)) >= 0.6
-      THEN similarity(p.title, sqlc.arg(search)) ELSE 0 END DESC,
+    CASE WHEN NOT sqlc.arg(exact_tag)::boolean AND sqlc.arg(search)::text <> '' AND m.title % sqlc.arg(search)
+      AND similarity(m.title, sqlc.arg(search)) >= 0.6
+      THEN similarity(m.title, sqlc.arg(search)) ELSE 0 END DESC,
     CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (m.can_read) THEN
-      (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE tag.id=ANY(d.search_tags)) ELSE 0 END DESC,
+      (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE tag.id=ANY(m.search_tags)) ELSE 0 END DESC,
     CASE WHEN cardinality(sqlc.arg(query_tags)::text[]) > 0 AND (m.can_read) THEN
-      (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE (d.content->'tags') ? tag.id) ELSE 0 END DESC,
-    (strpos(lower(p.title),lower(sqlc.arg(search)))>0) DESC,
-    CASE WHEN sqlc.arg(search)::text <> '' AND p.title % sqlc.arg(search)
-      THEN similarity(p.title, sqlc.arg(search)) ELSE 0 END DESC,
+      (SELECT count(*) FROM unnest(sqlc.arg(query_tags)::text[]) AS tag(id) WHERE (m.content->'tags') ? tag.id) ELSE 0 END DESC,
+    (strpos(lower(m.title),lower(sqlc.arg(search)))>0) DESC,
+    CASE WHEN sqlc.arg(search)::text <> '' AND m.title % sqlc.arg(search)
+      THEN similarity(m.title, sqlc.arg(search)) ELSE 0 END DESC,
     CASE WHEN m.can_read THEN coalesce(m.score,0) ELSE 0 END DESC,
-    CASE WHEN sqlc.arg('descending')::boolean THEN p.created_at END DESC,
-    CASE WHEN NOT sqlc.arg('descending')::boolean THEN p.created_at END ASC,
-    CASE WHEN sqlc.arg('descending')::boolean THEN p.id END DESC,
-    CASE WHEN NOT sqlc.arg('descending')::boolean THEN p.id END ASC
+    CASE WHEN sqlc.arg('descending')::boolean THEN m.created_at END DESC,
+    CASE WHEN NOT sqlc.arg('descending')::boolean THEN m.created_at END ASC,
+    CASE WHEN sqlc.arg('descending')::boolean THEN m.id END DESC,
+    CASE WHEN NOT sqlc.arg('descending')::boolean THEN m.id END ASC
   LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
 
 -- name: ScopeContests :many

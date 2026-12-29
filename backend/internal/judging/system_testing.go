@@ -3,6 +3,7 @@ package judging
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
@@ -16,12 +17,18 @@ func SystemTest(ctx context.Context, transactions JudgeTransactions) (int, error
 		if err != nil {
 			return err
 		}
-		for _, reset := range resets {
-			if _, err := tx.ScheduleJob(ctx, reset.ID); err != nil {
+		if len(resets) > 0 {
+			ids := make([]uuid.UUID, len(resets))
+			notices := make([]eventdata.Notice, len(resets))
+			for i, reset := range resets {
+				ids[i] = reset.ID
+				notices[i] = eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: reset.ID}
+			}
+			if _, err := tx.ScheduleJobs(ctx, ids); err != nil {
 				return err
 			}
-			if err := tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCreated, ID: reset.ID}); err != nil {
-				return fmt.Errorf("notify system test of submission %s: %w", reset.ID, err)
+			if err := tx.NotifyBatch(ctx, notices); err != nil {
+				return fmt.Errorf("notify system test submissions: %w", err)
 			}
 		}
 		count = len(resets)

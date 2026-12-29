@@ -129,9 +129,8 @@ LIMIT sqlc.arg('page_size')::int OFFSET sqlc.arg('page_offset')::bigint;
 
 -- name: CountOrganizationMembers :one
 SELECT COUNT(*)
-FROM organization_members om
-JOIN users u ON om.user_id = u.id
-WHERE om.organization_id = $1;
+FROM organization_members
+WHERE organization_id = $1;
 
 -- name: ListOrganizationProblemShares :many
 SELECT o.id, o.login, o.name, s.created_at

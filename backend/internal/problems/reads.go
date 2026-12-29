@@ -2,7 +2,6 @@ package problems
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 	"uuid"
@@ -38,8 +37,8 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 			return nil, pkg.Wrap(pkg.ErrInvalid, err, "invalid tags")
 		}
 	}
-	for _, id := range copy.Excluded {
-		if _, err := access.Contest(ctx, uc.access, id, accessmodel.ContestManage); err != nil {
+	if len(copy.Excluded) > 0 {
+		if _, err := access.Contests(ctx, uc.access, copy.Excluded, accessmodel.ContestManage); err != nil {
 			return nil, err
 		}
 	}
@@ -112,14 +111,18 @@ func (uc *ProblemsUseCase) ListTemplates(ctx context.Context, orgID uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
+	problemIDs := make([]uuid.UUID, len(list.Problems))
+	for i, p := range list.Problems {
+		problemIDs[i] = p.ID
+	}
+	readyByProblem, err := uc.templates.GetReadyPackages(ctx, problemIDs)
+	if err != nil {
+		return nil, err
+	}
 	for _, p := range list.Problems {
 		template := Template{ID: p.ID.String(), Title: p.Title, Description: "Пользовательский шаблон организации", ProblemType: "standard", Grading: "pass-fail"}
 		// New problems copy the template's latest package, so the list shows that package too.
-		ready, err := uc.templates.GetReadyPackage(ctx, p.ID)
-		if err != nil && !errors.Is(err, pkg.ErrNotFound) {
-			return nil, err
-		}
-		if err == nil {
+		if ready, ok := readyByProblem[p.ID]; ok {
 			template.Title, template.ProblemType, template.Grading = ready.Title, ready.Type, ready.Grading
 			if s := pickStatement(ready.Statements, ""); s != nil && s.Legend != "" {
 				template.Description = s.Legend

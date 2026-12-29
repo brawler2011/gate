@@ -98,7 +98,18 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		var total int64
 		for i, row := range rows {
 			total = row.TotalItems
-			items[i] = mapProblem(row.ProblemCatalog, row.OrgLogin)
+			items[i] = mapProblem(sqlc.ProblemCatalog{
+				ID:             row.ID,
+				OrganizationID: row.OrganizationID,
+				Visibility:     row.Visibility,
+				IsTemplate:     row.IsTemplate,
+				ForkedFromID:   row.ForkedFromID,
+				CreatedAt:      row.CreatedAt,
+				UpdatedAt:      row.UpdatedAt,
+				Title:          row.Title,
+				TimeLimitMs:    row.TimeLimitMs,
+				MemoryLimitMb:  row.MemoryLimitMb,
+			}, row.OrgLogin)
 			if err := json.Unmarshal(row.Metadata, &items[i].Metadata); err != nil {
 				return nil, 0, dbError("decode problem metadata", err)
 			}

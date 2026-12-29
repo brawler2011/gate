@@ -62,11 +62,7 @@ func (r *JudgeRecovery) RecoverJob(ctx context.Context, job judgingmodel.Job) er
 			if _, err := tx.UpdateSubmission(ctx, job.SubmissionID, &submissionsmodel.SubmissionUpdate{State: submissionsmodel.GotIE}); err != nil {
 				return err
 			}
-			sub, err := tx.GetSubmission(ctx, job.SubmissionID)
-			if err != nil {
-				return err
-			}
-			return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: sub.ID})
+			return tx.Notify(ctx, eventdata.Notice{Type: submissionsmodel.SubmissionEventCompleted, ID: job.SubmissionID})
 		}
 		_, err := tx.RequeueStalledJob(ctx, job.Ref())
 		return err

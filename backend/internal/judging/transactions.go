@@ -12,6 +12,7 @@ import (
 
 type JudgeTxStore interface {
 	eventdata.Writer
+	NotifyBatch(context.Context, []eventdata.Notice) error
 	// CompleteJob must hold the submission row lock through commit.
 	CompleteJob(context.Context, judgingmodel.Job) (bool, error)
 	FailStalledJob(context.Context, judgingmodel.JobRef) (bool, error)
@@ -20,6 +21,7 @@ type JudgeTxStore interface {
 	UpdateSubmission(context.Context, uuid.UUID, *submissionsmodel.SubmissionUpdate) (submissionsmodel.SubmissionChange, error)
 	ResetFinishedPretests(context.Context) ([]submissionsmodel.SubmissionReset, error)
 	ScheduleJob(context.Context, uuid.UUID) (judgingmodel.Job, error)
+	ScheduleJobs(context.Context, []uuid.UUID) ([]judgingmodel.Job, error)
 }
 
 type JudgeTransactions interface {

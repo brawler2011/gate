@@ -28,6 +28,24 @@ func (n *Notifier) Notify(ctx context.Context, notice eventdata.Notice) error {
 	return nil
 }
 
+func (n *Notifier) NotifyBatch(ctx context.Context, notices []eventdata.Notice) error {
+	if len(notices) == 0 {
+		return nil
+	}
+	payloads := make([]string, len(notices))
+	for i, notice := range notices {
+		payload, err := json.Marshal(notice)
+		if err != nil {
+			return fmt.Errorf("encode notice %s: %w", notice.Type, err)
+		}
+		payloads[i] = string(payload)
+	}
+	if err := n.queries.NotifyEventsBatch(ctx, payloads); err != nil {
+		return dbError("notify batch", err)
+	}
+	return nil
+}
+
 // Channel names a LISTEN query; channel names live only in notify.sql.
 type Channel struct {
 	name   string

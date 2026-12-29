@@ -44,16 +44,14 @@ LIMIT 1;
 SELECT kind, must_change_password, managed_by_organization_id, id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
 FROM users
 WHERE (
-        @search::text = ''
-        OR word_similarity(LOWER(username), LOWER(@search)) > 0.1
+        LOWER(username) LIKE '%' || LOWER(@search::text) || '%'
+        OR LOWER(@search::text) <% LOWER(username)
     )
     AND (
         sqlc.arg('role')::text = ''
         OR role::text = sqlc.arg('role')
     )
-ORDER BY CASE
-        WHEN @search != '' THEN word_similarity(LOWER(username), LOWER(@search))
-    END DESC NULLS LAST,
+ORDER BY word_similarity(LOWER(@search::text), LOWER(username)) DESC,
     created_at DESC, id DESC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
@@ -61,10 +59,28 @@ LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 SELECT COUNT(*)::int4
 FROM users
 WHERE (
-        @search::text = ''
-        OR word_similarity(LOWER(username), LOWER(@search)) > 0.1
+        LOWER(username) LIKE '%' || LOWER(@search::text) || '%'
+        OR LOWER(@search::text) <% LOWER(username)
     )
     AND (
+        sqlc.arg('role')::text = ''
+        OR role::text = sqlc.arg('role')
+    );
+
+-- name: ListUsersNoSearch :many
+SELECT kind, must_change_password, managed_by_organization_id, id, username, role, email, avatar_url, expires_at, is_email_verified, claimed_by_user_id, claimed_at, created_at, updated_at
+FROM users
+WHERE (
+        sqlc.arg('role')::text = ''
+        OR role::text = sqlc.arg('role')
+    )
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
+
+-- name: CountUsersNoSearch :one
+SELECT COUNT(*)::int4
+FROM users
+WHERE (
         sqlc.arg('role')::text = ''
         OR role::text = sqlc.arg('role')
     );

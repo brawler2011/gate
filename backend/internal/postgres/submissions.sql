@@ -82,8 +82,8 @@ SELECT s.id,
   s.outputs
 FROM submissions s
   LEFT JOIN users u ON s.owner_id = u.id
-  LEFT JOIN problem_catalog p ON s.problem_id = p.id
- LEFT JOIN problem_packages pp ON pp.id=s.package_id
+  LEFT JOIN problems p ON s.problem_id = p.id
+  LEFT JOIN problem_packages pp ON pp.id=s.package_id
   LEFT JOIN organizations op ON p.organization_id = op.id
   LEFT JOIN contest_problems cp ON p.id = cp.problem_id
   AND cp.contest_id = s.contest_id
@@ -134,7 +134,7 @@ notify AS (
 )
 SELECT u.id, u.previous_state, u.revision FROM updated u CROSS JOIN notify;
 
--- name: ListSubmissions :many
+-- name: ListSubmissionsDesc :many
 SELECT s.id,
   s.owner_id,
   s.kind,
@@ -167,8 +167,8 @@ SELECT s.id,
   s.pretests
 FROM submissions s
   LEFT JOIN users u ON s.owner_id = u.id
-  LEFT JOIN problem_catalog p ON s.problem_id = p.id
- LEFT JOIN problem_packages pp ON pp.id=s.package_id
+  LEFT JOIN problems p ON s.problem_id = p.id
+  LEFT JOIN problem_packages pp ON pp.id=s.package_id
   LEFT JOIN organizations op ON p.organization_id = op.id
   LEFT JOIN contest_problems cp ON p.id = cp.problem_id
   AND cp.contest_id = s.contest_id
@@ -194,14 +194,70 @@ WHERE (
     sqlc.narg('state')::integer IS NULL
     OR s.state = sqlc.narg('state')::integer
   )
-ORDER BY CASE
-    WHEN sqlc.narg('sort_order')::text = 'desc' THEN s.created_at
-  END DESC,
-  CASE
-    WHEN sqlc.narg('sort_order')::text = 'asc' THEN s.created_at
-  END ASC,
-  CASE WHEN sqlc.narg('sort_order')::text = 'desc' THEN s.id END DESC,
-  CASE WHEN sqlc.narg('sort_order')::text = 'asc' THEN s.id END ASC
+ORDER BY s.created_at DESC, s.id DESC
+LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
+
+-- name: ListSubmissionsAsc :many
+SELECT s.id,
+  s.owner_id,
+  s.kind,
+  u.username,
+  s.state,
+  s.score,
+  s.penalty,
+  COALESCE((s.test_details->>'time_stat')::integer, 0)::integer AS time_stat,
+  COALESCE((s.test_details->>'memory_stat')::integer, 0)::integer AS memory_stat,
+  s.language,
+  COALESCE((s.test_details->>'failed_test')::integer, 0)::integer AS failed_test,
+  COALESCE((
+    SELECT g->>'feedback'
+    FROM jsonb_array_elements(s.test_details->'tests') t
+      JOIN jsonb_array_elements(s.test_details->'groups') g ON g->>'name' = COALESCE(t->>'group', '')
+    WHERE (t->>'test_index')::integer = (s.test_details->>'failed_test')::integer
+    LIMIT 1
+  ), '')::text AS failed_test_feedback,
+  s.ban_reason,
+  s.problem_id,
+  pp.title AS problem_title,
+  cp.ordinal AS problem_ordinal,
+  s.contest_id,
+  c.title AS contest_title,
+  c.login AS contest_login,
+  COALESCE(oc.login, op.login, '')::text AS organization_login,
+  s.updated_at,
+  s.revision,
+  s.created_at,
+  s.pretests
+FROM submissions s
+  LEFT JOIN users u ON s.owner_id = u.id
+  LEFT JOIN problems p ON s.problem_id = p.id
+  LEFT JOIN problem_packages pp ON pp.id=s.package_id
+  LEFT JOIN organizations op ON p.organization_id = op.id
+  LEFT JOIN contest_problems cp ON p.id = cp.problem_id
+  AND cp.contest_id = s.contest_id
+  LEFT JOIN contests c ON s.contest_id = c.id
+  LEFT JOIN organizations oc ON c.organization_id = oc.id
+WHERE (
+    sqlc.narg('contest_id')::uuid IS NULL
+    OR s.contest_id = sqlc.narg('contest_id')::uuid
+  )
+  AND (
+    sqlc.narg('owner_id')::uuid IS NULL
+    OR s.owner_id = sqlc.narg('owner_id')::uuid
+  )
+  AND (
+    sqlc.narg('problem_id')::uuid IS NULL
+    OR s.problem_id = sqlc.narg('problem_id')::uuid
+  )
+  AND (
+    sqlc.narg('language')::text IS NULL
+    OR s.language = sqlc.narg('language')::text
+  )
+  AND (
+    sqlc.narg('state')::integer IS NULL
+    OR s.state = sqlc.narg('state')::integer
+  )
+ORDER BY s.created_at ASC, s.id ASC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: CountSubmissions :one
