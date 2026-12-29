@@ -47,6 +47,13 @@ INSERT INTO organization_members (organization_id, user_id, role, display_name)
 VALUES ($1, $2, $3, $4)
 RETURNING pg_notify('gate_access', 'user:' || user_id);
 
+-- name: AddOrganizationMembersBatch :exec
+INSERT INTO organization_members (organization_id, user_id, role, display_name)
+SELECT sqlc.arg('organization_id')::uuid, u.user_id, sqlc.arg('role')::organization_role, NULLIF(d.display_name, '')
+FROM unnest(sqlc.arg('user_ids')::uuid[]) WITH ORDINALITY AS u(user_id, idx)
+JOIN unnest(sqlc.arg('display_names')::text[]) WITH ORDINALITY AS d(display_name, idx) USING (idx)
+RETURNING pg_notify('gate_access', 'user:' || user_id);
+
 -- name: GetOrganizationMember :one
 SELECT * FROM organization_members
 WHERE organization_id = $1 AND user_id = $2;

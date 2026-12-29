@@ -22,6 +22,18 @@ VALUES (
         @is_email_verified
     );
 
+-- name: CreateUsersBatch :exec
+INSERT INTO users (
+        kind, must_change_password, managed_by_organization_id,
+        id, username, role, password_hash, expires_at, is_email_verified
+    )
+SELECT
+        @kind::user_kind, @must_change_password::boolean, sqlc.narg('managed_by_organization_id')::uuid,
+        i.id, u.username, @role::user_role, p.password_hash, sqlc.narg('expires_at')::timestamptz, false
+FROM unnest(sqlc.arg('ids')::uuid[]) WITH ORDINALITY AS i(id, idx)
+JOIN unnest(sqlc.arg('usernames')::text[]) WITH ORDINALITY AS u(username, idx) USING (idx)
+JOIN unnest(sqlc.arg('password_hashes')::text[]) WITH ORDINALITY AS p(password_hash, idx) USING (idx);
+
 -- name: GetUserById :one
 SELECT *
 FROM users

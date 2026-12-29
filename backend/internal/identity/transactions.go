@@ -28,6 +28,7 @@ type IdentityTxStore interface {
 	ClaimTemporaryUser(ctx context.Context, id, claimedByUserID uuid.UUID, claimedAt time.Time) error
 	ListUserContestMemberships(ctx context.Context, userID uuid.UUID) ([]contestsmodel.UserContestMembership, error)
 	AddContestMemberIfNotExists(ctx context.Context, contestID, userID uuid.UUID, role accessmodel.ContestRole) error
+	AddContestMembersIfNotExists(ctx context.Context, contestIDs []uuid.UUID, userID uuid.UUID, role accessmodel.ContestRole) error
 	CreateSession(ctx context.Context, sessionID uuid.UUID, userID uuid.UUID, expiresAt time.Time) error
 	DeleteSessionsByUserID(ctx context.Context, userID uuid.UUID) error
 	CreateAuthToken(ctx context.Context, params identitymodel.CreateAuthTokenParams) error

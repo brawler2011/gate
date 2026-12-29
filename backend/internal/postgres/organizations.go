@@ -162,6 +162,25 @@ func (r *OrganizationsRepo) AddMemberWithDisplayName(ctx context.Context, orgID,
 	return nil
 }
 
+func (r *OrganizationsRepo) AddMembersWithDisplayNamesBatch(ctx context.Context, orgID uuid.UUID, userIDs []uuid.UUID, role accessmodel.OrganizationRole, names []string) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
+	displayNames := names
+	if len(displayNames) == 0 {
+		displayNames = make([]string, len(userIDs))
+	}
+	if err := r.q.AddOrganizationMembersBatch(ctx, sqlc.AddOrganizationMembersBatchParams{
+		OrganizationID: orgID,
+		Role:           role,
+		UserIds:        userIDs,
+		DisplayNames:   displayNames,
+	}); err != nil {
+		return dbError("add organization members batch", err)
+	}
+	return nil
+}
+
 func (r *OrganizationsRepo) GetMember(ctx context.Context, orgID, userID uuid.UUID) (*organizationsmodel.OrganizationMember, error) {
 	member, err := r.q.GetOrganizationMember(ctx, sqlc.GetOrganizationMemberParams{
 		OrganizationID: orgID,

@@ -23,6 +23,12 @@ FROM contests c
 JOIN organizations o ON c.organization_id = o.id
 WHERE LOWER(o.login) = LOWER($1) AND LOWER(c.login) = LOWER($2);
 
+-- name: GetContestIDByOrgLoginAndContestLogin :one
+SELECT c.id
+FROM contests c
+JOIN organizations o ON c.organization_id = o.id
+WHERE LOWER(o.login) = LOWER($1) AND LOWER(c.login) = LOWER($2);
+
 
 
 
@@ -132,6 +138,14 @@ WHERE user_id = $1;
 -- name: AddContestMemberIfNotExists :exec
 INSERT INTO contest_members (contest_id, user_id, role)
 VALUES ($1, $2, $3)
+ON CONFLICT (contest_id, user_id) DO NOTHING
+RETURNING pg_notify('gate_access', 'user:' || user_id),
+          pg_notify('gate_access', 'scoreboard_data:' || contest_id);
+
+-- name: AddContestMembersIfNotExists :exec
+INSERT INTO contest_members (contest_id, user_id, role)
+SELECT c.contest_id, sqlc.arg('user_id')::uuid, sqlc.arg('role')::contest_role
+FROM unnest(sqlc.arg('contest_ids')::uuid[]) AS c(contest_id)
 ON CONFLICT (contest_id, user_id) DO NOTHING
 RETURNING pg_notify('gate_access', 'user:' || user_id),
           pg_notify('gate_access', 'scoreboard_data:' || contest_id);

@@ -66,31 +66,89 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		return nil, err
 	}
 	tags, exact := spec.MatchTags(filter.Search)
-	params := sqlc.ScopeProblemsParams{
-		ExactTag:  len(exact) > 0,
-		QueryTags: tags, Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
-		MinRating: filter.MinRating, MaxRating: filter.MaxRating, MissingTags: filter.MissingTags, MissingDifficulty: filter.MissingDifficulty, ReadyOnly: filter.ReadyOnly, Excluded: filter.Excluded,
-		FilterMetadata: len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty,
-		ViewerID:       viewer, All: all, OrganizationID: filter.OrganizationID,
-		IncludeShared: filter.IncludeShared,
-		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
-		IsTemplate: filter.IsTemplate, Descending: descending,
-	}
+	orgID := filter.OrganizationID
+	includeShared := filter.IncludeShared
 	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.ProblemsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
+		if !k.ProblemsRead || (orgID != nil && *orgID != k.OrganizationID) {
 			return nil, pkg.ErrForbidden
 		}
-		params.OrganizationID = &k.OrganizationID
-		params.All = true
-		params.IncludeShared = false
+		orgID = &k.OrganizationID
+		all = true
+		includeShared = false
 	}
-	if filter.QueryVector != nil {
-		vector := pgvector.NewVector(filter.QueryVector).String()
-		params.QueryVector = &vector
-	}
+	filterMetadata := len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty
+	anyTag := filter.AnyTag && len(filter.Tags) > 0
+	filterTags := append([]string{}, filter.Tags...)
+	excludeTags := append([]string{}, filter.ExcludeTags...)
+
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]problemsmodel.Problem, int64, error) {
-		params.PageOffset, params.PageSize = offset, size
-		rows, err := q.ScopeProblems(ctx, params)
+		if filter.QueryVector != nil {
+			rows, err := q.ScopeProblemsSemantic(ctx, sqlc.ScopeProblemsSemanticParams{
+				QueryVector:       pgvector.NewVector(filter.QueryVector).String(),
+				ViewerID:          viewer,
+				All:               all,
+				OrganizationID:    orgID,
+				IncludeShared:     includeShared,
+				FilterMetadata:    filterMetadata,
+				AnyTag:            anyTag,
+				Tags:              filterTags,
+				ExcludeTags:       excludeTags,
+				MissingTags:       filter.MissingTags,
+				MissingDifficulty: filter.MissingDifficulty,
+				MinRating:         filter.MinRating,
+				MaxRating:         filter.MaxRating,
+				ReadyOnly:         filter.ReadyOnly,
+				Excluded:          filter.Excluded,
+				Visibility:        filter.Visibility,
+				OwnerID:           filter.OwnerID,
+				IsTemplate:        filter.IsTemplate,
+				PageSize:          size,
+				PageOffset:        offset,
+			})
+			if err != nil {
+				return nil, 0, err
+			}
+			items := make([]problemsmodel.Problem, len(rows))
+			var total int64
+			for i, row := range rows {
+				total = row.TotalItems
+				items[i] = mapProblem(sqlc.ProblemCatalog{
+					ID: row.ID, OrganizationID: row.OrganizationID, Visibility: row.Visibility,
+					IsTemplate: row.IsTemplate, ForkedFromID: row.ForkedFromID, CreatedAt: row.CreatedAt,
+					UpdatedAt: row.UpdatedAt, Title: row.Title, TimeLimitMs: row.TimeLimitMs, MemoryLimitMb: row.MemoryLimitMb,
+				}, row.OrgLogin)
+				if err := json.Unmarshal(row.Metadata, &items[i].Metadata); err != nil {
+					return nil, 0, dbError("decode problem metadata", err)
+				}
+			}
+			return items, total, nil
+		}
+
+		rows, err := q.ScopeProblems(ctx, sqlc.ScopeProblemsParams{
+			ExactTag:          len(exact) > 0,
+			QueryTags:         tags,
+			Tags:              filterTags,
+			ExcludeTags:       excludeTags,
+			AnyTag:            anyTag,
+			MinRating:         filter.MinRating,
+			MaxRating:         filter.MaxRating,
+			MissingTags:       filter.MissingTags,
+			MissingDifficulty: filter.MissingDifficulty,
+			ReadyOnly:         filter.ReadyOnly,
+			Excluded:          filter.Excluded,
+			FilterMetadata:    filterMetadata,
+			ViewerID:          viewer,
+			All:               all,
+			OrganizationID:    orgID,
+			IncludeShared:     includeShared,
+			OwnerID:           filter.OwnerID,
+			Search:            filter.Search,
+			Visibility:        filter.Visibility,
+			IsTemplate:        filter.IsTemplate,
+			Descending:        descending,
+			PageSize:          size,
+			PageOffset:        offset,
+		})
 		if err != nil {
 			return nil, 0, err
 		}
@@ -99,16 +157,9 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		for i, row := range rows {
 			total = row.TotalItems
 			items[i] = mapProblem(sqlc.ProblemCatalog{
-				ID:             row.ID,
-				OrganizationID: row.OrganizationID,
-				Visibility:     row.Visibility,
-				IsTemplate:     row.IsTemplate,
-				ForkedFromID:   row.ForkedFromID,
-				CreatedAt:      row.CreatedAt,
-				UpdatedAt:      row.UpdatedAt,
-				Title:          row.Title,
-				TimeLimitMs:    row.TimeLimitMs,
-				MemoryLimitMb:  row.MemoryLimitMb,
+				ID: row.ID, OrganizationID: row.OrganizationID, Visibility: row.Visibility,
+				IsTemplate: row.IsTemplate, ForkedFromID: row.ForkedFromID, CreatedAt: row.CreatedAt,
+				UpdatedAt: row.UpdatedAt, Title: row.Title, TimeLimitMs: row.TimeLimitMs, MemoryLimitMb: row.MemoryLimitMb,
 			}, row.OrgLogin)
 			if err := json.Unmarshal(row.Metadata, &items[i].Metadata); err != nil {
 				return nil, 0, dbError("decode problem metadata", err)

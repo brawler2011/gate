@@ -353,6 +353,8 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 		}
 
 		created := make([]organizationsmodel.BatchCreatedUserItem, 0, len(creds))
+		userParams := make([]identitymodel.CreateUserParams, 0, len(creds))
+		userIDs := make([]uuid.UUID, 0, len(creds))
 		currentIndex := 1
 		for i, cred := range creds {
 			var candidate string
@@ -368,7 +370,7 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 				return pkg.AtField("/prefix", err)
 			}
 
-			if err := tx.CreateUser(ctx, identitymodel.CreateUserParams{
+			userParams = append(userParams, identitymodel.CreateUserParams{
 				Kind:                    input.Kind,
 				MustChangePassword:      input.Kind == accessmodel.UserKindPersonal,
 				ManagedByOrganizationID: manager,
@@ -379,20 +381,12 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 				Email:                   nil,
 				AvatarUrl:               nil,
 				ExpiresAt:               expiresAt,
-			}); err != nil {
-				return fmt.Errorf("create user %s: %w", candidate, err)
-			}
+			})
+			userIDs = append(userIDs, cred.id)
 
 			var name *string
 			if names != nil {
 				name = &names[i]
-			}
-			if err := tx.AddMemberWithDisplayName(ctx, org.ID, cred.id, accessmodel.OrganizationMember, name); err != nil {
-				return fmt.Errorf("add member %s to org: %w", candidate, err)
-			}
-
-			if err := tx.AddTeamMember(ctx, team.ID, cred.id, accessmodel.TeamMember); err != nil {
-				return err
 			}
 			created = append(created, organizationsmodel.BatchCreatedUserItem{
 				ID:          cred.id,
@@ -401,6 +395,16 @@ func (uc *OrganizationsUseCase) BatchCreateUsers(
 				Password:    cred.password,
 				ExpiresAt:   expiresAt,
 			})
+		}
+
+		if err := tx.CreateUsersBatch(ctx, userParams); err != nil {
+			return fmt.Errorf("create users batch: %w", err)
+		}
+		if err := tx.AddMembersWithDisplayNamesBatch(ctx, org.ID, userIDs, accessmodel.OrganizationMember, names); err != nil {
+			return fmt.Errorf("add organization members batch: %w", err)
+		}
+		if err := tx.AddTeamMembersBatch(ctx, team.ID, userIDs, accessmodel.TeamMember); err != nil {
+			return err
 		}
 
 		resultItems = created

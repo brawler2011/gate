@@ -100,6 +100,17 @@ func (r *ContestsRepo) GetContestByOrgLoginAndContestLogin(ctx context.Context, 
 	return mapContest(contest.Contest, contest.OrgLogin), nil
 }
 
+func (r *ContestsRepo) GetContestIDByOrgLoginAndContestLogin(ctx context.Context, orgLogin, contestLogin string) (uuid.UUID, error) {
+	id, err := r.queries.GetContestIDByOrgLoginAndContestLogin(ctx, sqlc.GetContestIDByOrgLoginAndContestLoginParams{
+		Lower:   orgLogin,
+		Lower_2: contestLogin,
+	})
+	if err != nil {
+		return uuid.Nil(), dbError("get contest id by org login and contest login", err)
+	}
+	return id, nil
+}
+
 func (r *ContestsRepo) UpdateContest(ctx context.Context, c contestsmodel.ContestUpdateInput) error {
 	s := c.Settings
 	err := r.queries.UpdateContest(ctx, sqlc.UpdateContestParams{
@@ -480,6 +491,21 @@ func (r *ContestsRepo) AddContestMemberIfNotExists(ctx context.Context, contestI
 	})
 	if err != nil {
 		return dbError("add contest member if not exists", err)
+	}
+	return nil
+}
+
+func (r *ContestsRepo) AddContestMembersIfNotExists(ctx context.Context, contestIDs []uuid.UUID, userID uuid.UUID, role accessmodel.ContestRole) error {
+	if len(contestIDs) == 0 {
+		return nil
+	}
+	err := r.queries.AddContestMembersIfNotExists(ctx, sqlc.AddContestMembersIfNotExistsParams{
+		ContestIds: contestIDs,
+		UserID:     userID,
+		Role:       role,
+	})
+	if err != nil {
+		return dbError("add contest members if not exists", err)
 	}
 	return nil
 }

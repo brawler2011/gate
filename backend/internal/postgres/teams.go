@@ -130,6 +130,20 @@ func (r *TeamsRepo) AddTeamMember(ctx context.Context, teamID, userID uuid.UUID,
 	return nil
 }
 
+func (r *TeamsRepo) AddTeamMembersBatch(ctx context.Context, teamID uuid.UUID, userIDs []uuid.UUID, role accessmodel.TeamRole) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
+	if err := r.q.AddTeamMembersBatch(ctx, sqlc.AddTeamMembersBatchParams{
+		TeamID:  teamID,
+		Role:    role,
+		UserIds: userIDs,
+	}); err != nil {
+		return dbError("add team members batch", err)
+	}
+	return nil
+}
+
 func (r *TeamsRepo) GetTeamMember(ctx context.Context, teamID, userID uuid.UUID) (*organizationsmodel.TeamMember, error) {
 	member, err := r.q.GetTeamMember(ctx, sqlc.GetTeamMemberParams{
 		TeamID: teamID,
