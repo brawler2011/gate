@@ -86,7 +86,7 @@ func (s *IntegrationTestSuite) TestContestReadFiltersOrderingAndRosterPages() {
 	s.Require().Len(list.Contests, 1)
 	s.Equal(ids[2], list.Contests[0].ID)
 	s.EqualValues(2, list.Pagination.TotalPages)
-	public, err := s.contestsRepo.ListContests(s.ctx, contestsmodel.ListContestsFilter{Search: "Needle", Visibility: contestsmodel.ContestVisibilityPublic, SortBy: "title", SortOrder: "asc", Page: 1, PageSize: 1})
+	public, err := reader.ListContests(s.ctx, contestsmodel.ListContestsFilter{Search: "Needle", Visibility: contestsmodel.ContestVisibilityPublic, SortBy: "title", SortOrder: "asc", Page: 1, PageSize: 1})
 	s.Require().NoError(err)
 	s.Require().Len(public.Contests, 1)
 	s.Equal(ids[2], public.Contests[0].ID)
