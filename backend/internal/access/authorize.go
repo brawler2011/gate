@@ -270,7 +270,7 @@ func List(ctx context.Context, l Loader, kind ListKind, orgID *uuid.UUID) (ListS
 		OrganizationID: orgID,
 	}
 	if k := actor.OrganizationKey; k != nil {
-		if !keyAllowsList(k, kind) || (orgID != nil && *orgID != k.OrganizationID) {
+		if !k.AllowsList(kind) || (orgID != nil && *orgID != k.OrganizationID) {
 			return ListScope{}, pkg.ErrForbidden
 		}
 		id := k.OrganizationID
