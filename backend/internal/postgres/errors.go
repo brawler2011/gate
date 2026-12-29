@@ -17,6 +17,7 @@ var constraintErrors = map[string]struct {
 }{
 	"users_username_lower_idx":                      {pkg.ErrUsernameTaken, "username is taken"},
 	"users_email_idx":                               {pkg.ErrEmailTaken, "email is taken"},
+	"users_email_lower_idx":                         {pkg.ErrEmailTaken, "email is taken"},
 	"organizations_login_lower_idx":                 {pkg.ErrOrganizationLoginTaken, "organization login is taken"},
 	"contests_org_id_login_lower_idx":               {pkg.ErrContestLoginTaken, "contest login is taken"},
 	"teams_organization_id_slug_key":                {pkg.ErrTeamSlugTaken, "team slug is taken"},
