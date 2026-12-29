@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"time"
 	"uuid"
 
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
@@ -145,63 +146,55 @@ func (r *SubmissionsRepo) BlockUserProblemSubmissions(ctx context.Context, conte
 	return result, nil
 }
 
-func (r *SubmissionsRepo) ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
-	if r.pool != nil {
-		type page struct {
-			rows  []submissionsmodel.Submission
-			count int32
+func (r *SubmissionsRepo) ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, *string, error) {
+	pageSize := filter.PageSize
+	if pageSize <= 0 {
+		pageSize = 50
+	}
+	var cursorCreatedAt *time.Time
+	var cursorID *uuid.UUID
+	if filter.Cursor != nil && *filter.Cursor != "" {
+		c, err := submissionsmodel.ParseSubmissionCursor(*filter.Cursor)
+		if err != nil {
+			return nil, nil, err
 		}
-		res, err := readSnapshot(ctx, r.pool, func(q *sqlc.Queries) (page, error) {
-			rows, count, err := listSubmissions(ctx, q, filter)
-			return page{rows: rows, count: count}, err
-		})
-		return res.rows, res.count, err
-	}
-	return listSubmissions(ctx, r.queries, filter)
-}
-
-func listSubmissions(ctx context.Context, q *sqlc.Queries, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
-	totalCount, err := q.CountSubmissions(ctx, sqlc.CountSubmissionsParams{
-		ContestID: filter.ContestId,
-		OwnerID:   filter.UserId,
-		ProblemID: filter.ProblemId,
-		Language:  filter.Language,
-		State:     statePtrToInt32Ptr(filter.State),
-	})
-	if err != nil {
-		return nil, 0, dbError("list submissions", err)
+		cursorCreatedAt = &c.CreatedAt
+		cursorID = &c.ID
 	}
 
+	limit := pageSize + 1
 	var submissions []submissionsmodel.Submission
 	if filter.Order != nil && *filter.Order == submissionsmodel.SortOrderAsc {
-		rows, err := q.ListSubmissionsAsc(ctx, sqlc.ListSubmissionsAscParams{
-			Limit:     int32(filter.PageSize),
-			Offset:    Offset(filter.Page, filter.PageSize),
-			ContestID: filter.ContestId,
-			OwnerID:   filter.UserId,
-			ProblemID: filter.ProblemId,
-			Language:  filter.Language,
-			State:     statePtrToInt32Ptr(filter.State),
+		rows, err := r.queries.ListSubmissionsAsc(ctx, sqlc.ListSubmissionsAscParams{
+			Limit:           limit,
+			ContestID:       filter.ContestId,
+			OwnerID:         filter.UserId,
+			ProblemID:       filter.ProblemId,
+			Language:        filter.Language,
+			State:           statePtrToInt32Ptr(filter.State),
+			CursorCreatedAt: cursorCreatedAt,
+			CursorID:        cursorID,
 		})
 		if err != nil {
-			return nil, 0, dbError("list submissions", err)
+			return nil, nil, dbError("list submissions", err)
 		}
 		submissions = make([]submissionsmodel.Submission, len(rows))
 		for i, row := range rows {
 			submissions[i] = mapListSubmissionsRow(sqlc.ListSubmissionsDescRow(row))
 		}
 	} else {
-		rows, err := q.ListSubmissionsDesc(ctx, sqlc.ListSubmissionsDescParams{
-			Limit:     int32(filter.PageSize),
-			Offset:    Offset(filter.Page, filter.PageSize),
-			ContestID: filter.ContestId,
-			OwnerID:   filter.UserId,
-			ProblemID: filter.ProblemId,
-			Language:  filter.Language,
-			State:     statePtrToInt32Ptr(filter.State),
+		rows, err := r.queries.ListSubmissionsDesc(ctx, sqlc.ListSubmissionsDescParams{
+			Limit:           limit,
+			ContestID:       filter.ContestId,
+			OwnerID:         filter.UserId,
+			ProblemID:       filter.ProblemId,
+			Language:        filter.Language,
+			State:           statePtrToInt32Ptr(filter.State),
+			CursorCreatedAt: cursorCreatedAt,
+			CursorID:        cursorID,
 		})
 		if err != nil {
-			return nil, 0, dbError("list submissions", err)
+			return nil, nil, dbError("list submissions", err)
 		}
 		submissions = make([]submissionsmodel.Submission, len(rows))
 		for i, row := range rows {
@@ -209,7 +202,15 @@ func listSubmissions(ctx context.Context, q *sqlc.Queries, filter submissionsmod
 		}
 	}
 
-	return submissions, safeInt32(totalCount), nil
+	var nextCursor *string
+	if len(submissions) > int(pageSize) {
+		submissions = submissions[:pageSize]
+		last := submissions[len(submissions)-1]
+		encoded := submissionsmodel.EncodeSubmissionCursor(last.CreatedAt, last.ID)
+		nextCursor = &encoded
+	}
+
+	return submissions, nextCursor, nil
 }
 
 func statePtrToInt32Ptr(s *submissionsmodel.State) *int32 {

@@ -8,7 +8,7 @@ export interface SubmissionsSelection {
   problemId?: string;
   state?: number;
   language?: string;
-  page: number;
+  cursor?: string;
   pageSize: number;
   sortOrder: 'asc' | 'desc';
 }

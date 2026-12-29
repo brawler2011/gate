@@ -70,7 +70,11 @@ func (h *CoreServer) ListUserSubmissions(ctx context.Context, params corev1.List
 		return nil, pkg.Wrap(pkg.ErrForbidden, nil, "only admins can view other users' submissions")
 	}
 
-	page := params.Page.Or(1)
+	var cursor *string
+	if params.Cursor.IsSet() {
+		v := params.Cursor.Value
+		cursor = &v
+	}
 	pageSize := params.PageSize.Or(50)
 
 	var contestID *uuid.UUID
@@ -93,7 +97,7 @@ func (h *CoreServer) ListUserSubmissions(ctx context.Context, params corev1.List
 
 	filter := submissionsmodel.SubmissionsFilter{
 		ContestId: contestID,
-		Page:      page,
+		Cursor:    cursor,
 		PageSize:  pageSize,
 		ProblemId: problemID,
 		UserId:    &user.Id,

@@ -183,9 +183,15 @@ func ListSolutionsParamsDTO(params corev1.ListSubmissionsParams) submissionsmode
 		problemID = &params.ProblemId.Value
 	}
 
+	var cursor *string
+	if params.Cursor.IsSet() {
+		v := params.Cursor.Value
+		cursor = &v
+	}
+
 	return submissionsmodel.SubmissionsFilter{
 		ContestId: contestID,
-		Page:      params.Page.Or(1),
+		Cursor:    cursor,
 		PageSize:  params.PageSize.Or(50),
 		UserId:    userID,
 		ProblemId: problemID,

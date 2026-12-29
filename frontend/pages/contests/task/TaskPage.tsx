@@ -41,7 +41,7 @@ const Page = (): ReactNode => {
     {enabled: Boolean(targetProblem && contest.data)},
   );
   const submissionsSelection = {orgLogin: slug, contestLogin, contestId: contest.data?.response.contest.id ?? '',
-    userId: user?.id, problemId: targetProblem?.problem_id, page: 1, pageSize: 5, sortOrder: 'desc' as const};
+    userId: user?.id, problemId: targetProblem?.problem_id, pageSize: 5, sortOrder: 'desc' as const};
   const submissionsQuery = api.useQuery('get', SUBMISSIONS_PATH, submissionsParams(submissionsSelection),
     {enabled: Boolean(user && targetProblem), meta: {selection: submissionsSelection}});
   if (!contest.data) {

@@ -24,12 +24,10 @@ const submission = (id = 'initial'): SubmissionsListItemModel => ({
 });
 const data = (...rows: SubmissionsListItemModel[]): ListSubmissionsResponseModel => ({
   submissions: rows,
-  pagination: {page_size: 2, total_items: rows.length, page: 1, total_pages: Math.ceil(rows.length / 2)},
-  total_count: rows.length,
 });
 const submissionsQueryOptions = (selection: SubmissionsSelection) => api.queryOptions('get', SUBMISSIONS_PATH, submissionsParams(selection));
 const selection = (): SubmissionsSelection => ({
-  orgLogin: 'school', contestLogin: 'round', contestId: 'contest', page: 1, pageSize: 2, sortOrder: 'desc',
+  orgLogin: 'school', contestLogin: 'round', contestId: 'contest', pageSize: 2, sortOrder: 'desc',
 });
 const advance = async (ms: number) => act(async () => {
   jest.advanceTimersByTime(ms); await flushMicrotasks();
@@ -82,11 +80,11 @@ describe('Query-owned submission lists', () => {
 
   it('passes the full selection to HTTP and scopes the single stream to its contest', async () => {
     renderHook(useSubmissions, {initialProps: {...selection(), userId: 'user', problemId: 'problem',
-      state: 200, language: 'cpp17', page: 3, sortOrder: 'asc'}, wrapper: Wrapper});
+      state: 200, language: 'cpp17', cursor: 'cur-3', sortOrder: 'asc'}, wrapper: Wrapper});
     const socket = await open();
     const request = new URL(requestUrl(fetch.mock.calls.at(-1)![0]), 'http://localhost');
     expect(Object.fromEntries(request.searchParams)).toEqual({
-      userId: 'user', problemId: 'problem', state: '200', language: 'cpp17', page: '3', pageSize: '2', sortOrder: 'asc',
+      userId: 'user', problemId: 'problem', state: '200', language: 'cpp17', cursor: 'cur-3', pageSize: '2', sortOrder: 'asc',
     });
     expect(socket.url).toBe('ws://localhost/ws/submissions?contestId=contest');
     expect(TestWebSocket.instances).toHaveLength(1);
@@ -96,7 +94,7 @@ describe('Query-owned submission lists', () => {
     const {result, rerender} = view();
     const socket = await open();
     fetch.mockImplementation(Object.assign(async () => Response.json(data(submission('page-2'))), {preconnect: () => {}}));
-    rerender({...selection(), page: 2, sortOrder: 'asc', language: 'go', state: 0});
+    rerender({...selection(), cursor: 'cur-2', sortOrder: 'asc', language: 'go', state: 0});
     await act(flushMicrotasks);
     expect(result.current.submissions.map(s => s.id)).toEqual(['page-2']);
     expect(requestUrl(fetch.mock.calls.at(-1)![0])).toContain('state=0');
@@ -134,7 +132,7 @@ describe('Query-owned submission lists', () => {
 
   it('keeps multiple query views on one connection and patches only existing rows', async () => {
     const {result} = renderHook(() => ({
-      first: useSubmissions(selection()), second: useSubmissions({...selection(), page: 2}),
+      first: useSubmissions(selection()), second: useSubmissions({...selection(), cursor: 'cur-2'}),
     }), {wrapper: Wrapper});
     const socket = await open();
     await act(async () => message(socket, 'test_started', {...submission(), number: 2}));
@@ -247,8 +245,7 @@ describe('Query-owned submission lists', () => {
   });
   it('coalesces a burst in a fixed 100 ms window and keeps immediate highlights', async () => {
     const {result} = view(); const socket = await open(); const calls = fetch.mock.calls.length;
-    const snapshot = {...data(submission('new'), submission()), total_count: 51,
-      pagination: {page_size: 2, total_items: 51, page: 1, total_pages: 26}};
+    const snapshot = {...data(submission('new'), submission()), next_cursor: 'cur-next'};
     fetch.mockImplementation(Object.assign(async () => Response.json(snapshot), {preconnect: () => {}}));
     await act(async () => {
       for (let i = 0; i < 50; i++) {
@@ -256,13 +253,12 @@ describe('Query-owned submission lists', () => {
       }
     });
     expect(result.current.highlightedIds.has('new-0')).toBe(true);
-    expect(result.current.data?.total_count).toBe(1);
+    expect(result.current.data?.next_cursor).toBeUndefined();
     await advance(90);
     await act(async () => message(socket, 'completed', {...submission(), revision: 2}));
     await advance(9); expect(fetch).toHaveBeenCalledTimes(calls);
     await advance(1); expect(fetch).toHaveBeenCalledTimes(calls + 1);
-    expect(result.current.data?.total_count).toBe(51);
-    expect(result.current.data?.pagination.total_pages).toBe(26);
+    expect(result.current.data?.next_cursor).toBe('cur-next');
     expect(result.current.submissions.map(s => s.id)).toEqual(['new', 'initial']);
     await act(async () => message(socket, 'created', submission('next')));
     await advance(100); expect(fetch).toHaveBeenCalledTimes(calls + 2);
@@ -308,23 +304,22 @@ describe('Query-owned submission lists', () => {
     expect(result.current.submissions[0].score).toBe(42);
   });
 
-  it('refetches filtered counts and numbered pages from the server', async () => {
+  it('refetches filtered lists and cursor pages from the server', async () => {
     const {result} = renderHook(() => ({
-      filtered: useSubmissions({...selection(), state: 200}), page: useSubmissions({...selection(), page: 2, sortOrder: 'asc'}),
+      filtered: useSubmissions({...selection(), state: 200}), page: useSubmissions({...selection(), cursor: 'cur-2', sortOrder: 'asc'}),
     }), {wrapper: Wrapper});
     const socket = await open(); const calls = fetch.mock.calls.length;
     fetch.mockImplementation(Object.assign(async (request: RequestInfo | URL) => {
       const filtered = new URL(requestUrl(request), 'http://localhost').searchParams.has('state');
-      return Response.json(filtered ? data() : {...data(submission('shifted')), total_count: 6,
-        pagination: {page_size: 2, total_items: 6, page: 2, total_pages: 3}});
+      return Response.json(filtered ? data() : {...data(submission('shifted')), next_cursor: 'cur-3'});
     }, {preconnect: () => {}}));
     await act(async () => message(socket, 'created', {...submission(), revision: 2, state: 1}));
     await advance(100);
     expect(fetch).toHaveBeenCalledTimes(calls + 2);
     expect(result.current.filtered.submissions).toHaveLength(0);
-    expect(result.current.filtered.data?.total_count).toBe(0);
+    expect(result.current.filtered.data?.next_cursor).toBeUndefined();
     expect(result.current.page.submissions[0].id).toBe('shifted');
-    expect(result.current.page.data?.pagination).toEqual({page_size: 2, total_items: 6, page: 2, total_pages: 3});
+    expect(result.current.page.data?.next_cursor).toBe('cur-3');
   });
 
   it('marks inactive lists stale without fetching them', async () => {

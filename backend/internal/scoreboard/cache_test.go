@@ -136,7 +136,14 @@ func TestSnapshotCacheHitInvalidationAndVariants(t *testing.T) {
 	store.mu.Unlock()
 	svc.InvalidateTarget("scoreboard_data:" + contest.ID.String())
 
-	snap3, err := svc.GetSnapshot(context.Background(), scoreboard.Request{Contest: contest, Now: now})
+	// Within the 1s coalesce window, rapid data mutations still serve the cached snapshot.
+	snapCoalesced, err := svc.GetSnapshot(context.Background(), scoreboard.Request{Contest: contest, Now: now.Add(500 * time.Millisecond)})
+	require.NoError(t, err)
+	require.Equal(t, snap1.ETag, snapCoalesced.ETag)
+	require.Equal(t, int32(4), store.builds.Load())
+
+	// Once the 1s coalesce window elapses, the next read rebuilds with the updated data.
+	snap3, err := svc.GetSnapshot(context.Background(), scoreboard.Request{Contest: contest, Now: now.Add(time.Second)})
 	require.NoError(t, err)
 	require.Equal(t, int32(5), store.builds.Load())
 	require.NotEqual(t, snap1.ETag, snap3.ETag)

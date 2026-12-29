@@ -38,7 +38,8 @@ func (m *visibilityStub) GetSubmission(context.Context, uuid.UUID) (submissionsm
 
 func (m *visibilityStub) ListSubmissions(context.Context, submissionsmodel.SubmissionsFilter) (*submissionsmodel.SubmissionsList, error) {
 	m.listed = true
-	return &submissionsmodel.SubmissionsList{TotalCount: 73, Submissions: []submissionsmodel.Submission{m.submission}}, nil
+	next := "next-cursor-token"
+	return &submissionsmodel.SubmissionsList{Submissions: []submissionsmodel.Submission{m.submission}, NextCursor: &next}, nil
 }
 
 func TestSubmissionRESTMaskAndStateFilter(t *testing.T) {
@@ -117,14 +118,14 @@ type visibilityRepo struct {
 func (r *visibilityRepo) GetSubmission(context.Context, uuid.UUID) (submissionsmodel.Submission, error) {
 	return r.stub.submission, nil
 }
-func (r *visibilityRepo) ListSubmissions(context.Context, submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error) {
+func (r *visibilityRepo) ListSubmissions(context.Context, submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, *string, error) {
 	r.stub.listed = true
-	return []submissionsmodel.Submission{r.stub.submission}, 1, nil
+	return []submissionsmodel.Submission{r.stub.submission}, nil, nil
 }
 
-func TestListSubmissionsPreservesTotalCount(t *testing.T) {
+func TestListSubmissionsPreservesNextCursor(t *testing.T) {
 	h := NewCoreServer(Services{Submissions: &visibilityStub{}}, false)
 	list, err := h.ListSubmissions(t.Context(), corev1.ListSubmissionsParams{})
 	require.NoError(t, err)
-	require.Equal(t, int32(73), list.TotalCount)
+	require.Equal(t, "next-cursor-token", list.NextCursor.Value)
 }

@@ -2,9 +2,8 @@ import {Button, Group, Modal, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {IconRefresh} from "@tabler/icons-react";
 import React, {useState, type ReactNode} from "react";
-import {useLocation} from "react-router-dom";
+import {Link, useLocation, useNavigate} from "react-router-dom";
 
-import {RoutePagination} from "@/components/shared/Pagination";
 import {QueryState} from "@/components/shared/QueryState";
 import {useSubmissions} from "@/hooks/useSubmissions";
 import {http} from "@/lib/api";
@@ -35,6 +34,7 @@ export const SubmissionsListClient = ({
   const {submissions, highlightedIds, data, error} = useSubmissions(selection);
   const filter = selection;
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [modalState, setModalState] = useState<ModalState>(null);
   const [loading, setLoading] = useState(false);
@@ -114,6 +114,30 @@ export const SubmissionsListClient = ({
 
   const showRejudgeBar = Boolean(canRejudge && filter.orgLogin && filter.contestLogin);
 
+  const buildUrl = (cursor?: string): string => {
+    const params = new URLSearchParams();
+    if (cursor) {
+      params.set("cursor", cursor);
+    }
+    if (selection.userId) {
+      params.set("userId", selection.userId);
+    }
+    if (selection.problemId) {
+      params.set("problemId", selection.problemId);
+    }
+    if (selection.state !== undefined) {
+      params.set("state", String(selection.state));
+    }
+    if (selection.language) {
+      params.set("language", selection.language);
+    }
+    if (selection.sortOrder === "asc") {
+      params.set("order", "asc");
+    }
+    const qs = params.toString();
+    return qs ? `${location.pathname}?${qs}` : location.pathname;
+  };
+
   return (
     <>
       <SubmissionsList
@@ -130,11 +154,25 @@ export const SubmissionsListClient = ({
       <div className={styles.footerBar}>
         <div className={styles.footerSpacer} />
         <div className={styles.footerCenter}>
-          <RoutePagination pagination={data.pagination} baseUrl={location.pathname} queryParams={{
-            page: selection.page, pageSize: selection.pageSize, userId: selection.userId,
-            problemId: selection.problemId, state: selection.state,
-            language: selection.language, order: selection.sortOrder,
-          }} />
+          {(selection.cursor || data.next_cursor) && (
+            <Group gap="xs">
+              {selection.cursor && (
+                <>
+                  <Button size="sm" variant="default" component={Link} to={buildUrl()}>
+                    В начало
+                  </Button>
+                  <Button size="sm" variant="default" onClick={() => navigate(-1)}>
+                    Назад
+                  </Button>
+                </>
+              )}
+              {data.next_cursor && (
+                <Button size="sm" variant="default" component={Link} to={buildUrl(data.next_cursor)}>
+                  Далее
+                </Button>
+              )}
+            </Group>
+          )}
         </div>
         <div className={styles.footerRight}>
           {showRejudgeBar && (

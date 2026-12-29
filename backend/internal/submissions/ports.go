@@ -9,5 +9,5 @@ import (
 
 type SubmissionsRepo interface {
 	GetSubmission(ctx context.Context, id uuid.UUID) (submissionsmodel.Submission, error)
-	ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, int32, error)
+	ListSubmissions(ctx context.Context, filter submissionsmodel.SubmissionsFilter) ([]submissionsmodel.Submission, *string, error)
 }

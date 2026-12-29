@@ -2,14 +2,16 @@ package submissionsmodel
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/pkg/sandbox"
-
-	paging "github.com/brawler2011/gate/backend/internal/page"
 )
 
 type State = int32
@@ -133,8 +135,38 @@ const (
 	SortOrderDesc SortOrder = "desc"
 )
 
+type SubmissionCursor struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
+}
+
+func EncodeSubmissionCursor(createdAt time.Time, id uuid.UUID) string {
+	raw := strconv.FormatInt(createdAt.UTC().UnixNano(), 10) + ":" + id.String()
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+}
+
+func ParseSubmissionCursor(token string) (*SubmissionCursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return nil, fmt.Errorf("decode cursor: %w", err)
+	}
+	tsStr, idStr, ok := strings.Cut(string(raw), ":")
+	if !ok {
+		return nil, fmt.Errorf("invalid cursor format")
+	}
+	nanos, err := strconv.ParseInt(tsStr, 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("parse cursor timestamp: %w", err)
+	}
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		return nil, fmt.Errorf("parse cursor id: %w", err)
+	}
+	return &SubmissionCursor{CreatedAt: time.Unix(0, nanos).UTC(), ID: id}, nil
+}
+
 type SubmissionsFilter struct {
-	Page      int32
+	Cursor    *string
 	PageSize  int32
 	ContestId *uuid.UUID
 	UserId    *uuid.UUID
@@ -186,9 +218,8 @@ type Submission struct {
 }
 
 type SubmissionsList struct {
-	TotalCount  int32             `json:"total_count"`
-	Submissions []Submission      `json:"submissions"`
-	Pagination  paging.Pagination `json:"pagination"`
+	Submissions []Submission `json:"submissions"`
+	NextCursor  *string      `json:"next_cursor,omitempty"`
 }
 
 type SubmissionEventType = string

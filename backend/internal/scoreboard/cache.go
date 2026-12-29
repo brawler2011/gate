@@ -17,6 +17,7 @@ import (
 const (
 	defaultMaxCacheEntries = 512
 	defaultMaxCacheTTL     = 5 * time.Minute
+	defaultDataCoalesce    = time.Second
 	singleflightBuildTTL   = 15 * time.Second
 )
 
@@ -25,6 +26,7 @@ type Snapshot struct {
 	Response   *contestsmodel.ScoreboardResponse
 	ETag       string
 	ValidUntil time.Time
+	builtAt    time.Time
 }
 
 type cacheKey struct {
@@ -90,12 +92,40 @@ func (c *snapshotCache) invalidateContest(contestID uuid.UUID) {
 	}
 }
 
+func (c *snapshotCache) invalidateContestData(contestID uuid.UUID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gens[contestID]++
+	for _, unfrozen := range []bool{false, true} {
+		for _, virtual := range []bool{false, true} {
+			key := cacheKey{contestID: contestID, unfrozen: unfrozen, virtual: virtual}
+			snap, ok := c.entries[key]
+			if !ok {
+				continue
+			}
+			// Clamp ValidUntil to builtAt + defaultDataCoalesce so rapid submissions rebuild at most once per second.
+			limit := snap.builtAt.Add(defaultDataCoalesce)
+			if limit.Before(snap.ValidUntil) {
+				cp := *snap
+				cp.ValidUntil = limit
+				c.entries[key] = &cp
+			}
+		}
+	}
+}
+
 func (c *snapshotCache) invalidateTarget(target string) {
 	if target == "all" || target == "scoreboard_data:all" {
 		c.invalidateAll()
 		return
 	}
-	for _, prefix := range []string{"scoreboard:", "scoreboard_data:", "contest:", "phase:"} {
+	if raw, ok := strings.CutPrefix(target, "scoreboard_data:"); ok {
+		if id, err := uuid.Parse(raw); err == nil {
+			c.invalidateContestData(id)
+		}
+		return
+	}
+	for _, prefix := range []string{"scoreboard:", "contest:", "phase:"} {
 		if raw, ok := strings.CutPrefix(target, prefix); ok {
 			if id, err := uuid.Parse(raw); err == nil {
 				c.invalidateContest(id)
@@ -231,6 +261,7 @@ func (s *Service) buildSnapshot(ctx context.Context, key cacheKey, req Request) 
 		Response:   resp,
 		ETag:       etag,
 		ValidUntil: nextPhaseBoundary(req.Now, req.Contest, virtualRuns),
+		builtAt:    req.Now,
 	}
 	if ready {
 		s.cache.putIfFresh(key, globalGen, contestGen, snap)

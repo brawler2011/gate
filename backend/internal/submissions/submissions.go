@@ -16,7 +16,6 @@ import (
 
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	eventdata "github.com/brawler2011/gate/backend/internal/events"
-	paging "github.com/brawler2011/gate/backend/internal/page"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 	"github.com/brawler2011/gate/backend/pkg"
 	"github.com/brawler2011/gate/backend/pkg/logging"
@@ -345,7 +344,19 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 		return nil, pkg.ErrForbidden
 	}
 
-	submissions, total, err := uc.submissionsRepo.ListSubmissions(ctx, filter)
+	if filter.PageSize <= 0 {
+		filter.PageSize = 50
+	}
+	if filter.PageSize > 100 {
+		return nil, pkg.AtField("/pageSize", pkg.Invalid(pkg.ErrInvalid, "page size must be at most 100", nil))
+	}
+	if filter.Cursor != nil && *filter.Cursor != "" {
+		if _, err := submissionsmodel.ParseSubmissionCursor(*filter.Cursor); err != nil {
+			return nil, pkg.AtField("/cursor", pkg.Invalid(pkg.ErrInvalid, "invalid pagination cursor", nil))
+		}
+	}
+
+	submissions, nextCursor, err := uc.submissionsRepo.ListSubmissions(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -377,8 +388,8 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 	}
 
 	return &submissionsmodel.SubmissionsList{
-		Submissions: submissions, TotalCount: total,
-		Pagination: paging.NewPagination(filter.Page, filter.PageSize, total),
+		Submissions: submissions,
+		NextCursor:  nextCursor,
 	}, nil
 }
 

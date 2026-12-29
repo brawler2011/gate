@@ -428,7 +428,11 @@ func (h *CoreServer) ListContestSubmissions(ctx context.Context, params corev1.L
 		filterUserId = &params.UserId.Value
 	}
 
-	page := params.Page.Or(1)
+	var cursor *string
+	if params.Cursor.IsSet() {
+		v := params.Cursor.Value
+		cursor = &v
+	}
 	pageSize := params.PageSize.Or(50)
 
 	order := submissionSortOrderDTO(params.SortOrder)
@@ -451,7 +455,7 @@ func (h *CoreServer) ListContestSubmissions(ctx context.Context, params corev1.L
 
 	submissionsList, err := h.Submissions.ListSubmissions(ctx, submissionsmodel.SubmissionsFilter{
 		ContestId: &params.ContestID,
-		Page:      page,
+		Cursor:    cursor,
 		PageSize:  pageSize,
 		UserId:    filterUserId,
 		ProblemId: problemID,

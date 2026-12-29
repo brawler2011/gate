@@ -144,7 +144,7 @@ func workScenarios(pool *pgxpool.Pool, f submissionBenchFixture) []workScenario 
 	contests := NewContestsRepo(pool)
 	creation := submissionsmodel.SubmissionCreation{Kind: submissionsmodel.KindContest, ContestId: f.contest, ProblemId: f.problem, UserId: f.user, Solution: strings.Repeat("print(1)\n", 32), Language: "python3"}
 	order := submissionsmodel.SortOrderDesc
-	filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, Page: 1, PageSize: 50, Order: &order}
+	filter := submissionsmodel.SubmissionsFilter{ContestId: &f.contest, PageSize: 50, Order: &order}
 	return []workScenario{
 		{name: "Submissions/Create", write: true, run: func(ctx context.Context, tx pgx.Tx) error {
 			input := creation
@@ -170,8 +170,8 @@ func workScenarios(pool *pgxpool.Pool, f submissionBenchFixture) []workScenario 
 			return err
 		}},
 		{name: "Submissions/Latest", run: func(ctx context.Context, _ pgx.Tx) error {
-			items, total, err := submissions.ListSubmissions(ctx, filter)
-			if err == nil && (len(items) != 50 || int(total) != f.rows) {
+			items, nextCursor, err := submissions.ListSubmissions(ctx, filter)
+			if err == nil && (len(items) != 50 || nextCursor == nil) {
 				err = errors.New("incomplete submission snapshot")
 			}
 			return err

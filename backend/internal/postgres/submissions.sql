@@ -194,8 +194,12 @@ WHERE (
     sqlc.narg('state')::integer IS NULL
     OR s.state = sqlc.narg('state')::integer
   )
+  AND (
+    sqlc.narg('cursor_created_at')::timestamptz IS NULL
+    OR (s.created_at, s.id) < (sqlc.narg('cursor_created_at')::timestamptz, sqlc.narg('cursor_id')::uuid)
+  )
 ORDER BY s.created_at DESC, s.id DESC
-LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
+LIMIT sqlc.arg('limit');
 
 -- name: ListSubmissionsAsc :many
 SELECT s.id,
@@ -257,32 +261,12 @@ WHERE (
     sqlc.narg('state')::integer IS NULL
     OR s.state = sqlc.narg('state')::integer
   )
+  AND (
+    sqlc.narg('cursor_created_at')::timestamptz IS NULL
+    OR (s.created_at, s.id) > (sqlc.narg('cursor_created_at')::timestamptz, sqlc.narg('cursor_id')::uuid)
+  )
 ORDER BY s.created_at ASC, s.id ASC
-LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
-
--- name: CountSubmissions :one
-SELECT COUNT(*)
-FROM submissions s
-WHERE (
-    sqlc.narg('contest_id')::uuid IS NULL
-    OR s.contest_id = sqlc.narg('contest_id')::uuid
-  )
-  AND (
-    sqlc.narg('owner_id')::uuid IS NULL
-    OR s.owner_id = sqlc.narg('owner_id')::uuid
-  )
-  AND (
-    sqlc.narg('problem_id')::uuid IS NULL
-    OR s.problem_id = sqlc.narg('problem_id')::uuid
-  )
-  AND (
-    sqlc.narg('language')::text IS NULL
-    OR s.language = sqlc.narg('language')::text
-  )
-  AND (
-    sqlc.narg('state')::integer IS NULL
-    OR s.state = sqlc.narg('state')::integer
-  );
+LIMIT sqlc.arg('limit');
 
 -- name: ResetFinishedPretests :many
 -- FOR UPDATE rechecks the conditions after a concurrent block or tick commits.

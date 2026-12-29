@@ -1,20 +1,12 @@
-import {redirect} from "react-router-dom";
-
-import {parsePage} from "@/lib/lib";
-
 import type {SubmissionsSelection} from "@/lib/submissions";
 
 type SubmissionParams = Omit<SubmissionsSelection, "orgLogin" | "contestLogin" | "contestId">;
 
-export const parseSubmissionParams = (request: Request, pageSize: number, redirectTo: string): SubmissionParams => {
+export const parseSubmissionParams = (request: Request, pageSize: number, _redirectTo: string): SubmissionParams => {
   const params = Object.fromEntries(new URL(request.url).searchParams);
-  const page = parsePage(params.page);
-  if (!page) {
-    throw redirect(redirectTo);
-  }
 
   return {
-    page,
+    cursor: params.cursor || undefined,
     pageSize,
     userId: params.userId || undefined,
     problemId: params.problemId || undefined,
