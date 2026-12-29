@@ -3,9 +3,9 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"github.com/brawler2011/gate/backend/pkg"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
@@ -61,7 +61,7 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 	if filter.Descending != nil {
 		descending = *filter.Descending
 	}
-	viewer, all, err := (Access{q: r.queries}).visibility(ctx)
+	scope, err := (Access{q: r.queries}).listScope(ctx, access.ListProblems, filter.OrganizationID)
 	if err != nil {
 		return nil, err
 	}
@@ -71,18 +71,10 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		QueryTags: tags, Tags: append([]string{}, filter.Tags...), ExcludeTags: append([]string{}, filter.ExcludeTags...), AnyTag: filter.AnyTag && len(filter.Tags) > 0,
 		MinRating: filter.MinRating, MaxRating: filter.MaxRating, MissingTags: filter.MissingTags, MissingDifficulty: filter.MissingDifficulty, ReadyOnly: filter.ReadyOnly, Excluded: filter.Excluded,
 		FilterMetadata: len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty,
-		ViewerID:       viewer, All: all, OrganizationID: filter.OrganizationID,
-		IncludeShared: filter.IncludeShared,
+		ViewerID:       scope.ViewerID, All: scope.All, OrganizationID: scope.OrganizationID,
+		IncludeShared: filter.IncludeShared && !scope.ScopedByKey,
 		OwnerID:       filter.OwnerID, Search: filter.Search, Visibility: filter.Visibility,
 		IsTemplate: filter.IsTemplate, Descending: descending,
-	}
-	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.ProblemsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
-			return nil, pkg.ErrForbidden
-		}
-		params.OrganizationID = &k.OrganizationID
-		params.All = true
-		params.IncludeShared = false
 	}
 	if filter.QueryVector != nil {
 		vector := pgvector.NewVector(filter.QueryVector).String()

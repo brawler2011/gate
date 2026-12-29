@@ -392,7 +392,7 @@ func (h *CoreServer) UpdateOrganizationMemberRole(ctx context.Context, p corev1.
 }
 
 func (h *CoreServer) ListDirectAccess(ctx context.Context, p corev1.ListDirectAccessParams) (*corev1.ListDirectAccessOK, error) {
-	items, err := h.Organizations.ListDirectAccess(ctx, p.Login, organizationsmodel.AccessTarget{ID: p.TargetID, Team: p.Team, Contest: p.Contest}, p.Search.Or(""), p.Page.Or(1))
+	orgID, items, err := h.Organizations.ListDirectAccess(ctx, p.Login, organizationsmodel.AccessTarget{ID: p.TargetID, Team: p.Team, Contest: p.Contest}, p.Search.Or(""), p.Page.Or(1))
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +407,7 @@ func (h *CoreServer) ListDirectAccess(ctx context.Context, p corev1.ListDirectAc
 		}
 		result.Items = append(result.Items, row)
 	}
-	return result, nil
+	return projectDirectAccess(h, ctx, result, orgID, p.Contest, p.Team)
 }
 
 func (h *CoreServer) SetDirectAccess(ctx context.Context, p corev1.SetDirectAccessParams) error {

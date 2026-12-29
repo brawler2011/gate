@@ -712,14 +712,16 @@ func (uc *OrganizationsUseCase) withAccessTarget(ctx context.Context, login stri
 	})
 }
 
-func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, search string, page int32) ([]organizationsmodel.DirectAccess, error) {
+func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, search string, page int32) (uuid.UUID, []organizationsmodel.DirectAccess, error) {
+	var orgID uuid.UUID
 	var items []organizationsmodel.DirectAccess
 	err := uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
+		orgID = t.OrganizationID
 		var err error
 		items, err = tx.ListDirectAccess(ctx, t, search, int64(page-1)*organizationsmodel.AccessPageSize)
 		return err
 	})
-	return items, err
+	return orgID, items, err
 }
 
 func (uc *OrganizationsUseCase) SetDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, resource uuid.UUID, grant bool) error {

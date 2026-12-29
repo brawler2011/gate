@@ -100,7 +100,7 @@ type NotificationsUC interface {
 
 type OrganizationsUC interface {
 	UpdateMemberRole(context.Context, string, uuid.UUID, accessmodel.OrganizationRole) error
-	ListDirectAccess(context.Context, string, organizationsmodel.AccessTarget, string, int32) ([]organizationsmodel.DirectAccess, error)
+	ListDirectAccess(context.Context, string, organizationsmodel.AccessTarget, string, int32) (uuid.UUID, []organizationsmodel.DirectAccess, error)
 	SetDirectAccess(context.Context, string, organizationsmodel.AccessTarget, uuid.UUID, bool) error
 	CreateOrganization(ctx context.Context, input *organizationsmodel.CreateOrganizationInput) (*organizationsmodel.Organization, error)
 	GetOrganizationByLogin(ctx context.Context, login string) (*organizationsmodel.Organization, error)

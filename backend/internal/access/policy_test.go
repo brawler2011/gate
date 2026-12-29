@@ -1,6 +1,8 @@
 package access_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,8 +10,10 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
+	"github.com/brawler2011/gate/backend/internal/access/accesstest"
 	m "github.com/brawler2011/gate/backend/internal/access/model"
 	cm "github.com/brawler2011/gate/backend/internal/contests/model"
+	"github.com/brawler2011/gate/backend/pkg"
 )
 
 // actor is a column of a policy matrix: who acts and which direct role the facts give them.
@@ -397,10 +401,13 @@ func TestOrganizationKeyScopes(t *testing.T) {
 	organization := access.OrganizationAccess{Actor: actor, Facts: access.OrganizationFacts{ID: org}}
 	problem := access.ProblemAccess{Actor: actor, Facts: access.ProblemFacts{OrganizationID: org, Public: true}}
 	contest := access.ContestAccess{Actor: actor, Facts: access.ContestFacts{Contest: cm.Contest{OrganizationID: org, Visibility: cm.ContestVisibilityPublic}}}
-	if !organization.Can(m.OrganizationListMembers) || !problem.Can(m.ProblemRead) || !contest.Can(m.ContestViewScoreboard) {
+	if !organization.Can(m.OrganizationListMembers) || !organization.Can(m.OrganizationListAllFolders) || !problem.Can(m.ProblemRead) || !contest.Can(m.ContestViewScoreboard) || !contest.Can(m.ContestViewUnfrozenScoreboard) || !contest.Can(m.ContestListClarifications) {
 		t.Fatal("read scopes must grant access within the organization")
 	}
-	if organization.Can(m.OrganizationManage) || organization.Can(m.OrganizationCreate) || problem.Can(m.ProblemEdit) || contest.Can(m.ContestManage) || contest.Can(m.ContestModerate) || contest.Submission(access.SubmissionOther, false).Open {
+	if contest.Audience() != access.AudienceManagers {
+		t.Fatalf("expected organization key audience %q, got %q", access.AudienceManagers, contest.Audience())
+	}
+	if organization.Can(m.OrganizationManage) || organization.Can(m.OrganizationCreate) || problem.Can(m.ProblemEdit) || contest.Can(m.ContestManage) || contest.Can(m.ContestModerate) || contest.Submission(access.SubmissionOther, false).Open || contest.Submission(access.SubmissionOther, false).Unfrozen {
 		t.Fatal("read scopes granted additional privileges")
 	}
 	key.Moderate = true
@@ -408,7 +415,7 @@ func TestOrganizationKeyScopes(t *testing.T) {
 		t.Fatal("moderation must not grant contest management or owner changes")
 	}
 	key.ProblemsWrite, key.ContestsWrite, key.SubmissionsRead = true, true, true
-	if !problem.Can(m.ProblemEdit) || !contest.Can(m.ContestManage) || !contest.Submission(access.SubmissionOther, false).Open {
+	if !problem.Can(m.ProblemEdit) || !contest.Can(m.ContestManage) || !contest.Submission(access.SubmissionOther, false).Open || !contest.Submission(access.SubmissionOther, false).Unfrozen {
 		t.Fatal("missing explicit grants")
 	}
 	if organization.Can(m.OrganizationCreate) || contest.Can(m.ContestDelete) || contest.Can(m.ContestSubmit) || contest.Can(m.ContestImportSubmissions) || contest.Participates() || problem.Can(m.ProblemManage) || problem.Can(m.ProblemDelete) {
@@ -423,7 +430,37 @@ func TestOrganizationKeyScopes(t *testing.T) {
 		t.Fatal("human users must not be allowed to import submissions")
 	}
 	key.OrganizationID = uuid.New()
-	if organization.Can(m.OrganizationView) || problem.Can(m.ProblemView) || contest.Can(m.ContestView) || contest.Can(m.ContestImportSubmissions) || contest.Submission(access.SubmissionOther, false).Open {
+	if organization.Can(m.OrganizationView) || organization.Can(m.OrganizationListAllFolders) || problem.Can(m.ProblemView) || contest.Can(m.ContestView) || contest.Can(m.ContestViewUnfrozenScoreboard) || contest.Can(m.ContestListClarifications) || contest.Can(m.ContestImportSubmissions) || contest.Submission(access.SubmissionOther, false).Open {
 		t.Fatal("key reached a public resource outside its organization")
+	}
+}
+
+func TestListScoping(t *testing.T) {
+	org, other := uuid.New(), uuid.New()
+	loader := accesstest.Loader{}
+
+	guestScope, err := access.List(context.Background(), loader, access.ListTeams, &org)
+	if err != nil || !guestScope.Guest || guestScope.All || guestScope.ScopedByKey || guestScope.OrganizationID == nil || *guestScope.OrganizationID != org {
+		t.Fatalf("unexpected guest scope: %+v, err=%v", guestScope, err)
+	}
+
+	admin := m.User{Id: uuid.New(), Role: m.UserRoleAdmin}
+	adminScope, err := access.List(m.WithUser(context.Background(), admin), loader, access.ListContests, nil)
+	if err != nil || !adminScope.All || adminScope.ScopedByKey || adminScope.ViewerID != admin.Id {
+		t.Fatalf("unexpected admin scope: %+v, err=%v", adminScope, err)
+	}
+
+	key := &m.OrganizationKey{ID: uuid.New(), OrganizationID: org, ProblemsRead: true}
+	keyCtx := m.WithUser(context.Background(), m.User{OrganizationKey: key})
+
+	probScope, err := access.List(keyCtx, loader, access.ListProblems, nil)
+	if err != nil || !probScope.All || !probScope.ScopedByKey || probScope.OrganizationID == nil || *probScope.OrganizationID != org {
+		t.Fatalf("unexpected key problem scope: %+v, err=%v", probScope, err)
+	}
+	if _, err := access.List(keyCtx, loader, access.ListProblems, &other); !errors.Is(err, pkg.ErrForbidden) {
+		t.Fatalf("expected forbidden for foreign org filter, got %v", err)
+	}
+	if _, err := access.List(keyCtx, loader, access.ListContests, nil); !errors.Is(err, pkg.ErrForbidden) {
+		t.Fatalf("expected forbidden for missing contests:read scope, got %v", err)
 	}
 }

@@ -67,6 +67,19 @@ func (a ContestAccess) Role() m.ContestRole {
 // Participates reports whether the caller competes as a participant; upsolvers only see their own submissions.
 func (a ContestAccess) Participates() bool { return newContestState(a.Actor, a.Facts).participant }
 
+// Audience returns the shared observer event stream for the caller.
+func (a ContestAccess) Audience() ContestAudience {
+	s := newContestState(a.Actor, a.Facts)
+	switch {
+	case s.key != nil || s.manager:
+		return AudienceManagers
+	case s.participant:
+		return AudienceParticipants
+	default:
+		return AudiencePublic
+	}
+}
+
 // Replaying reports whether the caller's virtual run is under way.
 func (a ContestAccess) Replaying() bool { return newContestState(a.Actor, a.Facts).replaying }
 
@@ -233,4 +246,37 @@ func changeMember[R m.Role](actor m.User, target uuid.UUID, manage bool, role, c
 func Visibility(ctx context.Context, l Loader) (viewer uuid.UUID, all bool, err error) {
 	actor, err := Actor(ctx, l)
 	return actor.Id, actor.IsAdmin(), err
+}
+
+// ListScope describes the visibility and organization filter for a list query.
+type ListScope struct {
+	ViewerID       uuid.UUID
+	All            bool
+	Guest          bool
+	OrganizationID *uuid.UUID
+	ScopedByKey    bool
+}
+
+// List authorizes and scopes a list query, enforcing organization API key boundaries.
+func List(ctx context.Context, l Loader, kind ListKind, orgID *uuid.UUID) (ListScope, error) {
+	actor, err := Actor(ctx, l)
+	if err != nil {
+		return ListScope{}, err
+	}
+	scope := ListScope{
+		ViewerID:       actor.Id,
+		All:            actor.IsAdmin(),
+		Guest:          actor.IsGuest(),
+		OrganizationID: orgID,
+	}
+	if k := actor.OrganizationKey; k != nil {
+		if !keyAllowsList(k, kind) || (orgID != nil && *orgID != k.OrganizationID) {
+			return ListScope{}, pkg.ErrForbidden
+		}
+		id := k.OrganizationID
+		scope.OrganizationID = &id
+		scope.All = true
+		scope.ScopedByKey = true
+	}
+	return scope, nil
 }

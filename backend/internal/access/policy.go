@@ -21,7 +21,7 @@ func rank[R m.Role](actor m.User, role R) int {
 
 func OrganizationAllows(actor m.User, f OrganizationFacts, action m.OrganizationAction) bool {
 	if k := actor.OrganizationKey; k != nil {
-		return k.OrganizationID == f.ID && k.OrganizationsRead && (action == m.OrganizationView || action == m.OrganizationListMembers || action == m.OrganizationListShares)
+		return k.OrganizationID == f.ID && k.OrganizationsRead && (action == m.OrganizationView || action == m.OrganizationListMembers || action == m.OrganizationListShares || action == m.OrganizationListAllFolders)
 	}
 	r := rank(actor, f.Role)
 	user := !actor.IsGuest()
@@ -30,7 +30,7 @@ func OrganizationAllows(actor m.User, f OrganizationFacts, action m.Organization
 		return true
 	case m.OrganizationListMembers:
 		return r >= 1
-	case m.OrganizationCreate, m.OrganizationInvite:
+	case m.OrganizationCreate, m.OrganizationInvite, m.OrganizationListAllFolders:
 		return r >= 2
 	case m.OrganizationManage, m.OrganizationManageMembers, m.OrganizationListShares:
 		return r >= 3
@@ -177,7 +177,7 @@ func (s contestState) can(action m.ContestAction) bool {
 		switch action {
 		case m.ContestView:
 			return true
-		case m.ContestViewProblems, m.ContestViewStatements, m.ContestViewTutorials, m.ContestDownloadPdfs, m.ContestViewScoreboard:
+		case m.ContestViewProblems, m.ContestViewStatements, m.ContestViewTutorials, m.ContestDownloadPdfs, m.ContestViewScoreboard, m.ContestViewUnfrozenScoreboard, m.ContestListClarifications:
 			return k.ContestsRead
 		case m.ContestManage:
 			return k.ContestsWrite
@@ -203,7 +203,7 @@ func (s contestState) can(action m.ContestAction) bool {
 		return s.can(m.ContestViewStatements) && s.audience(settings.Tutorials)
 	case m.ContestDownloadPdfs:
 		return s.can(m.ContestViewStatements) && s.audience(contestsmodel.Same(settings.PDFs))
-	case m.ContestManage, m.ContestModerate:
+	case m.ContestManage, m.ContestModerate, m.ContestViewUnfrozenScoreboard, m.ContestListClarifications:
 		return s.manager
 	case m.ContestDelete:
 		return s.rank >= 3
@@ -235,6 +235,8 @@ type SubmissionGrant struct {
 	Results      contestsmodel.FeedbackLevel
 	// Groups applies the package's per-group feedback policies, which bind while the contest runs.
 	Groups bool
+	// Unfrozen reports whether the actor bypasses contest freeze for submissions.
+	Unfrozen bool
 }
 
 // submission grants authors their feedback level and others never more than the author sees.
@@ -246,7 +248,7 @@ func (s contestState) submission(relation SubmissionRelation, virtual bool) Subm
 		return SubmissionGrant{Results: contestsmodel.FeedbackHidden}
 	}
 	if s.manager || s.key != nil {
-		return SubmissionGrant{Open: true, Source: true, Results: contestsmodel.FeedbackFull}
+		return SubmissionGrant{Open: true, Source: true, Results: contestsmodel.FeedbackFull, Unfrozen: true}
 	}
 	own := relation == SubmissionOwn && s.competitor && (s.started || s.finished)
 	after := s.after
@@ -324,4 +326,25 @@ func (audience ContestAudience) EventPermissions(f ContestFacts, virtual bool) E
 		Unfrozen:    s.manager,
 		Grant:       s.submission(relation, virtual),
 	}
+}
+
+type ListKind uint8
+
+const (
+	ListOrganizations ListKind = iota
+	ListTeams
+	ListProblems
+	ListContests
+)
+
+func keyAllowsList(k *m.OrganizationKey, kind ListKind) bool {
+	switch kind {
+	case ListOrganizations, ListTeams:
+		return k.OrganizationsRead
+	case ListProblems:
+		return k.ProblemsRead
+	case ListContests:
+		return k.ContestsRead
+	}
+	return false
 }

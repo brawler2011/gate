@@ -40,16 +40,6 @@ func (s *Observer) loadContestAccess(ctx context.Context, contestID uuid.UUID) (
 	return a, user, nil
 }
 
-func contestAudience(a access.ContestAccess) access.ContestAudience {
-	if a.Actor.OrganizationKey != nil || a.Can(accessmodel.ContestManage) {
-		return access.AudienceManagers
-	}
-	if a.Participates() {
-		return access.AudienceParticipants
-	}
-	return access.AudiencePublic
-}
-
 func requireAPIKeyScope(ctx context.Context, scope identitymodel.APIKeyScope) error {
 	key, ok := middleware.GetAPIKey(ctx)
 	if !ok {
@@ -91,7 +81,7 @@ func (s *Observer) admitSubmissions(ctx context.Context, f *SubmissionsFilter, g
 	if f.UserId != nil && *f.UserId != user.Id && !list {
 		return pkg.ErrForbidden
 	}
-	f.audience = contestAudience(a)
+	f.audience = a.Audience()
 	if own && f.audience != access.AudienceManagers {
 		f.owner = &user.Id
 	}
@@ -106,7 +96,7 @@ func (s *Observer) admitContest(ctx context.Context, f *ContestFilter, g *grant)
 	if err != nil {
 		return err
 	}
-	f.audience = contestAudience(a)
+	f.audience = a.Audience()
 	if a.Can(accessmodel.ContestListOwnSubmissions) && f.audience != access.AudienceManagers {
 		f.owner = &user.Id
 	}

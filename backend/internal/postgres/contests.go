@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
@@ -174,17 +175,11 @@ func (r *ContestsRepo) ListContests(ctx context.Context, filter contestsmodel.Li
 }
 
 func (r *ContestsRepo) listScopedContests(ctx context.Context, params sqlc.ScopeContestsParams, page, size int32) (*contestsmodel.ContestsList, error) {
-	var err error
-	if params.ViewerID, params.All, err = (Access{q: r.queries}).visibility(ctx); err != nil {
+	scope, err := (Access{q: r.queries}).listScope(ctx, access.ListContests, params.OrganizationID)
+	if err != nil {
 		return nil, err
 	}
-	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.ContestsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
-			return nil, pkg.ErrForbidden
-		}
-		params.OrganizationID = &k.OrganizationID
-		params.All = true
-	}
+	params.ViewerID, params.All, params.OrganizationID = scope.ViewerID, scope.All, scope.OrganizationID
 	items, total, err := visiblePage(ctx, r.pool, r.queries, (int64(page)-1)*int64(size), size, func(q *sqlc.Queries, offset int64, size int32) ([]contestsmodel.Contest, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeContests(ctx, params)

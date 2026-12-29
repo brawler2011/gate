@@ -48,7 +48,7 @@ func (uc *ContestsUseCase) GetContestScoreboardSnapshot(ctx context.Context, con
 		}
 		return nil, pkg.ErrForbidden
 	}
-	if unfrozen && !a.Can(accessmodel.ContestManage) && a.Actor.OrganizationKey == nil {
+	if unfrozen && !a.Can(accessmodel.ContestViewUnfrozenScoreboard) {
 		return nil, pkg.ErrForbidden
 	}
 	now := accessmodel.ReadTime(ctx)

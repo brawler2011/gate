@@ -13,7 +13,7 @@ import {api} from "@/lib/api";
 import {problemMessage} from "@/lib/problemText";
 
 type Target = {login: string; target: string};
-type ListProps = Target & {contest: boolean; team?: boolean; canRevokeModerator?: boolean};
+type ListProps = Target & {contest: boolean; team?: boolean};
 
 const endpoint = "/organizations/{login}/access/{target_id}";
 const roles: Record<string, string> = {
@@ -41,7 +41,7 @@ export const DirectAccessButton = ({name, ...target}: Target & {name: string}): 
   );
 };
 
-export const AccessList = ({login, target, contest, team = false, canRevokeModerator}: ListProps): ReactNode => {
+export const AccessList = ({login, target, contest, team = false}: ListProps): ReactNode => {
   const [text, setText] = useState("");
   const [search] = useDebouncedValue(text, 250);
   const [page, setPage] = useState(1);
@@ -97,7 +97,11 @@ export const AccessList = ({login, target, contest, team = false, canRevokeModer
                     <Switch
                       aria-label={`Доступ к «${item.title}»`}
                       checked={Boolean(item.role)}
-                      disabled={change.isPending || removeTeam.isPending || (item.role === "moderator" && !canRevokeModerator)}
+                      disabled={
+                        change.isPending
+                        || removeTeam.isPending
+                        || !(item.role ? item.permissions.revoke : item.permissions.grant)
+                      }
                       onChange={() => {
                         if (item.role === "moderator") {
                           removeTeam.mutate({params: {path: {contest_id: item.id}, query: {team_id: target}}});
@@ -113,14 +117,20 @@ export const AccessList = ({login, target, contest, team = false, canRevokeModer
           </Table>
         </div>
       )}
-      {!team && list.data?.items.map(({id, title, role}) => (
+      {!team && list.data?.items.map(({id, title, role, permissions}) => (
         <Group key={id} wrap="nowrap">
           <Text flex={1} size="sm" style={{overflowWrap: "anywhere"}}>{title}</Text>
           {role && <Badge variant="light">{roles[role] ?? role}</Badge>}
-          {(!role || role === "viewer" || role === "participant") && (
-            <Button size="xs" variant="light" color={role ? "red" : "blue"} disabled={change.isPending}
-              onClick={() => change.mutate({params: {path, query: {...query, resource_id: id, grant: !role}}})}>
-              {role ? "Отозвать" : "Выдать"}
+          {(permissions.grant || permissions.revoke) && (
+            <Button
+              size="xs"
+              variant="light"
+              color={permissions.revoke ? "red" : "blue"}
+              disabled={change.isPending}
+              onClick={() => change.mutate({
+                params: {path, query: {...query, resource_id: id, grant: permissions.grant}},
+              })}>
+              {permissions.revoke ? "Отозвать" : "Выдать"}
             </Button>
           )}
         </Group>
