@@ -331,16 +331,19 @@ func (uc *SubmissionsUseCase) ListSubmissions(ctx context.Context, filter submis
 		if !a.Can(action) {
 			return nil, pkg.ErrForbidden
 		}
-		if filter.State != nil && !a.Can(accessmodel.ContestManage) && user.OrganizationKey == nil {
-			if !ownOnly && a.Facts.Contest.IsFrozenAt(a.Facts.Now) {
-				return nil, pkg.Wrap(pkg.ErrScoreboardFrozen, nil, "state filter is unavailable during freeze")
-			}
+		if filter.State != nil {
 			relation := access.SubmissionOther
 			if ownOnly {
 				relation = access.SubmissionOwn
 			}
-			if a.Submission(relation, false).Results == contestsmodel.FeedbackHidden || a.Submission(relation, true).Results == contestsmodel.FeedbackHidden {
-				return nil, pkg.Wrap(pkg.ErrForbidden, nil, "state filter is unavailable while results are hidden")
+			normal, virtual := a.Submission(relation, false), a.Submission(relation, true)
+			if !normal.Unfrozen {
+				if !ownOnly && a.Facts.Contest.IsFrozenAt(a.Facts.Now) {
+					return nil, pkg.Wrap(pkg.ErrScoreboardFrozen, nil, "state filter is unavailable during freeze")
+				}
+				if normal.Results == contestsmodel.FeedbackHidden || virtual.Results == contestsmodel.FeedbackHidden {
+					return nil, pkg.Wrap(pkg.ErrForbidden, nil, "state filter is unavailable while results are hidden")
+				}
 			}
 		}
 		views.access = map[uuid.UUID]access.ContestAccess{*filter.ContestId: a}

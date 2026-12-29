@@ -54,5 +54,6 @@ RETURNING pg_notify('gate_access', 'contest:' || contest_id);
 
 -- name: RevokeContestTeamAccess :execrows
 DELETE FROM contest_teams g USING contests r
-WHERE g.contest_id = $1 AND g.team_id = $2 AND r.id = g.contest_id AND r.organization_id = $3 AND g.role = 'participant'
+WHERE g.contest_id = $1 AND g.team_id = $2 AND r.id = g.contest_id AND r.organization_id = $3
+  AND (g.role = 'participant' OR (sqlc.arg(include_moderator)::boolean AND g.role = 'moderator'))
 RETURNING pg_notify('gate_access', 'contest:' || contest_id);

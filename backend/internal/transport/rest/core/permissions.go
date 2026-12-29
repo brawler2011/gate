@@ -50,6 +50,7 @@ func organizationPermissionsDTO(p access.OrganizationPermissions) corev1.Organiz
 		ListMembers:   p.ListMembers,
 		Create:        p.Create,
 		Invite:        p.Invite,
+		InviteRoles:   p.InviteRoles,
 		Join:          p.Join,
 		RequestJoin:   p.RequestJoin,
 		Leave:         p.Leave,
@@ -58,10 +59,44 @@ func organizationPermissionsDTO(p access.OrganizationPermissions) corev1.Organiz
 
 func teamPermissionsDTO(p access.TeamPermissions) corev1.TeamPermissionsModel {
 	return corev1.TeamPermissionsModel{
-		Manage: p.Manage,
-		Delete: p.Delete,
-		Leave:  p.Leave,
+		Manage:       p.Manage,
+		Delete:       p.Delete,
+		Leave:        p.Leave,
+		ManageAccess: p.ManageAccess,
 	}
+}
+
+func directAccessPermissionsDTO(p access.DirectAccessPermissions) corev1.DirectAccessPermissionsModel {
+	return corev1.DirectAccessPermissionsModel{
+		Grant:  p.Grant,
+		Revoke: p.Revoke,
+	}
+}
+
+func projectDirectAccess(h *CoreServer, ctx context.Context, response *corev1.ListDirectAccessOK, orgID uuid.UUID, contest, team bool) (*corev1.ListDirectAccessOK, error) {
+	if h.Permissions == nil {
+		return response, nil
+	}
+	ids := access.PermissionIDs{Organizations: []uuid.UUID{orgID}}
+	if contest && team {
+		for _, item := range response.Items {
+			if item.Role != "" && m.ContestRole(item.Role) != m.ContestParticipant {
+				ids.Contests = append(ids.Contests, item.ID)
+			}
+		}
+	}
+	set, err := h.Permissions.Load(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range response.Items {
+		p, err := set.DirectAccess(orgID, response.Items[i].ID, contest, team, response.Items[i].Role)
+		if err != nil {
+			return nil, err
+		}
+		response.Items[i].Permissions = directAccessPermissionsDTO(p)
+	}
+	return response, nil
 }
 
 func problemPermissionsDTO(p access.ProblemPermissions) corev1.ProblemPermissionsModel {
@@ -102,6 +137,7 @@ func memberPermissionsDTO(p access.MemberPermissions) corev1.MemberPermissionsMo
 		EditDisplayName: p.EditDisplayName,
 		ResetPassword:   p.ResetPassword,
 		ChangeRole:      p.ChangeRole,
+		AssignableRoles: p.AssignableRoles,
 		Remove:          p.Remove,
 	}
 }

@@ -65,9 +65,8 @@ func (h *CoreServer) ListUserSubmissions(ctx context.Context, params corev1.List
 		return nil, err
 	}
 
-	caller := accessmodel.UserFromContext(ctx)
-	if caller.Id != user.Id && !caller.IsAdmin() {
-		return nil, pkg.Wrap(pkg.ErrForbidden, nil, "only admins can view other users' submissions")
+	if err := accessmodel.RequireSelfOrAdmin(ctx, user.Id); err != nil {
+		return nil, err
 	}
 
 	page := params.Page.Or(1)

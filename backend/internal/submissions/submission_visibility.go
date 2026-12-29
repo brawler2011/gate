@@ -6,7 +6,6 @@ import (
 	"uuid"
 
 	"github.com/brawler2011/gate/backend/internal/access"
-	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	contestsmodel "github.com/brawler2011/gate/backend/internal/contests/model"
 	submissionsmodel "github.com/brawler2011/gate/backend/internal/submissions/model"
 )
@@ -20,9 +19,10 @@ type SubmissionVisibility struct {
 // SubmissionView hides what the viewer may not see; results after the freeze stay hidden from other non-managers.
 func SubmissionView(a access.ContestAccess, author *uuid.UUID, createdAt time.Time, kind submissionsmodel.Kind) SubmissionVisibility {
 	relation := a.SubmissionRelation(author)
-	view := VisibilityFromGrant(a.Submission(relation, kind == submissionsmodel.KindVirtual))
+	grant := a.Submission(relation, kind == submissionsmodel.KindVirtual)
+	view := VisibilityFromGrant(grant)
 	contest := a.Facts.Contest
-	if relation != access.SubmissionOwn && !a.Can(accessmodel.ContestManage) && a.Actor.OrganizationKey == nil && contest.IsFrozenAt(a.Facts.Now) {
+	if relation != access.SubmissionOwn && !grant.Unfrozen && contest.IsFrozenAt(a.Facts.Now) {
 		if boundary := contest.GetFreezeTime(); boundary == nil || !createdAt.Before(*boundary) {
 			view.Hide()
 		}

@@ -48,8 +48,12 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 	if err != nil {
 		return nil, err
 	}
+	scope, err := access.List(ctx, uc.access, access.ListProblems, copy.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
 	copy.Search = strings.TrimSpace(copy.Search)
-	if copy.Semantic && copy.Search != "" && !accessmodel.UserFromContext(ctx).IsGuest() {
+	if copy.Semantic && copy.Search != "" && !scope.Guest() {
 		queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		vector, err := uc.encode(queryCtx, "task: search result | query: "+copy.Search)
 		cancel()
@@ -60,7 +64,7 @@ func (uc *ProblemsUseCase) ListProblems(ctx context.Context, filter *problemsmod
 			copy.Search = ""
 		}
 	}
-	result, err := uc.repo.ListProblems(ctx, &copy)
+	result, err := uc.repo.ListProblems(ctx, scope, &copy)
 	if err != nil {
 		return nil, err
 	}

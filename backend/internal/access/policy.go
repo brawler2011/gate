@@ -21,7 +21,7 @@ func rank[R m.Role](actor m.User, role R) int {
 
 func OrganizationAllows(actor m.User, f OrganizationFacts, action m.OrganizationAction) bool {
 	if k := actor.OrganizationKey; k != nil {
-		return k.OrganizationID == f.ID && k.OrganizationsRead && (action == m.OrganizationView || action == m.OrganizationListMembers || action == m.OrganizationListShares)
+		return k.AllowsOrganization(f.ID, action)
 	}
 	r := rank(actor, f.Role)
 	user := !actor.IsGuest()
@@ -30,7 +30,7 @@ func OrganizationAllows(actor m.User, f OrganizationFacts, action m.Organization
 		return true
 	case m.OrganizationListMembers:
 		return r >= 1
-	case m.OrganizationCreate, m.OrganizationInvite:
+	case m.OrganizationCreate, m.OrganizationInvite, m.OrganizationListAllFolders:
 		return r >= 2
 	case m.OrganizationManage, m.OrganizationManageMembers, m.OrganizationListShares:
 		return r >= 3
@@ -56,7 +56,7 @@ func teamRole(actor m.User, f TeamFacts) m.TeamRole {
 
 func TeamAllows(actor m.User, f TeamFacts, action m.TeamAction) bool {
 	if k := actor.OrganizationKey; k != nil {
-		return k.OrganizationID == f.OrganizationID && action == m.TeamView && (k.OrganizationsRead || k.ContestsRead)
+		return k.AllowsTeam(f.OrganizationID, action)
 	}
 	r := rank(actor, teamRole(actor, f))
 	user := !actor.IsGuest()
@@ -73,20 +73,7 @@ func TeamAllows(actor m.User, f TeamFacts, action m.TeamAction) bool {
 
 func ProblemAllows(actor m.User, f ProblemFacts, action m.ProblemAction) bool {
 	if k := actor.OrganizationKey; k != nil {
-		if k.OrganizationID != f.OrganizationID {
-			return false
-		}
-		switch action {
-		case m.ProblemView, m.ProblemRead:
-			return k.ProblemsRead || k.ProblemsWrite
-		case m.ProblemListMembers:
-			return k.ProblemsRead
-		case m.ProblemEdit:
-			return k.ProblemsWrite
-		case m.ProblemUse:
-			return k.ContestsWrite
-		}
-		return false
+		return k.AllowsProblem(f.OrganizationID, action)
 	}
 	r := rank(actor, f.Role)
 	switch action {
@@ -124,7 +111,7 @@ func newContestState(actor m.User, f ContestFacts) contestState {
 	if k := actor.OrganizationKey; k != nil {
 		s := contestStateFor(f, 0, false)
 		s.key = k
-		s.view = k.OrganizationID == f.Contest.OrganizationID && (k.ContestsRead || k.ContestsWrite || k.Moderate || k.SubmissionsRead)
+		s.view = k.AllowsContest(f.Contest.OrganizationID, m.ContestView)
 		return s
 	}
 	return contestStateFor(f, rank(actor, f.Role), !actor.IsGuest())
@@ -171,24 +158,7 @@ func ContestAllows(actor m.User, f ContestFacts, action m.ContestAction) bool {
 
 func (s contestState) can(action m.ContestAction) bool {
 	if k := s.key; k != nil {
-		if !s.view {
-			return false
-		}
-		switch action {
-		case m.ContestView:
-			return true
-		case m.ContestViewProblems, m.ContestViewStatements, m.ContestViewTutorials, m.ContestDownloadPdfs, m.ContestViewScoreboard:
-			return k.ContestsRead
-		case m.ContestManage:
-			return k.ContestsWrite
-		case m.ContestModerate:
-			return k.Moderate
-		case m.ContestListSubmissions:
-			return k.SubmissionsRead
-		case m.ContestImportSubmissions:
-			return k.SubmissionsImport
-		}
-		return false
+		return k.AllowsContest(s.f.Contest.OrganizationID, action)
 	}
 	f := s.f
 	settings := f.Contest.Settings
@@ -203,7 +173,7 @@ func (s contestState) can(action m.ContestAction) bool {
 		return s.can(m.ContestViewStatements) && s.audience(settings.Tutorials)
 	case m.ContestDownloadPdfs:
 		return s.can(m.ContestViewStatements) && s.audience(contestsmodel.Same(settings.PDFs))
-	case m.ContestManage, m.ContestModerate:
+	case m.ContestManage, m.ContestModerate, m.ContestViewUnfrozenScoreboard, m.ContestListClarifications:
 		return s.manager
 	case m.ContestDelete:
 		return s.rank >= 3
@@ -235,6 +205,8 @@ type SubmissionGrant struct {
 	Results      contestsmodel.FeedbackLevel
 	// Groups applies the package's per-group feedback policies, which bind while the contest runs.
 	Groups bool
+	// Unfrozen reports whether the actor bypasses contest freeze for submissions.
+	Unfrozen bool
 }
 
 // submission grants authors their feedback level and others never more than the author sees.
@@ -246,7 +218,7 @@ func (s contestState) submission(relation SubmissionRelation, virtual bool) Subm
 		return SubmissionGrant{Results: contestsmodel.FeedbackHidden}
 	}
 	if s.manager || s.key != nil {
-		return SubmissionGrant{Open: true, Source: true, Results: contestsmodel.FeedbackFull}
+		return SubmissionGrant{Open: true, Source: true, Results: contestsmodel.FeedbackFull, Unfrozen: true}
 	}
 	own := relation == SubmissionOwn && s.competitor && (s.started || s.finished)
 	after := s.after
@@ -325,3 +297,12 @@ func (audience ContestAudience) EventPermissions(f ContestFacts, virtual bool) E
 		Grant:       s.submission(relation, virtual),
 	}
 }
+
+type ListKind = m.ListKind
+
+const (
+	ListOrganizations = m.ListOrganizations
+	ListTeams         = m.ListTeams
+	ListProblems      = m.ListProblems
+	ListContests      = m.ListContests
+)

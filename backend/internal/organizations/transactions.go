@@ -35,7 +35,7 @@ type OrganizationTxStore interface {
 	DeleteSessionsByUserID(context.Context, uuid.UUID) error
 	GetTeamByID(context.Context, uuid.UUID) (*organizationsmodel.Team, error)
 	ListDirectAccess(context.Context, organizationsmodel.AccessTarget, string, int64) ([]organizationsmodel.DirectAccess, error)
-	SetDirectAccess(context.Context, organizationsmodel.AccessTarget, uuid.UUID, bool) error
+	SetDirectAccess(context.Context, organizationsmodel.AccessTarget, uuid.UUID, bool, bool) error
 	access.Loader
 	GetOrganizationByID(context.Context, uuid.UUID) (*organizationsmodel.Organization, error)
 	GetUserById(context.Context, uuid.UUID) (accessmodel.User, error)

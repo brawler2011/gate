@@ -8,7 +8,6 @@ import {TeamMembersManagement} from "@/components/orgs/TeamMembersManagement";
 import {ErrorDisplay} from "@/components/shared/ErrorDisplay";
 import {JoinLinkCard} from "@/components/shared/JoinLinkCard";
 import {http, unwrapLoader} from "@/lib/api";
-import {getOrgPermissions} from "@/lib/permissions";
 import {problemMessage} from "@/lib/problemText";
 import NotFound from "@/pages/NotFoundPage";
 
@@ -26,15 +25,15 @@ export const loader = (async ({params: routeParams}: LoaderFunctionArgs) => {
     params: {path: {id: team_id}},
   });
   const err = error ? {status: response.status} : null;
-  const permissions = data?.team.permissions.manage ? await getOrgPermissions(slug) : null;
-  return {team_id, slug, error: err, data, permissions};
+  return {team_id, slug, error: err, data};
 }) satisfies LoaderFunction;
 
 const TeamPage = (): ReactNode => {
   const loaded = useLoaderData<typeof loader>();
   const {hash, search} = useLocation();
   const navigate = useNavigate();
-  const tab = hash === "#contests" || (hash === "#problems" && loaded.permissions?.manage_members)
+  const canManageAccess = loaded.data?.team.permissions.manage_access ?? false;
+  const tab = hash === "#contests" || (hash === "#problems" && canManageAccess)
     ? hash.slice(1) : "members";
   const {team_id, slug, error, data} = loaded;
   if (error) {
@@ -75,7 +74,7 @@ const TeamPage = (): ReactNode => {
             <Tabs.Tab value="contests" leftSection={<IconTrophy size={16} />}>
               Контесты
             </Tabs.Tab>
-            {loaded.permissions?.manage_members && (
+            {canManageAccess && (
               <Tabs.Tab value="problems" leftSection={<IconListDetails size={16} />}>
                 Задачи
               </Tabs.Tab>
@@ -103,13 +102,12 @@ const TeamPage = (): ReactNode => {
           </Tabs.Panel>
 
           <Tabs.Panel value="contests">
-            {loaded.permissions?.manage_members ? (
-              <AccessList login={slug} target={team_id} team contest
-                canRevokeModerator={loaded.permissions.delete} />
+            {canManageAccess ? (
+              <AccessList login={slug} target={team_id} team contest />
             ) : <TeamContestsTab teamId={team_id} />}
           </Tabs.Panel>
 
-          {loaded.permissions?.manage_members && (
+          {canManageAccess && (
             <Tabs.Panel value="problems">
               <AccessList login={slug} target={team_id} team contest={false} />
             </Tabs.Panel>

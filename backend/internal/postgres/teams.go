@@ -4,8 +4,6 @@ import (
 	"context"
 	"uuid"
 
-	"github.com/brawler2011/gate/backend/pkg"
-
 	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
@@ -65,22 +63,8 @@ func (r *TeamsRepo) GetTeamBySlug(ctx context.Context, orgID uuid.UUID, slug str
 	return &mapped, nil
 }
 
-func (r *TeamsRepo) ListTeams(ctx context.Context, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error) {
-	actor, err := access.Actor(ctx, Access{q: r.q})
-	if err != nil {
-		return nil, 0, err
-	}
-	if actor.IsGuest() {
-		return []organizationsmodel.Team{}, 0, nil
-	}
-	params := sqlc.ScopeTeamsParams{OrganizationID: filter.OrganizationID, Search: filter.Search, Archived: filter.Archived}
-	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.OrganizationsRead || (params.OrganizationID != nil && *params.OrganizationID != k.OrganizationID) {
-			return nil, 0, pkg.ErrForbidden
-		}
-		params.OrganizationID = &k.OrganizationID
-
-	}
+func (r *TeamsRepo) ListTeams(ctx context.Context, scope access.ListScope, filter *organizationsmodel.TeamsFilter) ([]organizationsmodel.Team, int32, error) {
+	params := sqlc.ScopeTeamsParams{OrganizationID: scope.OrganizationID(), Search: filter.Search, Archived: filter.Archived}
 	return visiblePage(ctx, r.pool, r.q, (int64(filter.Page)-1)*int64(filter.PageSize), filter.PageSize, func(q *sqlc.Queries, offset int64, size int32) ([]organizationsmodel.Team, int64, error) {
 		params.PageOffset, params.PageSize = offset, size
 		rows, err := q.ScopeTeams(ctx, params)

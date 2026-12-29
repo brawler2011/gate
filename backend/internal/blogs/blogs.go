@@ -69,7 +69,7 @@ func (uc *BlogsUseCase) CreatePost(
 	}
 
 	var postID uuid.UUID
-	err = uc.withinAdmin(ctx, func(store TxStore, actor accessmodel.User) error {
+	err = access.WithinAdmin(ctx, uc.transactions, func(store TxStore, actor accessmodel.User) error {
 		var err error
 		postID, err = store.CreatePost(ctx, blogsmodel.CreatePostParams{
 			Title: title, Text: text, Description: description, AuthorID: actor.Id, ImageKey: imageKey,
@@ -106,7 +106,7 @@ func (uc *BlogsUseCase) UpdatePost(
 	}
 
 	var oldImageKey string
-	err := uc.withinAdmin(ctx, func(store TxStore, _ accessmodel.User) error {
+	err := access.WithinAdmin(ctx, uc.transactions, func(store TxStore, _ accessmodel.User) error {
 		if err := store.LockPost(ctx, id); err != nil {
 			return err
 		}
@@ -133,11 +133,8 @@ func (uc *BlogsUseCase) UpdatePost(
 }
 
 func (uc *BlogsUseCase) DeletePost(ctx context.Context, id uuid.UUID) error {
-	if err := accessmodel.RequireAdmin(ctx); err != nil {
-		return err
-	}
 	var oldImageKey string
-	err := uc.withinAdmin(ctx, func(store TxStore, _ accessmodel.User) error {
+	err := access.WithinAdmin(ctx, uc.transactions, func(store TxStore, _ accessmodel.User) error {
 		if err := store.LockPost(ctx, id); err != nil {
 			return err
 		}
@@ -195,14 +192,6 @@ func (uc *BlogsUseCase) uploadImage(ctx context.Context, imageReader io.Reader, 
 	return key, nil
 }
 
-func (uc *BlogsUseCase) withinAdmin(ctx context.Context, fn func(TxStore, accessmodel.User) error) error {
-	return access.WithinActor(ctx, uc.transactions, func(store TxStore, actor accessmodel.User) error {
-		if !actor.IsAdmin() {
-			return pkg.ErrForbidden
-		}
-		return fn(store, actor)
-	})
-}
 func (uc *BlogsUseCase) deleteImage(ctx context.Context, key string) {
 	if err := uc.storage.DeleteFile(ctx, uc.imageBucket, key); err != nil {
 		logging.Component("blogs").WarnContext(ctx, "failed to delete blog image", "key", key, "error", err)

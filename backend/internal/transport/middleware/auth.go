@@ -158,8 +158,9 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 		return ctx, err
 	}
 
+	policy := operationPolicies[operationName]
 	if _, isAPIKey := GetAPIKey(ctx); isAPIKey {
-		if _, allowed := RequiredAPIKeyScope(operationName); allowed {
+		if policy.allowAPIKey {
 			return ctx, ogenerrors.ErrSkipServerSecurity
 		}
 		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this endpoint is not available with API key authentication")
@@ -176,24 +177,15 @@ func (s *SecurityHandler) HandleCookieAuth(ctx context.Context, operationName co
 	if err != nil {
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
-	switch operationName {
-	case corev1.ImportContestSubmissionOperation:
+	if policy.orgKeyOnly {
 		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires an organization API key")
-	case corev1.CreateSubmissionOperation, corev1.CreateOutputsSubmissionOperation:
+	}
+	if policy.adminOnly && !user.IsAdmin() {
+		return ctx, pkg.ErrForbidden
+	}
+	if operationName == corev1.CreateSubmissionOperation || operationName == corev1.CreateOutputsSubmissionOperation {
 		if err := s.limiter.Submission(ctx, user.Id); err != nil {
 			return ctx, err
-		}
-	case corev1.CreatePostOperation,
-		corev1.PatchPostByIdOperation,
-		corev1.DeletePostByIdOperation,
-		corev1.ListSubmissionsOperation,
-		corev1.AdminChangeEmailOperation,
-		corev1.AdminSetPasswordOperation,
-		corev1.AdminSendPasswordResetOperation,
-		corev1.AdminResendVerificationOperation,
-		corev1.GetAdminStatusOperation:
-		if !user.IsAdmin() {
-			return ctx, pkg.ErrForbidden
 		}
 	}
 	return ctx, nil
@@ -212,20 +204,18 @@ func (s *SecurityHandler) HandleBearerAuth(ctx context.Context, operationName co
 	if !ok {
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
-	if key.OrganizationID != nil {
-		switch operationName {
-		case corev1.GetMeOperation, corev1.CreateProblemOperation, corev1.ForkProblemOperation, corev1.StartProblemImportOperation, corev1.GetProblemImportOperation, corev1.CreateContestOperation:
-			return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires a personal account")
-		}
-	} else if operationName == corev1.ImportContestSubmissionOperation {
-		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires an organization API key")
-	}
-	requiredScope, allowed := RequiredAPIKeyScope(operationName)
-	if !allowed {
+	policy := operationPolicies[operationName]
+	if !policy.allowAPIKey {
 		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this endpoint is not available with API key authentication")
 	}
-	if requiredScope != "" && !key.HasScope(requiredScope) {
-		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, fmt.Sprintf("API key is missing required scope %q", requiredScope))
+	if key.OrganizationID != nil && policy.personalOnly {
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires a personal account")
+	}
+	if key.OrganizationID == nil && policy.orgKeyOnly {
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, "this operation requires an organization API key")
+	}
+	if policy.apiKeyScope != "" && !key.HasScope(policy.apiKeyScope) {
+		return ctx, pkg.Wrap(pkg.ErrForbidden, nil, fmt.Sprintf("API key is missing required scope %q", policy.apiKeyScope))
 	}
 	return ctx, nil
 }
