@@ -53,6 +53,7 @@ export const ParticipantsSection = ({
     username: string;
     userId: string;
     currentRole: string;
+    assignableRoles: string[];
   } | null>(null);
   const [modalOpened, setModalOpened] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
@@ -201,6 +202,7 @@ export const ParticipantsSection = ({
       username: user.username,
       userId: user.user_id,
       currentRole: user.contest_role,
+      assignableRoles: user.permissions.assignable_roles,
     });
     setModalOpened(true);
   };
@@ -620,6 +622,8 @@ export const ParticipantsSection = ({
             userId: editingParticipant.userId,
           }}
           currentRole={editingParticipant.currentRole}
+          roleOptions={ROLE_OPTIONS.filter(({value}) =>
+            value === editingParticipant.currentRole || editingParticipant.assignableRoles.includes(value))}
           onSubmit={handleChangeRole}
         />
       )}

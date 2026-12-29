@@ -67,6 +67,19 @@ func (a ContestAccess) Role() m.ContestRole {
 // Participates reports whether the caller competes as a participant; upsolvers only see their own submissions.
 func (a ContestAccess) Participates() bool { return newContestState(a.Actor, a.Facts).participant }
 
+// Audience returns the shared observer event stream for the caller.
+func (a ContestAccess) Audience() ContestAudience {
+	s := newContestState(a.Actor, a.Facts)
+	switch {
+	case s.key != nil || s.manager:
+		return AudienceManagers
+	case s.participant:
+		return AudienceParticipants
+	default:
+		return AudiencePublic
+	}
+}
+
 // Replaying reports whether the caller's virtual run is under way.
 func (a ContestAccess) Replaying() bool { return newContestState(a.Actor, a.Facts).replaying }
 
@@ -257,8 +270,42 @@ func changeMember[R m.Role](actor m.User, target uuid.UUID, manage bool, role, c
 	return nil
 }
 
-// Visibility tells list queries whose grants to join; site administrators see everything.
-func Visibility(ctx context.Context, l Loader) (viewer uuid.UUID, all bool, err error) {
+// ListScope is an opaque capability token authorizing a list query.
+// Obtain it via List so repositories never run unscoped queries.
+type ListScope struct {
+	viewerID       uuid.UUID
+	all            bool
+	guest          bool
+	organizationID *uuid.UUID
+	scopedByKey    bool
+}
+
+func (s ListScope) ViewerID() uuid.UUID        { return s.viewerID }
+func (s ListScope) All() bool                  { return s.all }
+func (s ListScope) Guest() bool                { return s.guest }
+func (s ListScope) OrganizationID() *uuid.UUID { return s.organizationID }
+func (s ListScope) ScopedByKey() bool          { return s.scopedByKey }
+
+// List authorizes and scopes a list query, enforcing organization API key boundaries.
+func List(ctx context.Context, l Loader, kind ListKind, orgID *uuid.UUID) (ListScope, error) {
 	actor, err := Actor(ctx, l)
-	return actor.Id, actor.IsAdmin(), err
+	if err != nil {
+		return ListScope{}, err
+	}
+	scope := ListScope{
+		viewerID:       actor.Id,
+		all:            actor.IsAdmin(),
+		guest:          actor.IsGuest(),
+		organizationID: orgID,
+	}
+	if k := actor.OrganizationKey; k != nil {
+		if !k.AllowsList(kind) || (orgID != nil && *orgID != k.OrganizationID) {
+			return ListScope{}, pkg.ErrForbidden
+		}
+		id := k.OrganizationID
+		scope.organizationID = &id
+		scope.all = true
+		scope.scopedByKey = true
+	}
+	return scope, nil
 }

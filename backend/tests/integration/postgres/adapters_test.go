@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	"github.com/brawler2011/gate/backend/internal/postgres"
 	"github.com/brawler2011/gate/backend/pkg/points"
 	"github.com/brawler2011/gate/backend/tests/dbfixtures"
@@ -190,7 +191,9 @@ func TestProblemsRepo_Integration(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, errors.Is(err, pkg.ErrNotFound), "expected ErrNotFound, got: %v", err)
 
-	list, err := repo.ListProblems(ctx, &problemsmodel.ProblemsFilter{
+	scope, err := access.List(ctx, postgres.NewAccess(pool), access.ListProblems, &orgID)
+	require.NoError(t, err)
+	list, err := repo.ListProblems(ctx, scope, &problemsmodel.ProblemsFilter{
 		OrganizationID: &orgID,
 		Page:           1,
 		PageSize:       10,

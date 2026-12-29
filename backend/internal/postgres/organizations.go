@@ -5,6 +5,7 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 
 	paging "github.com/brawler2011/gate/backend/internal/page"
@@ -74,15 +75,8 @@ func (r *OrganizationsRepo) GetOrganizationByLogin(ctx context.Context, login st
 	return &mapped, nil
 }
 
-func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error) {
-	var orgID *uuid.UUID
-	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.OrganizationsRead {
-			return nil, 0, pkg.ErrForbidden
-		}
-		orgID = &k.OrganizationID
-	}
-	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: orgID,
+func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, scope access.ListScope, filter *organizationsmodel.OrganizationFilter) ([]organizationsmodel.Organization, int32, error) {
+	orgs, err := r.q.ListOrganizations(ctx, sqlc.ListOrganizationsParams{OrgID: scope.OrganizationID(),
 		Column1: filter.Search,
 		Limit:   filter.PageSize,
 		Offset:  Offset(filter.Page, filter.PageSize),
@@ -91,7 +85,7 @@ func (r *OrganizationsRepo) ListOrganizations(ctx context.Context, filter *organ
 		return nil, 0, dbError("list organizations", err)
 	}
 
-	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: orgID, Column1: filter.Search})
+	count, err := r.q.CountOrganizations(ctx, sqlc.CountOrganizationsParams{OrgID: scope.OrganizationID(), Column1: filter.Search})
 	if err != nil {
 		return nil, 0, dbError("count organizations", err)
 	}
@@ -516,14 +510,16 @@ func (r *OrganizationsRepo) ListDirectAccess(ctx context.Context, t organization
 	return items, nil
 }
 
-func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, id uuid.UUID, grant bool) error {
+func (r *OrganizationsRepo) SetDirectAccess(ctx context.Context, t organizationsmodel.AccessTarget, id uuid.UUID, grant, allowRevokeModerator bool) error {
 	var n int64
 	var err error
 	switch {
 	case t.Contest && t.Team && grant:
 		n, err = r.q.GrantContestTeamAccess(ctx, sqlc.GrantContestTeamAccessParams{ID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
 	case t.Contest && t.Team:
-		n, err = r.q.RevokeContestTeamAccess(ctx, sqlc.RevokeContestTeamAccessParams{ContestID: id, TeamID: t.ID, OrganizationID: t.OrganizationID})
+		n, err = r.q.RevokeContestTeamAccess(ctx, sqlc.RevokeContestTeamAccessParams{
+			ContestID: id, TeamID: t.ID, OrganizationID: t.OrganizationID, IncludeModerator: allowRevokeModerator,
+		})
 	case t.Contest && grant:
 		n, err = r.q.GrantContestUserAccess(ctx, sqlc.GrantContestUserAccessParams{ID: id, UserID: t.ID, OrganizationID: t.OrganizationID})
 	case t.Contest:

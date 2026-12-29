@@ -5,6 +5,7 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
@@ -36,15 +37,11 @@ func (r *OrganizationsRepo) GetContestFolderByID(ctx context.Context, id uuid.UU
 	return mapContestFolder(row, []organizationsmodel.ContestFolderTeam{}), nil
 }
 
-func (r *OrganizationsRepo) ListContestFolders(ctx context.Context, orgID uuid.UUID, showAll bool) ([]organizationsmodel.ContestFolder, error) {
-	viewer, all, err := (Access{q: r.q}).visibility(ctx)
-	if err != nil {
-		return nil, err
-	}
+func (r *OrganizationsRepo) ListContestFolders(ctx context.Context, a access.OrganizationAccess, orgID uuid.UUID) ([]organizationsmodel.ContestFolder, error) {
 	rows, err := r.q.ListContestFoldersByOrganization(ctx, sqlc.ListContestFoldersByOrganizationParams{
 		OrganizationID: orgID,
-		ViewerID:       viewer,
-		All:            all || showAll,
+		ViewerID:       a.Actor.Id,
+		All:            a.Can(accessmodel.OrganizationListAllFolders),
 	})
 	if err != nil {
 		return nil, dbError("list contest folders", err)

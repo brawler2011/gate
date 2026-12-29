@@ -8,11 +8,11 @@ import {useSession} from "@/contexts/SessionContext";
 import type {ReactNode} from "react";
 
 const AdminLayout = (): ReactNode => {
-  const {user, isLoading} = useSession();
+  const {user, isAdmin, isLoading} = useSession();
   if (isLoading) {
     return <QueryState />;
   }
-  if (user?.role !== "admin") {
+  if (!isAdmin) {
     return <Navigate to="/" replace />;
   }
   return (

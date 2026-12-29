@@ -4,6 +4,7 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 
 	organizationsmodel "github.com/brawler2011/gate/backend/internal/organizations/model"
@@ -24,7 +25,7 @@ type ProblemsRepo interface {
 	StoreEmbedding(context.Context, *problemsmodel.EmbeddingJob, []float32) error
 	GetProblemById(context.Context, uuid.UUID) (problemsmodel.Problem, error)
 	ListProblemMembers(context.Context, uuid.UUID, paging.Request) ([]problemsmodel.ProblemMember, int32, error)
-	ListProblems(context.Context, *problemsmodel.ProblemsFilter) (*problemsmodel.ProblemsList, error)
+	ListProblems(context.Context, access.ListScope, *problemsmodel.ProblemsFilter) (*problemsmodel.ProblemsList, error)
 }
 
 type TemplatePackages interface {

@@ -43,15 +43,8 @@ func NewOrganizationsUseCase(
 }
 
 func (uc *OrganizationsUseCase) CreateOrganization(ctx context.Context, input *organizationsmodel.CreateOrganizationInput) (*organizationsmodel.Organization, error) {
-	if err := accessmodel.RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
 	var org *organizationsmodel.Organization
-	err := access.WithinActor(ctx, uc.transactor, func(tx OrganizationTxStore, creator accessmodel.User) error {
-		if !creator.IsAdmin() {
-			return pkg.ErrForbidden
-		}
-
+	err := access.WithinAdmin(ctx, uc.transactor, func(tx OrganizationTxStore, creator accessmodel.User) error {
 		var err error
 		org, err = tx.CreateOrganization(ctx, input)
 		if err != nil {
@@ -106,7 +99,11 @@ func (uc *OrganizationsUseCase) ListOrganizations(ctx context.Context, filter *o
 		return nil, err
 	}
 	filter = &normalized
-	orgs, total, err := uc.repo.ListOrganizations(ctx, filter)
+	scope, err := access.List(ctx, uc.access, access.ListOrganizations, nil)
+	if err != nil {
+		return nil, err
+	}
+	orgs, total, err := uc.repo.ListOrganizations(ctx, scope, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -716,19 +713,27 @@ func (uc *OrganizationsUseCase) withAccessTarget(ctx context.Context, login stri
 	})
 }
 
-func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, search string, page int32) ([]organizationsmodel.DirectAccess, error) {
+func (uc *OrganizationsUseCase) ListDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, search string, page int32) (uuid.UUID, []organizationsmodel.DirectAccess, error) {
+	var orgID uuid.UUID
 	var items []organizationsmodel.DirectAccess
 	err := uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
+		orgID = t.OrganizationID
 		var err error
 		items, err = tx.ListDirectAccess(ctx, t, search, int64(page-1)*organizationsmodel.AccessPageSize)
 		return err
 	})
-	return items, err
+	return orgID, items, err
 }
 
 func (uc *OrganizationsUseCase) SetDirectAccess(ctx context.Context, login string, target organizationsmodel.AccessTarget, resource uuid.UUID, grant bool) error {
 	return uc.withAccessTarget(ctx, login, target, func(tx OrganizationTxStore, t organizationsmodel.AccessTarget) error {
-		return tx.SetDirectAccess(ctx, t, resource, grant)
+		allowRevokeModerator := false
+		if t.Contest && t.Team && !grant {
+			if c, err := access.Contest(ctx, tx, resource, accessmodel.ContestView); err == nil {
+				allowRevokeModerator = c.ChangeTeam(accessmodel.ContestModerator, "") == nil
+			}
+		}
+		return tx.SetDirectAccess(ctx, t, resource, grant, allowRevokeModerator)
 	})
 }
 

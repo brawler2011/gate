@@ -36,6 +36,7 @@ func TestOpenAPIBearerAuthMatchesScopeMap(t *testing.T) {
 	require.True(t, ok)
 
 	methods := []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+	allSpecOps := map[corev1.OperationName]struct{}{}
 	specOps := map[corev1.OperationName]struct{}{}
 	for _, rawItem := range paths {
 		item, ok := rawItem.(map[string]any)
@@ -50,6 +51,9 @@ func TestOpenAPIBearerAuthMatchesScopeMap(t *testing.T) {
 			if !ok {
 				continue
 			}
+			opID, _ := op["operationId"].(string)
+			require.NotEmpty(t, opID)
+			allSpecOps[corev1.OperationName(opID)] = struct{}{}
 			sec, ok := op["security"].([]any)
 			if !ok {
 				continue
@@ -64,21 +68,27 @@ func TestOpenAPIBearerAuthMatchesScopeMap(t *testing.T) {
 				}
 			}
 			if hasBearer {
-				opID, _ := op["operationId"].(string)
-				require.NotEmpty(t, opID)
 				specOps[corev1.OperationName(opID)] = struct{}{}
 			}
 		}
 	}
 
-	require.Len(t, apiKeyOperationScopes, len(specOps), "OpenAPI bearerAuth operations and apiKeyOperationScopes must stay in sync")
-	for op := range specOps {
-		_, ok := apiKeyOperationScopes[op]
-		assert.True(t, ok, "operation %s has bearerAuth in OpenAPI but is missing from apiKeyOperationScopes", op)
+	apiKeyOps := map[corev1.OperationName]struct{}{}
+	for op, policy := range operationPolicies {
+		_, exists := allSpecOps[op]
+		assert.True(t, exists, "operation %s in operationPolicies does not exist in OpenAPI", op)
+		if policy.allowAPIKey {
+			apiKeyOps[op] = struct{}{}
+		}
 	}
-	for op := range apiKeyOperationScopes {
+	require.Len(t, apiKeyOps, len(specOps), "OpenAPI bearerAuth operations and operationPolicies must stay in sync")
+	for op := range specOps {
+		_, ok := apiKeyOps[op]
+		assert.True(t, ok, "operation %s has bearerAuth in OpenAPI but is missing from operationPolicies", op)
+	}
+	for op := range apiKeyOps {
 		_, ok := specOps[op]
-		assert.True(t, ok, "operation %s is in apiKeyOperationScopes but lacks bearerAuth in OpenAPI", op)
+		assert.True(t, ok, "operation %s allows API keys in operationPolicies but lacks bearerAuth in OpenAPI", op)
 	}
 }
 
@@ -125,6 +135,34 @@ func TestAPIKeySecurityEnforcement(t *testing.T) {
 		_, err := sh.HandleCookieAuth(ctxWithKey, op, corev1.CookieAuth{Request: req})
 		require.ErrorIs(t, err, pkg.ErrForbidden, "expected cookie-only operation %s to reject API key", op)
 	}
+
+	// Org-key-only operations reject cookie sessions and personal keys, and allow org keys with the scope.
+	ctxCookie := accessmodel.WithUser(context.Background(), user)
+	_, err = sh.HandleCookieAuth(ctxCookie, corev1.ImportContestSubmissionOperation, corev1.CookieAuth{Request: req})
+	require.ErrorIs(t, err, pkg.ErrForbidden)
+	_, err = sh.HandleBearerAuth(ctxWithKey, corev1.ImportContestSubmissionOperation, corev1.BearerAuth{Request: req})
+	require.ErrorIs(t, err, pkg.ErrForbidden)
+
+	orgID := uuid.New()
+	orgKey := identitymodel.APIKey{
+		ID:             uuid.New(),
+		OrganizationID: &orgID,
+		Scopes:         []identitymodel.APIKeyScope{identitymodel.APIKeyScopeSubmissionsImport, identitymodel.APIKeyScopeProblemsWrite},
+		ExpiresAt:      time.Now().Add(24 * time.Hour),
+	}
+	ctxOrgKey := context.WithValue(context.Background(), apiKeyKey, orgKey)
+	_, err = sh.HandleBearerAuth(ctxOrgKey, corev1.ImportContestSubmissionOperation, corev1.BearerAuth{Request: req})
+	require.NoError(t, err)
+	// Personal-only operations reject org keys even with matching scopes.
+	_, err = sh.HandleBearerAuth(ctxOrgKey, corev1.CreateProblemOperation, corev1.BearerAuth{Request: req})
+	require.ErrorIs(t, err, pkg.ErrForbidden)
+
+	// Admin-only operations reject non-admin cookie users and allow admins.
+	_, err = sh.HandleCookieAuth(ctxCookie, corev1.GetAdminStatusOperation, corev1.CookieAuth{Request: req})
+	require.ErrorIs(t, err, pkg.ErrForbidden)
+	ctxAdmin := accessmodel.WithUser(context.Background(), accessmodel.User{Id: uuid.New(), Role: accessmodel.UserRoleAdmin})
+	_, err = sh.HandleCookieAuth(ctxAdmin, corev1.GetAdminStatusOperation, corev1.CookieAuth{Request: req})
+	require.NoError(t, err)
 }
 
 func TestBearerAuthDoesNotFallbackToCookieOrGuest(t *testing.T) {

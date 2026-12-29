@@ -29,8 +29,12 @@ const OrgMembersPage = (): ReactNode => {
   return (
     <Container size="lg" pb="lg">
       <title>Участники</title>
-      <OrgMembersManagement orgLogin={slug} batchOrgId={permissions.create ? data.orgId : undefined}
-        canManageMembers={permissions.manage_members} owner={permissions.delete} />
+      <OrgMembersManagement
+        orgLogin={slug}
+        batchOrgId={permissions.create ? data.orgId : undefined}
+        canManageMembers={permissions.manage_members}
+        inviteRoles={permissions.invite_roles}
+      />
     </Container>
   );
 };

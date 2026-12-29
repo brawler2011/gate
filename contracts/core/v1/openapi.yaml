@@ -3083,11 +3083,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, title, role]
+                      required: [id, title, role, permissions]
                       properties:
                         id: {type: string, format: uuid}
                         title: {type: string}
                         role: {type: string, description: Empty when no direct grant exists.}
+                        permissions:
+                          $ref: "#/components/schemas/DirectAccessPermissionsModel"
                         contest_login: {type: string, description: Contest slug for the detail page.}
                         visibility: {type: string, description: Contest visibility.}
                         start_time: {type: string, format: date-time}
@@ -5545,6 +5547,7 @@ components:
         - list_members
         - create
         - invite
+        - invite_roles
         - join
         - request_join
         - leave
@@ -5563,6 +5566,11 @@ components:
         invite:
           description: Invite users as members or maintainers.
           type: boolean
+        invite_roles:
+          description: Organization roles the caller may invite users with.
+          type: array
+          items:
+            type: string
         join:
           type: boolean
         request_join:
@@ -5576,12 +5584,27 @@ components:
         - manage
         - delete
         - leave
+        - manage_access
       properties:
         manage:
           type: boolean
         delete:
           type: boolean
         leave:
+          type: boolean
+        manage_access:
+          description: Manage direct problem and contest access for this team.
+          type: boolean
+    DirectAccessPermissionsModel:
+      description: Whether the caller may grant or revoke this direct access row.
+      type: object
+      required:
+        - grant
+        - revoke
+      properties:
+        grant:
+          type: boolean
+        revoke:
           type: boolean
     ProblemPermissionsModel:
       description: What the caller may do with the problem.
@@ -5659,6 +5682,7 @@ components:
       type: object
       required:
         - change_role
+        - assignable_roles
         - remove
         - reset_password
         - edit_display_name
@@ -5667,6 +5691,11 @@ components:
           type: boolean
         change_role:
           type: boolean
+        assignable_roles:
+          description: Roles the caller may change this member or team to.
+          type: array
+          items:
+            type: string
         reset_password:
           type: boolean
         remove:
@@ -8063,7 +8092,7 @@ components:
     TeamModel:
       description: "Team data."
       example:
-        permissions: {manage: false, delete: false, leave: false}
+        permissions: {manage: false, delete: false, leave: false, manage_access: false}
         id: 123e4567-e89b-42d3-a456-426614174000
         name: main.cpp
         organization_id: 123e4567-e89b-42d3-a456-426614174000
@@ -8104,7 +8133,7 @@ components:
       description: "Paginated collection of teams."
       example:
         teams:
-        - permissions: {manage: false, delete: false, leave: false}
+        - permissions: {manage: false, delete: false, leave: false, manage_access: false}
           id: 123e4567-e89b-42d3-a456-426614174000
           name: main.cpp
           organization_id: 123e4567-e89b-42d3-a456-426614174000
@@ -8130,7 +8159,7 @@ components:
       description: "Result of get team."
       example:
         team:
-          permissions: {manage: false, delete: false, leave: false}
+          permissions: {manage: false, delete: false, leave: false, manage_access: false}
           id: 123e4567-e89b-42d3-a456-426614174000
           name: main.cpp
           organization_id: 123e4567-e89b-42d3-a456-426614174000

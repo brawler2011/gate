@@ -25,6 +25,7 @@ changes delivered quickly; skip ceremony that does not catch real problems.
 - Run commands from the repository root with `task` and `bun`; `task --list`
   shows what exists. Install dependencies with `bun install --frozen-lockfile`.
 - Backend logging: `slog`.
+- Permissions: keep all authorization logic (including `OrganizationKey` policies and list scoping) in `backend/internal/access`; gate frontend actions on `*.permissions.*` from the contract rather than role-string comparisons.
 - Backend lint rules (`.golangci.yml`):
   - Wrap errors returned from stdlib/external packages (`fmt.Errorf("...: %w", err)`) for `wrapcheck`.
   - In tests, use `require.*` (not `assert.*`) for error/precondition checks (`testifylint`), and call `t.Parallel()` in subtests when the parent test calls `t.Parallel()` (`tparallel`).

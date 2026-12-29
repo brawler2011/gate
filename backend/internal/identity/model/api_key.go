@@ -65,13 +65,12 @@ func (k APIKey) HasScope(scope APIKeyScope) bool {
 }
 
 func (k APIKey) OrganizationActor() accessmodel.User {
-	return accessmodel.User{OrganizationKey: &accessmodel.OrganizationKey{
-		ID: k.ID, OrganizationID: *k.OrganizationID,
+	return accessmodel.User{OrganizationKey: accessmodel.NewOrganizationKey(k.ID, *k.OrganizationID, accessmodel.OrganizationKeyScopes{
 		ProblemsRead: k.HasScope(APIKeyScopeProblemsRead), ProblemsWrite: k.HasScope(APIKeyScopeProblemsWrite),
 		ContestsRead: k.HasScope(APIKeyScopeContestsRead), ContestsWrite: k.HasScope(APIKeyScopeContestsWrite),
 		Moderate: k.HasScope(APIKeyScopeContestsModerate), SubmissionsRead: k.HasScope(APIKeyScopeSubmissionsRead),
 		SubmissionsImport: k.HasScope(APIKeyScopeSubmissionsImport), OrganizationsRead: k.HasScope(APIKeyScopeOrganizationsRead),
-	}}
+	})}
 }
 
 func (k APIKey) IsActive(now time.Time) bool {

@@ -13,12 +13,16 @@ import (
 
 // Lists contests visible to the caller; a team filter also requires seeing the team.
 func (uc *ContestsUseCase) ListContests(ctx context.Context, filter contestsmodel.ListContestsFilter) (*contestsmodel.ContestsList, error) {
+	scope, err := access.List(ctx, uc.access, access.ListContests, filter.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
 	if filter.TeamID != nil {
 		if _, err := access.Team(ctx, uc.access, *filter.TeamID, accessmodel.TeamView); err != nil {
 			return nil, err
 		}
 	}
-	return uc.contestRepo.ListContests(ctx, filter)
+	return uc.contestRepo.ListContests(ctx, scope, filter)
 }
 
 // Competitors and scoreboard viewers see the roster.

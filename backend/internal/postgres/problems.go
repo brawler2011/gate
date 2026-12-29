@@ -3,9 +3,9 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"github.com/brawler2011/gate/backend/pkg"
 	"uuid"
 
+	"github.com/brawler2011/gate/backend/internal/access"
 	accessmodel "github.com/brawler2011/gate/backend/internal/access/model"
 	paging "github.com/brawler2011/gate/backend/internal/page"
 	sqlc "github.com/brawler2011/gate/backend/internal/postgres/sqlc"
@@ -56,26 +56,13 @@ func (r *ProblemsRepo) DeleteProblem(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.ProblemsFilter) (*problemsmodel.ProblemsList, error) {
+func (r *ProblemsRepo) ListProblems(ctx context.Context, scope access.ListScope, filter *problemsmodel.ProblemsFilter) (*problemsmodel.ProblemsList, error) {
 	descending := true
 	if filter.Descending != nil {
 		descending = *filter.Descending
 	}
-	viewer, all, err := (Access{q: r.queries}).visibility(ctx)
-	if err != nil {
-		return nil, err
-	}
 	tags, exact := spec.MatchTags(filter.Search)
-	orgID := filter.OrganizationID
-	includeShared := filter.IncludeShared
-	if k := accessmodel.UserFromContext(ctx).OrganizationKey; k != nil {
-		if !k.ProblemsRead || (orgID != nil && *orgID != k.OrganizationID) {
-			return nil, pkg.ErrForbidden
-		}
-		orgID = &k.OrganizationID
-		all = true
-		includeShared = false
-	}
+	includeShared := filter.IncludeShared && !scope.ScopedByKey()
 	filterMetadata := len(filter.Tags)+len(filter.ExcludeTags) > 0 || filter.MinRating > 0 || filter.MaxRating > 0 || filter.MissingTags || filter.MissingDifficulty
 	anyTag := filter.AnyTag && len(filter.Tags) > 0
 	filterTags := append([]string{}, filter.Tags...)
@@ -85,9 +72,9 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 		if filter.QueryVector != nil {
 			rows, err := q.ScopeProblemsSemantic(ctx, sqlc.ScopeProblemsSemanticParams{
 				QueryVector:       pgvector.NewVector(filter.QueryVector).String(),
-				ViewerID:          viewer,
-				All:               all,
-				OrganizationID:    orgID,
+				ViewerID:          scope.ViewerID(),
+				All:               scope.All(),
+				OrganizationID:    scope.OrganizationID(),
 				IncludeShared:     includeShared,
 				FilterMetadata:    filterMetadata,
 				AnyTag:            anyTag,
@@ -137,9 +124,9 @@ func (r *ProblemsRepo) ListProblems(ctx context.Context, filter *problemsmodel.P
 			ReadyOnly:         filter.ReadyOnly,
 			Excluded:          filter.Excluded,
 			FilterMetadata:    filterMetadata,
-			ViewerID:          viewer,
-			All:               all,
-			OrganizationID:    orgID,
+			ViewerID:          scope.ViewerID(),
+			All:               scope.All(),
+			OrganizationID:    scope.OrganizationID(),
 			IncludeShared:     includeShared,
 			OwnerID:           filter.OwnerID,
 			Search:            filter.Search,

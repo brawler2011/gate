@@ -11,9 +11,10 @@ import (
 
 type OrganizationPermissions struct {
 	Manage, ManageMembers, Delete, ListMembers, Create, Invite, Join, RequestJoin, Leave bool
+	InviteRoles                                                                          []string
 }
 
-type TeamPermissions struct{ Manage, Delete, Leave bool }
+type TeamPermissions struct{ Manage, Delete, Leave, ManageAccess bool }
 
 type ProblemPermissions struct{ Use, Read, Edit, Manage, Delete bool }
 
@@ -24,7 +25,13 @@ type ContestPermissions struct {
 type ContestProblemPermissions struct{ Submit, Manage, EditProblem bool }
 
 // MemberPermissions describe one role grant: a user membership or a team link.
-type MemberPermissions struct{ ChangeRole, Remove, ResetPassword, EditDisplayName bool }
+type MemberPermissions struct {
+	ChangeRole, Remove, ResetPassword, EditDisplayName bool
+	AssignableRoles                                    []string
+}
+
+// DirectAccessPermissions describe whether a direct grant row may be granted or revoked.
+type DirectAccessPermissions struct{ Grant, Revoke bool }
 
 type PermissionIDs struct{ Organizations, Teams, Problems, Contests []uuid.UUID }
 
@@ -105,6 +112,12 @@ func (s *PermissionSet) Organization(id uuid.UUID) (OrganizationPermissions, err
 	if err != nil {
 		return OrganizationPermissions{}, err
 	}
+	inviteRoles := []string{}
+	for _, role := range m.OrganizationMember.Ladder() {
+		if a.Invite(uuid.Nil(), m.OrganizationRole(role)) == nil {
+			inviteRoles = append(inviteRoles, role)
+		}
+	}
 	return OrganizationPermissions{
 		Manage:        a.Can(m.OrganizationManage),
 		ManageMembers: a.Can(m.OrganizationManageMembers),
@@ -112,6 +125,7 @@ func (s *PermissionSet) Organization(id uuid.UUID) (OrganizationPermissions, err
 		ListMembers:   a.Can(m.OrganizationListMembers),
 		Create:        a.Can(m.OrganizationCreate),
 		Invite:        a.Can(m.OrganizationInvite),
+		InviteRoles:   inviteRoles,
 		Join:          a.Can(m.OrganizationJoin),
 		RequestJoin:   a.Can(m.OrganizationRequestJoin),
 		Leave:         a.Can(m.OrganizationLeave),
@@ -123,7 +137,13 @@ func (s *PermissionSet) Team(id uuid.UUID) (TeamPermissions, error) {
 	if err != nil {
 		return TeamPermissions{}, err
 	}
-	return TeamPermissions{Manage: a.Can(m.TeamManage), Delete: a.Can(m.TeamDelete), Leave: a.Can(m.TeamLeave)}, nil
+	org := OrganizationFacts{ID: a.Facts.OrganizationID, Role: a.Facts.OrganizationRole}
+	return TeamPermissions{
+		Manage:       a.Can(m.TeamManage),
+		Delete:       a.Can(m.TeamDelete),
+		Leave:        a.Can(m.TeamLeave),
+		ManageAccess: OrganizationAllows(a.Actor, org, m.OrganizationManageMembers),
+	}, nil
 }
 
 func (s *PermissionSet) Problem(id uuid.UUID) (ProblemPermissions, error) {
@@ -171,13 +191,13 @@ func (s *PermissionSet) ContestProblem(id, problem uuid.UUID) (ContestProblemPer
 
 // grant offers change_role when any other role is grantable and remove when revoking is.
 func grant[R m.Role](change func(R, R) error, current R) MemberPermissions {
-	var p MemberPermissions
+	p := MemberPermissions{AssignableRoles: []string{}}
 	for _, role := range current.Ladder() {
 		if R(role) != current && change(current, R(role)) == nil {
-			p.ChangeRole = true
-			break
+			p.AssignableRoles = append(p.AssignableRoles, role)
 		}
 	}
+	p.ChangeRole = len(p.AssignableRoles) > 0
 	p.Remove = change(current, "") == nil
 	return p
 }
@@ -227,4 +247,31 @@ func (s *PermissionSet) ContestTeam(id uuid.UUID, role m.ContestRole) (MemberPer
 		return MemberPermissions{}, err
 	}
 	return grant(a.ChangeTeam, role), nil
+}
+
+func (s *PermissionSet) DirectAccess(orgID, resourceID uuid.UUID, contest, team bool, role string) (DirectAccessPermissions, error) {
+	org, err := s.organization(orgID)
+	if err != nil {
+		return DirectAccessPermissions{}, err
+	}
+	if !org.Can(m.OrganizationManageMembers) {
+		return DirectAccessPermissions{}, nil
+	}
+	if role == "" {
+		return DirectAccessPermissions{Grant: true}, nil
+	}
+	if !contest {
+		return DirectAccessPermissions{Revoke: team || m.ProblemRole(role) == m.ProblemViewer}, nil
+	}
+	if m.ContestRole(role) == m.ContestParticipant {
+		return DirectAccessPermissions{Revoke: true}, nil
+	}
+	if !team {
+		return DirectAccessPermissions{}, nil
+	}
+	c, err := s.contest(resourceID)
+	if err != nil {
+		return DirectAccessPermissions{}, err
+	}
+	return DirectAccessPermissions{Revoke: c.ChangeTeam(m.ContestRole(role), "") == nil}, nil
 }
