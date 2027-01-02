@@ -23,17 +23,14 @@ import statistics
 from .ast_features import FEATURE_NAMES, ParsedCode
 from .schema import (
     ContestPayload,
-    PairResult,
     ProblemStatResult,
     SignalResult,
     SubmissionInput,
 )
 
 # Feature names in ast_features.FEATURE_NAMES that capture personal coding style
-# (language, line length, comments, func density, identifier naming, fast I/O, guards, macros)
+# within the SAME language (never compare across different languages!).
 _STYLE_FEATURE_NAMES = (
-    "lang_is_py",
-    "lang_is_cpp",
     "mean_line_len",
     "comment_line_ratio",
     "sentence_comment_ratio",
@@ -129,7 +126,6 @@ def compute_problem_stats(payload: ContestPayload) -> dict[str, ProblemStatResul
 def run_stats_engine(
     payload: ContestPayload,
     parsed_map: dict[str, ParsedCode],
-    pairs: list[PairResult],
 ) -> tuple[list[ProblemStatResult], list[SignalResult]]:
     """Run statistical & behavioral anomaly detection adapted to contest format, duration, and difficulty."""
     pstats = compute_problem_stats(payload)
@@ -144,33 +140,7 @@ def run_stats_engine(
 
     is_long_contest = payload.duration_sec > 12 * 3600  # >12h => multi-day / 30-day online contest
 
-    # --- 1. Multi-problem collusion pairs (strongest statistical corroborator) ---
-    pair_probs: dict[tuple[str, str], set[str]] = collections.defaultdict(set)
-    for p in pairs:
-        if p.is_reference_match:
-            continue
-        ukey = (min(p.user1_id, p.user2_id), max(p.user1_id, p.user2_id))
-        pair_probs[ukey].add(p.problem_id)
-
-    for (u1, u2), probs in pair_probs.items():
-        if len(probs) >= 2:
-            codes = sorted(pstats[pid].code if pid in pstats else pid for pid in probs)
-            msg = f"Повторяющееся совпадение решений с одним и тем же участником сразу в {len(probs)} задачах ({', '.join(codes)})"
-            for uid in (u1, u2):
-                signals.append(
-                    SignalResult(
-                        user_id=uid,
-                        submission_id=None,
-                        problem_id=None,
-                        category="anomaly",
-                        kind="multi_problem_collusion",
-                        severity="HIGH",
-                        score=45.0,
-                        message=msg,
-                    )
-                )
-
-    # --- 2. Contest-wide pace distribution (sessionized for 30-day, raw for 5h) ---
+    # --- 1. Contest-wide pace distribution (sessionized for 30-day, raw for 5h) ---
     # For each user, collect (first_ac_time, problem_id, difficulty, attempts_before_ac)
     user_ac_events: dict[str, list[tuple[float, str, float, int, str]]] = {}
     all_pace_rates: list[float] = []  # difficulty-points solved per active minute
@@ -283,24 +253,28 @@ def run_stats_engine(
             ps.sort(key=lambda s: s.submitted_at)
             st = pstats.get(pid)
             diff = st.empirical_difficulty if st else 0.5
-            has_ac = any(_is_ac(s.verdict) for s in ps)
+            first_ac_idx = next((i for i, s in enumerate(ps) if _is_ac(s.verdict)), None)
+            has_ac = first_ac_idx is not None
+            # Count ONLY attempts up to and including the first AC (ignore post-AC experiments!)
+            attempts_to_ac = (first_ac_idx + 1) if first_ac_idx is not None else len(ps)
 
-            if diff <= 0.40 and ((not has_ac and len(ps) >= 3) or (has_ac and len(ps) >= 5)):
-                struggled_easy.append((st.code if st else pid, len(ps)))
-            if diff >= 0.55 and len(ps) == 1 and _is_ac(ps[0].verdict):
+            if diff <= 0.40 and ((not has_ac and attempts_to_ac >= 3) or (has_ac and attempts_to_ac >= 5)):
+                struggled_easy.append((st.code if st else pid, attempts_to_ac))
+            if diff >= 0.55 and has_ac and attempts_to_ac == 1:
                 oneshot_hard.append((st.code if st else pid, ps[0], diff))
 
-            # Late-contest cold dump: first submission on a hard problem in final 10% of contest -> AC in <=2 tries
+            # Late-contest cold dump (short contests only — final 10% of a 30-day contest is 3 days!)
             if (
-                payload.start_time > 0
+                not is_long_contest
+                and payload.start_time > 0
                 and payload.duration_sec > 0
                 and diff >= 0.55
                 and has_ac
-                and len(ps) <= 2
+                and attempts_to_ac <= 2
             ):
                 first_offset = ps[0].submitted_at - payload.start_time
                 if first_offset >= payload.duration_sec * 0.90:
-                    ac_sub = next(s for s in ps if _is_ac(s.verdict))
+                    ac_sub = ps[first_ac_idx]  # type: ignore[index]
                     signals.append(
                         SignalResult(
                             user_id=uid,
@@ -312,7 +286,7 @@ def run_stats_engine(
                             score=28.0,
                             message=(
                                 f"В последние 10% контеста без предыстории сдана сложная задача "
-                                f"{st.code if st else pid} (сложность {diff*100:.0f}%) с {len(ps)}-й попытки"
+                                f"{st.code if st else pid} (сложность {diff*100:.0f}%) с {attempts_to_ac}-й попытки"
                             ),
                         )
                     )
@@ -336,28 +310,30 @@ def run_stats_engine(
                 )
             )
 
-    # --- 4. Intra-user stylometric discontinuity (AST feature-vector outlier vs user's own baseline) ---
-    # Compute global feature std across contest so distances are properly scaled
-    all_vecs = [
-        [parsed_map[s.id].features[idx] for idx in _STYLE_INDICES]
-        for s in real_subs
-        if s.id in parsed_map and len(parsed_map[s.id].ast_tokens) >= 35
-    ]
-    if len(all_vecs) >= 10:
-        n_vecs = len(all_vecs)
-        dim = len(_STYLE_INDICES)
-        g_mean = [sum(row[j] for row in all_vecs) / n_vecs for j in range(dim)]
+    # --- 3. Intra-user stylometric discontinuity (within the SAME language only!) ---
+    vecs_by_lang: dict[str, list[list[float]]] = collections.defaultdict(list)
+    for s in real_subs:
+        p = parsed_map.get(s.id)
+        if p is not None and p.language != "unsupported" and len(p.ast_tokens) >= 35:
+            vecs_by_lang[p.language].append([p.features[idx] for idx in _STYLE_INDICES])
+
+    dim = len(_STYLE_INDICES)
+    for lang, lang_vecs in vecs_by_lang.items():
+        if len(lang_vecs) < 10:
+            continue
+        n_vecs = len(lang_vecs)
+        g_mean = [sum(row[j] for row in lang_vecs) / n_vecs for j in range(dim)]
         g_std = [
-            max(math.sqrt(sum((row[j] - g_mean[j]) ** 2 for row in all_vecs) / n_vecs), 1e-3)
+            max(math.sqrt(sum((row[j] - g_mean[j]) ** 2 for row in lang_vecs) / n_vecs), 1e-3)
             for j in range(dim)
         ]
 
         for uid, u_subs in by_user.items():
-            # Pick best/last non-trivial submission per problem for this user
+            # Pick last non-trivial submission per problem in THIS language
             per_prob_vec: dict[str, tuple[SubmissionInput, list[float]]] = {}
             for s in u_subs:
                 p = parsed_map.get(s.id)
-                if p is None or len(p.ast_tokens) < 35:
+                if p is None or p.language != lang or len(p.ast_tokens) < 35:
                     continue
                 v = [(p.features[idx] - g_mean[j]) / g_std[j] for j, idx in enumerate(_STYLE_INDICES)]
                 per_prob_vec[s.problem_id] = (s, v)
@@ -371,9 +347,8 @@ def run_stats_engine(
                 others = [per_prob_vec[op][1] for op in pids if op != target_pid]
                 n_other = len(others)
                 base = [sum(o[j] for o in others) / n_other for j in range(dim)]
-                # RMS standardized shift across style dimensions
                 rms_dist = math.sqrt(sum((tv[j] - base[j]) ** 2 for j in range(dim)) / dim)
-                if rms_dist >= 2.15:
+                if rms_dist >= 2.25:
                     st = pstats.get(target_pid)
                     pcode = st.code if st else target_pid
                     signals.append(
@@ -386,7 +361,7 @@ def run_stats_engine(
                             severity="REVIEW",
                             score=min(42.0, 22.0 + (rms_dist - 2.0) * 14.0),
                             message=(
-                                f"Резкий скачок стиля кода в задаче {pcode} относительно остальных задач "
+                                f"Резкий скачок стиля кода ({lang}) в задаче {pcode} относительно остальных задач "
                                 f"этого же участника (дистанция AST-профиля {rms_dist:.2f}σ)"
                             ),
                         )

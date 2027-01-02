@@ -198,7 +198,7 @@ class IntegrityEngineTests(unittest.TestCase):
         report = analyze_contest(payload)
         self.assertTrue(any(p.is_reference_match and p.sub1_id == "s_ce" for p in report.pairs))
 
-    def test_safe_license_stripping_and_formatting_invariant_features(self) -> None:
+    def test_line_number_preservation_and_indentation_invariance(self) -> None:
         cpp_spaces = (
             "/* Copyright 2024 Example Corp */\n"
             "#include <iostream>\n"
@@ -206,7 +206,7 @@ class IntegrityEngineTests(unittest.TestCase):
             "    int n;\n"
             "    std::cin >> n;\n"
             "    if(n > 0) {\n"
-            "        /* keep code before this */ int x = n + 1; /* license word inside comment */\n"
+            "        int x = n + 1;\n"
             "        std::cout << x << '\\n';\n"
             "    }\n"
             "    return 0;\n"
@@ -215,9 +215,8 @@ class IntegrityEngineTests(unittest.TestCase):
         cpp_tabs = "\n".join(ln.replace("    ", "\t") for ln in cpp_spaces.splitlines())
         p_sp = parse_code(cpp_spaces, "cpp")
         p_tb = parse_code(cpp_tabs, "cpp")
-        # Leading copyright header stripped, but real code `int x = n + 1;` preserved!
-        self.assertNotIn("Copyright 2024", p_sp.code)
-        self.assertIn("int x = n + 1;", p_sp.code)
+        # 1:1 line numbers preserved (no shifting lines off by removing leading comments)
+        self.assertEqual(len(p_sp.code.splitlines()), len(cpp_spaces.splitlines()))
         # Tab vs 4-space indentation must produce identical AST tokens and features
         self.assertEqual([t.kind for t in p_sp.ast_tokens], [t.kind for t in p_tb.ast_tokens])
         self.assertEqual(p_sp.features, p_tb.features)

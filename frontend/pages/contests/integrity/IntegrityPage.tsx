@@ -173,6 +173,12 @@ const IntegrityPage = (): ReactNode => {
   const submissionsMap = useMemo(() => runDetail?.submissions ?? {}, [runDetail?.submissions]);
   const referencesMap = runDetail?.references ?? {};
 
+  const loginByUserId = useMemo(() => {
+    return new Map((report?.suspects ?? []).map((s) => [s.user_id, s.login]));
+  }, [report?.suspects]);
+
+  const userLabel = (uid: string): string => loginByUserId.get(uid) ?? uid;
+
   const filteredSuspects = useMemo(() => {
     const list = report?.suspects ?? [];
     const q = searchQuery.trim().toLowerCase();
@@ -691,14 +697,14 @@ const IntegrityPage = (): ReactNode => {
                           <Text size="xs" fw={600}>Сравнить рядом:</Text>
                           {suspectPairs.map(({pair, index}) => {
                             const prob = problemById.get(pair.problem_id);
-                            let otherLabel = pair.user1_id;
+                            let otherLabel = userLabel(pair.user1_id);
                             if (pair.is_reference_match) {
                               otherLabel =
                                 pair.reference_kind === "author"
                                   ? `Эталон: ${pair.reference_label}`
                                   : `ИИ: ${pair.reference_label}`;
                             } else if (pair.user1_id === activeSuspect.user_id) {
-                              otherLabel = pair.user2_id;
+                              otherLabel = userLabel(pair.user2_id);
                             }
                             return (
                               <Button
@@ -831,14 +837,14 @@ const IntegrityPage = (): ReactNode => {
                             </Table.Td>
                             <Table.Td fw={600}>{prob?.code ?? p.problem_id}</Table.Td>
                             <Table.Td fw={700}>{Math.round(p.similarity * 100)}%</Table.Td>
-                            <Table.Td>{p.user1_id}</Table.Td>
+                            <Table.Td>{userLabel(p.user1_id)}</Table.Td>
                             <Table.Td>
                               {p.is_reference_match ? (
-                                <Badge color="violet" variant="light">
-                                  ИИ: {p.reference_label}
+                                <Badge color={p.reference_kind === "author" ? "blue" : "violet"} variant="light">
+                                  {p.reference_kind === "author" ? "Эталон" : "ИИ"}: {p.reference_label}
                                 </Badge>
                               ) : (
-                                p.user2_id
+                                userLabel(p.user2_id)
                               )}
                             </Table.Td>
                             <Table.Td>{p.shared_ids.slice(0, 6).join(", ")}</Table.Td>
@@ -875,7 +881,7 @@ const IntegrityPage = (): ReactNode => {
                     <SimpleGrid cols={{base: 1, lg: 2}} spacing="md">
                       <Card withBorder p={0}>
                         <BoxHeader
-                          title={`Участник 1: ${activePair.user1_id}`}
+                          title={`Участник 1: ${userLabel(activePair.user1_id)}`}
                           sub={submissionsMap[activePair.sub1_id]}
                         />
                         <IntegrityCodeView
@@ -888,8 +894,8 @@ const IntegrityPage = (): ReactNode => {
                         <BoxHeader
                           title={
                             activePair.is_reference_match
-                              ? `Эталон / ИИ: ${activePair.reference_label}`
-                              : `Участник 2: ${activePair.user2_id}`
+                              ? `${activePair.reference_kind === "author" ? "Авторский эталон" : "ИИ-эталон"}: ${activePair.reference_label}`
+                              : `Участник 2: ${userLabel(activePair.user2_id)}`
                           }
                           sub={submissionsMap[activePair.sub2_id]}
                         />

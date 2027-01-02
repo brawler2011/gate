@@ -51,7 +51,7 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
     retyping_signals = run_retyping_forensics(payload.submissions, parsed_map)
 
     # 4. Engine 3: Contest-format, duration (5h vs 30d), and difficulty-aware statistical anomalies
-    problem_stats, stat_signals = run_stats_engine(payload, parsed_map, pairs)
+    problem_stats, stat_signals = run_stats_engine(payload, parsed_map)
 
     all_signals: list[SignalResult] = retyping_signals + stat_signals
 

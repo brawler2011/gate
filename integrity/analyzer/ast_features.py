@@ -228,7 +228,6 @@ class ParsedCode:
     identifiers: list[tuple[str, int]] = field(default_factory=list)  # (name, 1-indexed line)
     error_nodes: list[tuple[str, int]] = field(default_factory=list)  # (text, 1-indexed line)
     features: list[float] = field(default_factory=list)
-    tree_root: Node | None = None
 
 
 _COMMENT_TYPES = frozenset({"comment", "line_comment", "block_comment"})
@@ -257,107 +256,11 @@ _SKIP_SUBTREE_TYPES = frozenset({
 _SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 _CAMEL_RE = re.compile(r"^[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*$")
 _UPPER_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,}$")
-_OP_SPACED_RE = re.compile(r"\s[+\-*/%<>=]=\s|\s[+\-*/=<>]\s")
-_OP_TIGHT_RE = re.compile(r"[A-Za-z0-9_][+\-*/=<>][A-Za-z0-9_]")
-
-
-_LICENSE_KW_RE = re.compile(r"\b(?:copyright|license|spdx|permission|warranty|apache|mit license|gpl|bsd)\b", re.I)
-
-
-def _strip_leading_license_comments(code: str) -> str:
-    """Safely strip ONLY contiguous leading license/copyright comments from the top of a file.
-
-    Walks comment-by-comment from offset 0 and stops immediately at the first non-comment
-    statement, so it can NEVER delete program code between two unrelated block comments.
-    """
-    pos = 0
-    n = len(code)
-    consumed_end = 0
-    found_license = False
-
-    while pos < n:
-        # Skip leading whitespace
-        while pos < n and code[pos] in " \t\n":
-            pos += 1
-        if pos >= n:
-            break
-        # Block comment /* ... */
-        if code.startswith("/*", pos):
-            end = code.find("*/", pos + 2)
-            if end == -1:
-                break
-            block = code[pos : end + 2]
-            if _LICENSE_KW_RE.search(block):
-                found_license = True
-                pos = end + 2
-                consumed_end = pos
-                continue
-            break
-        # Single-line comment // ... or # ... (skip shebang #! or C preprocessor #include/#define)
-        if code.startswith("//", pos) or (
-            code[pos] == "#"
-            and not code.startswith(("#!", "#include", "#define", "#pragma", "#ifdef", "#ifndef", "#if "), pos)
-        ):
-            nl = code.find("\n", pos)
-            end = n if nl == -1 else nl + 1
-            line = code[pos:end]
-            if _LICENSE_KW_RE.search(line) or found_license:
-                if _LICENSE_KW_RE.search(line):
-                    found_license = True
-                pos = end
-                if found_license:
-                    consumed_end = pos
-                continue
-            break
-        break
-
-    if found_license and consumed_end > 0:
-        return code[consumed_end:].lstrip("\n")
-    return code
 
 
 def sanitize_code(code: str) -> str:
-    """Normalize encoding artifacts (NBSP, BOM, CRLF, leading license headers)."""
-    cleaned = code.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ").replace("\ufeff", "")
-    cleaned = _strip_leading_license_comments(cleaned)
-    return cleaned
-
-
-_CTRL_KW_SPACE_RE = re.compile(r"\b(if|for|while|switch|catch)\s*\(")
-_MULTI_SPACE_RE = re.compile(r"[ \t]+")
-
-
-def format_normalized_code(code: str, language: str = "cpp") -> str:
-    """Produce a formatting-invariant view of code for ML lexical features.
-
-    Neutralizes incidental formatting shortcuts (tabs vs spaces, blank lines,
-    trailing whitespace, `if(` vs `if (` spacing) while keeping semantic tokens intact.
-    """
-    lang = normalize_language(language, code)
-    out_lines: list[str] = []
-    for raw in code.splitlines():
-        stripped = raw.strip()
-        if not stripped:
-            continue
-        # Normalize internal runs of whitespace and control-keyword spacing
-        norm = _MULTI_SPACE_RE.sub(" ", stripped)
-        norm = _CTRL_KW_SPACE_RE.sub(r"\1 (", norm)
-        if lang == "python":
-            # Preserve only indentation depth level (tabs treated as 4 spaces), not raw tab/space chars
-            lead_cols = 0
-            for ch in raw:
-                if ch == " ":
-                    lead_cols += 1
-                elif ch == "\t":
-                    lead_cols += 4
-                else:
-                    break
-            level = min(lead_cols // 2, 12)
-            out_lines.append(("  " * level) + norm)
-        else:
-            # Brace-delimited languages: indentation is purely cosmetic
-            out_lines.append(norm)
-    return "\n".join(out_lines)
+    """Normalize line endings and encoding artifacts while strictly preserving 1:1 line numbers."""
+    return code.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ").replace("\ufeff", "")
 
 
 def parse_code(code: str, language: str) -> ParsedCode:
@@ -570,5 +473,4 @@ def parse_code(code: str, language: str) -> ParsedCode:
         identifiers=identifiers,
         error_nodes=error_nodes,
         features=features,
-        tree_root=root,
     )

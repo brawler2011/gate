@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -17,6 +18,8 @@ from analyzer.schema import ContestPayload
 
 MAX_BODY_BYTES = 128 * 1024 * 1024  # 128 MiB for large contests
 PORT = int(os.environ.get("PORT", "8091"))
+MAX_CONCURRENT_ANALYSES = max(1, int(os.environ.get("INTEGRITY_MAX_CONCURRENCY", "2")))
+_ANALYSIS_SEM = threading.BoundedSemaphore(MAX_CONCURRENT_ANALYSES)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -50,7 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         try:
-            report = analyze_contest(payload)
+            with _ANALYSIS_SEM:
+                report = analyze_contest(payload)
             self._write_json(200, report.to_dict())
         except Exception as exc:
             traceback.print_exc()

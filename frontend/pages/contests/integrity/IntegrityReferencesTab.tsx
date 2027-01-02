@@ -64,6 +64,7 @@ export const IntegrityReferencesTab = ({
 }: IntegrityReferencesTabProps): ReactNode => {
   const queryClient = useQueryClient();
   const [problemId, setProblemId] = useState<string>(problems[0]?.id ?? "");
+  const effectiveProblemId = problemId || problems[0]?.id || "";
   const [label, setLabel] = useState("");
   const [sourceKind, setSourceKind] = useState<IntegrityReferenceKind>("ai");
   const [language, setLanguage] = useState("cpp");
@@ -79,7 +80,7 @@ export const IntegrityReferencesTab = ({
   };
 
   const handleCreate = async (): Promise<void> => {
-    if (!problemId || !label.trim() || !code.trim()) {
+    if (!effectiveProblemId || !label.trim() || !code.trim()) {
       notifications.show({
         color: "yellow",
         title: "Заполните поля",
@@ -91,7 +92,7 @@ export const IntegrityReferencesTab = ({
     const {error} = await http.POST("/contests/{contest_id}/integrity/references", {
       params: {path: {contest_id: contestId}},
       body: {
-        problem_id: problemId,
+        problem_id: effectiveProblemId,
         label: label.trim(),
         source_kind: sourceKind,
         language,
@@ -141,15 +142,15 @@ export const IntegrityReferencesTab = ({
         <Stack gap="sm">
           <Text fw={600}>Добавить виртуального участника (ИИ-решение или эталон)</Text>
           <Text size="sm" c="dimmed">
-            Добавьте решения популярных нейросетей (DeepSeek, GPT, Gemini и др.) или авторские
-            шаблоны. При запуске проверки движок автоматически сгруппирует списавших участников
-            в кластеры вокруг этих решений.
+            Добавьте решения популярных нейросетей (DeepSeek, GPT, Gemini и др.), авторские решения
+            или стартовые шаблоны. Решения ИИ и авторов участвуют в кластеризации, а шаблоны
+            автоматически исключаются как общий boilerplate.
           </Text>
           <Group grow align="flex-end">
             <Select
               label="Задача"
               data={problems.map((p) => ({value: p.id, label: `${p.code}. ${p.title}`}))}
-              value={problemId}
+              value={effectiveProblemId}
               onChange={(val) => {
                 if (val) {
                   setProblemId(val);
