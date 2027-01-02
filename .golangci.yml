@@ -21,8 +21,8 @@ linters:
       rules:
         application:
           files:
-            - "**/backend/internal/{identity,organizations,contests,problems,submissions,judging,notifications,blogs,access,events}/*.go"
-            - "**/backend/internal/{identity,organizations,contests,problems,submissions,judging,notifications,blogs,access,events}/**/*.go"
+            - "**/backend/internal/{identity,organizations,contests,integrity,problems,submissions,judging,notifications,blogs,access,events}/*.go"
+            - "**/backend/internal/{identity,organizations,contests,integrity,problems,submissions,judging,notifications,blogs,access,events}/**/*.go"
             - "!$test"
           deny:
             - pkg: github.com/brawler2011/gate/backend/contracts$

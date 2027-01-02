@@ -10,6 +10,7 @@ COPY Taskfile.yml ogen.yaml sqlc.yaml go.mod go.sum ./
 COPY contracts/ ./contracts/
 COPY backend/migrations/ ./backend/migrations/
 COPY backend/internal/postgres/*.sql ./backend/internal/postgres/
+COPY backend/internal/postgres/queries/ ./backend/internal/postgres/queries/
 RUN mise exec task -- task gen
 
 FROM codegen AS frontend

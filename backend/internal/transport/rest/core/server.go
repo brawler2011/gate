@@ -24,6 +24,7 @@ type Services struct {
 	Contests       ContestsUC
 	ContestDetails ContestDetails
 	Booklets       BookletsReader
+	Integrity      IntegrityUC
 	Drafts         DraftsUC
 	Announcements  AnnouncementsUC
 	Clarifications ClarificationsUC

@@ -75,6 +75,7 @@ func TestInvalidConfigNamesField(t *testing.T) {
 	cases := []struct {
 		name, from, to, field string
 	}{
+		{"relative integrity url", "integrity_url: http://integrity:8091", "integrity_url: integrity:8091", "integrity_url"},
 		{"missing encoder", "encoder_url: http://encoder:8090", "", "encoder_url"},
 		{"missing address", "address: :8080", "address: ''", "http.address"},
 		{"relative go-judge url", "http_url: http://go-judge:5050", "http_url: go-judge:5050", "go_judge.http_url"},
@@ -113,6 +114,11 @@ func TestStrictMode(t *testing.T) {
 	assert.Equal(t, "-cpuset=2,3", cpuset([]int{2, 3}))
 }
 
+func TestOptionalIntegrityService(t *testing.T) {
+	setSecrets(t)
+	require.NoError(t, loadModified(t, strings.NewReplacer("integrity_url: http://integrity:8091", "").Replace))
+}
+
 func TestMissingSecretNamesVariable(t *testing.T) {
 	setSecrets(t)
 	t.Setenv("RESEND_API_KEY", "")
@@ -122,7 +128,6 @@ func TestMissingSecretNamesVariable(t *testing.T) {
 	assert.Contains(t, err.Error(), "RESEND_API_KEY: is required")
 	assert.Contains(t, err.Error(), "POSTGRES_DSN: is required")
 }
-
 
 func TestModeChecksOnlyItsSettings(t *testing.T) {
 	setSecrets(t)

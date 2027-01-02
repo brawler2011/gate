@@ -2,7 +2,9 @@ version: "2"
 sql:
   - engine: "postgresql"
 
-    queries: "backend/internal/postgres/*.sql"
+    queries:
+      - "backend/internal/postgres/*.sql"
+      - "backend/internal/postgres/queries/*.sql"
     schema: "backend/migrations/"
     gen:
       go:

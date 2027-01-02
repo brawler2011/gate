@@ -949,6 +949,159 @@ paths:
           $ref: "#/components/responses/Problem"
         "200":
           description: OK
+  /contests/{contest_id}/integrity/settings:
+    get:
+      tags: [contests]
+      operationId: GetIntegritySettings
+      summary: Read contest integrity settings
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegritySettings"
+    put:
+      tags: [contests]
+      operationId: UpdateIntegritySettings
+      summary: Replace contest integrity settings
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+      requestBody:
+        required: true
+        description: Replace contest integrity settings.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntegritySettings"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegritySettings"
+  /contests/{contest_id}/integrity/references:
+    get:
+      tags: [contests]
+      operationId: ListIntegrityReferences
+      summary: List contest reference solutions
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityReferences"
+    post:
+      tags: [contests]
+      operationId: CreateIntegrityReference
+      summary: Add a reference solution for a contest problem
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+      requestBody:
+        required: true
+        description: Add a reference solution for a contest problem.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIntegrityReferenceRequest"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "201":
+          description: Reference created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityReference"
+  /contests/{contest_id}/integrity/references/{reference_id}:
+    delete:
+      tags: [contests]
+      operationId: DeleteIntegrityReference
+      summary: Remove a contest reference solution
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+        - name: reference_id
+          in: path
+          description: ID of the reference in this contest.
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "204":
+          description: Reference deleted
+  /contests/{contest_id}/integrity/runs:
+    get:
+      tags: [contests]
+      operationId: ListIntegrityRuns
+      summary: List integrity runs, newest first
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityRuns"
+    post:
+      tags: [contests]
+      operationId: StartIntegrityRun
+      summary: Queue analysis with the current contest integrity settings
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "202":
+          description: Analysis queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityRun"
+  /contests/{contest_id}/integrity/runs/{run_id}:
+    get:
+      tags: [contests]
+      operationId: GetIntegrityRun
+      summary: Read an integrity run and the evidence for flagged participants
+      description: Requires contest management permission.
+      parameters:
+        - $ref: "#/components/parameters/ContestIDPath"
+        - name: run_id
+          in: path
+          description: ID of the run in this contest.
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        default:
+          $ref: "#/components/responses/Problem"
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityRunDetail"
   /contests/{contest_id}/booklets:
     get:
       tags: [contests]
@@ -6139,6 +6292,209 @@ components:
       properties:
         problem:
           $ref: "#/components/schemas/ContestProblemModel"
+    IntegrityContestFormat:
+      type: string
+      enum: [onsite, online]
+    IntegrityReferenceKind:
+      type: string
+      enum: [ai, author, template]
+    IntegrityRunStatus:
+      type: string
+      enum: [queued, running, completed, failed]
+    IntegrityLevel:
+      type: string
+      enum: [HIGH, REVIEW]
+    IntegritySettings:
+      type: object
+      required: [contest_format, priority_min_score, priority_min_solved]
+      properties:
+        contest_format: {$ref: "#/components/schemas/IntegrityContestFormat"}
+        priority_min_score: {type: number, format: double, minimum: 0}
+        priority_min_solved: {type: integer, format: int32, minimum: 0}
+    CreateIntegrityReferenceRequest:
+      type: object
+      required: [problem_id, label, source_kind, language, code]
+      properties:
+        problem_id: {type: string, format: uuid}
+        label: {type: string, minLength: 1}
+        source_kind: {$ref: "#/components/schemas/IntegrityReferenceKind"}
+        language: {type: string, minLength: 1}
+        code: {type: string, minLength: 1}
+    IntegrityReference:
+      type: object
+      required: [id, problem_id, label, source_kind, language, code, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        problem_id: {type: string, format: uuid}
+        label: {type: string, minLength: 1}
+        source_kind: {$ref: "#/components/schemas/IntegrityReferenceKind"}
+        language: {type: string, minLength: 1}
+        code: {type: string, minLength: 1}
+        created_by: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+    IntegrityReferences:
+      type: object
+      required: [references]
+      properties:
+        references: {type: array, items: {$ref: "#/components/schemas/IntegrityReference"}}
+    IntegritySummary:
+      type: object
+      properties:
+        total_submissions: {type: integer, format: int32}
+        reference_submissions: {type: integer, format: int32}
+        total_participants: {type: integer, format: int32}
+        suspects_total: {type: integer, format: int32}
+        suspects_high: {type: integer, format: int32}
+        suspects_review: {type: integer, format: int32}
+        priority_high: {type: integer, format: int32}
+        priority_review: {type: integer, format: int32}
+        pairs_total: {type: integer, format: int32}
+        pairs_high: {type: integer, format: int32}
+        reference_matches: {type: integer, format: int32}
+        clusters_total: {type: integer, format: int32}
+        signals_total: {type: integer, format: int32}
+    IntegrityRun:
+      type: object
+      required: [id, contest_id, status, contest_format, priority_min_score, priority_min_solved, summary, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        contest_id: {type: string, format: uuid}
+        status: {$ref: "#/components/schemas/IntegrityRunStatus"}
+        contest_format: {$ref: "#/components/schemas/IntegrityContestFormat"}
+        priority_min_score: {type: number, format: double, minimum: 0}
+        priority_min_solved: {type: integer, format: int32, minimum: 0}
+        summary: {$ref: "#/components/schemas/IntegritySummary"}
+        error_message: {type: string}
+        created_by: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+    IntegrityRuns:
+      type: object
+      required: [runs]
+      properties:
+        runs: {type: array, items: {$ref: "#/components/schemas/IntegrityRun"}}
+    IntegritySubmission:
+      type: object
+      required: [id, user_id, problem_id, language, verdict, score, submitted_at, code, blocked]
+      properties:
+        id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        problem_id: {type: string, format: uuid}
+        language: {type: string}
+        verdict: {type: string}
+        score: {type: number, format: double}
+        submitted_at: {type: string, format: date-time}
+        code: {type: string}
+        blocked: {type: boolean}
+    IntegrityRunDetail:
+      type: object
+      required: [run, submissions, references]
+      properties:
+        run: {$ref: "#/components/schemas/IntegrityRun"}
+        report: {$ref: "#/components/schemas/IntegrityReport"}
+        submissions: {type: object, additionalProperties: {$ref: "#/components/schemas/IntegritySubmission"}}
+        references: {type: object, additionalProperties: {$ref: "#/components/schemas/IntegrityReference"}}
+    IntegrityReport:
+      type: object
+      required: [contest_id, contest_format, summary, problem_stats, suspects, pairs, clusters, signals]
+      properties:
+        contest_id: {type: string, format: uuid}
+        contest_format: {$ref: "#/components/schemas/IntegrityContestFormat"}
+        summary: {$ref: "#/components/schemas/IntegritySummary"}
+        problem_stats: {type: array, items: {$ref: "#/components/schemas/IntegrityProblemStat"}}
+        suspects: {type: array, items: {$ref: "#/components/schemas/IntegritySuspect"}}
+        pairs: {type: array, items: {$ref: "#/components/schemas/IntegrityPair"}}
+        clusters: {type: array, items: {$ref: "#/components/schemas/IntegrityCluster"}}
+        signals: {type: array, items: {$ref: "#/components/schemas/IntegritySignal"}}
+    IntegrityProblemStat:
+      type: object
+      required: [problem_id, code, solved_users, attempted_users, solve_rate, empirical_difficulty, median_attempts_to_ac, median_solve_offset_sec]
+      properties:
+        problem_id: {type: string, format: uuid}
+        code: {type: string}
+        solved_users: {type: integer, format: int32}
+        attempted_users: {type: integer, format: int32}
+        solve_rate: {type: number, format: double}
+        empirical_difficulty: {type: number, format: double}
+        median_attempts_to_ac: {type: number, format: double}
+        median_solve_offset_sec: {type: number, format: double}
+    IntegritySuspect:
+      type: object
+      required: [user_id, login, display_name, level, priority, total_score, solved_count, risk_score, plagiarism_score, ai_score, retyping_score, anomaly_score, categories, problem_ids, reasons, best_submission_id, evidence_by_sub]
+      properties:
+        user_id: {type: string, format: uuid}
+        login: {type: string}
+        display_name: {type: string}
+        level: {$ref: "#/components/schemas/IntegrityLevel"}
+        priority: {type: boolean}
+        total_score: {type: number, format: double}
+        solved_count: {type: integer, format: int32}
+        risk_score: {type: number, format: double}
+        plagiarism_score: {type: number, format: double}
+        ai_score: {type: number, format: double}
+        retyping_score: {type: number, format: double}
+        anomaly_score: {type: number, format: double}
+        categories: {type: array, items: {type: string}}
+        problem_ids: {type: array, items: {type: string, format: uuid}}
+        reasons: {type: array, items: {type: string}}
+        best_submission_id: {type: string, nullable: true}
+        evidence_by_sub: {type: object, additionalProperties: {type: array, items: {type: integer, format: int32}}}
+    IntegrityLineRange:
+      type: object
+      required: [start, end]
+      properties:
+        start: {type: integer, format: int32}
+        end: {type: integer, format: int32}
+    IntegrityPair:
+      type: object
+      required: [problem_id, sub1_id, sub2_id, user1_id, user2_id, similarity, raw_jaccard, containment, id_jaccard, longest_fragment, level, cluster_id, is_reference_match, reference_id, reference_label, reference_kind, shared_ids, reasons, left_ranges, right_ranges]
+      properties:
+        problem_id: {type: string, format: uuid}
+        sub1_id: {type: string}
+        sub2_id: {type: string}
+        user1_id: {type: string, format: uuid}
+        user2_id: {type: string}
+        similarity: {type: number, format: double}
+        raw_jaccard: {type: number, format: double}
+        containment: {type: number, format: double}
+        id_jaccard: {type: number, format: double}
+        longest_fragment: {type: integer, format: int32}
+        level: {$ref: "#/components/schemas/IntegrityLevel"}
+        cluster_id: {type: string, nullable: true}
+        is_reference_match: {type: boolean}
+        reference_id: {type: string, nullable: true}
+        reference_label: {type: string}
+        reference_kind: {type: string}
+        shared_ids: {type: array, items: {type: string}}
+        reasons: {type: array, items: {type: string}}
+        left_ranges: {type: array, items: {$ref: "#/components/schemas/IntegrityLineRange"}}
+        right_ranges: {type: array, items: {$ref: "#/components/schemas/IntegrityLineRange"}}
+    IntegrityCluster:
+      type: object
+      required: [cluster_id, problem_id, member_user_ids, reference_labels, avg_similarity, max_similarity, pair_count, level]
+      properties:
+        cluster_id: {type: string}
+        problem_id: {type: string, format: uuid}
+        member_user_ids: {type: array, items: {type: string, format: uuid}}
+        reference_labels: {type: array, items: {type: string}}
+        avg_similarity: {type: number, format: double}
+        max_similarity: {type: number, format: double}
+        pair_count: {type: integer, format: int32}
+        level: {$ref: "#/components/schemas/IntegrityLevel"}
+    IntegritySignal:
+      type: object
+      required: [user_id, submission_id, problem_id, category, kind, severity, score, message, lines]
+      properties:
+        user_id: {type: string, format: uuid}
+        submission_id: {type: string, nullable: true}
+        problem_id: {type: string, nullable: true}
+        category: {type: string}
+        kind: {type: string}
+        severity: {type: string}
+        score: {type: number, format: double}
+        message: {type: string}
+        lines: {type: array, items: {type: integer, format: int32}}
     ContestBooklets:
       type: object
       required:

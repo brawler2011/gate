@@ -165,6 +165,10 @@ export const appRoutes = createRoutesFromElements(
           const page = await import("@/pages/contests/monitor/MonitorPage");
           return {Component: page.default};
         }} />
+        <Route path="integrity" lazy={async () => {
+          const page = await import("@/pages/contests/integrity/IntegrityPage");
+          return {Component: page.default};
+        }} />
         <Route path="mysubmissions" lazy={async () => {
           const page = await import("@/pages/contests/mysubmissions/MysubmissionsPage");
           return {Component: page.default, loader: page.loader};

@@ -1,0 +1,12 @@
+[project]
+name = "gate-integrity"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.13,<2",
+    "scikit-learn>=1.5,<2",
+    "joblib>=1.4,<2",
+    "tree-sitter>=0.23,<1",
+    "tree-sitter-language-pack>=0.7,<1",
+]

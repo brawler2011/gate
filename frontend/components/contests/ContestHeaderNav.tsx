@@ -1,4 +1,4 @@
-import {IconDeviceDesktop, IconFileCode, IconMail, IconMessageDots, IconPuzzle, IconSend, IconSettings, IconUser} from "@tabler/icons-react";
+import {IconDeviceDesktop, IconFileCode, IconMail, IconMessageDots, IconPuzzle, IconSend, IconSettings, IconShieldCheck, IconUser} from "@tabler/icons-react";
 import {type ReactNode} from "react";
 import {useLocation} from "react-router-dom";
 
@@ -51,6 +51,9 @@ export const ContestHeaderNav = ({
     }
     if (pathname.startsWith(`${contestBase}/monitor`)) {
       return "monitor";
+    }
+    if (pathname.startsWith(`${contestBase}/integrity`)) {
+      return "integrity";
     }
     if (pathname.startsWith(`${contestBase}/settings`)) {
       return "settings";
@@ -128,6 +131,13 @@ export const ContestHeaderNav = ({
   }
 
   if (contest.permissions.manage) {
+    items.push({
+      key: "integrity",
+      label: "Проверка",
+      href: `${contestBase}/integrity`,
+      icon: IconShieldCheck,
+      active: activeTab === "integrity",
+    });
     items.push({
       key: "settings",
       label: "Настройки",

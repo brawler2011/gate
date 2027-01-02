@@ -20,6 +20,7 @@ import (
 	blogs "github.com/brawler2011/gate/backend/internal/blogs"
 	contests "github.com/brawler2011/gate/backend/internal/contests"
 	identity "github.com/brawler2011/gate/backend/internal/identity"
+	"github.com/brawler2011/gate/backend/internal/integrity"
 	"github.com/brawler2011/gate/backend/internal/invitations"
 	judging "github.com/brawler2011/gate/backend/internal/judging"
 	notifications "github.com/brawler2011/gate/backend/internal/notifications"
@@ -230,6 +231,14 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 	buildWorker := &builder.Worker{Pipeline: pipeline, Parallelism: problemPolicy.Parallelism, Lease: problemPolicy.Lease, Poll: problemPolicy.Poll, Gate: gate}
 	problemGC := &builder.GC{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket, TempDir: problemPolicy.WorkDir, ObjectRetention: problemPolicy.ObjectRetention, BuildRetention: problemPolicy.BuildRetention, PackageRetention: problemPolicy.PackageRetention, Interval: problemPolicy.GCInterval, Logger: logging.WithComponent(d.logger, "problem_gc")}
 
+	integrityWorker := &integrity.Worker{
+		Queue: pgstore.NewIntegrityRepo(d.pool), Poll: problemPolicy.Poll,
+		Client: &integrity.Client{URL: d.cfg.IntegrityURL, HTTP: &http.Client{
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}, ValidateReport: handlers.ValidateIntegrityReport},
+		Logger: logging.WithComponent(d.logger, "integrity_worker"),
+	}
+
 	bookletWake := make(chan struct{}, 1)
 	bookletWorker := &contests.BookletWorker{Queue: pgstore.NewBookletsRepo(d.pool), Statements: &problems.PackageContent{Repo: d.problemDrafts, Store: d.store, Bucket: defaultS3ObjectBucket},
 		Typeset: d.typeset, Store: d.store, Bucket: defaultS3ObjectBucket, Lease: problemPolicy.Limits.Typeset.Wall + time.Minute, MaxAttempts: problemPolicy.Attempts,
@@ -269,6 +278,7 @@ func workerServices(d sharedDeps, sandboxClient *sandbox.Client, judgeImage sand
 		{name: "problem build worker", start: buildWorker.Run},
 		{name: "problem object GC", start: problemGC.Run},
 		{name: "booklet worker", start: bookletWorker.Run},
+		{name: "integrity worker", start: integrityWorker.Run},
 		{name: "booklet listener", start: func(ctx context.Context) error {
 			return pgstore.Listen(ctx, d.pool, pgstore.BookletsChannel, wakeBooklets, func(*pgconn.Notification) { wakeBooklets() })
 		}},
@@ -388,6 +398,10 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 	apiKeysUC := identity.NewAPIKeysUseCase(apiKeysRepo, pgstore.NewAPIKeyTransactions(pool), accessLoader, apiKeysRepo)
 	contestsUC := contests.NewContestsUseCase(contestsRepo, pgstore.NewContestCommandTransactions(pool), accessLoader)
 	contestsUC.SetNotificationsUC(notificationsUC)
+	integrityUC := &integrity.Service{
+		Access: accessLoader, Reads: pgstore.NewIntegrityRepo(pool),
+		Transactions: pgstore.NewIntegrityTransactions(pool), Enabled: cfg.IntegrityURL != "",
+	}
 
 	blogsUC := blogs.NewBlogsUseCase(pgstore.NewBlogTransactions(pool), store, defaultS3BlogBucket)
 	orgsUC := organizations.NewOrganizationsUseCase(orgsRepo, accessLoader, pgstore.NewOrganizationTransactions(pool), notificationsUC)
@@ -440,6 +454,7 @@ func apiServices(d sharedDeps, languages *sandbox.Config, limiter *ratelimit.Lim
 		Contests:          contestsUC,
 		ContestDetails:    contestDetails,
 		Booklets:          booklets,
+		Integrity:         integrityUC,
 		Drafts:            draftsUC,
 		Announcements:     announcementsUC,
 		Clarifications:    clarificationsUC,

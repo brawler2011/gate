@@ -5,6 +5,12 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
+  integrity:
+    image: ghcr.io/brawler2011/gate-integrity:${IMAGE_TAG:?}
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+
   encoder:
     image: ghcr.io/brawler2011/gate-encoder:${IMAGE_TAG:?}
     restart: unless-stopped
