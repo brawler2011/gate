@@ -206,7 +206,40 @@ def _detect_py_scope_anomalies(code: str) -> list[tuple[str, float, str, list[in
                 ))
                 break
 
-    # 2. Dead unused non-trivial helper function (>=6 lines with control flow, never called)
+    # 2. Undefined loaded variable OR dead-write variable (stored, never loaded) at Levenshtein=1
+    # from another identifier in the same file (catches Python retyping typos like `best_offet` <-> `best_offer`)
+    loaded_names_set = {nm for nm, _ in loaded}
+    user_defined = {nm for nm in defined if nm not in _PY_BUILTINS and len(nm) >= 4}
+    typo_pairs: list[str] = []
+    typo_lines: list[int] = []
+    for nm, ln in loaded:
+        if nm in defined or len(nm) < 4:
+            continue
+        for def_nm in user_defined:
+            if _levenshtein_1(nm, def_nm):
+                typo_pairs.append(f"`{nm}` ↔ `{def_nm}`")
+                typo_lines.append(ln)
+                break
+    # Dead-write typo: variable (len >= 5) assigned and NEVER read, at Levenshtein=1 from a used var/builtin
+    used_pool = {nm for nm in (loaded_names_set | user_defined) if len(nm) >= 5}
+    for def_nm in sorted(user_defined):
+        if len(def_nm) < 5 or def_nm in loaded_names_set:
+            continue
+        for other in used_pool:
+            if other != def_nm and _levenshtein_1(def_nm, other):
+                typo_pairs.append(f"`{def_nm}` ↔ `{other}`")
+                if def_nm in assigned_lines:
+                    typo_lines.append(assigned_lines[def_nm])
+                break
+    if typo_pairs:
+        findings.append((
+            "undefined_identifier_typo",
+            38.0,
+            f"Опечатка в имени переменной (1 символ относительно другой переменной в файле): {', '.join(list(dict.fromkeys(typo_pairs))[:3])}",
+            sorted(set(typo_lines))[:6],
+        ))
+
+    # 3. Dead unused non-trivial helper function (>=6 lines with control flow, never called)
     non_def_stmts = [
         n for n in tree.body
         if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Import, ast.ImportFrom))
@@ -340,38 +373,63 @@ def run_retyping_forensics(
                 )
             )
 
-    # 5. CE-to-AC burst (all languages via tree-sitter ERROR nodes!)
+    # 5. CE-to-AC burst & multi-syntax-error CE dump (all languages via tree-sitter ERROR nodes!)
     for (user_id, prob_id), psubs in by_user_prob.items():
         psubs.sort(key=lambda s: s.submitted_at)
         first_ac = next((s for s in psubs if _is_ac(s.verdict)), None)
-        if first_ac is None:
-            continue
-        for s in psubs:
-            if s.submitted_at >= first_ac.submitted_at:
-                break
-            if not _is_ce(s.verdict):
-                continue
-            dt = first_ac.submitted_at - s.submitted_at
-            if dt <= 0 or dt > 900:
-                continue
-            parsed = parsed_map.get(s.id)
-            if parsed is None or len(parsed.ast_tokens) < 55:
-                continue
-            err_lines = sorted({ln for _, ln in parsed.error_nodes})
-            if len(err_lines) >= 2:
-                signals.append(
-                    SignalResult(
-                        user_id=user_id,
-                        submission_id=s.id,
-                        problem_id=prob_id,
-                        category="retyping",
-                        kind="ce_retyping_burst_to_ac",
-                        severity="REVIEW",
-                        score=36.0,
-                        message=f"В CE-попытке уже готового решения допущено {len(err_lines)} синтаксических ошибок, исправленных до OK за {max(1, int(dt // 60))} мин",
-                        lines=err_lines[:6],
+        burst_reported = False
+        if first_ac is not None:
+            for s in psubs:
+                if s.submitted_at >= first_ac.submitted_at:
+                    break
+                if not _is_ce(s.verdict):
+                    continue
+                dt = first_ac.submitted_at - s.submitted_at
+                if dt <= 0 or dt > 900:
+                    continue
+                parsed = parsed_map.get(s.id)
+                if parsed is None or len(parsed.ast_tokens) < 55:
+                    continue
+                err_lines = sorted({ln for _, ln in parsed.error_nodes})
+                if len(err_lines) >= 2:
+                    signals.append(
+                        SignalResult(
+                            user_id=user_id,
+                            submission_id=s.id,
+                            problem_id=prob_id,
+                            category="retyping",
+                            kind="ce_retyping_burst_to_ac",
+                            severity="REVIEW",
+                            score=36.0,
+                            message=f"В CE-попытке уже готового решения допущено {len(err_lines)} синтаксических ошибок, исправленных до OK за {max(1, int(dt // 60))} мин",
+                            lines=err_lines[:6],
+                        )
                     )
-                )
-                break
+                    burst_reported = True
+                    break
+
+        if not burst_reported:
+            for s in psubs:
+                if not _is_ce(s.verdict):
+                    continue
+                parsed = parsed_map.get(s.id)
+                if parsed is None or len(parsed.ast_tokens) < 100:
+                    continue
+                err_lines = sorted({ln for _, ln in parsed.error_nodes})
+                if len(err_lines) >= 2:
+                    signals.append(
+                        SignalResult(
+                            user_id=user_id,
+                            submission_id=s.id,
+                            problem_id=prob_id,
+                            category="retyping",
+                            kind="multi_syntax_error_ce_dump",
+                            severity="REVIEW",
+                            score=34.0,
+                            message=f"CE-попытка готового решения содержит {len(err_lines)} синтаксических ошибок на разных строках (признак перепечатки без локального запуска)",
+                            lines=err_lines[:6],
+                        )
+                    )
+                    break
 
     return signals
