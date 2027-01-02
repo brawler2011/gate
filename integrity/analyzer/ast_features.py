@@ -27,16 +27,28 @@ LANG_ALIASES: dict[str, str] = {
     "pypy3": "python",
     "pypy3-64": "python",
     "cpp": "cpp",
+    "cpp17": "cpp",
+    "cpp20": "cpp",
+    "cpp23": "cpp",
     "c++": "cpp",
     "cc": "cpp",
     "cxx": "cpp",
     "g++": "cpp",
+    "g++17": "cpp",
+    "g++20": "cpp",
+    "g++23": "cpp",
     "gnu c++": "cpp",
     "clang++": "cpp",
     "c": "c",
+    "c99": "c",
+    "c11": "c",
+    "c17": "c",
+    "c23": "c",
     "gcc": "c",
     "gnu c": "c",
     "java": "java",
+    "java17": "java",
+    "java21": "java",
     "cs": "csharp",
     "c#": "csharp",
     "csharp": "csharp",
@@ -168,12 +180,20 @@ FEATURE_NAMES: tuple[str, ...] = (
 
 def normalize_language(language: str, code: str = "") -> str:
     raw = (language or "").strip().lower()
-    if raw in LANG_ALIASES:
-        return LANG_ALIASES[raw]
-    for key, val in LANG_ALIASES.items():
-        if key in raw and len(key) >= 2:
-            return val
-    # Fallback heuristics from code syntax
+    if raw:
+        if raw in LANG_ALIASES:
+            return LANG_ALIASES[raw]
+        # Tokenized/prefix check (e.g. "gnu c++20", "pypy3", "gcc c11") without matching "c" inside "scala"/"ocaml"
+        tokens = [t for t in re.split(r"[^a-z0-9+#]+", raw) if t]
+        for tok in tokens:
+            if tok in LANG_ALIASES:
+                return LANG_ALIASES[tok]
+        for key, val in LANG_ALIASES.items():
+            if len(key) >= 3 and key in raw:
+                return val
+        # Explicit unknown language (e.g., scala, haskell, ocaml, php, perl, d): do NOT pretend it is C++!
+        return "unsupported"
+    # Fallback heuristics ONLY when language was omitted
     if "#include" in code or "int main" in code or "std::" in code:
         return "cpp"
     if re.search(r"^\s*(?:def |import |from \w+ import )", code, re.M):
@@ -182,7 +202,7 @@ def normalize_language(language: str, code: str = "") -> str:
         return "java"
     if "using System;" in code or "Console.Write" in code:
         return "csharp"
-    return "cpp"
+    return "unsupported"
 
 
 @lru_cache(maxsize=32)
@@ -343,6 +363,8 @@ def format_normalized_code(code: str, language: str = "cpp") -> str:
 def parse_code(code: str, language: str) -> ParsedCode:
     code = sanitize_code(code)
     ts_lang = normalize_language(language, code)
+    if ts_lang == "unsupported":
+        return ParsedCode(language="unsupported", code=code, features=[0.0] * len(FEATURE_NAMES))
     parser = _cached_parser(ts_lang)
     code_bytes = code.encode("utf-8", errors="replace")
     root: Node | None = None

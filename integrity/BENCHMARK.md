@@ -10,7 +10,7 @@ Standalone probabilistic ML AI-code classification was intentionally removed aft
 ## 2. Full Western IR-Plag Plagiarism Benchmark (All Pairs, No Truncation)
 | Cases | Evaluated Pairs | Precision | Recall | F1 | FPR |
 |---:|---:|---:|---:|---:|---:|
-| 7 | 460 | **0.910** | 0.341 | 0.496 | 0.114 |
+| 7 | 460 | **0.912** | 0.321 | 0.475 | 0.105 |
 
 ## 3. Integration Contest Simulations (Honest Users = Verified ICPC Accepted Solutions, 1 per Archive Problem)
 | Contest | Format | Duration | Cheaters Caught (TP) | HIGH | Honest FP (HIGH FP) | FPR | Clusters | Ref AI Matches |

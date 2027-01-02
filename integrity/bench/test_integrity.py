@@ -242,6 +242,144 @@ class IntegrityEngineTests(unittest.TestCase):
         self.assertEqual(len(report.pairs), 0)
         self.assertEqual(len(report.suspects), 0)
 
+    def test_template_reference_excludes_boilerplate_and_author_is_not_ai(self) -> None:
+        # 1. Template reference must EXCLUDE boilerplate and NEVER flag the contestant as AI!
+        payload_tpl = ContestPayload(
+            contest_id="c_tpl",
+            contest_format="onsite",
+            duration_sec=18000,
+            start_time=1000,
+            problems=[ProblemInput(id="p1", code="A", title="Range Sum")],
+            participants=[ParticipantInput(user_id="u1", login="alice", total_score=100, solved_count=1)],
+            submissions=[
+                SubmissionInput(
+                    id="tpl1", user_id="ref:tpl1", problem_id="p1", language="python3",
+                    verdict="OK", submitted_at=1000, code=SAMPLE_PY_SOLUTION,
+                    is_reference=True, reference_id="tpl1", reference_label="Starter template", reference_kind="template",
+                ),
+                SubmissionInput(
+                    id="s1", user_id="u1", problem_id="p1", language="python3",
+                    verdict="OK", score=100, submitted_at=2000, code=SAMPLE_PY_SOLUTION,
+                ),
+            ],
+        )
+        rep_tpl = analyze_contest(payload_tpl)
+        self.assertEqual(len(rep_tpl.pairs), 0)
+        self.assertEqual(len(rep_tpl.suspects), 0)
+
+        # 2. Author reference must NOT inflate ai_score or label as AI
+        payload_auth = ContestPayload(
+            contest_id="c_auth",
+            contest_format="onsite",
+            duration_sec=18000,
+            start_time=1000,
+            problems=[ProblemInput(id="p1", code="A", title="Range Sum")],
+            participants=[ParticipantInput(user_id="u1", login="alice", total_score=100, solved_count=1)],
+            submissions=[
+                SubmissionInput(
+                    id="auth1", user_id="ref:auth1", problem_id="p1", language="python3",
+                    verdict="OK", submitted_at=1000, code=SAMPLE_PY_SOLUTION,
+                    is_reference=True, reference_id="auth1", reference_label="Editorial", reference_kind="author",
+                ),
+                SubmissionInput(
+                    id="s1", user_id="u1", problem_id="p1", language="python3",
+                    verdict="OK", score=100, submitted_at=2000, code=SAMPLE_PY_SOLUTION,
+                ),
+            ],
+        )
+        rep_auth = analyze_contest(payload_auth)
+        self.assertEqual(len(rep_auth.suspects), 1)
+        self.assertEqual(rep_auth.suspects[0].ai_score, 0.0)
+        self.assertGreater(rep_auth.suspects[0].plagiarism_score, 80.0)
+        self.assertIn("Авторский эталон", rep_auth.suspects[0].categories)
+
+    def test_cyrillic_underscore_and_repeated_typos_never_cause_false_high(self) -> None:
+        clean_py_cyr = (
+            "def solve():\n"
+            "    число_строк = int(input())\n"
+            "    left1, left2 = map(int, input().split())\n"
+            "    print(число_строк + left1)\n"
+            "solve()\n"
+        )
+        payload = ContestPayload(
+            contest_id="c_fp",
+            contest_format="onsite",
+            duration_sec=18000,
+            start_time=1000,
+            problems=[ProblemInput(id="p1", code="A", title="Simple")],
+            participants=[ParticipantInput(user_id="u1", login="honest_ru", total_score=100, solved_count=1)],
+            submissions=[
+                SubmissionInput(id="s1", user_id="u1", problem_id="p1", language="python3", verdict="WA", submitted_at=1200, code=clean_py_cyr),
+                SubmissionInput(id="s2", user_id="u1", problem_id="p1", language="python3", verdict="OK", score=100, submitted_at=1400, code=clean_py_cyr + "\n"),
+            ],
+        )
+        rep = analyze_contest(payload)
+        self.assertEqual(len(rep.suspects), 0)
+
+        # Even with a real Cyrillic homoglyph across 3 attempts, standalone retyping NEVER reaches HIGH
+        homoglyph_py = SAMPLE_PY_SOLUTION.replace("idx += 2", "с = 0\n        idx += 2")
+        payload_homo = ContestPayload(
+            contest_id="c_homo",
+            contest_format="onsite",
+            duration_sec=18000,
+            start_time=1000,
+            problems=[ProblemInput(id="p1", code="A", title="Simple")],
+            participants=[ParticipantInput(user_id="u1", login="retyper", total_score=100, solved_count=1)],
+            submissions=[
+                SubmissionInput(id=f"s{i}", user_id="u1", problem_id="p1", language="python3", verdict="WA" if i < 2 else "OK", submitted_at=1200 + i * 60, code=homoglyph_py)
+                for i in range(3)
+            ],
+        )
+        rep_homo = analyze_contest(payload_homo)
+        self.assertEqual(len(rep_homo.suspects), 1)
+        self.assertEqual(rep_homo.suspects[0].level, "REVIEW")
+        self.assertLessEqual(rep_homo.suspects[0].risk_score, 65.0)
+
+    def test_unsupported_language_skipped_and_c11_maps_to_c(self) -> None:
+        from analyzer.ast_features import normalize_language
+        self.assertEqual(normalize_language("c11", ""), "c")
+        self.assertEqual(normalize_language("cpp20", ""), "cpp")
+        for lang in ("scala", "haskell", "ocaml", "php", "perl", "d"):
+            self.assertEqual(normalize_language(lang, "fun main() = println(1)"), "unsupported")
+            p = parse_code("fun main() = println(1)", lang)
+            self.assertEqual(p.language, "unsupported")
+            self.assertEqual(len(p.ast_tokens), 0)
+
+    def test_mass_copying_100_users_bounded_pairs_and_single_cluster(self) -> None:
+        n_users = 100
+        participants = [
+            ParticipantInput(user_id=f"u{i}", login=f"user_{i}", total_score=100, solved_count=1)
+            for i in range(n_users)
+        ]
+        submissions = [
+            SubmissionInput(
+                id=f"s{i}",
+                user_id=f"u{i}",
+                problem_id="p1",
+                language="python3",
+                verdict="OK",
+                score=100,
+                submitted_at=1000 + i * 10,
+                code=SAMPLE_PY_SOLUTION,
+            )
+            for i in range(n_users)
+        ]
+        payload = ContestPayload(
+            contest_id="c_mass",
+            contest_format="online",
+            duration_sec=18000,
+            start_time=500,
+            problems=[ProblemInput(id="p1", code="A", title="Mass Copy")],
+            participants=participants,
+            submissions=submissions,
+        )
+        rep = analyze_contest(payload)
+        # Bounded well below n*(n-1)/2 = 4950 pairs, yet all 100 users remain in 1 HIGH cluster!
+        self.assertLess(len(rep.pairs), 1500)
+        self.assertEqual(len(rep.clusters), 1)
+        self.assertEqual(len(rep.clusters[0].member_user_ids), n_users)
+        self.assertEqual(rep.clusters[0].level, "HIGH")
+
 
 if __name__ == "__main__":
     unittest.main()

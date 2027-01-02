@@ -107,16 +107,23 @@ def run_plagiarism_engine(
     window: int = 6,
 ) -> tuple[list[PairResult], list[ClusterResult]]:
     """Run pairwise AST Winnowing + clustering across all problems and languages."""
-    # Precompute boilerplate fingerprints per problem
-    boilerplate_fps: dict[str, set[int]] = {}
+    # Precompute boilerplate fingerprints per (problem_id, lang) AND per problem_id:
+    # - ProblemInput.boilerplate (if provided)
+    # - Any uploaded reference with reference_kind == "template" (starter code to EXCLUDE, never flag!)
+    boilerplate_fps_by_prob: dict[str, set[int]] = collections.defaultdict(set)
+    boilerplate_fps_by_pl: dict[tuple[str, str], set[int]] = collections.defaultdict(set)
     for p in problems:
         if p.boilerplate.strip():
-            # Parse boilerplate with both C++ and Python fallback if language unknown
             from .ast_features import parse_code
             bp = parse_code(p.boilerplate, "")
-            boilerplate_fps[p.id] = {fp.digest for fp in winnow_ast(bp, k=k, window=window)}
-        else:
-            boilerplate_fps[p.id] = set()
+            boilerplate_fps_by_prob[p.id].update(fp.digest for fp in winnow_ast(bp, k=k, window=window))
+    for sub in submissions:
+        if sub.is_reference and (sub.reference_kind or "").strip().lower() == "template":
+            parsed = parsed_map.get(sub.id)
+            if parsed is not None and parsed.language != "unsupported":
+                boilerplate_fps_by_pl[(sub.problem_id, parsed.language)].update(
+                    fp.digest for fp in winnow_ast(parsed, k=k, window=window)
+                )
 
     # Group non-trivial submissions (including CE!) by (problem_id, language)
     # Deduplicate identical AST fingerprint sets per (problem_id, user_id)
@@ -127,13 +134,18 @@ def run_plagiarism_engine(
     seen_user_sig: set[tuple[str, str, frozenset[int]]] = set()
 
     for sub in submissions:
+        # Template references are boilerplate exclusions, NOT cheating targets!
+        if sub.is_reference and (sub.reference_kind or "").strip().lower() == "template":
+            continue
         parsed = parsed_map.get(sub.id)
-        if parsed is None:
+        if parsed is None or parsed.language == "unsupported":
             continue
         n_toks = len(parsed.ast_tokens)
         if n_toks < 32:
             continue
-        bp_set = boilerplate_fps.get(sub.problem_id, set())
+        bp_set = boilerplate_fps_by_prob.get(sub.problem_id, set()) | boilerplate_fps_by_pl.get(
+            (sub.problem_id, parsed.language), set()
+        )
         fps = [fp for fp in winnow_ast(parsed, k=k, window=window) if fp.digest not in bp_set]
         if len(fps) < 6:
             continue
@@ -184,99 +196,143 @@ def run_plagiarism_engine(
         idf = {d: math.log((n_users + 1.5) / (cnt + 0.5)) for d, cnt in df.items()}
         default_idf = math.log((n_users + 1.5) / 0.5)
 
-        best_per_pair: dict[tuple[str, str], dict] = {}
-        n_items = len(items)
-        for i in range(n_items):
-            s1, fp1, id1, nt1 = items[i]
-            keys1 = set(fp1.keys())
-            w1 = sum(idf.get(d, default_idf) for d in keys1)
-            if w1 <= 0:
+        # Build inverted index of fingerprints -> item indices to avoid O(N^2) blowup on large contests.
+        # Keep all fingerprints (even if >65% of users share a leaked solution!) and bound fan-out below.
+        inv_index: dict[int, list[int]] = collections.defaultdict(list)
+        item_keys: list[set[int]] = []
+        item_weights: list[float] = []
+        for idx, (_, fp_map, _, _) in enumerate(items):
+            ks = set(fp_map.keys())
+            item_keys.append(ks)
+            item_weights.append(sum(idf.get(d, default_idf) for d in ks))
+            for d in ks:
+                inv_index[d].append(idx)
+
+        # Count shared non-trivial fingerprints per candidate pair (i < j)
+        pair_shared_cnt: collections.Counter[tuple[int, int]] = collections.Counter()
+        for posting in inv_index.values():
+            if len(posting) < 2:
                 continue
-            for j in range(i + 1, n_items):
-                s2, fp2, id2, nt2 = items[j]
-                if s1.user_id == s2.user_id:
+            # Bound posting list fan-out in extreme mass-copying events (still connects every item to a cluster!)
+            if len(posting) > 80:
+                anchor = posting[0]
+                for idx in posting[1:]:
+                    a, b = (anchor, idx) if anchor < idx else (idx, anchor)
+                    pair_shared_cnt[(a, b)] += 1
+                # Also connect consecutive neighbors so the cluster stays well-connected
+                for k_idx in range(len(posting) - 1):
+                    a, b = posting[k_idx], posting[k_idx + 1]
+                    if a > b:
+                        a, b = b, a
+                    pair_shared_cnt[(a, b)] += 1
+            else:
+                for p_i in range(len(posting)):
+                    ii = posting[p_i]
+                    for p_j in range(p_i + 1, len(posting)):
+                        pair_shared_cnt[(ii, posting[p_j])] += 1
+
+        best_per_pair: dict[tuple[str, str], dict] = {}
+        for (i, j), shared_cnt in pair_shared_cnt.items():
+            if shared_cnt < 4:
+                continue
+            s1, fp1, id1, nt1 = items[i]
+            s2, fp2, id2, nt2 = items[j]
+            if s1.user_id == s2.user_id:
+                continue
+            if s1.is_reference and s2.is_reference:
+                continue
+
+            keys1 = item_keys[i]
+            keys2 = item_keys[j]
+            w1 = item_weights[i]
+            w2 = item_weights[j]
+            if w1 <= 0 or w2 <= 0:
+                continue
+            inter = keys1 & keys2
+            if len(inter) < 4:
+                continue
+
+            w_int = sum(idf.get(d, default_idf) for d in inter)
+            denom = w1 + w2 - w_int
+            if denom <= 0:
+                continue
+            wj = w_int / denom
+            rj = len(inter) / len(keys1 | keys2)
+            ct = w_int / min(w1, w2) if min(w1, w2) > 0 else 0.0
+
+            shared_ids = sorted(id1 & id2)
+            id_union = id1 | id2
+            ij = len(shared_ids) / len(id_union) if id_union else 0.0
+
+            is_ref = s1.is_reference or s2.is_reference
+            min_tok = min(nt1, nt2)
+
+            # Adaptive thresholds: stricter on short/trivial problems, more sensitive for ref matches
+            if is_ref:
+                if wj < 0.38 and not (ct >= 0.62 and wj >= 0.28 and min_tok >= 55):
                     continue
-                if s1.is_reference and s2.is_reference:
+            else:
+                if is_short_prob and min_tok < 90 and not (wj >= 0.78 and ij >= 0.35):
+                    continue
+                if wj < 0.42 and not (ct >= 0.68 and wj >= 0.28 and min_tok >= 90) and not (wj >= 0.34 and ij >= 0.55):
                     continue
 
-                keys2 = set(fp2.keys())
-                inter = keys1 & keys2
-                if len(inter) < 4:
-                    continue
-
-                w_int = sum(idf.get(d, default_idf) for d in inter)
-                w2 = sum(idf.get(d, default_idf) for d in keys2)
-                denom = w1 + w2 - w_int
-                if denom <= 0:
-                    continue
-                wj = w_int / denom
-                rj = len(inter) / len(keys1 | keys2)
-                ct = w_int / min(w1, w2) if min(w1, w2) > 0 else 0.0
-
-                shared_ids = sorted(id1 & id2)
-                id_union = id1 | id2
-                ij = len(shared_ids) / len(id_union) if id_union else 0.0
-
-                is_ref = s1.is_reference or s2.is_reference
-                min_tok = min(nt1, nt2)
-
-                # Adaptive thresholds: stricter on short/trivial problems, more sensitive for ref matches
-                if is_ref:
-                    if wj < 0.38 and not (ct >= 0.62 and wj >= 0.28 and min_tok >= 55):
-                        continue
+            # Order chronologically for peer-to-peer; for ref match, real user first, ref second
+            if is_ref:
+                first, fp_first, second, fp_second = (s2, fp2, s1, fp1) if s1.is_reference else (s1, fp1, s2, fp2)
+                pair_key = (first.user_id, f"ref:{second.reference_id or second.id}")
+            else:
+                if s1.submitted_at <= s2.submitted_at:
+                    first, fp_first, second, fp_second = s1, fp1, s2, fp2
                 else:
-                    if is_short_prob and min_tok < 90 and not (wj >= 0.78 and ij >= 0.35):
-                        continue
-                    if wj < 0.42 and not (ct >= 0.68 and wj >= 0.28 and min_tok >= 90) and not (wj >= 0.34 and ij >= 0.55):
-                        continue
+                    first, fp_first, second, fp_second = s2, fp2, s1, fp1
+                pair_key = (min(s1.user_id, s2.user_id), max(s1.user_id, s2.user_id))
 
-                # Order chronologically for peer-to-peer; for ref match, real user first, ref second
-                if is_ref:
-                    first, fp_first, second, fp_second = (s2, fp2, s1, fp1) if s1.is_reference else (s1, fp1, s2, fp2)
-                    pair_key = (first.user_id, f"ref:{second.reference_id or second.id}")
-                else:
-                    if s1.submitted_at <= s2.submitted_at:
-                        first, fp_first, second, fp_second = s1, fp1, s2, fp2
-                    else:
-                        first, fp_first, second, fp_second = s2, fp2, s1, fp1
-                    pair_key = (min(s1.user_id, s2.user_id), max(s1.user_id, s2.user_id))
+            # Extract matched line ranges & longest contiguous fragment
+            left_pos: list[int] = []
+            left_lns: list[tuple[int, int]] = []
+            right_lns: list[tuple[int, int]] = []
+            for d in inter:
+                for fp in fp_first[d]:
+                    left_pos.append(fp.pos)
+                    left_lns.append((fp.start_line, fp.end_line))
+                for fp in fp_second[d]:
+                    right_lns.append((fp.start_line, fp.end_line))
+            longest = _longest_contiguous_run(left_pos)
 
-                # Extract matched line ranges & longest contiguous fragment
-                left_pos: list[int] = []
-                left_lns: list[tuple[int, int]] = []
-                right_lns: list[tuple[int, int]] = []
-                for d in inter:
-                    for fp in fp_first[d]:
-                        left_pos.append(fp.pos)
-                        left_lns.append((fp.start_line, fp.end_line))
-                    for fp in fp_second[d]:
-                        right_lns.append((fp.start_line, fp.end_line))
-                longest = _longest_contiguous_run(left_pos)
+            cand = {
+                "problem_id": prob_id,
+                "lang": lang,
+                "pair_key": pair_key,
+                "wj": wj,
+                "rj": rj,
+                "ct": ct,
+                "ij": ij,
+                "longest": longest,
+                "min_tok": min_tok,
+                "is_short_prob": is_short_prob,
+                "is_ref": is_ref,
+                "shared_ids": shared_ids,
+                "sub1": first,
+                "sub2": second,
+                "left_ranges": _merge_ranges(left_lns),
+                "right_ranges": _merge_ranges(right_lns),
+            }
+            if pair_key not in best_per_pair or cand["wj"] > best_per_pair[pair_key]["wj"]:
+                best_per_pair[pair_key] = cand
 
-                cand = {
-                    "problem_id": prob_id,
-                    "lang": lang,
-                    "pair_key": pair_key,
-                    "wj": wj,
-                    "rj": rj,
-                    "ct": ct,
-                    "ij": ij,
-                    "longest": longest,
-                    "min_tok": min_tok,
-                    "is_short_prob": is_short_prob,
-                    "is_ref": is_ref,
-                    "shared_ids": shared_ids,
-                    "sub1": first,
-                    "sub2": second,
-                    "left_ranges": _merge_ranges(left_lns),
-                    "right_ranges": _merge_ranges(right_lns),
-                }
-                if pair_key not in best_per_pair or cand["wj"] > best_per_pair[pair_key]["wj"]:
-                    best_per_pair[pair_key] = cand
-
-        for pair_key, cand in best_per_pair.items():
-            raw_pairs.append(cand)
-            if not cand["is_ref"]:
+        # Bound retained peer-to-peer pairs per user per problem (top-12) so mass-copying never blows up report size
+        per_user_peer_cnt: collections.Counter[str] = collections.Counter()
+        for pair_key, cand in sorted(best_per_pair.items(), key=lambda kv: -kv[1]["wj"]):
+            if cand["is_ref"]:
+                raw_pairs.append(cand)
+            else:
+                u_a, u_b = pair_key
+                if per_user_peer_cnt[u_a] >= 12 and per_user_peer_cnt[u_b] >= 12:
+                    continue
+                per_user_peer_cnt[u_a] += 1
+                per_user_peer_cnt[u_b] += 1
+                raw_pairs.append(cand)
                 user_pair_probs[pair_key].add(prob_id)
 
     # Classify HIGH vs REVIEW and build PairResult objects
@@ -391,7 +447,7 @@ def run_plagiarism_engine(
             for p in cpairs:
                 p.cluster_id = cid
             sims = [p.similarity for p in cpairs]
-            lvl = "HIGH" if any(p.level == "HIGH" for p in cpairs) or len(real_users) >= 3 else "REVIEW"
+            lvl = "HIGH" if any(p.level == "HIGH" for p in cpairs) else "REVIEW"
             clusters.append(
                 ClusterResult(
                     cluster_id=cid,

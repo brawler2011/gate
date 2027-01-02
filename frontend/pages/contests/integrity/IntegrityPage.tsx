@@ -41,6 +41,7 @@ import {
 } from "@/components/submissions/SubmissionSanctionsModal";
 import {useContestData} from "@/hooks/useContestData";
 import {api, http} from "@/lib/api";
+import {numberToLetters} from "@/lib/lib";
 
 import {IntegrityCodeView} from "./IntegrityCodeView";
 import {IntegrityReferencesTab} from "./IntegrityReferencesTab";
@@ -58,7 +59,7 @@ const levelColor = (level: IntegrityLevel): string => {
 };
 
 const levelLabel = (level: IntegrityLevel): string => {
-  return level === "HIGH" ? "Явное" : "Проверка";
+  return level === "HIGH" ? "Высокий приоритет" : "Проверка";
 };
 
 const formatDateTime = (iso?: string): string => {
@@ -158,7 +159,7 @@ const IntegrityPage = (): ReactNode => {
   const problems = useMemo(() => {
     return (contestQuery.data?.response.problems ?? []).map((p) => ({
       id: p.problem_id,
-      code: String.fromCharCode(65 + p.position),
+      code: numberToLetters(p.position),
       title: p.title,
     }));
   }, [contestQuery.data?.response.problems]);
@@ -327,8 +328,8 @@ const IntegrityPage = (): ReactNode => {
               <Title order={3}>Проверка на списывание и ИИ</Title>
             </Group>
             <Text size="sm" c="dimmed">
-              AST-кластеризация (включая CE и ИИ-эталоны), ML-детектор ИИ-кода, форензика
-              перепечатки и статистические аномалии.
+              AST-кластеризация (включая CE и ИИ-эталоны), форензика перепечатки и статистические
+              аномалии.
             </Text>
           </Stack>
 
@@ -662,8 +663,8 @@ const IntegrityPage = (): ReactNode => {
 
                       <SimpleGrid cols={4} spacing="xs">
                         {[
-                          {label: "Плагиат", val: activeSuspect.plagiarism_score, color: "red"},
-                          {label: "ИИ-код", val: activeSuspect.ai_score, color: "violet"},
+                          {label: "Сходство / плагиат", val: activeSuspect.plagiarism_score, color: "red"},
+                          {label: "ИИ-эталон", val: activeSuspect.ai_score, color: "violet"},
                           {label: "Перепечатка", val: activeSuspect.retyping_score, color: "orange"},
                           {label: "Аномалии", val: activeSuspect.anomaly_score, color: "blue"},
                         ].map((d) => (
@@ -692,7 +693,10 @@ const IntegrityPage = (): ReactNode => {
                             const prob = problemById.get(pair.problem_id);
                             let otherLabel = pair.user1_id;
                             if (pair.is_reference_match) {
-                              otherLabel = `ИИ: ${pair.reference_label}`;
+                              otherLabel =
+                                pair.reference_kind === "author"
+                                  ? `Эталон: ${pair.reference_label}`
+                                  : `ИИ: ${pair.reference_label}`;
                             } else if (pair.user1_id === activeSuspect.user_id) {
                               otherLabel = pair.user2_id;
                             }

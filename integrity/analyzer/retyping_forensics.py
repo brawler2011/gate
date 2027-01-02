@@ -80,7 +80,8 @@ def _detect_cyrillic_homoglyphs(parsed: ParsedCode) -> tuple[list[int], list[str
         has_cyr = any("А" <= ch <= "я" or ch in "ЁёіІ" for ch in ident)
         if not has_cyr:
             continue
-        has_lat = any("A" <= ch <= "z" for ch in ident)
+        # Must check ASCII letters explicitly (NOT "A" <= ch <= "z", which includes '_'!)
+        has_lat = any(("A" <= ch <= "Z") or ("a" <= ch <= "z") for ch in ident)
         if has_lat or (len(ident) <= 2 and all(ch in _CYR_HOMOGLYPHS for ch in ident)):
             lines.append(ln)
             tokens.append(ident)
@@ -220,17 +221,21 @@ def _detect_py_scope_anomalies(code: str) -> list[tuple[str, float, str, list[in
                 typo_pairs.append(f"`{nm}` ↔ `{def_nm}`")
                 typo_lines.append(ln)
                 break
-    # Dead-write typo: variable (len >= 5) assigned and NEVER read, at Levenshtein=1 from a used var/builtin
+    # Dead-write typo: variable (len >= 5) assigned and NEVER read, at Levenshtein=1 from a used var.
+    # Ignore numbered pairs like `left1`/`left2` or `x_1`/`x_2` where only a trailing digit differs.
     used_pool = {nm for nm in (loaded_names_set | user_defined) if len(nm) >= 5}
     for def_nm in sorted(user_defined):
         if len(def_nm) < 5 or def_nm in loaded_names_set:
             continue
         for other in used_pool:
-            if other != def_nm and _levenshtein_1(def_nm, other):
-                typo_pairs.append(f"`{def_nm}` ↔ `{other}`")
-                if def_nm in assigned_lines:
-                    typo_lines.append(assigned_lines[def_nm])
-                break
+            if other == def_nm or not _levenshtein_1(def_nm, other):
+                continue
+            if len(def_nm) == len(other) and def_nm[:-1] == other[:-1] and def_nm[-1].isdigit() and other[-1].isdigit():
+                continue
+            typo_pairs.append(f"`{def_nm}` ↔ `{other}`")
+            if def_nm in assigned_lines:
+                typo_lines.append(assigned_lines[def_nm])
+            break
     if typo_pairs:
         findings.append((
             "undefined_identifier_typo",
@@ -313,8 +318,8 @@ def run_retyping_forensics(
                     problem_id=sub.problem_id,
                     category="retyping",
                     kind="cyrillic_homoglyph",
-                    severity="HIGH",
-                    score=48.0,
+                    severity="REVIEW",
+                    score=45.0,
                     message=f"Кириллический символ-двойник внутри идентификатора кода: {', '.join(f'`{t}`' for t in cyr_toks[:3])} (опечатка раскладки при перепечатывании)",
                     lines=cyr_lns[:8],
                 )
@@ -324,8 +329,7 @@ def run_retyping_forensics(
         if not _is_ac(sub.verdict):
             diag_lns, diag_hits = _detect_compiler_diagnostic_typos(sub, parsed)
             if diag_hits:
-                sev = "HIGH" if len(diag_hits) >= 2 else "REVIEW"
-                sc = min(56.0, 34.0 + 12.0 * (len(diag_hits) - 1))
+                sc = min(50.0, 34.0 + 8.0 * (len(diag_hits) - 1))
                 signals.append(
                     SignalResult(
                         user_id=sub.user_id,
@@ -333,7 +337,7 @@ def run_retyping_forensics(
                         problem_id=sub.problem_id,
                         category="retyping",
                         kind="compiler_diagnostic_typo",
-                        severity=sev,
+                        severity="REVIEW",
                         score=sc,
                         message=f"Опечатка в идентификаторе по диагностике компилятора: {', '.join(diag_hits[:4])}",
                         lines=diag_lns[:8],
@@ -350,7 +354,7 @@ def run_retyping_forensics(
                         problem_id=sub.problem_id,
                         category="retyping",
                         kind=kind,
-                        severity="HIGH" if sc >= 38 else "REVIEW",
+                        severity="REVIEW",
                         score=sc,
                         message=msg,
                         lines=lns[:8],

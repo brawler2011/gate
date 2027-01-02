@@ -72,7 +72,6 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
     user_best_sub: dict[str, tuple[float, str]] = {}
     user_has_high_pair: set[str] = set()
     user_has_high_ref: set[str] = set()
-    user_has_high_retype: set[str] = set()
 
     def _record_best(uid: str, weight: float, sid: str | None) -> None:
         if not sid:
@@ -81,17 +80,23 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
         if prev is None or weight > prev[0]:
             user_best_sub[uid] = (weight, sid)
 
-    # Incorporate pairs (peer-to-peer & virtual AI reference matches)
+    # Incorporate pairs (peer-to-peer & virtual AI/author reference matches)
     for pair in pairs:
         pcode = prob_code_by_id.get(pair.problem_id, pair.problem_id)
         if pair.is_reference_match:
             uid = pair.user1_id
             sc = round(min(98.0, pair.similarity * 100.0 + (12.0 if pair.level == "HIGH" else 0.0)), 1)
-            ref_ai_scores[uid].append(sc)
-            user_cats[uid].add("ИИ (эталон)")
+            ref_kind = (pair.reference_kind or "ai").strip().lower()
+            lbl = pair.reference_label or ("Авторский эталон" if ref_kind == "author" else "ИИ-эталон")
+            if ref_kind == "author":
+                plag_scores[uid].append(sc)
+                user_cats[uid].add("Авторский эталон")
+                user_reasons[uid].append(f"[{pcode}] Совпадение с авторским решением «{lbl}» ({pair.similarity*100:.0f}%)")
+            else:
+                ref_ai_scores[uid].append(sc)
+                user_cats[uid].add("ИИ (эталон)")
+                user_reasons[uid].append(f"[{pcode}] Совпадение с ИИ-эталоном «{lbl}» ({pair.similarity*100:.0f}%)")
             user_probs[uid].add(pair.problem_id)
-            lbl = pair.reference_label or "ИИ-эталон"
-            user_reasons[uid].append(f"[{pcode}] Совпадение с эталоном «{lbl}» ({pair.similarity*100:.0f}%)")
             for r in pair.left_ranges:
                 for ln in range(r.start, r.end + 1):
                     user_ev_lines[uid][pair.sub1_id].add(ln)
@@ -106,10 +111,10 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
             ):
                 other_login = part_by_id[other_u].login if other_u in part_by_id else other_u
                 plag_scores[me_u].append(sc)
-                user_cats[me_u].add("Списывание")
+                user_cats[me_u].add("Сходство кода")
                 user_probs[me_u].add(pair.problem_id)
                 user_reasons[me_u].append(
-                    f"[{pcode}] Списывание с {other_login} (схожесть AST {pair.similarity*100:.0f}%)"
+                    f"[{pcode}] Структурное сходство с {other_login} (AST {pair.similarity*100:.0f}%)"
                 )
                 for r in my_ranges:
                     for ln in range(r.start, r.end + 1):
@@ -118,8 +123,17 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
                 if pair.level == "HIGH":
                     user_has_high_pair.add(me_u)
 
-    # Incorporate signals from Retyping and Statistical Anomaly engines
+    # Deduplicate signals per (user_id, problem_id, kind) before scoring so repeated WA/CE attempts
+    # with the same typo/pattern NEVER inflate into HIGH!
+    dedup_sigs: dict[tuple[str, str, str], SignalResult] = {}
     for sig in all_signals:
+        key = (sig.user_id, sig.problem_id or "", sig.kind)
+        prev = dedup_sigs.get(key)
+        if prev is None or sig.score > prev.score:
+            dedup_sigs[key] = sig
+
+    # Incorporate deduplicated signals from Retyping and Statistical Anomaly engines
+    for sig in dedup_sigs.values():
         uid = sig.user_id
         pcode = prob_code_by_id.get(sig.problem_id, sig.problem_id) if sig.problem_id else ""
         prefix = f"[{pcode}] " if pcode else ""
@@ -133,8 +147,6 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
         if sig.category == "retyping":
             ret_scores[uid].append(sig.score)
             user_cats[uid].add("Перепечатка")
-            if sig.severity == "HIGH":
-                user_has_high_retype.add(uid)
         elif sig.category == "anomaly":
             anom_scores[uid].append(sig.score)
             user_cats[uid].add("Аномалия")
@@ -155,24 +167,29 @@ def analyze_contest(payload: ContestPayload) -> IntegrityReport:
         r_sc = _combine_dimension_score(ret_scores.get(uid, []))
         s_sc = _combine_dimension_score(anom_scores.get(uid, []))
 
+        has_structural_evidence = (p_sc > 0.0) or (a_sc > 0.0)
+
         # Contest-format aware fusion:
         # - Onsite boosts retyping weight slightly; online boosts statistical anomaly weight slightly
         w_ret = 1.08 if is_onsite else 0.90
         w_anom = 0.85 if is_onsite else 1.10
         dim_vals = sorted([p_sc, a_sc, min(100.0, r_sc * w_ret), min(100.0, s_sc * w_anom)], reverse=True)
         fused = min(100.0, round(dim_vals[0] + 0.35 * dim_vals[1] + 0.15 * dim_vals[2], 1))
+        if not has_structural_evidence:
+            # Strict safety invariant: standalone retyping/behavioral signals without structural
+            # AST plagiarism or reference match can NEVER reach HIGH (capped at REVIEW, <= 65.0).
+            fused = min(65.0, fused)
 
         # Calibrated threshold to suppress single weak noise signals
         active_dims = sum(1 for v in (p_sc, a_sc, r_sc, s_sc) if v >= 28.0)
         if fused < 32.0 and active_dims == 0:
             continue
 
-        is_high = (
+        is_high = has_structural_evidence and (
             uid in user_has_high_pair
             or uid in user_has_high_ref
-            or (uid in user_has_high_retype and (a_sc >= 30.0 or r_sc >= 55.0 or p_sc >= 40.0))
-            or fused >= 72.0
-            or (active_dims >= 2 and fused >= 62.0)
+            or max(p_sc, a_sc) >= 72.0
+            or (max(p_sc, a_sc) >= 45.0 and active_dims >= 2 and fused >= 62.0)
         )
 
         part = part_by_id.get(uid)
