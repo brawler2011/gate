@@ -340,6 +340,9 @@ jobs:
           - component: encoder
             context: encoder
             tree: "HEAD:encoder"
+          - component: integrity
+            context: integrity
+            tree: "HEAD:integrity"
     runs-on: ubuntu-latest
     permissions:
       contents: read

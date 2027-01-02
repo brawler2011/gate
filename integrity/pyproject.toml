@@ -1,0 +1,8 @@
+[project]
+name = "gate-integrity"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "tree-sitter>=0.23,<1",
+    "tree-sitter-language-pack>=0.7,<1",
+]

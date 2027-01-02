@@ -17,7 +17,7 @@ echo "verifying checksums in $BACKUP_PATH"
 (cd "$BACKUP_PATH" && sha256sum -c SHA256SUMS)
 
 echo "stopping application services"
-docker compose stop backend go-judge typeset encoder seaweedfs backup
+docker compose stop backend go-judge typeset encoder integrity seaweedfs backup
 
 echo "restoring PostgreSQL"
 docker compose up -d postgres --wait

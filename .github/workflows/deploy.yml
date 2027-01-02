@@ -57,6 +57,7 @@ jobs:
           tag="release-$commit"
           backend="ghcr.io/brawler2011/gate-backend:$(git rev-parse 'HEAD^{tree}')"
           encoder="ghcr.io/brawler2011/gate-encoder:$(git rev-parse 'HEAD:encoder')"
+          integrity="ghcr.io/brawler2011/gate-integrity:$(git rev-parse 'HEAD:integrity')"
           judge="$(go run ./tools/judgeimage)"
           full="$(go run ./tools/judgeimage full)"
           typeset="$(go run ./tools/judgeimage typeset)"
@@ -80,7 +81,7 @@ jobs:
             echo "$release = $tested"
           }
           pids=()
-          for img in "$backend" "$encoder" "$judge" "$full" "$typeset"; do
+          for img in "$backend" "$encoder" "$integrity" "$judge" "$full" "$typeset"; do
             promote "$img" &
             pids+=($!)
           done
