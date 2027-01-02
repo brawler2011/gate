@@ -12,14 +12,11 @@ import os
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from analyzer.ai_detector import AICodeDetector
 from analyzer.pipeline import analyze_contest
 from analyzer.schema import ContestPayload
 
 MAX_BODY_BYTES = 128 * 1024 * 1024  # 128 MiB for large contests
 PORT = int(os.environ.get("PORT", "8091"))
-
-DETECTOR: AICodeDetector | None = None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -53,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         try:
-            report = analyze_contest(payload, ai_detector=DETECTOR)
+            report = analyze_contest(payload)
             self._write_json(200, report.to_dict())
         except Exception as exc:
             traceback.print_exc()
@@ -72,6 +69,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    DETECTOR = AICodeDetector()
-    print(f"Gate Integrity service ready on :{PORT} (ml_model_loaded={DETECTOR.is_loaded})")
+    print(f"Gate Integrity service ready on :{PORT}")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

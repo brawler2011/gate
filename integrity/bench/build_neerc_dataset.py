@@ -12,6 +12,7 @@ Datasets produced in `bench/data/`:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import re
@@ -201,8 +202,9 @@ def build_datasets() -> None:
                     "code": code,
                 }
             )
-            # Also add 1 phone-retyped variant per AI solution
-            variant = (hash(f"{model_name}_{prob_name}_{lang}") & 0x7FFFFFFF) % 3
+            # Also add 1 phone-retyped variant per AI solution (deterministic hash)
+            digest = hashlib.md5(f"{model_name}_{prob_name}_{lang}".encode("utf-8")).digest()
+            variant = int.from_bytes(digest[:4], "big") % 3
             retyped_code, injected = inject_phone_retyping_errors(code, lang, variant)
             if injected:
                 records.append(
@@ -269,10 +271,10 @@ def build_datasets() -> None:
             )
             return sid
 
-        # Add virtual AI reference solutions (from gpt_luna & gemini_hydrogen)
+        # Add virtual AI reference solutions (from clean gemini_hydrogen & deepseek_v4_free)
         for prob_name, _, _ in PROBLEMS:
             for model_name, lang, code in ai_by_prob.get(prob_name, []):
-                if model_name in ("gpt_luna", "gemini_hydrogen"):
+                if model_name in ("gemini_hydrogen", "deepseek_v4_free"):
                     add_sub(
                         uid=f"__ref_{model_name}",
                         pid=prob_name,
@@ -286,16 +288,19 @@ def build_datasets() -> None:
                         reference_kind="ai",
                     )
 
-        # Load extra distinct real human solutions from public_dataset.jsonl so honest contestants
-        # don't share identical files (real contests have distinct human solutions per participant!)
+        # Load strictly HELD-OUT real human ICPC solutions, at most 1 per unique archive problem_id
+        # so two independent honest contestants NEVER receive near-identical author variants!
         extra_humans: list[tuple[str, str]] = []
-        pub_path = OUT_DIR / "public_dataset.jsonl"
-        if pub_path.is_file():
-            for line in pub_path.read_text(encoding="utf-8").splitlines():
+        seen_archive_probs: set[str] = set()
+        heldout_path = OUT_DIR / "heldout_icpc_humans.jsonl"
+        if heldout_path.is_file():
+            for line in heldout_path.read_text(encoding="utf-8").splitlines():
                 if not line.strip():
                     continue
                 obj = json.loads(line)
-                if obj.get("label") == "human" and len(obj.get("code", "")) >= 120:
+                pid_arch = obj.get("problem_id", "")
+                if obj.get("label") == "human" and len(obj.get("code", "")) >= 120 and pid_arch not in seen_archive_probs:
+                    seen_archive_probs.add(pid_arch)
                     extra_humans.append((obj["language"], obj["code"]))
         extra_idx = 0
 
@@ -304,8 +309,8 @@ def build_datasets() -> None:
             uid = f"honest_{i:02d}"
             solved = 0
             cur_t = start_ts + rng.uniform(600, duration_sec * 0.15)
-            # Pick 2-4 problems
-            k_probs = rng.randint(2, min(4, len(PROBLEMS)))
+            # Pick 2-3 problems (<= 72 total honest submissions so every submission uses a strictly unique archive problem)
+            k_probs = rng.randint(2, 3)
             for p_idx in range(k_probs):
                 prob_name, _, diff = PROBLEMS[p_idx]
                 if extra_humans:
@@ -352,9 +357,9 @@ def build_datasets() -> None:
             ground_truth[uid] = "plagiarism_pair"
             participants.append({"user_id": uid, "login": uid, "display_name": uid, "total_score": 200.0, "solved_count": 2})
 
-        # Cheater Group 2: AI reference match + cluster of 2 users using same GPT/Gemini solution
+        # Cheater Group 2: AI reference match + cluster of 2 users using same Gemini/DeepSeek solution
         prob_ai = PROBLEMS[1][0]
-        ai_pool = [x for x in ai_by_prob.get(prob_ai, []) if x[0] == "gpt_luna"]
+        ai_pool = [x for x in ai_by_prob.get(prob_ai, []) if x[0] == "gemini_hydrogen"]
         if ai_pool:
             _, lang, ai_code = ai_pool[0]
             add_sub("cheat_ai_ref_1", prob_ai, lang, "OK", start_ts + 3000, ai_code)

@@ -20,9 +20,7 @@ import collections
 import math
 import statistics
 
-import numpy as np
-
-from .ast_features import ParsedCode
+from .ast_features import FEATURE_NAMES, ParsedCode
 from .schema import (
     ContestPayload,
     PairResult,
@@ -31,9 +29,25 @@ from .schema import (
     SubmissionInput,
 )
 
-# Feature indices in ast_features.FEATURE_NAMES that capture personal coding style
-# (indent style, spacing, identifier naming, comment style, fast I/O, guards, macros, func density)
-_STYLE_INDICES = [0, 1, 4, 7, 9, 17, 24, 26, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37]
+# Feature names in ast_features.FEATURE_NAMES that capture personal coding style
+# (language, line length, comments, func density, identifier naming, fast I/O, guards, macros)
+_STYLE_FEATURE_NAMES = (
+    "lang_is_py",
+    "lang_is_cpp",
+    "mean_line_len",
+    "comment_line_ratio",
+    "sentence_comment_ratio",
+    "func_def_per_100_lines",
+    "ident_mean_len",
+    "ident_single_char_ratio",
+    "ident_snake_case_ratio",
+    "ident_camel_case_ratio",
+    "type_annotation_count",
+    "fast_io_score",
+    "defensive_guard_score",
+    "cp_macro_density",
+)
+_STYLE_INDICES = [FEATURE_NAMES.index(name) for name in _STYLE_FEATURE_NAMES]
 
 
 def _is_ac(verdict: str) -> bool:
@@ -330,18 +344,22 @@ def run_stats_engine(
         if s.id in parsed_map and len(parsed_map[s.id].ast_tokens) >= 35
     ]
     if len(all_vecs) >= 10:
-        arr = np.asarray(all_vecs, dtype=np.float64)
-        g_mean = arr.mean(axis=0)
-        g_std = np.maximum(arr.std(axis=0), 1e-3)
+        n_vecs = len(all_vecs)
+        dim = len(_STYLE_INDICES)
+        g_mean = [sum(row[j] for row in all_vecs) / n_vecs for j in range(dim)]
+        g_std = [
+            max(math.sqrt(sum((row[j] - g_mean[j]) ** 2 for row in all_vecs) / n_vecs), 1e-3)
+            for j in range(dim)
+        ]
 
         for uid, u_subs in by_user.items():
             # Pick best/last non-trivial submission per problem for this user
-            per_prob_vec: dict[str, tuple[SubmissionInput, np.ndarray]] = {}
+            per_prob_vec: dict[str, tuple[SubmissionInput, list[float]]] = {}
             for s in u_subs:
                 p = parsed_map.get(s.id)
                 if p is None or len(p.ast_tokens) < 35:
                     continue
-                v = (np.asarray([p.features[idx] for idx in _STYLE_INDICES], dtype=np.float64) - g_mean) / g_std
+                v = [(p.features[idx] - g_mean[j]) / g_std[j] for j, idx in enumerate(_STYLE_INDICES)]
                 per_prob_vec[s.problem_id] = (s, v)
 
             if len(per_prob_vec) < 3:
@@ -351,9 +369,10 @@ def run_stats_engine(
             for target_pid in pids:
                 target_sub, tv = per_prob_vec[target_pid]
                 others = [per_prob_vec[op][1] for op in pids if op != target_pid]
-                base = np.mean(others, axis=0)
+                n_other = len(others)
+                base = [sum(o[j] for o in others) / n_other for j in range(dim)]
                 # RMS standardized shift across style dimensions
-                rms_dist = float(np.sqrt(np.mean((tv - base) ** 2)))
+                rms_dist = math.sqrt(sum((tv[j] - base[j]) ** 2 for j in range(dim)) / dim)
                 if rms_dist >= 2.15:
                     st = pstats.get(target_pid)
                     pcode = st.code if st else target_pid

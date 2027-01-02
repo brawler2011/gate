@@ -9,7 +9,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from analyzer.ai_detector import AICodeDetector
 from analyzer.ast_features import parse_code
 from analyzer.pipeline import analyze_contest
 from analyzer.retyping_forensics import run_retyping_forensics
@@ -199,15 +198,49 @@ class IntegrityEngineTests(unittest.TestCase):
         report = analyze_contest(payload)
         self.assertTrue(any(p.is_reference_match and p.sub1_id == "s_ce" for p in report.pairs))
 
-    def test_trained_model_loads_and_scores_multilingual(self) -> None:
-        det = AICodeDetector()
-        if not det.is_loaded:
-            self.skipTest("Model not yet trained")
-        for lang, code in (("python", SAMPLE_PY_SOLUTION), ("go", SAMPLE_GO_SOLUTION)):
-            parsed = parse_code(code, lang)
-            prob = det.predict_proba(parsed)
-            self.assertGreaterEqual(prob, 0.0)
-            self.assertLessEqual(prob, 1.0)
+    def test_safe_license_stripping_and_formatting_invariant_features(self) -> None:
+        cpp_spaces = (
+            "/* Copyright 2024 Example Corp */\n"
+            "#include <iostream>\n"
+            "int main() {\n"
+            "    int n;\n"
+            "    std::cin >> n;\n"
+            "    if(n > 0) {\n"
+            "        /* keep code before this */ int x = n + 1; /* license word inside comment */\n"
+            "        std::cout << x << '\\n';\n"
+            "    }\n"
+            "    return 0;\n"
+            "}\n"
+        )
+        cpp_tabs = "\n".join(ln.replace("    ", "\t") for ln in cpp_spaces.splitlines())
+        p_sp = parse_code(cpp_spaces, "cpp")
+        p_tb = parse_code(cpp_tabs, "cpp")
+        # Leading copyright header stripped, but real code `int x = n + 1;` preserved!
+        self.assertNotIn("Copyright 2024", p_sp.code)
+        self.assertIn("int x = n + 1;", p_sp.code)
+        # Tab vs 4-space indentation must produce identical AST tokens and features
+        self.assertEqual([t.kind for t in p_sp.ast_tokens], [t.kind for t in p_tb.ast_tokens])
+        self.assertEqual(p_sp.features, p_tb.features)
+
+    def test_honest_distinct_solutions_produce_zero_suspects(self) -> None:
+        payload = ContestPayload(
+            contest_id="c_clean",
+            contest_format="onsite",
+            duration_sec=18000,
+            start_time=1000,
+            problems=[ProblemInput(id="p1", code="A", title="Range Sum", difficulty=5.0)],
+            participants=[
+                ParticipantInput(user_id="u1", login="alice", total_score=100, solved_count=1),
+                ParticipantInput(user_id="u2", login="bob", total_score=100, solved_count=1),
+            ],
+            submissions=[
+                SubmissionInput(id="s1", user_id="u1", problem_id="p1", language="python3", verdict="OK", score=100, submitted_at=2000, code=SAMPLE_PY_SOLUTION),
+                SubmissionInput(id="s2", user_id="u2", problem_id="p1", language="go", verdict="OK", score=100, submitted_at=2500, code=SAMPLE_GO_SOLUTION),
+            ],
+        )
+        report = analyze_contest(payload)
+        self.assertEqual(len(report.pairs), 0)
+        self.assertEqual(len(report.suspects), 0)
 
 
 if __name__ == "__main__":

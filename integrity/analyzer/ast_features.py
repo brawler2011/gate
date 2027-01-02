@@ -85,13 +85,51 @@ STD_KEYWORDS: dict[str, frozenset[str]] = {
         "back", "front", "pop_back", "pop", "top", "push", "make_pair", "swap", "reverse",
         "fill", "ios", "ios_base", "sync_with_stdio", "tie", "solve", "printf", "scanf",
     }),
+    "java": frozenset({
+        "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
+        "const", "continue", "default", "do", "double", "else", "enum", "extends", "final",
+        "finally", "float", "for", "if", "implements", "import", "instanceof", "int",
+        "interface", "long", "new", "package", "private", "protected", "public", "return",
+        "short", "static", "super", "switch", "synchronized", "this", "throw", "throws",
+        "try", "void", "while", "true", "false", "null", "String", "System", "Math",
+        "Arrays", "Collections", "Scanner", "BufferedReader", "StringTokenizer", "StringBuilder",
+        "ArrayList", "HashMap", "HashSet", "TreeMap", "TreeSet", "PriorityQueue", "ArrayDeque",
+        "List", "Map", "Set", "Integer", "Long", "main", "println", "print", "length", "size",
+    }),
+    "go": frozenset({
+        "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough",
+        "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range",
+        "return", "select", "struct", "switch", "type", "var", "true", "false", "nil",
+        "int", "int32", "int64", "uint", "uint64", "float64", "string", "bool", "byte", "rune",
+        "len", "cap", "make", "new", "append", "copy", "delete", "min", "max", "main",
+        "fmt", "bufio", "os", "sort", "math", "strings", "strconv", "Fscan", "Fprintln",
+    }),
+    "csharp": frozenset({
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
+        "class", "const", "continue", "decimal", "default", "do", "double", "else", "enum",
+        "false", "finally", "float", "for", "foreach", "if", "in", "int", "interface",
+        "internal", "is", "long", "namespace", "new", "null", "object", "out", "override",
+        "private", "protected", "public", "readonly", "ref", "return", "sbyte", "short",
+        "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof",
+        "uint", "ulong", "using", "var", "virtual", "void", "while", "System", "Console",
+        "Math", "Array", "List", "Dictionary", "HashSet", "StringBuilder", "Main", "ReadLine",
+        "WriteLine", "Parse", "Split", "Length", "Count",
+    }),
+    "rust": frozenset({
+        "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
+        "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod",
+        "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super",
+        "trait", "true", "type", "unsafe", "use", "where", "while", "i32", "i64", "u32", "u64",
+        "usize", "isize", "f64", "bool", "char", "str", "String", "Vec", "Option", "Result",
+        "Some", "None", "Ok", "Err", "HashMap", "HashSet", "BTreeMap", "BTreeSet", "VecDeque",
+        "BinaryHeap", "std", "io", "main", "println", "print", "len", "push", "pop", "iter",
+    }),
 }
 
 FEATURE_NAMES: tuple[str, ...] = (
     "lang_is_py",
     "lang_is_cpp",
     "line_count",
-    "non_empty_line_ratio",
     "mean_line_len",
     "std_line_len",
     "max_line_len",
@@ -118,16 +156,11 @@ FEATURE_NAMES: tuple[str, ...] = (
     "ident_snake_case_ratio",
     "ident_camel_case_ratio",
     "ident_upper_case_ratio",
-    "op_spacing_ratio",
-    "tab_indent_ratio",
-    "indent_4_ratio",
-    "indent_2_ratio",
     "type_annotation_count",
     "fast_io_score",
     "defensive_guard_score",
     "cp_macro_density",
     "import_include_count",
-    "trailing_ws_ratio",
     "empty_block_or_pass_ratio",
     "string_literal_ratio",
 )
@@ -208,7 +241,107 @@ _OP_SPACED_RE = re.compile(r"\s[+\-*/%<>=]=\s|\s[+\-*/=<>]\s")
 _OP_TIGHT_RE = re.compile(r"[A-Za-z0-9_][+\-*/=<>][A-Za-z0-9_]")
 
 
+_LICENSE_KW_RE = re.compile(r"\b(?:copyright|license|spdx|permission|warranty|apache|mit license|gpl|bsd)\b", re.I)
+
+
+def _strip_leading_license_comments(code: str) -> str:
+    """Safely strip ONLY contiguous leading license/copyright comments from the top of a file.
+
+    Walks comment-by-comment from offset 0 and stops immediately at the first non-comment
+    statement, so it can NEVER delete program code between two unrelated block comments.
+    """
+    pos = 0
+    n = len(code)
+    consumed_end = 0
+    found_license = False
+
+    while pos < n:
+        # Skip leading whitespace
+        while pos < n and code[pos] in " \t\n":
+            pos += 1
+        if pos >= n:
+            break
+        # Block comment /* ... */
+        if code.startswith("/*", pos):
+            end = code.find("*/", pos + 2)
+            if end == -1:
+                break
+            block = code[pos : end + 2]
+            if _LICENSE_KW_RE.search(block):
+                found_license = True
+                pos = end + 2
+                consumed_end = pos
+                continue
+            break
+        # Single-line comment // ... or # ... (skip shebang #! or C preprocessor #include/#define)
+        if code.startswith("//", pos) or (
+            code[pos] == "#"
+            and not code.startswith(("#!", "#include", "#define", "#pragma", "#ifdef", "#ifndef", "#if "), pos)
+        ):
+            nl = code.find("\n", pos)
+            end = n if nl == -1 else nl + 1
+            line = code[pos:end]
+            if _LICENSE_KW_RE.search(line) or found_license:
+                if _LICENSE_KW_RE.search(line):
+                    found_license = True
+                pos = end
+                if found_license:
+                    consumed_end = pos
+                continue
+            break
+        break
+
+    if found_license and consumed_end > 0:
+        return code[consumed_end:].lstrip("\n")
+    return code
+
+
+def sanitize_code(code: str) -> str:
+    """Normalize encoding artifacts (NBSP, BOM, CRLF, leading license headers)."""
+    cleaned = code.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ").replace("\ufeff", "")
+    cleaned = _strip_leading_license_comments(cleaned)
+    return cleaned
+
+
+_CTRL_KW_SPACE_RE = re.compile(r"\b(if|for|while|switch|catch)\s*\(")
+_MULTI_SPACE_RE = re.compile(r"[ \t]+")
+
+
+def format_normalized_code(code: str, language: str = "cpp") -> str:
+    """Produce a formatting-invariant view of code for ML lexical features.
+
+    Neutralizes incidental formatting shortcuts (tabs vs spaces, blank lines,
+    trailing whitespace, `if(` vs `if (` spacing) while keeping semantic tokens intact.
+    """
+    lang = normalize_language(language, code)
+    out_lines: list[str] = []
+    for raw in code.splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        # Normalize internal runs of whitespace and control-keyword spacing
+        norm = _MULTI_SPACE_RE.sub(" ", stripped)
+        norm = _CTRL_KW_SPACE_RE.sub(r"\1 (", norm)
+        if lang == "python":
+            # Preserve only indentation depth level (tabs treated as 4 spaces), not raw tab/space chars
+            lead_cols = 0
+            for ch in raw:
+                if ch == " ":
+                    lead_cols += 1
+                elif ch == "\t":
+                    lead_cols += 4
+                else:
+                    break
+            level = min(lead_cols // 2, 12)
+            out_lines.append(("  " * level) + norm)
+        else:
+            # Brace-delimited languages: indentation is purely cosmetic
+            out_lines.append(norm)
+    return "\n".join(out_lines)
+
+
 def parse_code(code: str, language: str) -> ParsedCode:
+    code = sanitize_code(code)
     ts_lang = normalize_language(language, code)
     parser = _cached_parser(ts_lang)
     code_bytes = code.encode("utf-8", errors="replace")
@@ -310,10 +443,10 @@ def parse_code(code: str, language: str) -> ParsedCode:
             for i in range(len(children) - 1, -1, -1):
                 stack.append((children[i], depth + 1, skip_tokens))
 
-    # Compute 42-dimensional stylometric + AST feature vector
+    # Compute 36-dimensional formatting-invariant stylometric + AST feature vector
     lines = code.splitlines()
-    n_lines = max(len(lines), 1)
-    non_empty = [ln for ln in lines if ln.strip()]
+    non_empty = [ln.strip() for ln in lines if ln.strip()]
+    n_lines = max(len(non_empty), 1)
     line_lens = [len(ln) for ln in non_empty] or [0]
     mean_ll = sum(line_lens) / len(line_lens)
     std_ll = math.sqrt(sum((x - mean_ll) ** 2 for x in line_lens) / len(line_lens))
@@ -344,17 +477,6 @@ def parse_code(code: str, language: str) -> ParsedCode:
     camel_ratio = sum(1 for x in user_ids if _CAMEL_RE.match(x)) / max(n_ids, 1)
     upper_ratio = sum(1 for x in user_ids if _UPPER_RE.match(x)) / max(n_ids, 1)
 
-    # Formatting & spacing
-    spaced_ops = len(_OP_SPACED_RE.findall(code))
-    tight_ops = len(_OP_TIGHT_RE.findall(code))
-    op_spacing_ratio = spaced_ops / max(spaced_ops + tight_ops, 1)
-
-    indented = [ln for ln in non_empty if ln[0] in (" ", "\t")]
-    tab_ratio = sum(1 for ln in indented if ln.startswith("\t")) / max(len(indented), 1)
-    ind4_ratio = sum(1 for ln in indented if ln.startswith("    ") and not ln.startswith("     ")) / max(len(indented), 1)
-    ind2_ratio = sum(1 for ln in indented if ln.startswith("  ") and not ln.startswith("   ")) / max(len(indented), 1)
-    trailing_ws = sum(1 for ln in lines if ln.endswith((" ", "\t"))) / n_lines
-
     # Fast I/O, defensive guards, CP macro density (universal competitive programming idioms)
     fast_io = 0.0
     if "sys.stdin.buffer.read" in code:
@@ -384,7 +506,6 @@ def parse_code(code: str, language: str) -> ParsedCode:
         1.0 if ts_lang == "python" else 0.0,
         1.0 if ts_lang in ("cpp", "c") else 0.0,
         float(n_lines),
-        len(non_empty) / n_lines,
         mean_ll,
         std_ll,
         max_ll,
@@ -411,16 +532,11 @@ def parse_code(code: str, language: str) -> ParsedCode:
         snake_ratio,
         camel_ratio,
         upper_ratio,
-        op_spacing_ratio,
-        tab_ratio,
-        ind4_ratio,
-        ind2_ratio,
         float(type_annot_count),
         fast_io,
         defensive_guard,
         cp_macros * 100.0 / n_lines,
         float(import_count),
-        trailing_ws,
         pass_count / n_lines,
         string_count / nc,
     ]

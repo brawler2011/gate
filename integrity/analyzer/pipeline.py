@@ -1,10 +1,9 @@
 """End-to-end Gate Integrity ("Ban Machine") analysis pipeline.
 
-Runs all 4 independent engines and fuses them into calibrated risk scores:
-1. Plagiarism & Collusion Engine (Dolos/MOSS Winnowing over tree-sitter AST + virtual AI refs + clusters)
-2. AI-Generated Code Detector (Trained calibrated ML classifier over 42-dim AST/stylometric features)
-3. Retyping / Phone-Cheating Forensics (Unicode homoglyphs, Levenshtein=1 stdlib typos, optical/Shift, AST scope, CE-to-AC)
-4. Statistical & Behavioral Anomaly Engine (contest-format, 5h vs 30d duration, empirical difficulty, stylometric jump)
+Runs 3 deterministic, evidence-backed engines and fuses them into risk scores:
+1. Plagiarism & Collusion Engine (Dolos/MOSS Winnowing over tree-sitter AST + virtual AI refs `__ref_*` + clusters)
+2. Retyping / Phone-Cheating Forensics (real compiler_output diagnostics, Unicode homoglyphs, Python AST typos, CE-to-AC)
+3. Statistical & Behavioral Anomaly Engine (contest-format, 5h vs 30d duration, empirical difficulty, stylometric jump)
 """
 
 from __future__ import annotations
@@ -12,14 +11,12 @@ from __future__ import annotations
 import collections
 from typing import Any
 
-from .ai_detector import AICodeDetector, run_ai_detector
 from .ast_features import ParsedCode, parse_code
 from .plagiarism_engine import run_plagiarism_engine
 from .retyping_forensics import run_retyping_forensics
 from .schema import (
     ContestPayload,
     IntegrityReport,
-    PairResult,
     ParticipantInput,
     SignalResult,
     SuspectResult,
@@ -39,10 +36,7 @@ def _combine_dimension_score(scores: list[float]) -> float:
     return round(min(100.0, total), 1)
 
 
-def analyze_contest(
-    payload: ContestPayload,
-    ai_detector: AICodeDetector | None = None,
-) -> IntegrityReport:
+def analyze_contest(payload: ContestPayload) -> IntegrityReport:
     # 1. Parse all non-empty submissions once with tree-sitter (including CE & virtual references!)
     parsed_map: dict[str, ParsedCode] = {}
     for sub in payload.submissions:
@@ -50,27 +44,24 @@ def analyze_contest(
             continue
         parsed_map[sub.id] = parse_code(sub.code, sub.language)
 
-    # 2. Engine 1: AST Winnowing plagiarism + clusters + virtual AI reference matches
+    # 2. Engine 1: AST Winnowing plagiarism + clusters + virtual AI reference matches (`__ref_*`)
     pairs, clusters = run_plagiarism_engine(payload.problems, payload.submissions, parsed_map)
 
     # 3. Engine 2: Retyping / phone-cheating forensics
     retyping_signals = run_retyping_forensics(payload.submissions, parsed_map)
 
-    # 4. Engine 3: Trained ML AI-code classifier
-    _, ai_signals = run_ai_detector(payload.submissions, parsed_map, detector=ai_detector)
-
-    # 5. Engine 4: Contest-format, duration (5h vs 30d), and difficulty-aware statistical anomalies
+    # 4. Engine 3: Contest-format, duration (5h vs 30d), and difficulty-aware statistical anomalies
     problem_stats, stat_signals = run_stats_engine(payload, parsed_map, pairs)
 
-    all_signals: list[SignalResult] = retyping_signals + ai_signals + stat_signals
+    all_signals: list[SignalResult] = retyping_signals + stat_signals
 
     # Build lookup maps
     part_by_id: dict[str, ParticipantInput] = {p.user_id: p for p in payload.participants}
     prob_code_by_id: dict[str, str] = {p.id: p.code for p in payload.problems}
 
-    # Aggregate per-user evidence across all 4 engines
+    # Aggregate per-user evidence across all 3 deterministic engines
     plag_scores: dict[str, list[float]] = collections.defaultdict(list)
-    ai_scores: dict[str, list[float]] = collections.defaultdict(list)
+    ref_ai_scores: dict[str, list[float]] = collections.defaultdict(list)
     ret_scores: dict[str, list[float]] = collections.defaultdict(list)
     anom_scores: dict[str, list[float]] = collections.defaultdict(list)
 
@@ -96,7 +87,7 @@ def analyze_contest(
         if pair.is_reference_match:
             uid = pair.user1_id
             sc = round(min(98.0, pair.similarity * 100.0 + (12.0 if pair.level == "HIGH" else 0.0)), 1)
-            ai_scores[uid].append(sc)
+            ref_ai_scores[uid].append(sc)
             user_cats[uid].add("ИИ (эталон)")
             user_probs[uid].add(pair.problem_id)
             lbl = pair.reference_label or "ИИ-эталон"
@@ -127,7 +118,7 @@ def analyze_contest(
                 if pair.level == "HIGH":
                     user_has_high_pair.add(me_u)
 
-    # Incorporate signals from Retyping, ML AI, and Statistical Anomaly engines
+    # Incorporate signals from Retyping and Statistical Anomaly engines
     for sig in all_signals:
         uid = sig.user_id
         pcode = prob_code_by_id.get(sig.problem_id, sig.problem_id) if sig.problem_id else ""
@@ -144,23 +135,23 @@ def analyze_contest(
             user_cats[uid].add("Перепечатка")
             if sig.severity == "HIGH":
                 user_has_high_retype.add(uid)
-        elif sig.category == "ai":
-            ai_scores[uid].append(sig.score)
-            user_cats[uid].add("ИИ-код")
         elif sig.category == "anomaly":
             anom_scores[uid].append(sig.score)
             user_cats[uid].add("Аномалия")
 
     # Fuse per-user risk scores and classify HIGH / REVIEW
     all_flagged_users = (
-        set(plag_scores.keys()) | set(ai_scores.keys()) | set(ret_scores.keys()) | set(anom_scores.keys())
+        set(plag_scores.keys())
+        | set(ref_ai_scores.keys())
+        | set(ret_scores.keys())
+        | set(anom_scores.keys())
     )
     is_onsite = payload.contest_format.lower() == "onsite"
 
     suspects: list[SuspectResult] = []
     for uid in all_flagged_users:
         p_sc = _combine_dimension_score(plag_scores.get(uid, []))
-        a_sc = _combine_dimension_score(ai_scores.get(uid, []))
+        a_sc = _combine_dimension_score(ref_ai_scores.get(uid, []))
         r_sc = _combine_dimension_score(ret_scores.get(uid, []))
         s_sc = _combine_dimension_score(anom_scores.get(uid, []))
 
