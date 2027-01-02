@@ -188,46 +188,65 @@ def collect_aigcodeset(target_per_class: int = 160) -> list[dict]:
     return samples
 
 
-def collect_codemirage(target_per_class: int = 120) -> list[dict]:
-    """Fetch multi-language Human vs AI (including paraphrased) from HanxiGuo/CodeMirage."""
+def collect_codemirage(target_per_lang_class: int = 80) -> list[dict]:
+    """Fetch balanced multi-language Human vs AI (Normal + Paraphrased) from HanxiGuo/CodeMirage.
+
+    Covers Python, C++, Java, Go, C#, Rust across the 146,992-row dataset!
+    """
     samples: list[dict] = []
-    n_h = 0
-    n_a = 0
-    for offset in [0, 300, 600, 1200, 2000, 3000]:
-        if n_h >= target_per_class and n_a >= target_per_class:
+    lang_map = {
+        "python": "python",
+        "c++": "cpp",
+        "cpp": "cpp",
+        "java": "java",
+        "go": "go",
+        "golang": "go",
+        "c#": "csharp",
+        "csharp": "csharp",
+        "rust": "rust",
+    }
+    counts: dict[tuple[str, str], int] = {}
+
+    # CodeMirage groups Human rows in the first ~9000 rows, then AI models by language across 10k..140k
+    probe_offsets = [0, 1500, 3000, 4500, 6000, 7500, 10000, 25000, 58000, 90000, 128000]
+    for offset in probe_offsets:
+        # Stop early once we have plenty across target languages
+        if all(
+            counts.get((lg, cls), 0) >= target_per_lang_class
+            for lg in ("python", "cpp", "java", "go", "csharp")
+            for cls in ("human", "ai")
+        ):
             break
         try:
             rows = fetch_hf_rows("HanxiGuo/CodeMirage", "default", "train", offset, 100)
         except Exception as exc:
             print(f"[warn] CodeMirage offset={offset}: {exc}")
             continue
-        for row in rows:
+        for idx, row in enumerate(rows):
+            raw_lang = str(row.get("language") or "").strip().lower()
+            lang = lang_map.get(raw_lang)
+            if not lang:
+                continue
             code = str(row.get("code") or "").strip()
-            lang = guess_lang(code, str(row.get("language") or ""))
-            if not lang or lang not in ("python", "cpp", "java") or len(code) < 80 or len(code) > 10000:
+            if len(code) < 80 or len(code) > 10000:
                 continue
-            src = str(row.get("source") or "").lower()
-            is_human = src == "human" or "human" in src
-            if is_human and n_h >= target_per_class:
+            src = str(row.get("source") or "").strip().lower()
+            lbl = "human" if src == "human" else "ai"
+            if counts.get((lang, lbl), 0) >= target_per_lang_class:
                 continue
-            if not is_human and n_a >= target_per_class:
-                continue
-            if is_human:
-                n_h += 1
-            else:
-                n_a += 1
+            counts[(lang, lbl)] = counts.get((lang, lbl), 0) + 1
             samples.append(
                 {
-                    "id": f"codemirage_{offset}_{len(samples)}",
+                    "id": f"codemirage_{offset}_{idx}",
                     "dataset": "codemirage",
-                    "problem_id": f"cm:{offset}_{len(samples)}",
+                    "problem_id": f"cm:{lang}:{offset}_{idx}",
                     "language": lang,
-                    "label": "human" if is_human else "ai",
-                    "source_model": src or ("human" if is_human else "ai"),
+                    "label": lbl,
+                    "source_model": src or lbl,
                     "code": code,
                 }
             )
-    print(f"[codemirage] human={n_h}, ai={n_a}")
+    print(f"[codemirage] per (lang, label) counts: {dict(sorted(counts.items()))}")
     return samples
 
 
@@ -300,7 +319,7 @@ def main() -> None:
     all_samples: list[dict] = []
     all_samples.extend(collect_open_r1_codeforces(target_per_class=240))
     all_samples.extend(collect_aigcodeset(target_per_class=160))
-    all_samples.extend(collect_codemirage(target_per_class=120))
+    all_samples.extend(collect_codemirage(target_per_lang_class=80))
     all_samples.extend(collect_local_icpc_humans(max_per_source=80))
     with OUT_PATH.open("w", encoding="utf-8") as f:
         for s in all_samples:

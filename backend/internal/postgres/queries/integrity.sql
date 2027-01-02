@@ -49,7 +49,8 @@ SET status = @status, summary_json = @summary_json, report_json = @report_json,
 WHERE id = @id AND status = 'running' AND lease_until = @lease_until;
 
 -- name: ListIntegritySubmissions :many
-SELECT id, owner_id, problem_id, language, state, score, created_at, source
+SELECT id, owner_id, problem_id, language, state, score, created_at, source,
+       COALESCE(test_details->>'compiler_output', '')::text AS compiler_output
 FROM submissions
 WHERE contest_id = @contest_id::uuid AND owner_id IS NOT NULL AND problem_id IS NOT NULL
   AND (sqlc.narg(user_ids)::uuid[] IS NULL OR owner_id = ANY(sqlc.narg(user_ids)::uuid[]))

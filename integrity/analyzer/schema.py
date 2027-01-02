@@ -35,6 +35,7 @@ class SubmissionInput:
     score: float = 0.0
     submitted_at: float = 0.0  # unix timestamp seconds
     code: str = ""
+    compiler_output: str = ""
     is_reference: bool = False
     reference_id: str | None = None
     reference_label: str = ""
@@ -93,6 +94,7 @@ class ContestPayload:
                     score=float(s.get("score", 0.0) or 0.0),
                     submitted_at=float(s.get("submitted_at", 0.0) or 0.0),
                     code=str(s.get("code", "")),
+                    compiler_output=str(s.get("compiler_output", "") or ""),
                     is_reference=bool(s.get("is_reference", False)),
                     reference_id=str(s["reference_id"]) if s.get("reference_id") else None,
                     reference_label=str(s.get("reference_label", "")),

@@ -54,6 +54,7 @@ type submissionInput struct {
 	Score          float64    `json:"score"`
 	SubmittedAt    float64    `json:"submitted_at"`
 	Code           string     `json:"code"`
+	CompilerOutput string     `json:"compiler_output,omitempty"`
 	IsReference    bool       `json:"is_reference,omitempty"`
 	ReferenceID    *uuid.UUID `json:"reference_id,omitempty"`
 	ReferenceLabel string     `json:"reference_label,omitempty"`
@@ -87,7 +88,7 @@ func payload(run Run, in Inputs) contestPayload {
 	}
 	for _, s := range in.Submissions {
 		p.Submissions = append(p.Submissions, submissionInput{ID: s.ID, UserID: s.UserID.String(), ProblemID: s.ProblemID, Language: s.Language,
-			Verdict: s.Verdict, Score: s.Score, SubmittedAt: seconds(s.SubmittedAt), Code: s.Code})
+			Verdict: s.Verdict, Score: s.Score, SubmittedAt: seconds(s.SubmittedAt), Code: s.Code, CompilerOutput: s.CompilerOutput})
 	}
 	for _, r := range in.References {
 		p.Submissions = append(p.Submissions, submissionInput{ID: r.ID, UserID: "ref:" + r.ID.String(), ProblemID: r.ProblemID, Language: r.Language,

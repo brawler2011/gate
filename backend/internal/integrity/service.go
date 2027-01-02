@@ -50,6 +50,7 @@ type Submission struct {
 	Score                 float64
 	SubmittedAt           time.Time
 	Code                  string
+	CompilerOutput        string
 	Blocked               bool
 }
 

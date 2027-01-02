@@ -148,7 +148,8 @@ func (r *IntegrityRepo) ListSubmissions(ctx context.Context, id uuid.UUID, users
 	subs := make([]integrity.Submission, len(rows))
 	for i, row := range rows {
 		subs[i] = integrity.Submission{ID: row.ID, UserID: *row.OwnerID, ProblemID: *row.ProblemID, Language: row.Language,
-			Verdict: integrityVerdicts[row.State], Score: row.Score.Float64(), SubmittedAt: row.CreatedAt, Code: row.Source, Blocked: row.State == sub.Disqualified}
+			Verdict: integrityVerdicts[row.State], Score: row.Score.Float64(), SubmittedAt: row.CreatedAt, Code: row.Source,
+			CompilerOutput: row.CompilerOutput, Blocked: row.State == sub.Disqualified}
 	}
 	return subs, nil
 }
